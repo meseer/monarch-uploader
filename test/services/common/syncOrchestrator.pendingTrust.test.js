@@ -220,6 +220,22 @@ describe('orchestrator threads sourceDataComplete into Phase 2', () => {
       expect.objectContaining({ sourceDataComplete: true }),
     );
   });
+
+  it('passes false when the fetch hook skipped invalid transactions', async () => {
+    // A skipped transaction is absent from the feed, but was not cancelled at source
+    await run({
+      settled: [UNRELATED_TX],
+      pending: [],
+      metadata: null,
+      sourceDataComplete: true,
+      invalid: [{ id: 'R-BAD', date: '2024-01-02', reasons: ['Unreadable amount (missing)'] }],
+    });
+
+    expect(reconcileFetchedPendingTransactions).toHaveBeenCalledWith(
+      expect.objectContaining({ sourceDataComplete: false }),
+    );
+    expect(monarchApi.deleteTransaction).not.toHaveBeenCalled();
+  });
 });
 
 describe('orchestrator deletion behaviour through the real Phase 2', () => {

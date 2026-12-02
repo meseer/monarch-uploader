@@ -1,0 +1,170 @@
+/**
+ * PC Financial posted-transaction validation.
+ *
+ * Each transaction is checked on its own. A transaction that fails is reported
+ * as an {@link InvalidSourceTransaction} instead of failing the whole sync; the
+ * orchestrator skips it, shows the reasons, and retries it on the next sync.
+ *
+ * The checks only cover what the upload truly needs:
+ * - a transaction ID (deduplication),
+ * - a posted date (CSV date and fetch-window filtering),
+ * - an amount and a DEBIT/CREDIT indicator (the amount's direction comes from
+ *   `debitCredit`, because PC Financial's sign convention for
+ *   `signedFinalAmount` is not reliable),
+ * - CAD currency (the Monarch account is in CAD; a missing code is assumed CAD),
+ * - the account, when the transaction names one (guards against uploading
+ *   another account's transactions).
+ *
+ * @module integrations/pcfinancial/source/transactionValidation
+ */
+
+import type { InvalidSourceTransaction } from '../../types';
+import type { PcFinancialTransaction } from './api';
+
+const DATE_PREFIX_PATTERN = /^(\d{4}-\d{2}-\d{2})/;
+const NUMERIC_STRING_PATTERN = /^[-+]?\d+(\.\d+)?$/;
+const MAX_DISPLAY_LENGTH = 40;
+
+export type TransactionValidationResult =
+  | { transaction: PcFinancialTransaction; invalid?: undefined }
+  | { transaction?: undefined; invalid: InvalidSourceTransaction };
+
+/**
+ * Shorten a string for display in the progress dialog.
+ *
+ * @param value - String to shorten
+ * @returns String of at most {@link MAX_DISPLAY_LENGTH} characters
+ */
+function truncate(value: string): string {
+  return value.length > MAX_DISPLAY_LENGTH ? `${value.slice(0, MAX_DISPLAY_LENGTH - 1)}…` : value;
+}
+
+/**
+ * Describe a field value for a validation reason.
+ *
+ * @param value - Field value
+ * @returns Short description such as `missing`, `"PAYMENT"`, or `object`
+ */
+function describeValue(value: unknown): string {
+  if (value === undefined || value === null || value === '') return 'missing';
+  if (typeof value === 'string') return `"${truncate(value)}"`;
+  if (typeof value === 'number') return String(value);
+  return typeof value;
+}
+
+/**
+ * Read the posted date as `YYYY-MM-DD`. Accepts a full ISO timestamp by
+ * taking its date part, and rejects impossible calendar dates.
+ *
+ * @param value - Raw `postedDate` value
+ * @returns Normalized date, or `null` when it cannot be read
+ */
+export function extractPostedDate(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const match = DATE_PREFIX_PATTERN.exec(value.trim());
+  if (!match) return null;
+  const date = new Date(`${match[1]}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(match[1]) ? match[1] : null;
+}
+
+/**
+ * Read a finite amount from a number or a plain numeric string.
+ *
+ * @param value - Raw amount value
+ * @returns Amount, or `null` when it cannot be read
+ */
+function extractAmount(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && NUMERIC_STRING_PATTERN.test(value.trim())) return Number(value.trim());
+  return null;
+}
+
+/**
+ * Read a non-empty transaction ID from a string or a number.
+ *
+ * @param value - Raw `transactionId` value
+ * @returns Transaction ID, or `null` when missing
+ */
+function extractTransactionId(value: unknown): string | null {
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return null;
+}
+
+/**
+ * Read the DEBIT/CREDIT indicator, ignoring case and surrounding spaces.
+ *
+ * @param value - Raw `debitCredit` value
+ * @returns `DEBIT`, `CREDIT`, or `null` when unrecognized
+ */
+function extractDebitCredit(value: unknown): 'DEBIT' | 'CREDIT' | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toUpperCase();
+  return normalized === 'DEBIT' || normalized === 'CREDIT' ? normalized : null;
+}
+
+/**
+ * Check whether the currency is CAD. A missing code is treated as CAD, since
+ * PC Financial accounts are CAD-denominated.
+ *
+ * @param value - Raw `currencyCode` value
+ * @returns True when the currency is CAD or not given
+ */
+function isCadCurrency(value: unknown): boolean {
+  if (value === undefined || value === null || value === '') return true;
+  return typeof value === 'string' && value.trim().toUpperCase() === 'CAD';
+}
+
+/**
+ * Validate one posted transaction and normalize the fields the sync relies on.
+ *
+ * @param raw - Transaction from the posted-transactions response
+ * @param accountId - Session account ID the transactions were requested for
+ * @returns The normalized transaction, or an invalid-transaction report
+ */
+export function validateTransaction(raw: unknown, accountId: string): TransactionValidationResult {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { invalid: { reasons: ['Unreadable transaction record'] } };
+  }
+
+  const tx = raw as Record<string, unknown>;
+  const transactionId = extractTransactionId(tx.transactionId);
+  const postedDate = extractPostedDate(tx.postedDate);
+  const amount = extractAmount(tx.signedFinalAmount);
+  const debitCredit = extractDebitCredit(tx.debitCredit);
+  const reasons: string[] = [];
+
+  if (tx.accountId !== undefined && tx.accountId !== null && tx.accountId !== accountId) {
+    reasons.push('Belongs to a different account');
+  }
+  if (!transactionId) reasons.push('Missing transaction ID (needed to prevent duplicates)');
+  if (!postedDate) reasons.push(`Unreadable posted date (${describeValue(tx.postedDate)})`);
+  if (amount === null) reasons.push(`Unreadable amount (${describeValue(tx.signedFinalAmount)})`);
+  if (!debitCredit) reasons.push(`Unknown debit/credit indicator (${describeValue(tx.debitCredit)})`);
+  if (!isCadCurrency(tx.currencyCode)) reasons.push(`Currency is ${describeValue(tx.currencyCode)}, not CAD`);
+
+  if (reasons.length > 0) {
+    const label = [tx.merchantName, tx.description].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
+    return {
+      invalid: {
+        ...(transactionId ? { id: transactionId } : {}),
+        ...(postedDate ? { date: postedDate } : {}),
+        ...(label ? { description: truncate(label.trim()) } : {}),
+        ...(amount !== null ? { amount } : {}),
+        reasons,
+      },
+    };
+  }
+
+  return {
+    transaction: {
+      ...tx,
+      accountId,
+      transactionId: transactionId as string,
+      postedDate: postedDate as string,
+      signedFinalAmount: amount as number,
+      debitCredit: debitCredit as 'DEBIT' | 'CREDIT',
+      currencyCode: 'CAD',
+    } as PcFinancialTransaction,
+  };
+}

@@ -1,4 +1,6 @@
-import { createApi, parseTransactionPage, LATE_POSTING_BUFFER_DAYS } from '../../../src/integrations/pcfinancial/source/api';
+import {
+  createApi, parseTransactionPage, validateTransactions, LATE_POSTING_BUFFER_DAYS,
+} from '../../../src/integrations/pcfinancial/source/api';
 
 const accountId = 's1d-2fa3128fa6544bd68806c3686d24a53a';
 
@@ -186,8 +188,9 @@ describe('PC Financial API client', () => {
     await expect(api.getCreditLimit(ledgerCreditId)).resolves.toBe(15000);
     await expect(api.getBalance(ledgerMoneyId)).resolves.toEqual({ currentBalance: 850.25, currency: 'CAD' });
 
-    const transactions = await api.getPostedTransactions(ledgerCreditId, '2026-09-01');
+    const { transactions, invalid } = await api.getPostedTransactions(ledgerCreditId, '2026-09-01');
     expect(transactions).toHaveLength(1);
+    expect(invalid).toEqual([]);
     expect(httpClient.request).toHaveBeenCalledTimes(5);
     expect(httpClient.request.mock.calls[4][0].url).toContain(`/${accountId}/posted-transactions?`);
   });
@@ -270,7 +273,8 @@ describe('PC Financial API client', () => {
 
     const result = await api.getPostedTransactions(accountId, '2026-09-20');
 
-    expect(result.map((tx) => tx.transactionId)).toEqual(['late-posting', 'newest']);
+    expect(result.transactions.map((tx) => tx.transactionId)).toEqual(['late-posting', 'newest']);
+    expect(result.invalid).toEqual([]);
     expect(httpClient.request).toHaveBeenCalledTimes(2);
     const secondUrl = new URL(httpClient.request.mock.calls[1][0].url);
     expect(secondUrl.searchParams.get('offset')).toBe('2');
@@ -297,23 +301,77 @@ describe('PC Financial API client', () => {
   });
 });
 
+describe('PC Financial posted transactions with invalid entries', () => {
+  let httpClient;
+  let api;
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    window.sessionStorage.setItem('CREDENTIALS', JSON.stringify({
+      access_token: 'test-access-token',
+      x_pcf_csrf_token: 'test-csrf-token',
+    }));
+    httpClient = { request: vi.fn() };
+    api = createApi(httpClient);
+  });
+
+  it('returns valid transactions and reports invalid ones instead of failing', async () => {
+    httpClient.request.mockResolvedValueOnce(jsonResponse(page([
+      transaction('newest', '2026-11-30', 73.32, { debitCredit: 'DEBIT' }),
+      transaction('bad', '2026-11-29', 10, { debitCredit: 'REVERSAL', merchantName: 'NO FRILLS' }),
+      transaction('oldest', '2026-11-28', -4.29),
+    ], 3)));
+
+    const result = await api.getPostedTransactions(accountId, '2026-11-01');
+
+    expect(result.transactions.map((tx) => tx.transactionId)).toEqual(['oldest', 'newest']);
+    expect(result.invalid).toEqual([{
+      id: 'bad',
+      date: '2026-11-29',
+      description: 'NO FRILLS',
+      amount: 10,
+      reasons: ['Unknown debit/credit indicator ("REVERSAL")'],
+    }]);
+  });
+
+  it('keeps paginating past a transaction with an unreadable date', async () => {
+    httpClient.request
+      .mockResolvedValueOnce(jsonResponse(page([
+        transaction('first', '2026-09-23', -10),
+        transaction('undated', 'not-a-date', -5),
+      ], 3)))
+      .mockResolvedValueOnce(jsonResponse(page([transaction('last', '2026-09-21', -1)], 3)));
+
+    const result = await api.getPostedTransactions(accountId, '2026-09-20');
+
+    expect(httpClient.request).toHaveBeenCalledTimes(2);
+    expect(result.transactions.map((tx) => tx.transactionId)).toEqual(['last', 'first']);
+    expect(result.invalid).toEqual([expect.objectContaining({ id: 'undated', reasons: ['Unreadable posted date ("not-a-date")'] })]);
+  });
+});
+
 describe('PC Financial response validation', () => {
-  it('rejects missing pagination and transaction IDs', () => {
-    expect(() => parseTransactionPage({ transactions: [] }, accountId)).toThrow('pagination missing');
-    expect(() => parseTransactionPage(page([{ postedDate: '2026-09-23', signedFinalAmount: 10 }], 1), accountId))
-      .toThrow('transaction fields');
+  it('rejects a page without transactions or pagination', () => {
+    expect(() => parseTransactionPage({ transactions: [] })).toThrow('pagination missing');
+    expect(() => parseTransactionPage({ pagination: { totalCount: 0 } })).toThrow('pagination missing');
+    expect(() => parseTransactionPage(null)).toThrow('pagination missing');
   });
 
-  it('rejects missing signed amount rather than guessing its direction', () => {
-    expect(() => parseTransactionPage(page([{
-      ...transaction('1', '2026-09-23', 10), signedFinalAmount: undefined, originalAmount: 10,
-    }], 1), accountId)).toThrow('transaction fields');
+  it('accepts a structurally valid page without inspecting individual transactions', () => {
+    const data = page([{ anything: true }], 1);
+    expect(parseTransactionPage(data)).toBe(data);
   });
 
-  it('rejects mismatched accounts and amount direction', () => {
-    expect(() => parseTransactionPage(page([transaction('1', '2026-09-23', 10, { accountId: 'other' })], 1), accountId))
-      .toThrow('transaction fields');
-    expect(() => parseTransactionPage(page([transaction('1', '2026-09-23', 10, { debitCredit: 'DEBIT' })], 1), accountId))
-      .toThrow('transaction fields');
+  it('filters by fromDate but always reports undated invalid transactions', () => {
+    const result = validateTransactions([
+      transaction('old-valid', '2026-09-01', -1),
+      transaction('old-invalid', '2026-09-01', -1, { debitCredit: '' }),
+      transaction('undated', undefined, -1),
+      transaction('new-valid', '2026-09-25', -1),
+      transaction('new-invalid', '2026-09-25', -1, { currencyCode: 'USD' }),
+    ], accountId, '2026-09-20');
+
+    expect(result.transactions.map((tx) => tx.transactionId)).toEqual(['new-valid']);
+    expect(result.invalid.map((tx) => tx.id)).toEqual(['undated', 'new-invalid']);
   });
 });
