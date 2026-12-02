@@ -403,6 +403,11 @@ export interface SyncHooks {
  * a statement or a paging chunk rather than throwing) MUST return `false`, because
  * pending reconciliation reads "absent from the feed" as "cancelled at source" and
  * deletes the Monarch row. Omit it when the fetch is all-or-nothing.
+ *
+ * `invalid` lists source transactions the hook could not validate. They are left
+ * out of `settled`/`pending`, are never marked as uploaded, are reported in the
+ * progress dialog, and hold `lastSyncDate` back so the next sync fetches them
+ * again. Returning any also marks the feed incomplete for pending reconciliation.
  */
 export type FetchTransactionsHook = (
   api: IntegrationApi,
@@ -414,7 +419,25 @@ export type FetchTransactionsHook = (
   pending: unknown[];
   metadata: Record<string, unknown>;
   sourceDataComplete?: boolean;
+  invalid?: InvalidSourceTransaction[];
 }>;
+
+/**
+ * A source transaction that failed validation and was skipped for this sync.
+ * Must not contain credentials or account identifiers.
+ */
+export interface InvalidSourceTransaction {
+  /** Source transaction ID, when one could be read */
+  id?: string;
+  /** Posted date (`YYYY-MM-DD`) when it could be read; holds back `lastSyncDate` */
+  date?: string;
+  /** Merchant or description, for display in the progress dialog only */
+  description?: string;
+  /** Amount as reported by the source, when it could be read */
+  amount?: number;
+  /** Plain-language validation failures */
+  reasons: string[];
+}
 
 /**
  * Process raw transactions into a normalized shape for the orchestrator.

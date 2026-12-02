@@ -1,4 +1,4 @@
-import syncHooks, { processTransaction } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
+import syncHooks, { processTransaction, toMonarchAmount } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
 
 describe('PC Financial sync hooks', () => {
   it('fetches and processes posted transactions', async () => {
@@ -12,13 +12,15 @@ describe('PC Financial sync hooks', () => {
       description: 'NO FRILLS #123',
       signedFinalAmount: -24.5,
     };
-    const api = { getPostedTransactions: vi.fn().mockResolvedValue([raw]) };
+    const invalid = [{ id: 'tx-bad', date: '2026-09-22', reasons: ['Unknown debit/credit indicator (missing)'] }];
+    const api = { getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [raw], invalid }) };
     const onProgress = vi.fn();
 
     const fetched = await syncHooks.fetchTransactions(api, 'acc-1', '2026-09-01', { onProgress });
     const processed = syncHooks.processTransactions(fetched.settled, fetched.pending, { includePending: false });
 
     expect(onProgress).toHaveBeenCalledWith('Fetching posted transactions...');
+    expect(fetched.invalid).toBe(invalid);
     expect(processed.settled).toEqual([{
       date: '2026-09-23',
       merchant: 'NO FRILLS',
@@ -32,6 +34,25 @@ describe('PC Financial sync hooks', () => {
     expect(syncHooks.getSettledRefId(processed.settled[0])).toBe('tx-1');
     expect(syncHooks.getPendingRefId()).toBe('');
     await expect(syncHooks.resolveCategories(processed.settled, 'acc-1')).resolves.toEqual(processed.settled);
+  });
+
+  it('takes the amount direction from debitCredit, not the sign of signedFinalAmount', () => {
+    expect(toMonarchAmount({ debitCredit: 'DEBIT', signedFinalAmount: 73.32 })).toBe(-73.32);
+    expect(toMonarchAmount({ debitCredit: 'DEBIT', signedFinalAmount: -4.29 })).toBe(-4.29);
+    expect(toMonarchAmount({ debitCredit: 'CREDIT', signedFinalAmount: -100 })).toBe(100);
+    expect(toMonarchAmount({ debitCredit: 'CREDIT', signedFinalAmount: 100 })).toBe(100);
+  });
+
+  it('uploads a DEBIT purchase with a positive source amount as an expense', () => {
+    expect(processTransaction({
+      accountId: 'acc-1',
+      transactionId: 'tx-4',
+      postedDate: '2026-11-30',
+      debitCredit: 'DEBIT',
+      currencyCode: 'CAD',
+      merchantName: 'SHOPPERS',
+      signedFinalAmount: 73.32,
+    }).amount).toBe(-73.32);
   });
 
   it('falls back to description or Unknown merchant when merchantName is absent', () => {

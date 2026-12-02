@@ -582,7 +582,7 @@ export function showProgressDialog(
 
     const stepMessageSpan = document.createElement('span');
     stepMessageSpan.id = `balance-uploader-step-message-${accountId}-${step.key}`;
-    stepMessageSpan.style.cssText = `color: ${getStepColor(step.status)}; text-align: right; max-width: 250px; word-wrap: break-word;`;
+    stepMessageSpan.style.cssText = `color: ${getStepColor(step.status)}; text-align: right; max-width: 250px; word-wrap: break-word; white-space: pre-line;`;
     stepMessageSpan.textContent = step.message || '';
     stepDiv.appendChild(stepMessageSpan);
 
@@ -601,6 +601,8 @@ export function showProgressDialog(
 
     if (messageEl) {
       messageEl.textContent = step.message || '';
+      // Multi-line messages (e.g. a list of skipped transactions) read better left-aligned
+      messageEl.style.textAlign = (step.message || '').includes('\n') ? 'left' : 'right';
       messageEl.style.color = getStepColor(step.status);
     }
   }

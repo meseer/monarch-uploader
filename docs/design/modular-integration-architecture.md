@@ -1,7 +1,7 @@
 # Modular Integration Architecture
 
 > **Status:** Active  
-> **Updated:** 2026-10-16  
+> **Updated:** 2026-12-02  
 > **Author:** @meseer  
 
 ## Overview
@@ -434,6 +434,23 @@ When a legacy integration is migrated to the modular architecture:
 | `buildBalanceHistory` | ⬡ | Reconstruct balance history for first sync |
 | `suggestStartDate` | ⬡ | Suggest default start date for first sync |
 | `buildAccountEntry` | ⬡ | Shape the account storage entry |
+
+#### Invalid source transactions
+
+`fetchTransactions` may return an optional `invalid` array of
+`InvalidSourceTransaction` (`{ id?, date?, description?, amount?, reasons }`)
+for transactions it could not validate, leaving them out of `settled`/`pending`.
+Validate each transaction on its own; one bad transaction should not fail the sync.
+The orchestrator then:
+
+- uploads the valid transactions and never marks the invalid ones as uploaded;
+- shows each invalid transaction and its reasons on the Transactions step,
+  which is marked as an error so it gets noticed;
+- holds `lastSyncDate` at the earliest invalid `date`, or leaves it unchanged
+  when the date is unreadable, so the next sync fetches them again;
+- treats the feed as incomplete, so pending reconciliation deletes nothing.
+
+Reasons should be plain language. Never put credentials or account IDs in them.
 
 ### Sync Workflow
 

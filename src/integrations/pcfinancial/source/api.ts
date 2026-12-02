@@ -11,7 +11,9 @@
 import type { HttpClient, HttpResponse } from '../../../core/httpClient';
 import { extractResponseErrorDetail, parseJsonBody } from '../../../core/httpResponse';
 import { debugLog, formatDate } from '../../../core/utils';
+import type { InvalidSourceTransaction } from '../../types';
 import { readSessionCredentials } from './auth';
+import { extractPostedDate, validateTransaction } from './transactionValidation';
 
 const BASE_URL = 'https://app.pcfinancial.ca/inet/banking/v2.0/accounts';
 const PAGE_SIZE = 20;
@@ -87,8 +89,15 @@ export interface PcFinancialTransaction extends Record<string, unknown> {
 }
 
 interface TransactionPage {
-  transactions: PcFinancialTransaction[];
+  transactions: unknown[];
   pagination: { totalCount: number; freezeMarker?: string };
+}
+
+export interface PostedTransactionsResult {
+  /** Valid, normalized transactions, oldest-first */
+  transactions: PcFinancialTransaction[];
+  /** Transactions that failed validation, oldest-first */
+  invalid: InvalidSourceTransaction[];
 }
 
 export interface PcFinancialApiClient {
@@ -97,7 +106,7 @@ export interface PcFinancialApiClient {
   getAccountOpenedDate(accountId: string): Promise<string | null>;
   getBalance(accountId: string): Promise<{ currentBalance: number; currency: string }>;
   getCreditLimit(accountId: string): Promise<number | null>;
-  getPostedTransactions(accountId: string, fromDate: string): Promise<PcFinancialTransaction[]>;
+  getPostedTransactions(accountId: string, fromDate: string): Promise<PostedTransactionsResult>;
 }
 
 /**
@@ -150,34 +159,50 @@ function buildRequestHeaders(): Record<string, string> {
 }
 
 /**
- * Validate a posted transactions page before any transaction can reach Monarch.
+ * Validate the structure of a posted transactions page. Individual transactions
+ * are validated separately (see `validateTransaction`), so one bad transaction
+ * does not fail the whole sync.
  *
  * @param value - Parsed JSON response
- * @param accountId - Expected account ID
- * @returns Validated transaction page
+ * @returns Page with raw transactions
  */
-export function parseTransactionPage(value: unknown, accountId: string): TransactionPage {
+export function parseTransactionPage(value: unknown): TransactionPage {
   const page = value as Partial<TransactionPage>;
   if (!page || !Array.isArray(page.transactions)
       || !Number.isInteger(page.pagination?.totalCount)
       || (page.pagination?.totalCount ?? -1) < 0) {
     throw new Error('Unexpected PC Financial transaction response: transactions or pagination missing');
   }
+  return page as TransactionPage;
+}
 
-  for (const transaction of page.transactions) {
-    if (transaction.accountId !== accountId
-        || !transaction.transactionId
-        || !/^\d{4}-\d{2}-\d{2}$/.test(transaction.postedDate)
-        || typeof transaction.signedFinalAmount !== 'number'
-        || !Number.isFinite(transaction.signedFinalAmount)
-        || transaction.currencyCode !== 'CAD'
-        || !['DEBIT', 'CREDIT'].includes(transaction.debitCredit)
-        || (transaction.debitCredit === 'DEBIT' && transaction.signedFinalAmount > 0)
-        || (transaction.debitCredit === 'CREDIT' && transaction.signedFinalAmount < 0)) {
-      throw new Error('Unexpected PC Financial transaction fields; sync stopped before upload');
+/**
+ * Validate raw transactions (oldest-first) and keep those posted on or after
+ * `fromDate`. Invalid transactions without a readable date are always kept so
+ * they are reported.
+ *
+ * @param rawTransactions - Raw transactions, oldest-first
+ * @param accountId - Session account ID the transactions were requested for
+ * @param fromDate - Earliest posted date to keep (`YYYY-MM-DD`)
+ * @returns Valid and invalid transactions, oldest-first
+ */
+export function validateTransactions(
+  rawTransactions: unknown[],
+  accountId: string,
+  fromDate: string,
+): PostedTransactionsResult {
+  const transactions: PcFinancialTransaction[] = [];
+  const invalid: InvalidSourceTransaction[] = [];
+
+  for (const raw of rawTransactions) {
+    const result = validateTransaction(raw, accountId);
+    if (result.transaction) {
+      if (result.transaction.postedDate >= fromDate) transactions.push(result.transaction);
+    } else if (!result.invalid.date || result.invalid.date >= fromDate) {
+      invalid.push(result.invalid);
     }
   }
-  return page as TransactionPage;
+  return { transactions, invalid };
 }
 
 /**
@@ -298,7 +323,7 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
       `/${encodeURIComponent(accountId)}/posted-transactions?${query}`,
       'PostedTransactions',
     );
-    return parseTransactionPage(data, accountId);
+    return parseTransactionPage(data);
   }
 
   async function getAccounts(): Promise<PcFinancialAccount[]> {
@@ -384,9 +409,9 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
       return details.creditLimit;
     },
 
-    async getPostedTransactions(accountId: string, fromDate: string): Promise<PcFinancialTransaction[]> {
+    async getPostedTransactions(accountId: string, fromDate: string): Promise<PostedTransactionsResult> {
       const sessionAccountId = resolveSessionAccountId(accountId);
-      const transactions: PcFinancialTransaction[] = [];
+      const rawTransactions: unknown[] = [];
       const cutoffDate = subtractDays(fromDate, LATE_POSTING_BUFFER_DAYS);
       let offset = 0;
       let totalCount: number;
@@ -394,7 +419,7 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
 
       do {
         const page = await getPage(sessionAccountId, offset, PAGE_SIZE, freezeMarker);
-        transactions.push(...page.transactions);
+        rawTransactions.push(...page.transactions);
         totalCount = page.pagination.totalCount;
         freezeMarker = page.pagination.freezeMarker;
         offset += page.transactions.length;
@@ -403,15 +428,14 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
           throw new Error('PC Financial returned an empty page before all transactions were fetched');
         }
 
-        const oldestInPage = page.transactions.at(-1);
-        if (oldestInPage && oldestInPage.postedDate < cutoffDate) {
+        // An unreadable date never stops pagination early.
+        const oldestDate = extractPostedDate((page.transactions.at(-1) as Record<string, unknown> | undefined)?.postedDate);
+        if (oldestDate && oldestDate < cutoffDate) {
           break;
         }
       } while (offset < totalCount);
 
-      return transactions
-        .filter((tx) => tx.postedDate >= fromDate)
-        .reverse();
+      return validateTransactions(rawTransactions.reverse(), sessionAccountId, fromDate);
     },
   };
 }

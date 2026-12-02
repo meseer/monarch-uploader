@@ -57,6 +57,10 @@ import {
 } from './cardholders';
 import { showCardholderSelector } from '../../ui/components/cardholderSelector';
 import { syncTransactionOwners, buildOwnerResolver, formatOwnerSyncMessage } from './ownerSync';
+import {
+  formatInvalidTransactionsMessage, logInvalidTransactions, resolveLastSyncDate,
+} from './invalidTransactions';
+import type { InvalidSourceTransaction } from '../../integrations/types';
 
 /**
  * Build sync steps for the progress dialog based on capabilities and settings.
@@ -274,6 +278,7 @@ async function executeCreditLimitStep({ integrationId, accountId, monarchAccount
  * that match settled transactions by hash).
  *
  * @param {Object} params - Parameters
+ * @param {string} params.integrationId - Integration identifier (for logging)
  * @param {string} params.accountId - Source account ID
  * @param {Object} params.api - Integration API client
  * @param {string} params.fromDate - Start date
@@ -283,7 +288,7 @@ async function executeCreditLimitStep({ integrationId, accountId, monarchAccount
  * @returns {Promise<Object>} Fetched and separated data
  */
 async function fetchAndSeparateTransactions({
-  accountId, api, fromDate, txIdPrefix, hooks,
+  integrationId, accountId, api, fromDate, txIdPrefix, hooks,
   abortController,
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
@@ -295,12 +300,18 @@ async function fetchAndSeparateTransactions({
   });
 
   const { settled: rawSettled, pending: rawPending, metadata } = fetchResult;
+  const invalid = fetchResult.invalid ?? [];
 
   // Hooks that degrade on a partial failure report it here. Absent means the hook
-  // is all-or-nothing, so the feed is taken at face value.
-  const sourceDataComplete = fetchResult.sourceDataComplete !== false;
+  // is all-or-nothing, so the feed is taken at face value. Skipped invalid
+  // transactions also make the feed partial: reconciliation must not read their
+  // absence as "cancelled at source".
+  const sourceDataComplete = fetchResult.sourceDataComplete !== false && invalid.length === 0;
 
-  debugLog(`[orchestrator] Fetched ${rawSettled.length} settled, ${rawPending.length} pending transactions`);
+  debugLog(`[orchestrator] Fetched ${rawSettled.length} settled, ${rawPending.length} pending, ${invalid.length} invalid transactions`);
+  if (invalid.length > 0) {
+    logInvalidTransactions(integrationId, invalid);
+  }
 
   if (!sourceDataComplete) {
     debugLog('[orchestrator] Source reported an incomplete fetch — pending reconciliation will skip deletions');
@@ -333,7 +344,7 @@ async function fetchAndSeparateTransactions({
     }
   }
 
-  return { rawSettled, rawPending, dedupSettled, dedupPending, metadata, sourceDataComplete };
+  return { rawSettled, rawPending, dedupSettled, dedupPending, metadata, sourceDataComplete, invalid };
 }
 
 /**
@@ -353,6 +364,7 @@ async function fetchAndSeparateTransactions({
  * @param {Array} params.dedupPending - Pending transactions (after pending/settled dedup)
  * @param {Object|null} params.cardholderResolution - Result of syncCardholders (null when inactive)
  * @param {import('../../integrations/types').SyncHooks} params.hooks - Sync hooks
+ * @param {Array} [params.invalid] - Invalid source transactions skipped by the fetch hook
  * @param {Object} params.progressDialog - Progress dialog instance
  * @param {AbortController} params.abortController - Abort controller
  * @returns {Promise<Object>} Transaction step result
@@ -360,7 +372,7 @@ async function fetchAndSeparateTransactions({
 async function executeTransactionStep({
   integrationId, accountId, accountDisplayName, monarchAccountId, fromDate,
   includePendingTransactions, storeTransactionDetailsInNotes, dedupSettled, dedupPending,
-  cardholderResolution, hooks,
+  cardholderResolution, hooks, invalid = [],
   progressDialog, abortController,
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
@@ -418,10 +430,18 @@ async function executeTransactionStep({
   }
 
   let transactionUploadSuccess = false;
+  // Invalid transactions turn the step into an error so they are noticed, even
+  // though the valid ones were uploaded and the sync carries on.
+  const invalidMessage = formatInvalidTransactionsMessage(invalid);
+  const reportResult = (uploadMessage: string) => progressDialog.updateStepStatus(
+    accountId,
+    'transactions',
+    invalidMessage ? 'error' : 'success',
+    invalidMessage ? `${uploadMessage}\n${invalidMessage}` : uploadMessage,
+  );
 
   if (allNewTransactions.length === 0) {
-    const msg = formatTransactionUploadMessage(0, 0, totalDuplicates);
-    progressDialog.updateStepStatus(accountId, 'transactions', 'success', msg);
+    reportResult(formatTransactionUploadMessage(0, 0, totalDuplicates));
   } else {
     // ── Resolve categories ─────────────────────────────────
     progressDialog.updateStepStatus(accountId, 'transactions', 'processing', 'Resolving categories...');
@@ -469,8 +489,7 @@ async function executeTransactionStep({
 
     if (uploadSuccess) {
       transactionUploadSuccess = true;
-      const msg = formatTransactionUploadMessage(newSettled.length, newPending.length, totalDuplicates);
-      progressDialog.updateStepStatus(accountId, 'transactions', 'success', msg);
+      reportResult(formatTransactionUploadMessage(newSettled.length, newPending.length, totalDuplicates));
     } else {
       throw new Error('Upload to Monarch failed');
     }
@@ -482,6 +501,35 @@ async function executeTransactionStep({
     // owner sync step. Empty when owner mapping is off.
     ownerAssignments,
   };
+}
+
+/**
+ * Save `lastSyncDate` after a successful sync. It is held back to the earliest
+ * invalid (skipped) transaction so the next sync fetches that transaction again.
+ *
+ * @param {Object} params - Parameters
+ * @param {string} params.integrationId - Integration identifier
+ * @param {string} params.accountId - Source account ID
+ * @param {string} params.fromDate - Start of this sync's fetch window
+ * @param {string} [params.previousLastSyncDate] - Stored lastSyncDate before this sync
+ * @param {Array} params.invalid - Invalid source transactions skipped by the fetch hook
+ */
+function saveLastSyncDate({
+  integrationId, accountId, fromDate, previousLastSyncDate, invalid,
+}: {
+  integrationId: string;
+  accountId: string;
+  fromDate: string;
+  previousLastSyncDate?: string;
+  invalid: InvalidSourceTransaction[];
+}): void {
+  const lastSyncDate = resolveLastSyncDate({
+    today: getTodayLocal(), fromDate, previousLastSyncDate, invalid,
+  });
+  if (invalid.length > 0) {
+    debugLog(`[orchestrator] ${invalid.length} invalid transactions skipped; lastSyncDate held at ${lastSyncDate}`);
+  }
+  accountService.updateAccountInList(integrationId, accountId, { lastSyncDate });
 }
 
 /**
@@ -675,7 +723,7 @@ export async function syncAccount({
 
     if (capabilities.hasTransactions) {
       fetchData = await fetchAndSeparateTransactions({
-        accountId, api, fromDate: effectiveFromDate, txIdPrefix, hooks,
+        integrationId, accountId, api, fromDate: effectiveFromDate, txIdPrefix, hooks,
         abortController,
       });
     }
@@ -732,7 +780,7 @@ export async function syncAccount({
         dedupSettled: fetchData.dedupSettled,
         dedupPending: fetchData.dedupPending,
         cardholderResolution,
-        hooks, progressDialog, abortController,
+        hooks, invalid: fetchData.invalid, progressDialog, abortController,
       });
     }
 
@@ -802,8 +850,13 @@ export async function syncAccount({
     });
 
     // ── Update sync metadata ───────────────────────────────
-    accountService.updateAccountInList(integrationId, accountId, {
-      lastSyncDate: getTodayLocal(),
+    const invalidTransactions = fetchData?.invalid ?? [];
+    saveLastSyncDate({
+      integrationId,
+      accountId,
+      fromDate: effectiveFromDate,
+      previousLastSyncDate: accountData?.lastSyncDate as string | undefined,
+      invalid: invalidTransactions,
     });
 
     // Increment sync count and cleanup legacy storage if ready
@@ -822,6 +875,9 @@ export async function syncAccount({
 
     const summaryParts = [];
     if (txStepResult?.success) summaryParts.push('Transactions synced');
+    if (invalidTransactions.length > 0) {
+      summaryParts.push(`${invalidTransactions.length} invalid transaction${invalidTransactions.length === 1 ? '' : 's'} skipped`);
+    }
     summaryParts.push('Balance uploaded');
 
     return { success: true, message: summaryParts.join(', ') };

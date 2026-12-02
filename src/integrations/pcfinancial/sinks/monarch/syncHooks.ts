@@ -14,9 +14,23 @@ export interface ProcessedPcFinancialTransaction extends Record<string, unknown>
 }
 
 /**
+ * Convert a PC Financial amount to Monarch's sign convention (negative =
+ * money out). The direction comes from `debitCredit`, not from the sign of
+ * `signedFinalAmount`: PC Financial reports credit card purchases as DEBIT
+ * with a positive `signedFinalAmount`.
+ *
+ * @param tx - Validated posted transaction
+ * @returns Negative amount for DEBIT, positive amount for CREDIT
+ */
+export function toMonarchAmount(tx: Pick<PcFinancialTransaction, 'debitCredit' | 'signedFinalAmount'>): number {
+  const magnitude = Math.abs(tx.signedFinalAmount);
+  return tx.debitCredit === 'DEBIT' ? -magnitude : magnitude;
+}
+
+/**
  * Convert a posted PC Financial transaction to the shared sync shape.
  *
- * @param tx - Raw posted transaction from PC Financial
+ * @param tx - Validated posted transaction from PC Financial
  * @returns Normalized transaction for Monarch upload
  */
 export function processTransaction(tx: PcFinancialTransaction): ProcessedPcFinancialTransaction {
@@ -26,7 +40,7 @@ export function processTransaction(tx: PcFinancialTransaction): ProcessedPcFinan
     date,
     merchant,
     originalStatement: tx.description || merchant,
-    amount: tx.signedFinalAmount,
+    amount: toMonarchAmount(tx),
     referenceNumber: tx.transactionId,
     isPending: false,
     pendingId: null,
@@ -38,7 +52,8 @@ const syncHooks: SyncHooks = {
   async fetchTransactions(api: unknown, accountId: string, fromDate: string, { onProgress }: SyncCallbacks) {
     onProgress('Fetching posted transactions...');
     const client = api as PcFinancialApiClient;
-    return { settled: await client.getPostedTransactions(accountId, fromDate), pending: [], metadata: {} };
+    const { transactions, invalid } = await client.getPostedTransactions(accountId, fromDate);
+    return { settled: transactions, pending: [], metadata: {}, invalid };
   },
   processTransactions(settled: unknown[]) {
     return { settled: (settled as PcFinancialTransaction[]).map(processTransaction), pending: [] };
