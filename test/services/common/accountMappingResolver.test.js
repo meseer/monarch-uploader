@@ -264,6 +264,40 @@ describe('resolveAccountMapping', () => {
     expect(monarchApi.setAccountLogo).toHaveBeenCalledWith('monarch-new', 'production/logos/test-logo');
   });
 
+  it('should show a busy overlay while saving and setting the logo, then remove it', async () => {
+    accountService.getMonarchAccountMapping.mockReturnValue(null);
+    accountService.getAccountData.mockReturnValue(null);
+    showMonarchAccountSelectorWithCreate.mockImplementation((_accts, callback) => {
+      callback({ id: 'monarch-new', displayName: 'New Card', newlyCreated: true });
+    });
+
+    let duringLogo = null;
+    monarchApi.setAccountLogo.mockImplementationOnce(async () => {
+      duringLogo = document.getElementById('busy-overlay-message')?.textContent ?? null;
+    });
+
+    await resolveAccountMapping({
+      integrationId: 'test', manifest: SAMPLE_MANIFEST, account: SAMPLE_ACCOUNT, accountDisplayName: 'Test Card (4201)', buildAccountEntry,
+    });
+
+    expect(duringLogo).toBe('Saving "New Card"...');
+    expect(document.getElementById('busy-overlay')).toBeNull();
+  });
+
+  it('should remove the busy overlay when saving the mapping throws', async () => {
+    accountService.getMonarchAccountMapping.mockReturnValue(null);
+    accountService.getAccountData.mockReturnValue(null);
+    accountService.upsertAccount.mockImplementationOnce(() => { throw new Error('storage failed'); });
+    showMonarchAccountSelectorWithCreate.mockImplementation((_accts, callback) => {
+      callback({ id: 'monarch-new', displayName: 'New Card' });
+    });
+
+    await expect(resolveAccountMapping({
+      integrationId: 'test', manifest: SAMPLE_MANIFEST, account: SAMPLE_ACCOUNT, accountDisplayName: 'Test Card (4201)', buildAccountEntry,
+    })).rejects.toThrow('storage failed');
+    expect(document.getElementById('busy-overlay')).toBeNull();
+  });
+
   it('should not set logo when logoCloudinaryId is null', async () => {
     accountService.getMonarchAccountMapping.mockReturnValue(null);
     accountService.getAccountData.mockReturnValue(null);

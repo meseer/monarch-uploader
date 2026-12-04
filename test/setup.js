@@ -1,5 +1,7 @@
 import nodeCrypto from 'crypto';
-import { ReadableStream, TransformStream, WritableStream } from 'stream/web';
+import {
+  DecompressionStream, ReadableStream, TransformStream, WritableStream,
+} from 'stream/web';
 import { TextEncoder } from 'util';
 
 // Expose Web Streams globals inside Vitest vmThreads contexts so packages like
@@ -7,6 +9,8 @@ import { TextEncoder } from 'util';
 globalThis.ReadableStream ??= ReadableStream;
 globalThis.WritableStream ??= WritableStream;
 globalThis.TransformStream ??= TransformStream;
+// DecompressionStream is used by the iA xlsx reader (browsers provide it natively).
+globalThis.DecompressionStream ??= DecompressionStream;
 
 // Mock for TextEncoder (used by Web Crypto API)
 global.TextEncoder = TextEncoder;

@@ -237,6 +237,7 @@ describe('Balance Upload Service', () => {
 
       expect(accountService.updateAccountInList).toHaveBeenCalledWith('mbna', 'acc-1', {
         lastSyncBalance: -1500,
+        lastSyncBalanceDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       });
     });
 
@@ -260,6 +261,7 @@ describe('Balance Upload Service', () => {
 
       expect(accountService.updateAccountInList).toHaveBeenCalledWith('mbna', 'acc-1', {
         lastSyncBalance: -200,
+        lastSyncBalanceDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       });
     });
 

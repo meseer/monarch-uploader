@@ -21,7 +21,7 @@ function generateMetadata(_buildType = 'local') {
 // @name         Monarch Uploader
 // @namespace    https://github.com/meseer/monarch-uploader
 // @version      ${version}
-// @description  Upload Questrade, CanadaLife, Rogers Bank, Wealthsimple, MBNA, Neo Financial, and PC Financial balance and transactions to Monarch.
+// @description  Upload Questrade, CanadaLife, Rogers Bank, Wealthsimple, MBNA, Neo Financial, PC Financial, and iA Financial Group balance and transactions to Monarch.
 // @author       Mykhailo Delegan
 // @match        https://myportal.questrade.com/*
 // @match        https://app.monarch.com/*
@@ -31,6 +31,8 @@ function generateMetadata(_buildType = 'local') {
 // @match        https://service.mbna.ca/*
 // @match        https://member.neofinancial.com/*
 // @match        https://secure.pcfinancial.ca/*
+// @match        https://clients.ia.ca/*
+// @match        https://iac.secureweb.inalco.com/*
 ${downloadLine}${updateLine}// @grant        GM_addElement
 // @grant        GM_deleteValue
 // @grant        GM_download
@@ -45,6 +47,7 @@ ${downloadLine}${updateLine}// @grant        GM_addElement
 // @connect      service.mbna.ca
 // @connect      api.production.neofinancial.com
 // @connect      app.pcfinancial.ca
+// @connect      iac.secureweb.inalco.com
 // @run-at       document-start
 // ==/UserScript==`;
 }

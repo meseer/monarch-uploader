@@ -69,6 +69,21 @@ describe('Theme Module', () => {
       expect(styleEl.textContent).toContain('--mu-border');
     });
 
+    test('guards our UI against host label decorations in both themes', () => {
+      const scopes = ['[id$="-overlay"]', '[id*="-overlay-"]', '.settings-modal-backdrop', '[id^="monarch-uploader-"]'];
+      ['light', 'dark'].forEach((theme) => {
+        document.documentElement.setAttribute('data-theme', theme);
+        initTheme();
+        const css = document.getElementById('monarch-uploader-theme').textContent;
+        scopes.forEach((scope) => {
+          expect(css).toContain(`${scope} label::before`);
+          expect(css).toContain(`${scope} label::after`);
+        });
+        expect(css).toMatch(/content: none !important;\s*display: none !important;/);
+      });
+      document.documentElement.removeAttribute('data-theme');
+    });
+
     test('light theme has white background primary', () => {
       initTheme();
 

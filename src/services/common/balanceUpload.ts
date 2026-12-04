@@ -234,6 +234,7 @@ export async function executeBalanceUploadStep({
       // Persist current balance for next sync's diff display
       accountService.updateAccountInList(integrationId, sourceAccountId, {
         lastSyncBalance: monarchBalance,
+        lastSyncBalanceDate: todayFormatted,
       });
 
       // Compute actual calendar day span (data points only cover transaction/statement dates)
@@ -278,6 +279,7 @@ export async function executeBalanceUploadStep({
     // Persist current balance for next sync's diff display
     accountService.updateAccountInList(integrationId, sourceAccountId, {
       lastSyncBalance: monarchBalance,
+      lastSyncBalanceDate: todayFormatted,
     });
     if (progressDialog) {
       progressDialog.updateStepStatus(sourceAccountId, 'balance', 'success', formatted);

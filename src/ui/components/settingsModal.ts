@@ -36,6 +36,8 @@ interface TabDefinition {
   id: string;
   label: string;
   faviconDomain?: string;
+  /** High-resolution logo; preferred over the favicon domain */
+  logoUrl?: string;
   fallbackIcon?: string;
 }
 
@@ -178,6 +180,7 @@ export function createSettingsModal(): HTMLElement {
       id: manifest.id,
       label: manifest.displayName,
       faviconDomain: manifest.faviconDomain,
+      logoUrl: manifest.logoUrl,
     }));
 
   // Assemble full tab list: General → legacy integrations → modular integrations → Monarch
@@ -205,7 +208,7 @@ export function createSettingsModal(): HTMLElement {
       logoContainer.style.cssText = 'display: inline-flex; margin-right: 6px;';
 
       GM_addElement(logoContainer, 'img', {
-        src: `https://www.google.com/s2/favicons?domain=${tab.faviconDomain}&sz=128`,
+        src: tab.logoUrl || `https://www.google.com/s2/favicons?domain=${tab.faviconDomain}&sz=128`,
         style: 'width: 16px; height: 16px; border-radius: 3px; object-fit: contain;',
       });
 

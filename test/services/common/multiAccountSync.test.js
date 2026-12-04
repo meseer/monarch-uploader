@@ -1,0 +1,135 @@
+import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
+import { prepareAccountForSync, syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { showProgressDialog } from '../../../src/ui/components/progressDialog';
+
+vi.mock('../../../src/services/common/syncOrchestrator', () => ({
+  prepareAccountForSync: vi.fn(),
+  syncAccount: vi.fn(),
+}));
+vi.mock('../../../src/ui/components/progressDialog', () => ({ showProgressDialog: vi.fn() }));
+
+const manifest = { displayName: 'Test Bank' };
+const accountsToSync = (...ids) => ids.map((id) => ({ account: { accountId: id }, accountDisplayName: `Name ${id}` }));
+const prepared = (id) => ({
+  prepared: {
+    account: { accountId: id }, accountDisplayName: `Name ${id}`, monarchAccount: { id: `m-${id}` }, fromDate: '2025-01-01', reconstructBalance: false, firstSync: true,
+  },
+});
+
+function mockDialog() {
+  const dialog = {
+    isCancelled: vi.fn(() => false), hideCancel: vi.fn(), showSummary: vi.fn(), initSteps: vi.fn(),
+  };
+  showProgressDialog.mockReturnValue(dialog);
+  return dialog;
+}
+
+const run = (accounts) => syncAccountsTogether({
+  integrationId: 'test', manifest, hooks: {}, api: {}, accounts,
+});
+
+describe('syncAccountsTogether', () => {
+  let dialog;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    dialog = mockDialog();
+    prepareAccountForSync.mockImplementation(async ({ account }) => prepared(account.accountId));
+    syncAccount.mockResolvedValue({ success: true, message: 'ok' });
+  });
+
+  it('prepares every account before showing the progress dialog or syncing anything', async () => {
+    const order = [];
+    prepareAccountForSync.mockImplementation(async ({ account }) => { order.push(`prepare ${account.accountId}`); return prepared(account.accountId); });
+    showProgressDialog.mockImplementation(() => { order.push('dialog'); return dialog; });
+    syncAccount.mockImplementation(async ({ account }) => { order.push(`sync ${account.accountId}`); return { success: true }; });
+
+    await run(accountsToSync('a', 'b'));
+    expect(order).toEqual(['prepare a', 'prepare b', 'dialog', 'sync a', 'sync b']);
+  });
+
+  it('shows one dialog listing all accounts and shares it between syncs without finalizing each', async () => {
+    await run(accountsToSync('a', 'b'));
+    expect(showProgressDialog).toHaveBeenCalledTimes(1);
+    expect(showProgressDialog.mock.calls[0][0].map((item) => item.key)).toEqual(['a', 'b']);
+    expect(showProgressDialog.mock.calls[0][1]).toBe('Syncing Test Bank Accounts to Monarch Money');
+    syncAccount.mock.calls.forEach(([params]) => {
+      expect(params.progressDialog).toBe(dialog);
+      expect(params.finalize).toBe(false);
+    });
+  });
+
+  it('writes a single aggregated summary at the end', async () => {
+    const result = await run(accountsToSync('a', 'b'));
+    expect(result).toEqual({
+      success: 2, failed: 0, skipped: 0, cancelled: false,
+    });
+    expect(dialog.hideCancel).toHaveBeenCalledTimes(1);
+    expect(dialog.showSummary).toHaveBeenCalledTimes(1);
+    expect(dialog.showSummary).toHaveBeenCalledWith({ success: 2, failed: 0, skipped: 0 });
+  });
+
+  it('passes the prepared mapping and dates through', async () => {
+    await run(accountsToSync('a'));
+    expect(syncAccount).toHaveBeenCalledWith(expect.objectContaining({
+      monarchAccount: { id: 'm-a' }, fromDate: '2025-01-01', firstSync: true, accountDisplayName: 'Name a',
+    }));
+  });
+
+  it('uses the single-account title for one account', async () => {
+    await run(accountsToSync('a'));
+    expect(showProgressDialog.mock.calls[0][1]).toBe('Syncing Test Bank Data to Monarch Money');
+  });
+
+  it('counts skipped accounts and leaves them out of the dialog', async () => {
+    prepareAccountForSync.mockImplementation(async ({ account }) => (account.accountId === 'b' ? { skipped: true } : prepared(account.accountId)));
+    const result = await run(accountsToSync('a', 'b'));
+    expect(result).toMatchObject({ success: 1, skipped: 1 });
+    expect(showProgressDialog.mock.calls[0][0].map((item) => item.key)).toEqual(['a']);
+    expect(dialog.showSummary).toHaveBeenCalledWith({ success: 1, failed: 0, skipped: 1 });
+  });
+
+  it('shows no dialog when every account is skipped', async () => {
+    prepareAccountForSync.mockResolvedValue({ skipped: true });
+    expect(await run(accountsToSync('a', 'b'))).toMatchObject({ skipped: 2, success: 0 });
+    expect(showProgressDialog).not.toHaveBeenCalled();
+    expect(syncAccount).not.toHaveBeenCalled();
+  });
+
+  it('stops before syncing anything when mapping is cancelled', async () => {
+    prepareAccountForSync.mockImplementation(async ({ account }) => (account.accountId === 'b'
+      ? { cancelled: true, message: 'Cancelled' } : prepared(account.accountId)));
+    const result = await run(accountsToSync('a', 'b', 'c'));
+    expect(result.cancelled).toBe(true);
+    expect(prepareAccountForSync).toHaveBeenCalledTimes(2);
+    expect(showProgressDialog).not.toHaveBeenCalled();
+    expect(syncAccount).not.toHaveBeenCalled();
+  });
+
+  it('keeps going when one account fails', async () => {
+    syncAccount.mockImplementation(async ({ account }) => (account.accountId === 'a' ? { success: false, message: 'boom' } : { success: true }));
+    const result = await run(accountsToSync('a', 'b'));
+    expect(result).toMatchObject({ success: 1, failed: 1, cancelled: false });
+    expect(syncAccount).toHaveBeenCalledTimes(2);
+    expect(dialog.showSummary).toHaveBeenCalledWith({ success: 1, failed: 1, skipped: 0 });
+  });
+
+  it('stops after the current account when the user cancels the sync', async () => {
+    syncAccount.mockImplementation(async ({ account }) => {
+      if (account.accountId === 'a') {
+        dialog.isCancelled.mockReturnValue(true);
+        return { success: false, message: 'Cancelled' };
+      }
+      return { success: true };
+    });
+    const result = await run(accountsToSync('a', 'b', 'c'));
+    expect(result).toMatchObject({ success: 0, failed: 0, cancelled: true });
+    expect(syncAccount).toHaveBeenCalledTimes(1);
+    expect(dialog.hideCancel).toHaveBeenCalledTimes(1);
+    expect(dialog.showSummary).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores accounts without an id', async () => {
+    await run([{ account: {}, accountDisplayName: 'No id' }, ...accountsToSync('a')]);
+    expect(prepareAccountForSync).toHaveBeenCalledTimes(1);
+  });
+});

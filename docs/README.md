@@ -25,6 +25,7 @@ Architecture reference documents. These explain *how* the system works and *why*
 | [Skip Categorization Plan](design/skip-categorization-plan.md) | Draft | Per-account option to skip category mapping |
 | [TypeScript Migration Plan](design/typescript-migration-plan.md) | Active | Phased migration from JavaScript to TypeScript (105/105 files, shared types consolidated) |
 | [MBNA Integration Plan](design/integration/mbna-integration-plan.md) | Implemented | Planning document for the MBNA reference implementation |
+| [iA Financial Group Integration Plan](design/integration/ia-integration-plan.md) | Draft | Discovery findings, account/balance/transaction mapping and injection points for the iA group retirement portal |
 | **Mobile App** | | |
 | [Mobile App Architecture](design/mobile-app/architecture.md) | Draft | High-level design: on-device API calls, WebView auth, background sync, backend, phased roadmap |
 | [Mobile App — WebView Auth](design/mobile-app/webview-auth.md) | Draft | Token/cookie capture mechanics, per-integration strategy, silent re-login, network allowlist |

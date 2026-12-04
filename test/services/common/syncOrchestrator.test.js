@@ -2,7 +2,7 @@
  * Tests for the generic sync orchestrator
  */
 
-import { syncAccount, prepareAndSyncAccount } from '../../../src/services/common/syncOrchestrator';
+import { syncAccount, prepareAndSyncAccount, prepareAccountForSync } from '../../../src/services/common/syncOrchestrator';
 
 // ── Mocks ───────────────────────────────────────────────────
 
@@ -64,6 +64,7 @@ vi.mock('../../../src/services/common/creditLimitSync', () => ({
 }));
 
 vi.mock('../../../src/services/common/balanceUpload', () => ({
+  applyBalanceSign: vi.fn((value, invert) => (invert ? value : -value)),
   executeBalanceUploadStep: vi.fn(() => Promise.resolve({ success: true, message: '$100.00', monarchBalance: -100 })),
 }));
 
@@ -276,6 +277,51 @@ describe('syncAccount', () => {
     expect(hooks.processTransactions).toHaveBeenCalled();
     expect(hooks.resolveCategories).toHaveBeenCalled();
     expect(progressDialog.showSummary).toHaveBeenCalledWith({ success: 1, failed: 0, total: 1 });
+  });
+
+  it('should leave the summary and Cancel button to the caller when finalize is false', async () => {
+    const progressDialog = createMockProgressDialog();
+
+    const result = await syncAccount({
+      integrationId: 'test',
+      manifest: defaultManifest,
+      hooks: createMockHooks(),
+      api: createMockApi(),
+      account: { accountId: 'acc-1' },
+      accountDisplayName: 'Test Card',
+      monarchAccount: { id: 'monarch-1' },
+      fromDate: '2024-01-01',
+      progressDialog,
+      finalize: false,
+    });
+
+    expect(result.success).toBe(true);
+    expect(progressDialog.showSummary).not.toHaveBeenCalled();
+    expect(progressDialog.hideCancel).not.toHaveBeenCalled();
+  });
+
+  it('should also leave the dialog open when a non-finalized sync fails', async () => {
+    const progressDialog = createMockProgressDialog();
+    const hooks = createMockHooks();
+    hooks.fetchTransactions = vi.fn(() => Promise.reject(new Error('Not signed in')));
+
+    const result = await syncAccount({
+      integrationId: 'test',
+      manifest: defaultManifest,
+      hooks,
+      api: createMockApi(),
+      account: { accountId: 'acc-1' },
+      accountDisplayName: 'Test Card',
+      monarchAccount: { id: 'monarch-1' },
+      fromDate: '2024-01-01',
+      progressDialog,
+      finalize: false,
+    });
+
+    expect(result.success).toBe(false);
+    expect(progressDialog.updateProgress).toHaveBeenCalledWith('acc-1', 'error', expect.stringContaining('Not signed in'));
+    expect(progressDialog.showSummary).not.toHaveBeenCalled();
+    expect(progressDialog.hideCancel).not.toHaveBeenCalled();
   });
 
   it('should refuse to sync an account another sync is already running for', async () => {
@@ -648,6 +694,64 @@ describe('syncAccount', () => {
     expect(hooks.buildBalanceHistory).toHaveBeenCalled();
   });
 
+  describe('balance baseline for reconstruction', () => {
+    const runSync = async ({ firstSync, accountData }) => {
+      mockAccountService.getAccountData.mockReturnValue({ includePendingTransactions: true, ...accountData });
+      const hooks = createMockHooks();
+      hooks.buildBalanceHistory.mockReturnValue([{ date: '2024-02-01', amount: 100 }]);
+      await syncAccount({
+        integrationId: 'test',
+        manifest: defaultManifest,
+        hooks,
+        api: createMockApi(),
+        account: { accountId: 'acc-1' },
+        accountDisplayName: 'Test Card',
+        monarchAccount: { id: 'monarch-1' },
+        fromDate: '2024-01-01',
+        reconstructBalance: firstSync,
+        firstSync,
+        progressDialog: createMockProgressDialog(),
+      });
+      return hooks.buildBalanceHistory.mock.calls[0]?.[0];
+    };
+
+    it('passes no baseline on the first sync', async () => {
+      const params = await runSync({
+        firstSync: true,
+        accountData: { lastSyncBalance: 500, lastSyncBalanceDate: '2024-01-05' },
+      });
+      expect(params.firstSync).toBe(true);
+      expect(params.previousBalance).toBeNull();
+    });
+
+    it('passes the previous sync balance and its date on later syncs', async () => {
+      const params = await runSync({
+        firstSync: false,
+        accountData: { invertBalance: true, lastSyncBalance: 500, lastSyncBalanceDate: '2024-01-05' },
+      });
+      expect(params.firstSync).toBe(false);
+      expect(params.previousBalance).toEqual({ date: '2024-01-05', amount: 500 });
+    });
+
+    it('hands the hook the source sign, undoing the Monarch sign of the stored balance', async () => {
+      const params = await runSync({
+        firstSync: false,
+        accountData: { invertBalance: false, lastSyncBalance: -500, lastSyncBalanceDate: '2024-01-05' },
+      });
+      expect(params.previousBalance).toEqual({ date: '2024-01-05', amount: 500 });
+    });
+
+    it.each([
+      ['no stored balance', { lastSyncBalanceDate: '2024-01-05' }],
+      ['no stored date (synced by an older version)', { lastSyncBalance: 500 }],
+      ['a malformed date', { lastSyncBalance: 500, lastSyncBalanceDate: 'yesterday' }],
+      ['a non-numeric balance', { lastSyncBalance: 'n/a', lastSyncBalanceDate: '2024-01-05' }],
+    ])('passes no baseline when there is %s', async (_name, accountData) => {
+      const params = await runSync({ firstSync: false, accountData });
+      expect(params.previousBalance).toBeNull();
+    });
+  });
+
   it('should NOT call buildBalanceHistory on firstSync when reconstructBalance is false', async () => {
     const progressDialog = createMockProgressDialog();
     const hooks = createMockHooks();
@@ -979,5 +1083,90 @@ describe('prepareAndSyncAccount', () => {
     expect(resolveAccountMapping).toHaveBeenCalledWith(expect.objectContaining({
       buildAccountEntry: mockBuildEntry,
     }));
+  });
+});
+
+describe('prepareAccountForSync', () => {
+  const manifest = { ...defaultManifest, displayName: 'Test Integration', accountKeyName: 'testAccount' };
+  const params = (hooks) => ({
+    integrationId: 'test', manifest, hooks, api: createMockApi(), account: { accountId: 'acc-1' }, accountDisplayName: 'Test Card',
+  });
+
+  beforeEach(() => {
+    getLastUpdateDate.mockReturnValue(null);
+    resolveAccountMapping.mockResolvedValue({ monarchAccount: { id: 'monarch-1' } });
+    showDatePickerWithOptionsPromise.mockResolvedValue({ date: '2024-02-01', reconstructBalance: false });
+  });
+
+  it('returns the mapping and the chosen date without showing a progress dialog', async () => {
+    const hooks = createMockHooks();
+    const result = await prepareAccountForSync(params(hooks));
+    expect(result).toEqual({
+      prepared: {
+        account: { accountId: 'acc-1' },
+        accountDisplayName: 'Test Card',
+        monarchAccount: { id: 'monarch-1' },
+        fromDate: '2024-02-01',
+        reconstructBalance: false,
+        firstSync: true,
+      },
+    });
+    expect(showProgressDialog).not.toHaveBeenCalled();
+  });
+
+  it('offers the suggested start date in the date picker', async () => {
+    const hooks = { ...createMockHooks(), suggestStartDate: vi.fn().mockResolvedValue({ date: '2021-06-01' }) };
+    await prepareAccountForSync(params(hooks));
+    expect(showDatePickerWithOptionsPromise).toHaveBeenCalledWith('2021-06-01', expect.stringContaining('Test Card'), expect.any(Object));
+  });
+
+  it('reports skipped and cancelled mappings and a cancelled date picker', async () => {
+    resolveAccountMapping.mockResolvedValueOnce({ skipped: true });
+    expect(await prepareAccountForSync(params(createMockHooks()))).toEqual({ skipped: true });
+
+    resolveAccountMapping.mockResolvedValueOnce({ cancelled: true });
+    expect(await prepareAccountForSync(params(createMockHooks()))).toEqual({ cancelled: true, message: 'Cancelled' });
+
+    showDatePickerWithOptionsPromise.mockResolvedValueOnce(null);
+    expect(await prepareAccountForSync(params(createMockHooks()))).toEqual({ cancelled: true, message: 'Date selection cancelled' });
+  });
+
+  it('shows a busy overlay while the start date is looked up and removes it before the date picker', async () => {
+    let duringLookup = null;
+    let duringPicker = 'unset';
+    const hooks = {
+      ...createMockHooks(),
+      suggestStartDate: vi.fn(async () => {
+        duringLookup = document.getElementById('busy-overlay-message')?.textContent ?? null;
+        return { date: '2021-06-01' };
+      }),
+    };
+    showDatePickerWithOptionsPromise.mockImplementationOnce(async () => {
+      duringPicker = document.getElementById('busy-overlay');
+      return { date: '2021-06-01', reconstructBalance: false };
+    });
+
+    await prepareAccountForSync(params(hooks));
+
+    expect(duringLookup).toBe('Looking up the first transaction date for "Test Card"...');
+    expect(duringPicker).toBeNull();
+  });
+
+  it('removes the busy overlay when the start date lookup throws', async () => {
+    const hooks = { ...createMockHooks(), suggestStartDate: vi.fn(() => Promise.reject(new Error('portal down'))) };
+    await expect(prepareAccountForSync(params(hooks))).rejects.toThrow('portal down');
+    expect(document.getElementById('busy-overlay')).toBeNull();
+  });
+
+  it('shows no overlay for integrations without a start date hook', async () => {
+    await prepareAccountForSync(params(createMockHooks()));
+    expect(document.getElementById('busy-overlay')).toBeNull();
+  });
+
+  it('skips the date picker for accounts that already synced', async () => {
+    getLastUpdateDate.mockReturnValue('2024-03-01');
+    const result = await prepareAccountForSync(params(createMockHooks()));
+    expect(showDatePickerWithOptionsPromise).not.toHaveBeenCalled();
+    expect(result.prepared.firstSync).toBe(false);
   });
 });

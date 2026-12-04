@@ -19,13 +19,13 @@ import { debugLog } from '../../core/utils';
 import toast from '../toast';
 import { showSettingsModal } from '../components/settingsModal';
 import { createConnectionStatus, updateInstitutionStatus, updateMonarchStatus } from './components/connectionStatus';
-import { createUploadButton } from './components/uploadButton';
+import { createUploadButton, UPLOAD_BUTTON_LABEL } from './components/uploadButton';
 import { createMonarchLoginLink } from '../components/monarchLoginLink';
 import { createVersionBadge } from '../components/versionBadge';
-import { prepareAndSyncAccount } from '../../services/common/syncOrchestrator';
+import { syncAccountsTogether } from '../../services/common/multiAccountSync';
 import authService from '../../services/auth';
 import { insertElement } from './injection';
-import type { InjectionInsertMethod } from '../../integrations/types';
+import type { InjectionContainerStyle, InjectionInsertMethod } from '../../integrations/types';
 
 // ──────────────────────────────────────────────────────────────
 // Types
@@ -35,6 +35,8 @@ interface PageMode {
   id: string;
   urlPattern: RegExp;
   selectors?: SelectorEntry[];
+  containerStyle?: InjectionContainerStyle;
+  layout?: 'stacked' | 'bar' | 'compact';
 }
 
 interface SelectorEntry {
@@ -52,19 +54,13 @@ interface InjectionPoint {
   selectors: SelectorEntry[];
   pageModes?: PageMode[];
   skipPatterns?: RegExp[];
-  containerStyle?: {
-    background?: string;
-    border?: string;
-    borderRadius?: string;
-    boxShadow?: string;
-    padding?: string;
-    margin?: string;
-  };
+  containerStyle?: InjectionContainerStyle;
 }
 
 interface Manifest {
   id: string;
   displayName: string;
+  shortName?: string;
   brandColor: string;
 }
 
@@ -81,6 +77,12 @@ interface SyncHooks {
 
 interface ApiClient {
   getAccountsSummary: () => Promise<AccountSummary[]>;
+  /**
+   * Optional cheap session check that throws when signed out. When present the
+   * UI shows the upload button at once and discovers accounts on click, instead
+   * of waiting for a full account discovery before anything appears.
+   */
+  checkConnection?: () => Promise<void>;
   [key: string]: unknown;
 }
 
@@ -99,6 +101,10 @@ interface UIState {
   navigationManager: GenericNavigationManager | null;
   initGeneration: number;
   cancelInitialObserver: (() => void) | null;
+  /** Label shown while an upload runs; null when idle. Outlives any one button element. */
+  uploadBusyLabel: string | null;
+  /** Width of the idle button, kept while busy so the button doesn't shrink */
+  uploadButtonWidth: number | null;
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -123,6 +129,8 @@ function getUIState(integrationId: string): UIState {
       navigationManager: null,
       initGeneration: 0,
       cancelInitialObserver: null,
+      uploadBusyLabel: null,
+      uploadButtonWidth: null,
     });
   }
   return uiStateMap.get(integrationId) as UIState;
@@ -298,6 +306,13 @@ async function probeConnection(registryEntry: RegistryEntry): Promise<boolean> {
   const logPrefix = `[${manifest.displayName}]`;
 
   try {
+    if (api.checkConnection) {
+      await api.checkConnection();
+      state.institutionConnected = true;
+      debugLog(`${logPrefix} Probe: connected (accounts are discovered on upload)`);
+      return true;
+    }
+
     const accounts = await api.getAccountsSummary();
     state.cachedAccounts = accounts;
     state.institutionConnected = true;
@@ -326,6 +341,75 @@ function getActivePageMode(injectionPoint: InjectionPoint): PageMode | null {
 /**
  * Check if an element is visible in the DOM
  */
+/**
+ * Container style for the active page: the global style with the page mode's
+ * overrides on top.
+ */
+function resolveContainerStyle(injectionPoint: InjectionPoint): InjectionContainerStyle {
+  return { ...injectionPoint.containerStyle, ...getActivePageMode(injectionPoint)?.containerStyle };
+}
+
+/**
+ * Inject the stylesheet for the `bar` and `compact` layouts. It lives in <head>
+ * (once per container id) because the container's dynamic children are rebuilt
+ * on every initialization. Both layouts hide the "X → Monarch Money" subtitle
+ * (the status line already names the institution) to keep the element short.
+ */
+function ensureLayoutStyles(containerId: string, integrationId: string, layout: 'bar' | 'compact'): void {
+  const styleId = `${containerId}-layout-style`;
+  if (document.getElementById(styleId)) return;
+
+  const root = `#${containerId}`;
+  const status = `${root} > #generic-connection-status`;
+  const shared = `
+    ${root}[data-layout] { display: grid; align-items: center; }
+    ${root}[data-layout] > * { margin: 0 !important; }
+    ${root}[data-layout] > #${integrationId}-ui-header { grid-area: head; }
+    ${root}[data-layout] #${integrationId}-uploader-subtitle { display: none; }
+    ${root}[data-layout] > #generic-upload-button-container { grid-area: btn; }
+    ${root}[data-layout] #generic-upload-button { margin: 0 !important; }
+    ${status} {
+      grid-area: stat; border: none !important; padding: 0 !important;
+      background: none !important; font-size: 12px !important; min-width: 0;
+    }
+    ${status} > * { margin: 0 !important; padding: 0 !important; font-size: 12px !important; }
+  `;
+
+  const barCss = `
+    ${root}[data-layout="bar"] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "head btn" "stat btn";
+      gap: 4px 20px;
+    }
+    ${root}[data-layout="bar"] > #generic-connection-status {
+      flex-direction: column !important; flex-wrap: nowrap; gap: 2px !important;
+    }
+    @media (max-width: 520px) {
+      ${root}[data-layout="bar"] {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "head" "stat" "btn";
+      }
+    }
+  `;
+
+  const compactCss = `
+    ${root}[data-layout="compact"] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "head head" "stat btn";
+      gap: 8px 12px;
+    }
+    ${root}[data-layout="compact"] > #generic-connection-status {
+      flex-direction: column !important; flex-wrap: nowrap; gap: 2px !important;
+    }
+    ${root}[data-layout="compact"] #generic-upload-button { padding: 9px 14px !important; font-size: 13px !important; }
+  `;
+
+  const style = document.createElement('style');
+  style.id = styleId;
+  style.textContent = shared + (layout === 'bar' ? barCss : compactCss);
+  document.head.appendChild(style);
+}
+
 function isElementVisible(el: HTMLElement): boolean {
   return el.offsetParent !== null || el.offsetWidth > 0 || el.offsetHeight > 0;
 }
@@ -377,24 +461,31 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
   let container = document.getElementById(containerId);
   if (container) return container;
 
-  const style = injectionPoint.containerStyle;
+  const style = resolveContainerStyle(injectionPoint);
   container = document.createElement('div');
   container.id = containerId;
   container.style.cssText = `
     position: relative;
-    margin: ${style?.margin || '20px 0'};
-    padding: ${style?.padding || '12px'};
-    background: ${style?.background || '#f8f9fa'};
-    border: ${style?.border || '1px solid #e0e0e0'};
-    border-radius: ${style?.borderRadius || '8px'};
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: ${style.margin || '20px 0'};
+    padding: ${style.padding || '12px'};
+    background: ${style.background || '#f8f9fa'};
+    border: ${style.border || '1px solid #e0e0e0'};
+    ${style.borderLeft ? `border-left: ${style.borderLeft};` : ''}
+    border-radius: ${style.borderRadius || '8px'};
+    font-family: ${style.fontFamily || '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'};
     font-size: 14px;
-    box-shadow: ${style?.boxShadow || '0 2px 4px rgba(0,0,0,0.1)'};
-    max-width: 480px;
+    box-shadow: ${style.boxShadow || '0 2px 4px rgba(0,0,0,0.1)'};
+    max-width: ${style.maxWidth || '480px'};
     width: 100%;
     box-sizing: border-box;
     overflow: hidden;
   `;
+
+  const layout = getActivePageMode(injectionPoint)?.layout;
+  if (layout === 'bar' || layout === 'compact') {
+    container.dataset.layout = layout;
+    ensureLayoutStyles(containerId, manifest.id, layout);
+  }
 
   // ── Header ──
   const header = document.createElement('div');
@@ -450,6 +541,7 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
   titleSection.appendChild(titleRow);
 
   const subtitle = document.createElement('div');
+  subtitle.id = `${manifest.id}-uploader-subtitle`;
   subtitle.textContent = `${manifest.displayName} → Monarch Money`;
   subtitle.style.cssText = 'font-size: 12px; color: #666; font-weight: 500;';
   titleSection.appendChild(subtitle);
@@ -470,58 +562,85 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
 // ──────────────────────────────────────────────────────────────
 
 /**
- * Handle the upload button click.
- * Iterates through all accounts, delegates to syncOrchestrator.
+ * Put the upload button into (or out of) its busy state. Updates the state and
+ * whichever button is in the page right now, so it also works after the button
+ * was rebuilt.
  */
-async function handleUploadClick(button: HTMLButtonElement, registryEntry: RegistryEntry): Promise<void> {
+function setUploadBusy(state: UIState, label: string | null): void {
+  const button = document.getElementById('generic-upload-button') as HTMLButtonElement | null;
+
+  // Remember the idle width the first time we go busy, so the shorter busy
+  // labels can't shrink the button (and shift a right-aligned layout).
+  if (label !== null && state.uploadButtonWidth === null && button) {
+    state.uploadButtonWidth = button.offsetWidth || null;
+  }
+  state.uploadBusyLabel = label;
+  if (label === null) state.uploadButtonWidth = null;
+
+  if (!button) return;
+  button.disabled = label !== null;
+  button.textContent = label ?? UPLOAD_BUTTON_LABEL;
+  button.style.minWidth = label !== null && state.uploadButtonWidth ? `${state.uploadButtonWidth}px` : '';
+  button.style.opacity = label !== null ? '0.6' : '';
+  button.style.cursor = label !== null ? 'not-allowed' : 'pointer';
+}
+
+/**
+ * Handle the upload button click.
+ * Maps every account first, then syncs them all under one progress dialog.
+ */
+async function handleUploadClick(_button: HTMLButtonElement, registryEntry: RegistryEntry): Promise<void> {
   const { manifest, api, syncHooks } = registryEntry;
   const state = getUIState(manifest.id);
   const logPrefix = `[${manifest.displayName}]`;
 
-  try {
-    button.disabled = true;
+  // One upload at a time. The button can be rebuilt while this runs (status
+  // refreshes, SPA navigation), so the guard lives in state, not on the button.
+  if (state.uploadBusyLabel !== null) {
+    debugLog(`${logPrefix} Upload already running, ignoring click`);
+    return;
+  }
 
-    // If we don't have cached accounts, re-probe
+  try {
+    setUploadBusy(state, state.cachedAccounts.length === 0 ? 'Fetching...' : 'Syncing...');
+
+    // No cached accounts yet (never fetched, or discovery is deferred to the
+    // upload): fetch them now and let a real error (e.g. signed out) reach the user.
     if (state.cachedAccounts.length === 0) {
-      button.textContent = 'Fetching accounts...';
-      const connected = await probeConnection(registryEntry);
-      if (!connected || state.cachedAccounts.length === 0) {
+      try {
+        state.cachedAccounts = await api.getAccountsSummary();
+        state.institutionConnected = true;
+      } catch (error) {
+        state.institutionConnected = false;
+        debugLog(`${logPrefix} Account fetch failed:`, error);
+        throw error;
+      }
+      if (state.cachedAccounts.length === 0) {
         throw new Error(`Could not retrieve ${manifest.displayName} accounts. Please refresh the page.`);
       }
     }
 
     debugLog(`${logPrefix} Processing`, state.cachedAccounts.length, 'account(s)');
 
-    for (const account of state.cachedAccounts) {
-      if (!account.accountId) {
-        debugLog(`${logPrefix} Skipping account with no accountId:`, account);
-        continue;
-      }
-
-      button.textContent = `Processing ${account.displayName || account.endingIn || 'account'}...`;
-
-      const accountDisplayName = account.displayName || `${manifest.displayName} Card (${account.endingIn})`;
-      const result = await prepareAndSyncAccount({
-        integrationId: manifest.id,
-        manifest,
-        hooks: syncHooks,
-        api,
-        account,
-        accountDisplayName,
-      });
-      debugLog(`${logPrefix} Upload result for`, account.displayName, ':', result);
-
-      if (!result.success && result.message === 'Cancelled') {
-        debugLog(`${logPrefix} Upload cancelled for`, account.displayName);
-        break;
-      }
-    }
+    setUploadBusy(state, 'Syncing...');
+    const result = await syncAccountsTogether({
+      integrationId: manifest.id,
+      manifest,
+      hooks: syncHooks,
+      api,
+      accounts: state.cachedAccounts
+        .filter((account) => account.accountId)
+        .map((account) => ({
+          account,
+          accountDisplayName: account.displayName || `${manifest.displayName} Card (${account.endingIn})`,
+        })),
+    });
+    debugLog(`${logPrefix} Upload finished:`, result);
   } catch (error) {
     debugLog(`${logPrefix} Upload error:`, error);
     toast.show((error as Error).message || 'Failed to start upload', 'error');
   } finally {
-    button.textContent = 'Upload to Monarch';
-    button.disabled = false;
+    setUploadBusy(state, null);
   }
 }
 
@@ -543,11 +662,17 @@ async function initializeUIComponents(container: HTMLElement, registryEntry: Reg
     Array.from(container.children).slice(1).forEach((child) => child.remove());
 
     // Connection status (show "Checking..." initially)
-    const connectionStatus = createConnectionStatus(manifest.displayName);
+    const connectionStatus = createConnectionStatus(manifest.shortName ?? manifest.displayName);
     container.appendChild(connectionStatus);
 
-    // Run connection probe
-    await probeConnection(registryEntry);
+    // With a cheap session check the button appears at once and the check runs
+    // in the background; otherwise wait for the full probe first.
+    const quickCheck = typeof registryEntry.api.checkConnection === 'function';
+    if (quickCheck) {
+      state.institutionConnected = true;
+    } else {
+      await probeConnection(registryEntry);
+    }
 
     // Abort if a newer initialization started or the container was removed while probing
     if (generation !== state.initGeneration || !container.isConnected) {
@@ -563,12 +688,22 @@ async function initializeUIComponents(container: HTMLElement, registryEntry: Reg
     const uploadButton = createUploadButton({
       isAuthenticated: state.institutionConnected,
       institutionName: manifest.displayName,
+      buttonColor: resolveContainerStyle(registryEntry.injectionPoint).buttonColor,
+      busyLabel: state.uploadBusyLabel,
+      minWidthPx: state.uploadButtonWidth,
       onUploadClick: (btn: HTMLButtonElement) => handleUploadClick(btn, registryEntry),
     });
     container.appendChild(uploadButton);
 
-    // Update connection status indicators with probe results
-    updateConnectionStatusDisplay(connectionStatus, registryEntry);
+    if (quickCheck) {
+      // Monarch's state is local, so show it now; the institution indicator
+      // keeps saying "Checking..." until the background check answers.
+      updateMonarchStatusOnly(connectionStatus);
+      verifyConnectionInBackground(container, connectionStatus, registryEntry, generation);
+    } else {
+      // Update connection status indicators with probe results
+      updateConnectionStatusDisplay(connectionStatus, registryEntry);
+    }
 
     debugLog(`${logPrefix} UI components initialized, connected:`, state.institutionConnected,
       'accounts:', state.cachedAccounts.length);
@@ -583,6 +718,36 @@ async function initializeUIComponents(container: HTMLElement, registryEntry: Reg
 // Status Updates
 // ──────────────────────────────────────────────────────────────
 
+/** Show the Monarch indicator (a local check) without touching the institution one. */
+function updateMonarchStatusOnly(connectionStatus: HTMLElement): void {
+  const monarchCredentials = authService.getMonarchCredentials();
+  updateMonarchStatus(connectionStatus, Boolean(monarchCredentials), () => {
+    const loginLink = createMonarchLoginLink('Login to Monarch', () => updateMonarchStatusOnly(connectionStatus));
+    if (loginLink && (loginLink as HTMLAnchorElement).href) {
+      window.open((loginLink as HTMLAnchorElement).href, '_blank');
+    }
+  });
+}
+
+/**
+ * Run the session check after the button is already shown, then refresh the
+ * indicators (and the button, if the session turned out to be signed out).
+ */
+function verifyConnectionInBackground(
+  container: HTMLElement,
+  connectionStatus: HTMLElement,
+  registryEntry: RegistryEntry,
+  generation: number,
+): void {
+  const state = getUIState(registryEntry.manifest.id);
+  probeConnection(registryEntry).then(() => {
+    if (generation !== state.initGeneration || !container.isConnected) return;
+    updateConnectionStatusDisplay(connectionStatus, registryEntry);
+  }).catch((error) => {
+    debugLog(`[${registryEntry.manifest.displayName}] Background connection check failed:`, error);
+  });
+}
+
 /**
  * Refresh all connection status indicators
  */
@@ -596,7 +761,7 @@ function updateConnectionStatusDisplay(connectionStatus: HTMLElement, registryEn
     const monarchCredentials = authService.getMonarchCredentials();
 
     // Update institution indicator
-    updateInstitutionStatus(connectionStatus, manifest.displayName, state.institutionConnected);
+    updateInstitutionStatus(connectionStatus, manifest.shortName ?? manifest.displayName, state.institutionConnected);
 
     // Update Monarch indicator with login link
     updateMonarchStatus(connectionStatus, Boolean(monarchCredentials), () => {
@@ -614,6 +779,9 @@ function updateConnectionStatusDisplay(connectionStatus: HTMLElement, registryEn
       const newUploadButton = createUploadButton({
         isAuthenticated: state.institutionConnected,
         institutionName: manifest.displayName,
+        buttonColor: resolveContainerStyle(registryEntry.injectionPoint).buttonColor,
+        busyLabel: state.uploadBusyLabel,
+        minWidthPx: state.uploadButtonWidth,
         onUploadClick: (btn: HTMLButtonElement) => handleUploadClick(btn, registryEntry),
       });
       existingUpload.parentNode!.replaceChild(newUploadButton, existingUpload);

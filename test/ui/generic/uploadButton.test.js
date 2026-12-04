@@ -24,6 +24,34 @@ describe('Generic Upload Button Component', () => {
       expect(button.disabled).toBe(false);
     });
 
+    it('uses the shared green unless a button color is given', () => {
+      const green = createUploadButton({ isAuthenticated: true, institutionName: 'MBNA' })
+        .querySelector('#generic-upload-button');
+      expect(green.style.backgroundColor).toBe('rgb(40, 167, 69)');
+
+      const blue = createUploadButton({ isAuthenticated: true, institutionName: 'iA', buttonColor: '#064DD9' })
+        .querySelector('#generic-upload-button');
+      expect(blue.style.backgroundColor).toBe('rgb(6, 77, 217)');
+    });
+
+    it('keeps a minimum width when given one, so busy labels cannot shrink it', () => {
+      const withWidth = createUploadButton({ isAuthenticated: true, institutionName: 'iA', minWidthPx: 150 })
+        .querySelector('#generic-upload-button');
+      expect(withWidth.style.minWidth).toBe('150px');
+      expect(withWidth.style.whiteSpace).toBe('nowrap');
+
+      const without = createUploadButton({ isAuthenticated: true, institutionName: 'iA' })
+        .querySelector('#generic-upload-button');
+      expect(without.style.minWidth).toBe('');
+    });
+
+    it('can be created already busy: disabled, with the given label', () => {
+      const button = createUploadButton({ isAuthenticated: true, institutionName: 'iA', busyLabel: 'Syncing...' })
+        .querySelector('#generic-upload-button');
+      expect(button.disabled).toBe(true);
+      expect(button.textContent).toBe('Syncing...');
+    });
+
     it('calls onUploadClick when button is clicked', () => {
       const onUploadClick = vi.fn();
       const container = createUploadButton({

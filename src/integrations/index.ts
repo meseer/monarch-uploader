@@ -9,6 +9,7 @@
  */
 
 import type { IntegrationModule } from './types';
+import * as ia from './ia';
 import * as mbna from './mbna';
 import * as neo from './neo';
 import * as pcfinancial from './pcfinancial';
@@ -23,6 +24,7 @@ declare const __ENABLED_INTEGRATIONS__: string[] | undefined;
  * they will be added here.
  */
 const ALL: Record<string, IntegrationModule> = {
+  ia: ia as unknown as IntegrationModule,
   mbna: mbna as unknown as IntegrationModule,
   neo: neo as unknown as IntegrationModule,
   pcfinancial: pcfinancial as unknown as IntegrationModule,

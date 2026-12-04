@@ -4,6 +4,8 @@
  */
 
 import { createSettingsModal, showSettingsModal } from '../../src/ui/components/settingsModal';
+import { registerIntegration, clearRegistry } from '../../src/core/integrationRegistry';
+import iaManifest from '../../src/integrations/ia/manifest';
 import stateManager from '../../src/core/state';
 import * as toastModule from '../../src/ui/toast';
 import * as authModule from '../../src/services/auth';
@@ -618,6 +620,27 @@ describe('Settings Modal Component', () => {
   });
 
   describe('Institution Logo Handling', () => {
+    test('should use the high-resolution logo for a modular integration that has one', () => {
+      registerIntegration({
+        manifest: iaManifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
+      });
+      try {
+        modal = createSettingsModal();
+        expect(globalThis.GM_addElement).toHaveBeenCalledWith(
+          expect.any(HTMLElement),
+          'img',
+          expect.objectContaining({ src: iaManifest.logoUrl }),
+        );
+        expect(globalThis.GM_addElement).not.toHaveBeenCalledWith(
+          expect.any(HTMLElement),
+          'img',
+          expect.objectContaining({ src: 'https://www.google.com/s2/favicons?domain=ia.ca&sz=128' }),
+        );
+      } finally {
+        clearRegistry();
+      }
+    });
+
     test('should use Google Favicon API for Questrade tab', () => {
       modal = createSettingsModal();
 

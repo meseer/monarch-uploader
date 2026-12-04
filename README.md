@@ -3,7 +3,7 @@
 <!-- Badge section -->
 [![CI](https://github.com/meseer/monarch-uploader/actions/workflows/ci.yml/badge.svg)](https://github.com/meseer/monarch-uploader/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/meseer/monarch-uploader/branch/main/graph/badge.svg)](https://codecov.io/gh/meseer/monarch-uploader)
-[![Version](https://img.shields.io/badge/version-9.5.0-blue)](https://github.com/meseer/monarch-uploader)
+[![Version](https://img.shields.io/badge/version-10.0.0-blue)](https://github.com/meseer/monarch-uploader)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 A userscript that automatically syncs balance history, transactions, holdings, and more from Canadian financial institutions to [Monarch Money](https://www.monarchmoney.com/).
@@ -21,6 +21,7 @@ A userscript that automatically syncs balance history, transactions, holdings, a
 | Institution | Balance History | Transactions | Holdings | Credit Limit | Category Mappings | Multi-Account | Notes |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|---|
 | Canada Life | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Group retirement and pension plans |
+| iA Financial Group | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | Group retirement (RRSP): one Monarch account each for Regular and Employer contributions; contributions upload as transfers and fund purchases as Buy |
 | MBNA | ✅ | ✅ | ❌ | ✅ | ✅ | ? | Credit cards |
 | Neo Financial | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ | Credit cards, Everyday, and savings accounts |
 | PC Financial | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ | PC Mastercard and PC Money accounts |
@@ -63,7 +64,7 @@ The script will auto-update whenever a new version is published.
 ### Usage
 
 1. Log in to [Monarch Money](https://app.monarch.com/) in your browser so the session is active.
-2. Navigate to any of the supported institution websites (Questrade, Wealthsimple, Canada Life, Rogers Bank, MBNA, Neo Financial, or PC Financial).
+2. Navigate to any of the supported institution websites (Questrade, Wealthsimple, Canada Life, Rogers Bank, MBNA, Neo Financial, PC Financial, or iA Financial Group).
 3. The script will inject an **Upload to Monarch** button into the page.
 4. Click the button to sync your data. Use the ⚙️ settings gear to configure account mappings, sync preferences, and category mappings.
 

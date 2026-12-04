@@ -18,8 +18,20 @@ interface StyledButtonOptions {
 interface UploadButtonParams {
   isAuthenticated: boolean;
   institutionName: string;
+  /** Button color; defaults to the shared green */
+  buttonColor?: string;
+  /**
+   * When set, the button is created disabled with this label. Used when the
+   * button is rebuilt while an upload is already running.
+   */
+  busyLabel?: string | null;
+  /** Minimum width in px (the idle width), so a shorter busy label can't shrink the button */
+  minWidthPx?: number | null;
   onUploadClick?: (button: HTMLButtonElement) => void;
 }
+
+/** Idle label of the upload button. */
+export const UPLOAD_BUTTON_LABEL = 'Upload to Monarch';
 
 /**
  * Darken a hex color by a percentage for hover effects
@@ -92,7 +104,9 @@ function createStyledButton(text: string, onClick: ((e: Event) => void) | null, 
 /**
  * Creates the main upload button for a modular integration
  */
-export function createUploadButton({ isAuthenticated, institutionName, onUploadClick }: UploadButtonParams): HTMLElement {
+export function createUploadButton({
+  isAuthenticated, institutionName, buttonColor, busyLabel = null, minWidthPx = null, onUploadClick,
+}: UploadButtonParams): HTMLElement {
   const container = document.createElement('div');
   container.className = 'generic-upload-button-container';
   container.id = 'generic-upload-button-container';
@@ -127,11 +141,17 @@ export function createUploadButton({ isAuthenticated, institutionName, onUploadC
     return container;
   }
 
-  const uploadButton = createStyledButton('Upload to Monarch', () => {
+  const uploadButton = createStyledButton(busyLabel ?? UPLOAD_BUTTON_LABEL, () => {
     if (onUploadClick) {
       onUploadClick(uploadButton);
     }
-  }, { color: '#28a745', id: 'generic-upload-button' });
+  }, { color: buttonColor || '#28a745', id: 'generic-upload-button', disabled: busyLabel !== null });
+
+  // The label changes while uploading, and a button that resizes shifts in
+  // right-aligned layouts, so it never shrinks below its idle width.
+  if (minWidthPx) uploadButton.style.minWidth = `${minWidthPx}px`;
+  uploadButton.style.whiteSpace = 'nowrap';
+  uploadButton.style.textAlign = 'center';
 
   container.appendChild(uploadButton);
 

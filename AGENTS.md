@@ -742,3 +742,33 @@ two spaces on each line are the markdown line breaks — keep them:
   supersedes the old one; never edit it. Start from `docs/decisions/000-template.md`.
 - ADR numbering is sequential: `NNN-kebab-title.md`
 - Update the `docs/README.md` index whenever a doc is added or its status changes
+
+### Public Repository — Anonymize Everything
+
+This repository is **public**. Nothing derived from a real user's session or
+accounts may appear in documentation, design docs, ADRs, runbooks, PR
+descriptions, commit messages, code comments or test fixtures. Discovery work
+against a live institution account is the usual source of leaks.
+
+**Never record:**
+
+- Real person, contract, account, card or transaction IDs (including IDs that
+  appear in URLs or redirect paths)
+- Names, emails, addresses, employers, plan or account nicknames that identify
+  someone
+- Real balances, transaction amounts, dates of specific transactions or any
+  other figures taken from a real account
+- Session cookies, tokens, SSO links or any credential (see ADR-010)
+
+**Do instead:**
+
+- Use placeholders in URLs and examples (`{pid}`, `{accountId}`, `{no}`) and
+  state in the doc that real values are deliberately omitted
+- Use invented, round example values (e.g. a `$100.00` contribution) and
+  describe structure and relationships rather than quoting real data
+- Sanitize fixtures: build them from scratch with fake IDs and amounts instead
+  of pasting captured responses
+- Generic product or plan-type labels (e.g. "RRSP") are fine; anything that
+  could single out a particular person is not
+
+Review every doc, fixture and PR description for leaked values before committing.
