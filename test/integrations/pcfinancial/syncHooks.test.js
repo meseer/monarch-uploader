@@ -1,4 +1,4 @@
-import syncHooks, { processTransaction, toMonarchAmount } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
+import syncHooks, { getLocalTransactionDate, processTransaction, toMonarchAmount } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
 
 describe('PC Financial sync hooks', () => {
   it('fetches and processes posted transactions', async () => {
@@ -123,5 +123,38 @@ describe('PC Financial sync hooks', () => {
       nickname: 'PC Mastercard (5570)',
       displayName: 'PC Mastercard (5570)',
     });
+  });
+});
+
+describe('getLocalTransactionDate', () => {
+  it('converts the UTC timestamp to the local date (evening purchase stays on its day)', () => {
+    // 2026-11-30T03:05:29Z is 19:05 on Nov 29 in Vancouver (UTC-8)
+    expect(getLocalTransactionDate({ postedDate: '2026-11-30', transactionTimestamp: '2026-11-30T03:05:29Z' }, 'America/Vancouver'))
+      .toBe('2026-11-29');
+  });
+
+  it('can move the date forward for zones ahead of UTC', () => {
+    expect(getLocalTransactionDate({ postedDate: '2026-11-29', transactionTimestamp: '2026-11-29T23:30:00Z' }, 'Europe/Kyiv'))
+      .toBe('2026-11-30');
+  });
+
+  it('uses the local time zone by default', () => {
+    const timestamp = '2026-11-29T19:05:29Z';
+    const d = new Date(timestamp);
+    const expected = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    expect(getLocalTransactionDate({ postedDate: '2026-11-30', transactionTimestamp: timestamp })).toBe(expected);
+  });
+
+  it('falls back to postedDate when the timestamp is missing or invalid', () => {
+    expect(getLocalTransactionDate({ postedDate: '2026-11-30' })).toBe('2026-11-30');
+    expect(getLocalTransactionDate({ postedDate: '2026-11-30', transactionTimestamp: 'nope' })).toBe('2026-11-30');
+  });
+
+  it('is used by processTransaction', () => {
+    const result = processTransaction({
+      accountId: 'a', transactionId: 'x', postedDate: '2026-11-30', transactionTimestamp: '2026-11-30T03:05:29Z',
+      debitCredit: 'DEBIT', currencyCode: 'CAD', merchantName: 'M', signedFinalAmount: 1,
+    }, 'America/Vancouver');
+    expect(result.date).toBe('2026-11-29');
   });
 });

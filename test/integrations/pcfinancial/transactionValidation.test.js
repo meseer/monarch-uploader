@@ -7,7 +7,8 @@ const accountId = 's1d-2fa3128fa6544bd68806c3686d24a53a';
 
 const raw = (extra = {}) => ({
   accountId,
-  transactionId: 'tx-1',
+  transactionId: 'per-request-id',
+  pcbTransactionNumber: 'tx-1',
   postedDate: '2026-11-30',
   debitCredit: 'DEBIT',
   currencyCode: 'CAD',
@@ -41,6 +42,19 @@ describe('validateTransaction', () => {
     });
   });
 
+  it('uses the stable pcbTransactionNumber, not the per-request transactionId', () => {
+    const first = validateTransaction(raw({ transactionId: 'run-1' }), accountId).transaction;
+    const second = validateTransaction(raw({ transactionId: 'run-2' }), accountId).transaction;
+    expect(first.transactionId).toBe('tx-1');
+    expect(second.transactionId).toBe(first.transactionId);
+  });
+
+  it('rejects a transaction without pcbTransactionNumber even if transactionId exists', () => {
+    const result = validateTransaction(raw({ pcbTransactionNumber: undefined }), accountId);
+    expect(result.transaction).toBeUndefined();
+    expect(result.invalid.reasons).toEqual(['Missing stable transaction number (needed to prevent duplicates)']);
+  });
+
   it('accepts either sign for DEBIT and CREDIT', () => {
     expect(validateTransaction(raw({ signedFinalAmount: -73.32 }), accountId).transaction).toBeDefined();
     expect(validateTransaction(raw({ debitCredit: 'CREDIT', signedFinalAmount: -50 }), accountId).transaction).toBeDefined();
@@ -50,7 +64,7 @@ describe('validateTransaction', () => {
   it('normalizes tolerable variations instead of rejecting them', () => {
     const result = validateTransaction(raw({
       accountId: undefined,
-      transactionId: 12345,
+      pcbTransactionNumber: 12345,
       postedDate: '2026-11-30T05:00:00Z',
       debitCredit: ' credit ',
       currencyCode: undefined,
@@ -74,7 +88,7 @@ describe('validateTransaction', () => {
   it('reports every failed check with a readable reason', () => {
     const result = validateTransaction(raw({
       accountId: 'other-account',
-      transactionId: '  ',
+      pcbTransactionNumber: '  ',
       postedDate: 'yesterday',
       signedFinalAmount: 'n/a',
       debitCredit: 'PAYMENT',
@@ -86,7 +100,7 @@ describe('validateTransaction', () => {
       description: 'NO FRILLS',
       reasons: [
         'Belongs to a different account',
-        'Missing transaction ID (needed to prevent duplicates)',
+        'Missing stable transaction number (needed to prevent duplicates)',
         'Unreadable posted date ("yesterday")',
         'Unreadable amount ("n/a")',
         'Unknown debit/credit indicator ("PAYMENT")',

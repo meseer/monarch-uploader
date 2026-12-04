@@ -28,13 +28,34 @@ export function toMonarchAmount(tx: Pick<PcFinancialTransaction, 'debitCredit' |
 }
 
 /**
+ * Get the date a transaction happened on, in the user's local time zone.
+ * `transactionTimestamp` is UTC, so taking its date part directly would put
+ * evening purchases on the next day. Falls back to `postedDate` when the
+ * timestamp is missing or unreadable.
+ *
+ * @param tx - Validated posted transaction
+ * @param timeZone - IANA time zone to convert to; defaults to the browser's local zone
+ * @returns Date as `YYYY-MM-DD`
+ */
+export function getLocalTransactionDate(
+  tx: Pick<PcFinancialTransaction, 'postedDate' | 'transactionTimestamp'>,
+  timeZone?: string,
+): string {
+  const parsed = typeof tx.transactionTimestamp === 'string' ? new Date(tx.transactionTimestamp) : null;
+  if (!parsed || Number.isNaN(parsed.getTime())) return tx.postedDate;
+  // The en-CA locale formats dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(parsed);
+}
+
+/**
  * Convert a posted PC Financial transaction to the shared sync shape.
  *
  * @param tx - Validated posted transaction from PC Financial
+ * @param timeZone - Optional IANA time zone for the transaction date (defaults to local)
  * @returns Normalized transaction for Monarch upload
  */
-export function processTransaction(tx: PcFinancialTransaction): ProcessedPcFinancialTransaction {
-  const date = tx.postedDate;
+export function processTransaction(tx: PcFinancialTransaction, timeZone?: string): ProcessedPcFinancialTransaction {
+  const date = getLocalTransactionDate(tx, timeZone);
   const merchant = tx.merchantName || tx.description || 'Unknown merchant';
   return {
     date,
@@ -56,7 +77,7 @@ const syncHooks: SyncHooks = {
     return { settled: transactions, pending: [], metadata: {}, invalid };
   },
   processTransactions(settled: unknown[]) {
-    return { settled: (settled as PcFinancialTransaction[]).map(processTransaction), pending: [] };
+    return { settled: (settled as PcFinancialTransaction[]).map((tx) => processTransaction(tx)), pending: [] };
   },
   getSettledRefId(tx: Record<string, unknown>) {
     return tx.referenceNumber as string;
