@@ -85,6 +85,9 @@ export interface PcFinancialTransaction extends Record<string, unknown> {
   currencyCode: string;
   merchantName?: string;
   description?: string;
+  merchantCategoryCode?: string;
+  merchantCategoryGroupCode?: string;
+  merchantCategoryGroupLabel?: string;
   signedFinalAmount: number;
 }
 

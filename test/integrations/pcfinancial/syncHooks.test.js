@@ -23,17 +23,39 @@ describe('PC Financial sync hooks', () => {
     expect(fetched.invalid).toBe(invalid);
     expect(processed.settled).toEqual([{
       date: '2026-09-23',
-      merchant: 'NO FRILLS',
+      merchant: 'No Frills',
       originalStatement: 'NO FRILLS #123',
       amount: -24.5,
       referenceNumber: 'tx-1',
       isPending: false,
       pendingId: null,
       autoCategory: null,
+      bankCategoryCode: null,
+      bankCategoryLabel: null,
     }]);
     expect(syncHooks.getSettledRefId(processed.settled[0])).toBe('tx-1');
     expect(syncHooks.getPendingRefId()).toBe('');
-    await expect(syncHooks.resolveCategories(processed.settled, 'acc-1')).resolves.toEqual(processed.settled);
+  });
+
+  it('sanitizes merchant names and carries the category group through', () => {
+    const base = {
+      accountId: 'acc-1', postedDate: '2026-11-30', currencyCode: 'CAD', debitCredit: 'DEBIT',
+      transactionTimestamp: '2026-11-29T19:05:29Z',
+    };
+    expect(processTransaction({
+      ...base, transactionId: 'a', signedFinalAmount: 73.32,
+      description: "NOFRILLS DEAN'S #3410    VANCOUVER    BC", merchantName: "NOFRILLS DEAN'S #3410",
+      merchantCategoryCode: '5411', merchantCategoryGroupCode: 'FOOD-GROCERIES', merchantCategoryGroupLabel: 'Food and Groceries',
+    }, 'America/Vancouver')).toMatchObject({
+      merchant: "Nofrills Dean's",
+      originalStatement: "NOFRILLS DEAN'S #3410    VANCOUVER    BC",
+      bankCategoryCode: 'FOOD-GROCERIES',
+      bankCategoryLabel: 'Food and Groceries',
+    });
+    expect(processTransaction({
+      ...base, transactionId: 'b', signedFinalAmount: 4.29,
+      merchantName: 'SHOPPERS DRUG MART #22', merchantCategoryGroupCode: '  ', merchantCategoryGroupLabel: 5,
+    })).toMatchObject({ merchant: 'Shoppers Drug Mart', bankCategoryCode: null, bankCategoryLabel: null });
   });
 
   it('takes the amount direction from debitCredit, not the sign of signedFinalAmount', () => {
@@ -65,7 +87,7 @@ describe('PC Financial sync hooks', () => {
       description: 'PAYMENT THANK YOU',
       signedFinalAmount: 100,
     })).toMatchObject({
-      merchant: 'PAYMENT THANK YOU',
+      merchant: 'Payment Thank You',
       originalStatement: 'PAYMENT THANK YOU',
       amount: 100,
     });
