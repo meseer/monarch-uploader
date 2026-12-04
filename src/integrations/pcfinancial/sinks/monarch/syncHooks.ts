@@ -1,5 +1,7 @@
 import { debugLog } from '../../../../core/utils';
+import { applyMerchantMapping } from '../../../../mappers/merchant';
 import type { SyncCallbacks, SyncHooks } from '../../../types';
+import { resolvePcFinancialCategories, type CategorizableTransaction } from './categories';
 import type { PcFinancialAccount, PcFinancialApiClient, PcFinancialTransaction } from '../../source/api';
 
 export interface ProcessedPcFinancialTransaction extends Record<string, unknown> {
@@ -11,6 +13,10 @@ export interface ProcessedPcFinancialTransaction extends Record<string, unknown>
   isPending: false;
   pendingId: null;
   autoCategory: null;
+  /** `merchantCategoryGroupCode`: the category mapping key */
+  bankCategoryCode: string | null;
+  /** `merchantCategoryGroupLabel`: shown to the user */
+  bankCategoryLabel: string | null;
 }
 
 /**
@@ -47,6 +53,11 @@ export function getLocalTransactionDate(
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(parsed);
 }
 
+/** Return a trimmed non-empty string, or null. */
+function nonEmpty(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
 /**
  * Convert a posted PC Financial transaction to the shared sync shape.
  *
@@ -56,16 +67,19 @@ export function getLocalTransactionDate(
  */
 export function processTransaction(tx: PcFinancialTransaction, timeZone?: string): ProcessedPcFinancialTransaction {
   const date = getLocalTransactionDate(tx, timeZone);
-  const merchant = tx.merchantName || tx.description || 'Unknown merchant';
+  const sourceName = tx.merchantName || tx.description;
+  const rawMerchant = sourceName || 'Unknown merchant';
   return {
     date,
-    merchant,
-    originalStatement: tx.description || merchant,
+    merchant: (sourceName && applyMerchantMapping(sourceName.replace(/\s+/g, ' '))) || rawMerchant,
+    originalStatement: tx.description || rawMerchant,
     amount: toMonarchAmount(tx),
     referenceNumber: tx.transactionId,
     isPending: false,
     pendingId: null,
     autoCategory: null,
+    bankCategoryCode: nonEmpty(tx.merchantCategoryGroupCode),
+    bankCategoryLabel: nonEmpty(tx.merchantCategoryGroupLabel),
   };
 }
 
@@ -85,8 +99,8 @@ const syncHooks: SyncHooks = {
   getPendingRefId() {
     return '';
   },
-  async resolveCategories(transactions: unknown[]) {
-    return transactions;
+  async resolveCategories(transactions: unknown[], accountId?: string) {
+    return resolvePcFinancialCategories(transactions as CategorizableTransaction[], accountId ?? '');
   },
   buildTransactionNotes(
     tx: Record<string, unknown>,

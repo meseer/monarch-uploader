@@ -15,7 +15,7 @@ const manifest: IntegrationManifest = {
   configSchema: {
     auth: [],
     settings: ['lookbackDays'],
-    hasCategoryMappings: false,
+    hasCategoryMappings: true,
     hasHoldingsMappings: false,
   },
   capabilities: {
@@ -25,15 +25,18 @@ const manifest: IntegrationManifest = {
     hasCreditLimit: true,
     hasHoldings: false,
     hasBalanceReconstruction: false,
-    hasCategorization: false,
+    hasCategorization: true,
   },
-  categoryConfig: null,
+  categoryConfig: {
+    sourceLabel: 'PC Financial Category',
+  },
   accountKeyName: 'pcfinancialAccount',
   settings: [
     { key: 'storeTransactionDetailsInNotes', default: false },
     { key: 'transactionRetentionDays', default: 91 },
     { key: 'transactionRetentionCount', default: 1000 },
     { key: 'invertBalance', default: false },
+    { key: 'skipCategorization', default: false },
   ],
   accountCreateDefaults: {
     defaultType: 'credit',

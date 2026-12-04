@@ -16,7 +16,7 @@ describe('PC Financial manifest', () => {
       hasCreditLimit: true,
       hasHoldings: false,
       hasBalanceReconstruction: false,
-      hasCategorization: false,
+      hasCategorization: true,
     });
   });
 
@@ -27,8 +27,14 @@ describe('PC Financial manifest', () => {
       'transactionRetentionDays',
       'transactionRetentionCount',
       'invertBalance',
+      'skipCategorization',
     ]);
     expect(settingKeys).not.toContain('includePendingTransactions');
+  });
+
+  it('enables category mappings keyed by PC Financial category', () => {
+    expect(manifest.configSchema.hasCategoryMappings).toBe(true);
+    expect(manifest.categoryConfig).toEqual({ sourceLabel: 'PC Financial Category' });
   });
 
   it('uses credit-card defaults and liability sign for credit accounts', () => {
