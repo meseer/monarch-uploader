@@ -6,7 +6,8 @@
  * orchestrator skips it, shows the reasons, and retries it on the next sync.
  *
  * The checks only cover what the upload truly needs:
- * - a transaction ID (deduplication),
+ * - a stable transaction number, `pcbTransactionNumber` (deduplication; the
+ *   `transactionId` field changes on every request),
  * - a posted date (CSV date and fetch-window filtering),
  * - an amount and a DEBIT/CREDIT indicator (the amount's direction comes from
  *   `debitCredit`, because PC Financial's sign convention for
@@ -80,10 +81,14 @@ function extractAmount(value: unknown): number | null {
 }
 
 /**
- * Read a non-empty transaction ID from a string or a number.
+ * Read a non-empty stable transaction ID from a string or a number.
  *
- * @param value - Raw `transactionId` value
- * @returns Transaction ID, or `null` when missing
+ * PC Financial's own `transactionId` is regenerated on every request, so it
+ * cannot be used for deduplication. `pcbTransactionNumber` is identical across
+ * requests, so it is the ID the sync relies on.
+ *
+ * @param value - Raw `pcbTransactionNumber` value
+ * @returns Stable transaction ID, or `null` when missing
  */
 function extractTransactionId(value: unknown): string | null {
   if (typeof value === 'string' && value.trim()) return value.trim();
@@ -128,7 +133,7 @@ export function validateTransaction(raw: unknown, accountId: string): Transactio
   }
 
   const tx = raw as Record<string, unknown>;
-  const transactionId = extractTransactionId(tx.transactionId);
+  const transactionId = extractTransactionId(tx.pcbTransactionNumber);
   const postedDate = extractPostedDate(tx.postedDate);
   const amount = extractAmount(tx.signedFinalAmount);
   const debitCredit = extractDebitCredit(tx.debitCredit);
@@ -137,7 +142,7 @@ export function validateTransaction(raw: unknown, accountId: string): Transactio
   if (tx.accountId !== undefined && tx.accountId !== null && tx.accountId !== accountId) {
     reasons.push('Belongs to a different account');
   }
-  if (!transactionId) reasons.push('Missing transaction ID (needed to prevent duplicates)');
+  if (!transactionId) reasons.push('Missing stable transaction number (needed to prevent duplicates)');
   if (!postedDate) reasons.push(`Unreadable posted date (${describeValue(tx.postedDate)})`);
   if (amount === null) reasons.push(`Unreadable amount (${describeValue(tx.signedFinalAmount)})`);
   if (!debitCredit) reasons.push(`Unknown debit/credit indicator (${describeValue(tx.debitCredit)})`);
@@ -160,6 +165,7 @@ export function validateTransaction(raw: unknown, accountId: string): Transactio
     transaction: {
       ...tx,
       accountId,
+      // Replaces the per-request `transactionId` with the stable number.
       transactionId: transactionId as string,
       postedDate: postedDate as string,
       signedFinalAmount: amount as number,

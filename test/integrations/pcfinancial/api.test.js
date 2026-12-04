@@ -6,7 +6,8 @@ const accountId = 's1d-2fa3128fa6544bd68806c3686d24a53a';
 
 const transaction = (id, date, amount, extra = {}) => ({
   accountId,
-  transactionId: id,
+  transactionId: `per-request-${id}`,
+  pcbTransactionNumber: id,
   transactionTimestamp: `${date}T12:00:00Z`,
   postedDate: date,
   debitCredit: amount < 0 ? 'DEBIT' : 'CREDIT',
