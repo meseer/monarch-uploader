@@ -1,15 +1,19 @@
 # Adding a New Integration — Step-by-Step Runbook
 
 > **Status:** Active  
-> **Updated:** 2026-11-14  
+> **Updated:** 2026-12-04  
 > **Author:** @meseer  
 
-> **Reference implementations:** See `src/integrations/mbna/`, `src/integrations/pcfinancial/`, and `src/integrations/neo/`.
+> **AI agents:** run the `add-integration` skill (`.claude/skills/add-integration/`). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping, and follows this runbook for conventions and code. This runbook stays the source of truth: if the two disagree, fix the skill.
+
+> **Reference implementations:** See `src/integrations/mbna/`, `src/integrations/pcfinancial/`, `src/integrations/neo/` and `src/integrations/ia/` (no JSON API: HTML balance page and xlsx export).
 > All patterns here are derived from working code — not aspirational designs.
 >
 > **Architecture reference:** See [`design/modular-integration-architecture.md`](../design/modular-integration-architecture.md) for the "why" behind each pattern.
 >
 > **Credentials are never stored** ([ADR-010](../decisions/010-credentials-are-never-stored.md)). Stage 2 shows the allowed ways to get them.
+>
+> **The repository is public.** Nothing from a real account (IDs, names, balances, amounts, tokens) may appear in code, tests, fixtures, docs, commits or PRs. Keep a living, anonymized plan at `docs/design/integration/{name}-integration-plan.md` from the start (see `docs/design/integration/ia-integration-plan.md`).
 
 ---
 
@@ -52,9 +56,9 @@ Build the integration in stages. Each stage ends with a concrete, browser-testab
 | 4 | Balance sync | Balance uploads to Monarch |
 | 5 | Credit limit sync *(credit cards only)* | Credit limit appears in Monarch |
 | 6 | Settled transactions | Transactions upload; re-upload does not duplicate |
-| 7 | Balance reconstruction *(optional)* | First-sync date picker appears with suggestion; history uploads |
-| 8 | Pending transactions *(optional)* | Pending appear tagged; reconcile on next sync |
-| 9 | Category mappings *(optional)* | Category mapping UI appears; mapped categories apply |
+| 7 | Balance reconstruction *(optional, [separate file](adding-a-new-integration-optional-stages.md))* | First-sync date picker appears with suggestion; history uploads |
+| 8 | Pending transactions *(optional, same file)* | Pending appear tagged; reconcile on next sync |
+| 9 | Category mappings *(optional, same file)* | Category mapping UI appears; mapped categories apply |
 | 10 | Tests + build validation | All tests pass, build succeeds |
 
 ---
@@ -63,24 +67,31 @@ Build the integration in stages. Each stage ends with a concrete, browser-testab
 
 **Goal:** Before writing code, identify how the institution's web app authenticates, which backend API endpoints return account and transaction data, and where the uploader card belongs on the page.
 
-### 0.1 Prefer deterministic backend APIs over DOM scraping
+### 0.1 Find the richest stable data source
 
-Modern banking web apps are SPAs backed by JSON or GraphQL APIs. **Always query the backend API endpoints directly** to discover accounts, balances, credit limits, account open dates, and transactions:
+Most banking web apps are SPAs backed by JSON or GraphQL APIs. **Query those endpoints directly** to discover accounts, balances, credit limits, account open dates and transactions. Open DevTools → **Network** (filter `Fetch/XHR`) while logging in and walking the dashboard and each account view. Look for:
 
-- **Do NOT scrape the DOM** (e.g., querying `h1` for account names or regex-matching `$1,234.56` in `document.body.innerText`) or rely on passively intercepting page navigation traffic to discover accounts when an API endpoint exists. DOM scraping is fragile and strictly a last resort when no backend endpoint exists.
-- Open browser DevTools → **Network** tab (Filter: `Fetch/XHR`) while logging in and navigating the dashboard and account views. Look for endpoints returning:
-  1. Account list / configuration (product types, account IDs, nicknames)
-  2. Card list (masked card numbers / last 4 digits, cardholder info)
-  3. Account details / summary (current balance, credit limit, `dateOpened`)
-  4. Posted and pending/authorized transactions (pagination parameters, date fields, unique IDs, debit/credit sign convention)
+1. Account list / configuration (product types, account IDs, nicknames)
+2. Card list (masked card numbers / last 4 digits, cardholder info)
+3. Account details / summary (current balance, credit limit, `dateOpened`)
+4. Posted and pending/authorized transactions (pagination parameters, date fields, unique IDs, debit/credit sign convention)
+5. Exports (CSV, xlsx, OFX) and the requests that produce them
 
-### 0.2 Determine the auth mechanism (simplest first)
+Choosing between sources:
 
-Check how API requests are authenticated in this order (see [Stage 2](#stage-2--auth-detection) and [ADR-010](../decisions/010-credentials-are-never-stored.md)):
+- **An API exists:** use it. Don't scrape the rendered DOM or rely on passively intercepting page traffic for data an endpoint returns.
+- **No API:** compare the export and the HTML view **field by field** before choosing. Exports are sometimes poorer than the page (missing descriptions, sub-accounts, units, time of day) and sometimes richer. Use the one with more information, or combine them (iA: xlsx for transactions, HTML for the balance and the contribution-type split). Record the comparison in the plan.
+- Scraping the rendered DOM of an SPA is the last resort; prefer the server response behind it.
 
-1. **HttpOnly cookies (Approach A):** If the request has no `Authorization` or custom token headers (or uses only cookies sent automatically by the browser), no token extraction is needed.
-2. **Page storage or readable cookies (Approach B):** If the request includes a bearer token, CSRF token, or correlation ID header, inspect DevTools → **Application** → `Session Storage`, `Local Storage`, and `Cookies`. Often the SPA stores a JSON object in `sessionStorage` or `localStorage` containing the access token and CSRF token (e.g., PC Financial's `CREDENTIALS` and `UVCRLID` keys in `sessionStorage`). Reading these on demand requires zero network hooks and works immediately on page load.
-3. **In-memory request capture (Approach C):** Only intercept `unsafeWindow.fetch` / `XMLHttpRequest` if the required auth header is nowhere in cookies or Web Storage.
+### 0.2 Determine the auth mechanism (preferred source first)
+
+Find what authenticates the data requests, then use the first source that has it (see [Stage 2](#stage-2--auth-detection) and [ADR-010](../decisions/010-credentials-are-never-stored.md)):
+
+1. **Page storage, read on demand (Approach B).** Inspect DevTools → **Application** → `Session Storage` and `Local Storage`. SPAs often keep the access token, CSRF token or correlation ID there (e.g., PC Financial's `CREDENTIALS` and `UVCRLID` in `sessionStorage`). Preferred: no network hooks, works immediately on page load, and the connection state is known without a probe request.
+2. **Cookies (Approach B for readable cookies, Approach A for HttpOnly).** A readable cookie is read on demand (Wealthsimple). HttpOnly session cookies are sent by the browser and can't be inspected (MBNA, Neo, iA): connection status then needs a probe request, and requests from another host the UI appears on may arrive without them — test that.
+3. **In-memory capture of the page's request headers (Approach C).** Last resort: only when the value is nowhere in storage or cookies. It patches `fetch`/`XMLHttpRequest` and only works once the page has made a request (Rogers Bank).
+
+Also note what a signed-out or expired session returns (401, redirect to login, an HTML error page), so the API client can report "signed out" rather than a parse error.
 
 ### 0.3 Minimize request headers by elimination
 
@@ -94,6 +105,20 @@ Banking SPAs often attach 15–30 custom headers to every request (analytics IDs
 ### 0.4 Inspect the dashboard DOM for the injection point
 
 While in DevTools → **Elements**, locate a stable container on the dashboard where the uploader card fits naturally (e.g., right after a quick-actions bar or sidebar summary). Copy the computed CSS rules (`background`, `border`, `border-radius`, `box-shadow`, `padding`) of adjacent cards on the page so you can match the native look via `containerStyle` in `injectionPoint.ts`.
+
+---
+
+### 0.5 Confirm IDs are stable across login sessions
+
+Deduplication and account mapping store IDs and compare them on every sync, so the IDs must not change. PC Financial's transaction, account and card IDs were regenerated **per login session**: they matched across requests and reloads, and dedup broke only after the user logged in again.
+
+Fetch accounts and transactions, log out and back in, fetch again and compare. Use the first field that stays the same (PC Financial: `pcbTransactionNumber`, `ledgerAccountNumber`). If none does, generate the ID by hashing language-independent fields (date, amount, account key, kind) plus an occurrence index for identical rows on one day, as iA does with `generatePendingTransactionId`.
+
+### 0.6 Signs, dates and languages
+
+- Find which field gives a transaction's direction (PC Financial: `debitCredit`, not the sign of the amount). Monarch: money out negative, money in positive.
+- Convert UTC timestamps to the user's local date (PC Financial evening purchases otherwise land a day late).
+- **English is required.** Other languages the site offers are optional to support, but never derive keys or IDs from localized text, so switching language can't create duplicates or break account matching.
 
 ---
 
@@ -211,6 +236,11 @@ export default manifest;
 - `brandColor` sets the header background color of the injected uploader card. Pick a dark or brand-appropriate hex color that contrasts well with white text and blends with the institution's dashboard.
 - `logoCloudinaryId` applies an account icon in Monarch when the user creates a new Monarch account during first sync. To obtain one: upload the institution's logo to an account in Monarch Money while watching DevTools → Network (`graphql`), inspect the `Common_SetAccountLogo` mutation payload, and copy `variables.input.cloudinaryPublicId` (e.g., `'production/account_logos/.../...'`).
 
+**Other optional manifest fields:**
+- `logoUrl` — icon for the settings tab and account cards, instead of the Google favicon service (which is blurry for sites with a 16px favicon). A small SVG data URL is crisp and needs no network; check it loads under the institution's CSP. A lettermark reads better than a full logo at this size.
+- `shortName` — short institution name for the status lines ("iA: Connected") when `displayName` is long.
+- `accountCreateDefaults.balanceOnlyTracking: true` — the account-creation dialog offers balance tracking only, for accounts without holdings.
+
 **Capability flags decision guide:**
 
 | Flag | Set `true` when... |
@@ -247,8 +277,8 @@ const injectionPoint: IntegrationInjectionPoint = {
   pageModes: [
     {
       id: 'dashboard',
-      urlPattern: /dashboard/,  // regex matched against window.location.href
-      uiType: 'all-accounts',   // 'all-accounts' | 'single-account'
+      urlPattern: /\/dashboard\/?$/, // matched against location.hash || location.pathname (not the host)
+      uiType: 'all-accounts',   // informational: the generic UI always offers all mapped accounts
       selectors: [
         { selector: '.quick-actions-container', insertMethod: 'insertAfter' },
         { selector: 'header', insertMethod: 'append' }, // fallback
@@ -278,7 +308,12 @@ export default injectionPoint;
 
 **Matching native card styling (`containerStyle`):** Use `containerStyle` to override the default white box (`borderRadius`, `border`, `background`, `boxShadow`, `padding`) so the injected card matches adjacent widgets on the page.
 
-**`pageModes`:** Use multiple modes when different pages need different injection targets. `'all-accounts'` shows all mapped accounts; `'single-account'` focuses on the account currently on screen. If the entire site uses one injection point, one mode is sufficient.
+**`pageModes`:** Use one mode per place the uploader appears. Patterns are matched against `location.hash || location.pathname`, never the host, so a mode for another host is told apart by its path; never put a person's or account's number in a pattern (use `\d+`). Each mode can set its own:
+
+- `containerStyle` — merged over the global one, for pages that look different (iA's two hosts). It also takes `buttonColor`, for sites whose actions aren't green.
+- `layout` — `'compact'` for narrow cards (title on top, status left, button right) or `'bar'` for a full-width strip (title and status left, button right). Both hide the redundant subtitle. Omit for the default stacked card.
+
+**Match the institution's own design.** Copy the neighbouring cards' background, border, radius, shadow, padding, font and action colour; sites differ completely (Wealthsimple vs iA). Prototype in the live page before writing code, and check a narrow window.
 
 ### 1.3 Create stub files
 
@@ -386,11 +421,14 @@ write a credential to GM storage (including `{id}_config`), never write to the
 page's `localStorage`/`sessionStorage`/IndexedDB or set cookies, and never log
 one. `test/guards/noStoredCredentials.test.js` fails the build if you do.
 
-| Approach | Use when | Example |
-|---|---|---|
-| A. Probe-based | The session is in HttpOnly cookies the browser sends by itself | MBNA, Neo Financial |
-| B. Read from the page on demand | The token is in a readable cookie or in the page's own storage (`sessionStorage` / `localStorage`) | PC Financial (`sessionStorage`), Wealthsimple (cookie), Questrade (`sessionStorage`), Canada Life (`localStorage`) |
-| C. Capture in memory | The token only appears in headers of the page's own requests | Rogers Bank |
+| Preference | Approach | Use when | Example |
+|---|---|---|---|
+| 1 | B. Read from the page on demand: **page storage** | The token is in the page's `sessionStorage` / `localStorage` | PC Financial, Questrade (`sessionStorage`), Canada Life (`localStorage`) |
+| 2 | B. Read from the page on demand: **readable cookie** | The token is in a non-HttpOnly cookie | Wealthsimple |
+| 2 | A. Probe-based | The session is in HttpOnly cookies the browser sends by itself | MBNA, Neo Financial, iA |
+| 3 | C. Capture in memory | The token only appears in headers of the page's own requests | Rogers Bank |
+
+Use the most preferred source that has the credential ([0.2](#02-determine-the-auth-mechanism-preferred-source-first)). With approach A, implement `api.checkConnection()` (one cheap request) so the upload button appears at once while the session is verified in the background, instead of waiting for full account discovery.
 
 ### Approach A: Probe-based (HttpOnly cookies)
 
@@ -824,7 +862,9 @@ const syncHooks = {
 export default syncHooks;
 ```
 
-**Choosing `getSettledRefId`:** The returned ID is stored in `uploadedTransactions` and compared on every subsequent upload. It must be unique per transaction, stable (same value every fetch), and present in the raw API response. Use the institution's reference number, transaction ID, or confirmation number. If no stable ID exists, set `hasDeduplication: false` in the manifest.
+**Choosing `getSettledRefId`:** The returned ID is stored in `uploadedTransactions` and compared on every subsequent upload. It must be unique per transaction and stable across fetches **and login sessions** (see [0.5](#05-confirm-ids-are-stable-across-login-sessions)). Use the institution's reference number, transaction ID, or confirmation number; if none is stable, generate one from language-independent fields. Only if that is impossible, set `hasDeduplication: false` in the manifest.
+
+**Invalid rows:** validate each source transaction on its own. Return the ones you can't trust (missing ID, unreadable date or amount, unknown direction) in the optional `invalid` field of `fetchTransactions` instead of throwing: they are skipped, listed in the progress dialog, never marked as uploaded, and `lastSyncDate` is held back so the next sync fetches them again (PC Financial `source/transactionValidation.ts`, iA `rowClassifier.ts`). Never guess a direction.
 
 ### ✅ Milestone 6 validation
 
@@ -836,348 +876,12 @@ export default syncHooks;
 
 ---
 
-## Stage 7 — Balance reconstruction *(optional)*
-
-**Goal:** On first sync, the date picker suggests the earliest available date, and historical daily balance values upload to populate Monarch's balance history chart.
-
-Skip this stage if the institution does not provide historical statement closing balances.
-
-### 7.1 Enable the capability
-
-```js
-capabilities: { hasBalanceReconstruction: true },
-```
-
-### 7.2 Create `source/balanceReconstruction.js`
-
-```js
-/**
- * Reconstruct daily balance history from statement closing balances.
- *
- * @param {Object} params
- * @param {number} params.currentBalance - Current account balance
- * @param {Array} params.statements - Array of { closingDate: string, statementBalance: number }
- * @param {Array} params.currentCycleSettled - Current cycle settled transactions (used for intra-cycle reconstruction)
- * @param {string} params.startDate - Earliest date to include (YYYY-MM-DD)
- * @returns {Array<{date: string, amount: number}>}
- */
-export function buildBalanceHistory({ currentBalance, statements, currentCycleSettled = [], startDate }) {
-  const entries = [];
-
-  entries.push({ date: new Date().toISOString().split('T')[0], amount: currentBalance });
-
-  for (const stmt of (statements || [])) {
-    if (!stmt.closingDate || stmt.statementBalance == null) continue;
-    if (startDate && stmt.closingDate < startDate) continue;
-    entries.push({ date: stmt.closingDate, amount: stmt.statementBalance });
-  }
-
-  return entries.sort((a, b) => b.date.localeCompare(a.date));
-}
-```
-
-See `src/integrations/mbna/source/balanceReconstruction.js` for the full MBNA implementation, which handles intra-cycle reconstruction from individual transactions.
-
-### 7.3 Create `sinks/monarch/balanceFormatter.js`
-
-Credit card balances are liabilities — Monarch stores them as negative:
-
-```js
-/**
- * Negate balance history for credit card liability convention.
- * For debit/investment accounts, return as-is (no negation needed).
- */
-export function formatBalanceHistoryForMonarch(history) {
-  return history.map((entry) => ({ date: entry.date, amount: -entry.amount }));
-}
-```
-
-### 7.4 Implement balance history syncHooks
-
-Add to `sinks/monarch/syncHooks.js`:
-
-```js
-import { buildBalanceHistory } from '../../source/balanceReconstruction';
-import { formatBalanceHistoryForMonarch } from './balanceFormatter';
-
-// In syncHooks object:
-buildBalanceHistory({ currentBalance, metadata, fromDate, invertBalance }) {
-  const rawHistory = buildBalanceHistory({
-    currentBalance,
-    statements: metadata.statements || [],
-    currentCycleSettled: metadata.currentCycle?.settled || [],
-    startDate: fromDate,
-  });
-
-  if (!rawHistory || rawHistory.length === 0) return null;
-
-  // If invertBalance is on, the user wants to flip the sign (asset vs liability).
-  return invertBalance ? rawHistory : formatBalanceHistoryForMonarch(rawHistory);
-},
-
-async suggestStartDate(api, accountId) {
-  try {
-    const closingDates = await api.getClosingDates(accountId); // sorted newest first
-    if (closingDates.length > 0) {
-      const oldest = closingDates[closingDates.length - 1];
-      const d = new Date(`${oldest}T00:00:00`);
-      d.setDate(d.getDate() - 30);
-      const suggestedDate = d.toISOString().split('T')[0];
-      return { date: suggestedDate, description: '30 days before oldest statement' };
-    }
-  } catch (e) {
-    // Fall through to default
-  }
-  return null;
-},
-```
-
-Also update `fetchTransactions` to return statement data in `metadata`:
-
-```js
-async fetchTransactions(api, accountId, fromDate, { onProgress }) {
-  onProgress('Fetching transactions...');
-  const result = await api.getTransactions(accountId, fromDate, {
-    onProgress: (current, total) => onProgress(`Loading statement ${current}/${total}...`),
-  });
-  return {
-    settled: result.allSettled,
-    pending: result.allPending,
-    metadata: {
-      statements: result.statements || [],
-      currentCycle: result.currentCycle || null,
-    },
-  };
-},
-```
-
-### ✅ Milestone 7 validation
-
-1. Clear stored accounts so the integration treats this as a first sync
-2. Click upload — the date picker should appear with a suggested date
-3. Accept the suggestion and upload
-4. In Monarch, the account's balance history chart should show historical values
-5. For credit cards, balances should be negative (liability convention)
-6. On subsequent syncs (not first sync), the date picker should show the normal lookback-period default, not the "suggest earliest" dialog
-
----
-
-## Stage 8 — Pending transaction support *(optional)*
-
-**Goal:** Pending (unposted) transactions upload to Monarch tagged as "Pending". When they settle on the next sync, the pending version is removed and the settled version is uploaded without duplication.
-
-Skip this stage if the institution does not return pending transactions, or if pending transactions lack stable identifying data for hashing.
-
-### 8.1 Update the manifest
-
-```js
-// Add txIdPrefix — required for pending transaction ID generation
-txIdPrefix: 'mybank-tx',  // ← ADD (format: '{id}-tx')
-
-settings: [
-  // ... existing settings ...
-  { key: 'includePendingTransactions', default: true },  // ← ADD
-],
-```
-
-`txIdPrefix` is combined with a SHA-256 hash of stable transaction fields to create a deterministic ID like `mybank-tx:a1b2c3d4e5f67890`. This ID is stored in the Monarch transaction notes and used by the reconciliation service to match pending→settled transitions.
-
-### 8.2 Implement `getPendingIdFields` in syncHooks
-
-This hook returns the ordered field values that get hashed into the pending transaction ID. Choose fields that are:
-- **Stable**: the same values every time the pending transaction is fetched
-- **Unique enough**: combination distinguishes this pending transaction from others on the same day
-- **Available before settlement**: all fields must be present while the transaction is still pending
-
-```js
-getPendingIdFields(tx) {
-  // Strip any variable suffix from the description for stable hashing.
-  // e.g., "Amazon.ca*RA6HH70U3 TORONTO ON" → "Amazon.ca"
-  let sanitizedDesc = (tx.description || '').trim();
-  const asteriskIdx = sanitizedDesc.indexOf('*');
-  if (asteriskIdx > 0) sanitizedDesc = sanitizedDesc.substring(0, asteriskIdx).trim();
-
-  return [
-    tx.transactionDate || '',  // date the transaction occurred
-    sanitizedDesc,             // sanitized merchant description
-    String(tx.amount || 0),    // amount (as string)
-    tx.endingIn || '',         // card last 4 (if available, adds uniqueness for multi-card accounts)
-  ];
-},
-```
-
-### 8.3 Implement `getSettledAmount` in syncHooks
-
-Required for pending reconciliation — used to match a settled transaction's amount against what was stored for the pending version:
-
-```js
-getSettledAmount(settledTx) {
-  // Return the Monarch-normalized amount for a raw settled transaction.
-  // Must use the same sign convention as processTransactions.
-  const rawAmount = parseFloat(settledTx.amount) || 0;
-  return -rawAmount; // negate: institution positive = charge → Monarch negative
-},
-```
-
-### 8.4 Return pending transactions from the API
-
-Update `getTransactions()` to include pending transactions:
-
-```js
-async getTransactions(accountId, startDate, { onProgress } = {}) {
-  const [settledData, pendingData] = await Promise.all([
-    mybankGet(`/accounts/${accountId}/transactions?from=${startDate}`),
-    mybankGet(`/accounts/${accountId}/pending-transactions`),
-  ]);
-  return {
-    allSettled: settledData.transactions || [],
-    allPending: pendingData.pendingTransactions || [],
-  };
-},
-```
-
-### 8.5 Generate pending IDs in `processTransactions`
-
-Update `processMybankTransactions` in `transactions.js` to generate pending IDs:
-
-```js
-import { generatePendingTransactionId } from './pendingTransactions';
-
-function processOne(tx, isPending = false) {
-  const pendingId = isPending
-    ? generatePendingTransactionId('mybank-tx', syncHooks.getPendingIdFields(tx))
-    : null;
-
-  return {
-    date: tx.transactionDate || tx.postedDate || '',
-    merchant: applyMerchantMapping(tx.description || ''),
-    originalStatement: tx.description || '',
-    amount: -(tx.amount || 0),
-    referenceNumber: tx.referenceNumber || '',
-    isPending,
-    pendingId,
-    autoCategory: applyAutoCategory(tx.description || ''),
-  };
-}
-```
-
-### 8.6 Update `getPendingRefId` and `buildTransactionNotes`
-
-```js
-getPendingRefId(tx) {
-  return tx.pendingId;
-},
-
-buildTransactionNotes(tx, { storeTransactionDetailsInNotes = false } = {}) {
-  const parts = [];
-  // Always include pendingId for pending transactions (needed for reconciliation)
-  if (tx.isPending && tx.pendingId) {
-    parts.push(tx.pendingId);
-  }
-  if (storeTransactionDetailsInNotes && !tx.isPending && tx.referenceNumber) {
-    parts.push(`Ref: ${tx.referenceNumber}`);
-  }
-  return parts.join('\n');
-},
-```
-
-### 8.7 Create `sinks/monarch/pendingTransactions.js`
-
-This module provides the `generatePendingTransactionId` utility (the orchestrator's reconciliation service also uses this internally, but you need it available in your sink for `processTransactions`):
-
-```js
-import { createHash } from '../../../../../core/utils'; // or use a local SHA-256 impl
-
-/**
- * Generate a deterministic pending transaction ID.
- *
- * @param {string} prefix - Integration prefix (e.g., 'mybank-tx')
- * @param {Array<string>} fields - Ordered field values to hash
- * @returns {string} ID in format 'mybank-tx:a1b2c3d4e5f67890'
- */
-export function generatePendingTransactionId(prefix, fields) {
-  const input = fields.join('|');
-  // SHA-256, first 16 hex chars
-  const hash = Array.from(
-    new Uint8Array(
-      crypto.subtle
-        ? new TextEncoder().encode(input)
-        : []
-    )
-  ).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16) || input.slice(0, 16);
-  return `${prefix}:${hash}`;
-}
-```
-
-In practice, re-use the existing `generatePendingTransactionId` from the common reconciliation service rather than reimplementing it. Check how MBNA imports it from the common service in `src/services/common/pendingReconciliation.js`.
-
-### ✅ Milestone 8 validation
-
-1. Navigate to the institution site when there are pending transactions on the account
-2. Run an upload — pending transactions appear in Monarch tagged "Pending"
-3. Wait for one or more pending transactions to settle (or simulate by checking the next day)
-4. Run another upload — the pending transaction should disappear and the settled version should appear
-5. No duplicate transactions appear
-6. Check that pending transaction notes contain the generated hash ID (e.g., `mybank-tx:a1b2c3d4`)
-
----
-
-## Stage 9 — Category mappings *(optional)*
-
-**Goal:** A category mapping UI appears in the integration's settings tab. When users map institution categories to Monarch categories, subsequent uploads apply those mappings automatically.
-
-Skip this stage if the institution does not provide per-transaction category data.
-
-### 9.1 Update the manifest
-
-```js
-configSchema: {
-  hasCategoryMappings: true,  // ← enable
-},
-capabilities: {
-  hasCategorization: true,    // ← enable
-},
-categoryConfig: {
-  sourceLabel: 'Bank Category',  // ← ADD: label shown in mapping UI
-},
-settings: [
-  // ... existing settings ...
-  { key: 'skipCategorization', default: false },  // ← ADD
-],
-```
-
-### 9.2 Include category data in transaction processing
-
-Update `processMybankTransactions` to pass through the institution's category:
-
-```js
-function processOne(tx, isPending = false) {
-  return {
-    // ... existing fields ...
-    institutionCategory: tx.category || tx.merchantCategory || null, // raw bank category
-    autoCategory: applyAutoCategory(tx.description || ''),
-  };
-}
-```
-
-### 9.3 Use category mappings in `resolveCategories`
-
-The `resolveCategoriesForIntegration` function in the common service handles:
-1. Auto-categorized transactions (keep their `autoCategory`)
-2. Stored merchant→Monarch mappings (apply from stored config)
-3. High-confidence similarity matching (auto-apply)
-4. Manual prompts for unresolved merchants (show dialog to user)
-5. `skipCategorization` per-account setting (skip dialog if enabled)
-
-Your `resolveCategories` hook already calls this function (set up in Stage 6). The category mapping UI appears automatically in the settings tab once `hasCategorization: true` and `configSchema.hasCategoryMappings: true`.
-
-### ✅ Milestone 9 validation
-
-1. Open the settings modal → "My Bank" tab — a "Category Mappings" section should appear
-2. Run an upload with transactions that have institution categories
-3. For unrecognized categories, a mapping dialog should appear
-4. Map a category to a Monarch category and save
-5. Run the upload again — the mapped category is applied automatically without prompting
+## Stages 7–9 — Optional capabilities
+
+Balance reconstruction (Stage 7), pending transactions (Stage 8) and category
+mappings (Stage 9) are in
+[`adding-a-new-integration-optional-stages.md`](adding-a-new-integration-optional-stages.md).
+Skip the ones the institution doesn't need.
 
 ---
 
@@ -1353,7 +1057,9 @@ Before calling the integration done, verify every item:
 - [ ] `test/integrations/{name}/syncHooks.test.js` (or `sinks/transactions.test.js`)
 
 ### Correctness
-- [ ] Account discovery uses deterministic backend APIs (no DOM scraping)
+- [ ] Data comes from the richest stable source (backend API where one exists; export vs HTML compared field by field otherwise)
+- [ ] Transaction and account IDs survive logging out and back in
+- [ ] No real values from discovery in code, fixtures, docs, commits or the PR
 - [ ] Request headers minimized by elimination
 - [ ] Amount signs correct: purchases negative, payments positive
 - [ ] Deduplication works: re-uploading same range produces no duplicates

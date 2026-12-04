@@ -1,7 +1,7 @@
 # Modular Integration Architecture
 
 > **Status:** Active  
-> **Updated:** 2026-12-02  
+> **Updated:** 2026-12-04  
 > **Author:** @meseer  
 
 ## Overview
@@ -558,7 +558,7 @@ exception (ADR-010, Option A).
 
 For a complete step-by-step guide with incremental milestones, validation checkpoints, code examples for every file, and a final checklist, see:
 
-**[`design/integration/adding-a-new-integration.md`](integration/adding-a-new-integration.md)**
+**[`runbooks/adding-a-new-integration.md`](../runbooks/adding-a-new-integration.md)** (AI agents: the `add-integration` skill)
 
 That document covers all stages from initial wiring (manifest + stubs) through auth, account discovery, balance sync, transactions, balance reconstruction, pending transactions, category mappings, and test/build validation — in an order that allows testing after each stage.
 

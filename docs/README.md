@@ -39,7 +39,8 @@ Step-by-step operational guides. These explain *how to do specific tasks*.
 
 | Document | Description |
 |----------|-------------|
-| [Adding a New Integration](runbooks/adding-a-new-integration.md) | Complete guide with incremental milestones from manifest stub to production-ready integration |
+| [Adding a New Integration](runbooks/adding-a-new-integration.md) | Complete guide with incremental milestones from manifest stub to production-ready integration. AI agents run it through the `add-integration` skill (`.claude/skills/add-integration/`) |
+| [Adding a New Integration — Optional Stages](runbooks/adding-a-new-integration-optional-stages.md) | Stages 7–9: balance reconstruction, pending transactions, category mappings |
 
 ---
 
