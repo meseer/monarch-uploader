@@ -17,6 +17,7 @@ import { hasCapability, ACCOUNT_SETTINGS } from '../../core/integrationCapabilit
 import accountService from './accountService';
 import toast from '../../ui/toast';
 import { showMonarchAccountSelectorWithCreate } from '../../ui/components/accountSelectorWithCreate';
+import { showBusyOverlay } from '../../ui/components/busyOverlay';
 import type { IntegrationAccountDefaults } from '../../integrations/types';
 
 /**
@@ -167,40 +168,47 @@ export async function resolveAccountMapping({
     return { skipped: true };
   }
 
-  // 6. Save mapping, including any cardholder sync choices made in the dialog
-  const cardholderSettings = extractCardholderSettings(monarchAccount);
+  // 6-7. Save the mapping and set the logo. The logo call is a network request,
+  // so keep a busy overlay up rather than showing an empty screen.
+  const busy = showBusyOverlay(`Saving "${monarchAccount.displayName}"...`);
+  try {
+    // Include any cardholder sync choices made in the dialog
+    const cardholderSettings = extractCardholderSettings(monarchAccount);
 
-  const mappingData = {
-    [manifest.accountKeyName]: buildAccountEntry(account),
-    monarchAccount: {
-      id: monarchAccount.id,
-      displayName: monarchAccount.displayName,
-    },
-    syncEnabled: true,
-    lastSyncDate: null,
-    ...settingsDefaults,
-    ...cardholderSettings,
-  };
-  accountService.upsertAccount(integrationId, mappingData);
+    const mappingData = {
+      [manifest.accountKeyName]: buildAccountEntry(account),
+      monarchAccount: {
+        id: monarchAccount.id,
+        displayName: monarchAccount.displayName,
+      },
+      syncEnabled: true,
+      lastSyncDate: null,
+      ...settingsDefaults,
+      ...cardholderSettings,
+    };
+    accountService.upsertAccount(integrationId, mappingData);
 
-  if (Object.keys(cardholderSettings).length > 0) {
-    debugLog(`[${integrationId}] Cardholder sync settings from creation dialog:`, cardholderSettings);
-  }
-
-  debugLog(`[${integrationId}] Account mapping saved:`, accountDisplayName, '→', monarchAccount.displayName);
-  toast.show(`Mapped: ${accountDisplayName} → ${monarchAccount.displayName}`, 'success', 3000);
-
-  // 7. Set logo on newly created accounts
-  if (monarchAccount.newlyCreated && manifest.logoCloudinaryId) {
-    try {
-      await monarchApi.setAccountLogo(monarchAccount.id as string, manifest.logoCloudinaryId);
-      debugLog(`[${integrationId}] Account logo set for newly created account`);
-    } catch (error) {
-      debugLog(`[${integrationId}] Failed to set account logo:`, (error as Error).message);
+    if (Object.keys(cardholderSettings).length > 0) {
+      debugLog(`[${integrationId}] Cardholder sync settings from creation dialog:`, cardholderSettings);
     }
-  }
 
-  return { monarchAccount };
+    debugLog(`[${integrationId}] Account mapping saved:`, accountDisplayName, '→', monarchAccount.displayName);
+    toast.show(`Mapped: ${accountDisplayName} → ${monarchAccount.displayName}`, 'success', 3000);
+
+    // 7. Set logo on newly created accounts
+    if (monarchAccount.newlyCreated && manifest.logoCloudinaryId) {
+      try {
+        await monarchApi.setAccountLogo(monarchAccount.id as string, manifest.logoCloudinaryId);
+        debugLog(`[${integrationId}] Account logo set for newly created account`);
+      } catch (error) {
+        debugLog(`[${integrationId}] Failed to set account logo:`, (error as Error).message);
+      }
+    }
+
+    return { monarchAccount };
+  } finally {
+    busy.close();
+  }
 }
 
 export default {

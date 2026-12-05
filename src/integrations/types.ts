@@ -35,8 +35,18 @@ export interface IntegrationManifest {
   id: string;
   /** Human-readable name (e.g., 'Wealthsimple') */
   displayName: string;
+  /**
+   * Optional short name for the narrow connection-status lines ("iA: Connected"),
+   * used instead of `displayName` when that is long.
+   */
+  shortName?: string;
   /** Domain for Google Favicon API (e.g., 'wealthsimple.com') */
   faviconDomain: string;
+  /**
+   * Optional high-resolution logo for the settings UI. Used instead of the
+   * Google favicon when the site's own favicon is tiny and blurry.
+   */
+  logoUrl?: string;
 
   /** Hostname fragments for site detection (e.g., ['wealthsimple.com']) */
   matchDomains: string[];
@@ -143,6 +153,12 @@ export interface IntegrationAccountCreateDefaults {
   defaultType: string;
   defaultSubtype: string;
   accountType: string;
+  /**
+   * Only offer "track balance" when creating an investment account. Set it for
+   * integrations without holdings so the dialog does not offer the manual
+   * "track holdings" account.
+   */
+  balanceOnlyTracking?: boolean;
 }
 
 export interface IntegrationAccountDefaults {
@@ -180,14 +196,25 @@ export interface IntegrationInjectionPoint {
   /** DOM ID for the injected UI container */
   containerId: string;
   /** Optional custom CSS overrides for the injected UI container */
-  containerStyle?: {
-    background?: string;
-    border?: string;
-    borderRadius?: string;
-    boxShadow?: string;
-    padding?: string;
-    margin?: string;
-  };
+  containerStyle?: InjectionContainerStyle;
+}
+
+/** Look of the injected uploader container; every field is optional. */
+export interface InjectionContainerStyle {
+  background?: string;
+  border?: string;
+  borderRadius?: string;
+  boxShadow?: string;
+  padding?: string;
+  margin?: string;
+  /** Overrides the default 480px width cap, e.g. `none` for a full-width bar */
+  maxWidth?: string;
+  /** Overrides the default system font, e.g. to match the host site */
+  fontFamily?: string;
+  /** Extra left edge, e.g. a colored accent stripe */
+  borderLeft?: string;
+  /** Upload button color; the default green is used when unset */
+  buttonColor?: string;
 }
 
 export interface InjectionSelector {
@@ -210,6 +237,14 @@ export interface PageMode {
   uiType: string;
   /** Per-page-mode CSS selectors (overrides global selectors) */
   selectors?: InjectionSelector[];
+  /** Per-page-mode container style, merged over the global `containerStyle` */
+  containerStyle?: InjectionContainerStyle;
+  /**
+   * `stacked` (default) lays the header, status and button out one under the other.
+   * `bar` is a slim full-width strip: title and status on the left, button on the right.
+   * `compact` is for narrow cards: title on top, status on the left and button on the right.
+   */
+  layout?: 'stacked' | 'bar' | 'compact';
 }
 
 // ============================================================
@@ -504,6 +539,16 @@ export type BuildBalanceHistoryHook = (params: {
   metadata: Record<string, unknown>;
   fromDate: string;
   invertBalance: boolean;
+  /** True on the first sync of the account */
+  firstSync?: boolean;
+  /**
+   * The balance uploaded by the previous sync, in the source's own sign (not
+   * adjusted by `invertBalance`). Null on the first sync, and when the previous
+   * sync did not record its date (accounts synced by older versions).
+   */
+  previousBalance?: { date: string; amount: number } | null;
+  /** Today as `YYYY-MM-DD`; defaults to the local date. Injectable for tests. */
+  today?: string;
 }) => Array<{ date: string; amount: number }> | null;
 
 /** Suggest a start date for the first sync of an account. */

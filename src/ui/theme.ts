@@ -177,6 +177,25 @@ function detectHostTheme(): Theme {
 }
 
 /**
+ * Keep host-page decorations out of our own UI. Some sites (e.g. the iA portal)
+ * style every `label::before` as a custom checkbox box, which draws a second,
+ * unrelated checkbox above ours. Scoped to our dialogs, the settings modal and
+ * the injected uploader card so the host's own forms are untouched.
+ */
+const HOST_STYLE_GUARD_SCOPES = [
+  '[id$="-overlay"]',
+  '[id*="-overlay-"]',
+  '.settings-modal-backdrop',
+  '[id^="monarch-uploader-"]',
+];
+
+const HOST_STYLE_GUARD_SELECTORS = HOST_STYLE_GUARD_SCOPES
+  .flatMap((scope) => [`${scope} label::before`, `${scope} label::after`])
+  .join(',\n');
+
+const HOST_STYLE_GUARD_CSS = `${HOST_STYLE_GUARD_SELECTORS} {\n  content: none !important;\n  display: none !important;\n}`;
+
+/**
  * Build CSS string from theme variables
  */
 function buildThemeCSS(theme: Theme): string {
@@ -185,7 +204,7 @@ function buildThemeCSS(theme: Theme): string {
     .map(([key, value]) => `  ${key}: ${value};`)
     .join('\n');
 
-  return `:root {\n${cssVars}\n}`;
+  return `:root {\n${cssVars}\n}\n${HOST_STYLE_GUARD_CSS}`;
 }
 
 /**

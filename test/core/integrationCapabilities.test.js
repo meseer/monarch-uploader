@@ -15,8 +15,11 @@ import {
   getIntegrationsWithCapability,
   getIntegrationsWithSetting,
   getDisplayName,
+  getFaviconUrl,
 } from '../../src/core/integrationCapabilities';
 import { TRANSACTION_RETENTION_DEFAULTS } from '../../src/core/config';
+import { registerIntegration, clearRegistry } from '../../src/core/integrationRegistry';
+import iaManifest from '../../src/integrations/ia/manifest';
 
 describe('Integration Capabilities', () => {
   describe('INTEGRATIONS constants', () => {
@@ -392,5 +395,32 @@ describe('Integration Capabilities', () => {
       expect(getDisplayName('invalid')).toBe('invalid');
       expect(getDisplayName('custom_integration')).toBe('custom_integration');
     });
+  });
+});
+
+describe('getFaviconUrl', () => {
+  afterEach(() => clearRegistry());
+
+  const register = (manifest) => registerIntegration({
+    manifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
+  });
+
+  test('prefers the high-resolution logo of a modular integration', () => {
+    register(iaManifest);
+    expect(getFaviconUrl('ia')).toBe(iaManifest.logoUrl);
+    expect(getFaviconUrl('ia')).toMatch(/^data:image\/svg\+xml,/);
+  });
+
+  test('uses the Google favicon service for a modular integration without a logo', () => {
+    register({ ...iaManifest, logoUrl: undefined });
+    expect(getFaviconUrl('ia', 64)).toBe('https://www.google.com/s2/favicons?domain=ia.ca&sz=64');
+  });
+
+  test('falls back to the Google favicon service otherwise', () => {
+    expect(getFaviconUrl('questrade', 64)).toBe('https://www.google.com/s2/favicons?domain=questrade.com&sz=64');
+  });
+
+  test('returns null for an unknown integration', () => {
+    expect(getFaviconUrl('does-not-exist')).toBeNull();
   });
 });

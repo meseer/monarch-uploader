@@ -352,9 +352,13 @@ function getFaviconDomain(integrationId: string): string | null {
 }
 
 /**
- * Get full Google Favicon API URL for an integration
+ * Get the icon URL for an integration: the manifest's high-resolution
+ * `logoUrl` when it has one, otherwise the Google Favicon API URL.
  */
 export function getFaviconUrl(integrationId: string, size: number = 128): string | null {
+  const logoUrl = getManifest(integrationId)?.logoUrl;
+  if (logoUrl) return logoUrl;
+
   const domain = getFaviconDomain(integrationId);
   if (!domain) return null;
   return `https://www.google.com/s2/favicons?domain=${domain}&sz=${size}`;

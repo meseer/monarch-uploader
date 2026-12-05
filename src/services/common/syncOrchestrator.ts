@@ -29,7 +29,7 @@ import stateManager from '../../core/state';
 import accountService from './accountService';
 import { resolveAccountMapping } from './accountMappingResolver';
 import { syncCreditLimit } from './creditLimitSync';
-import { executeBalanceUploadStep } from './balanceUpload';
+import { applyBalanceSign, executeBalanceUploadStep } from './balanceUpload';
 import { acquireSyncLock, type SyncLock } from './syncLock';
 import {
   uploadTransactionsAndSaveRefs, formatTransactionUploadMessage, formatMonarchProcessingMessage,
@@ -52,6 +52,7 @@ import { resolveNotesTransactionId } from '../../core/markerTags';
 import { resolveMonarchTransactionId } from '../../core/transactionIds';
 import { showProgressDialog } from '../../ui/components/progressDialog';
 import { showDatePickerWithOptionsPromise } from '../../ui/components/datePicker';
+import { showBusyOverlay } from '../../ui/components/busyOverlay';
 import {
   syncCardholders, applyCardholderFields, collectOwnerAssignments, getOwnerMode,
 } from './cardholders';
@@ -504,6 +505,23 @@ async function executeTransactionStep({
 }
 
 /**
+ * Read the balance the previous sync uploaded, converted back to the source's
+ * own sign. Both fields are written together after a successful balance upload;
+ * an account synced by an older version has no date, so it has no baseline.
+ */
+function readPreviousBalance(
+  accountData: Record<string, unknown> | null | undefined,
+  invertBalance: boolean,
+): { date: string; amount: number } | null {
+  const stored = accountData?.lastSyncBalance;
+  const date = accountData?.lastSyncBalanceDate;
+  if (typeof stored !== 'number' || !Number.isFinite(stored)) return null;
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  // The stored value is in Monarch's sign; the sign flip is its own inverse.
+  return { date, amount: applyBalanceSign(stored, invertBalance) as number };
+}
+
+/**
  * Save `lastSyncDate` after a successful sync. It is held back to the earliest
  * invalid (skipped) transaction so the next sync fetches that transaction again.
  *
@@ -620,6 +638,8 @@ async function executePhase2Reconciliation({
  * @param {boolean} [params.reconstructBalance=false] - Whether to reconstruct balance history
  * @param {boolean} [params.firstSync=false] - Whether this is the first sync
  * @param {Object} params.progressDialog - Progress dialog instance
+ * @param {boolean} [params.finalize=true] - Whether to hide Cancel and write the summary when done.
+ *   Pass false when several accounts share one dialog; the caller then finalizes it.
  * @returns {Promise<{success: boolean, message: string}>} Sync result
  */
 export async function syncAccount({
@@ -634,6 +654,7 @@ export async function syncAccount({
   reconstructBalance = false,
   firstSync = false,
   progressDialog,
+  finalize = true,
 }) {
   const { accountId } = account;
   const monarchAccountId = monarchAccount.id;
@@ -832,6 +853,8 @@ export async function syncAccount({
         metadata: fetchData.metadata,
         fromDate,
         invertBalance,
+        firstSync,
+        previousBalance: firstSync ? null : readPreviousBalance(balanceAccountData, invertBalance),
       });
     }
 
@@ -870,8 +893,10 @@ export async function syncAccount({
     }
 
     // Show summary
-    progressDialog.hideCancel();
-    progressDialog.showSummary({ success: 1, failed: 0, total: 1 });
+    if (finalize) {
+      progressDialog.hideCancel();
+      progressDialog.showSummary({ success: 1, failed: 0, total: 1 });
+    }
 
     const summaryParts = [];
     if (txStepResult?.success) summaryParts.push('Transactions synced');
@@ -890,8 +915,10 @@ export async function syncAccount({
       progressDialog.updateProgress(accountId, 'error', `Failed: ${error.message}`);
     }
 
-    progressDialog.hideCancel();
-    progressDialog.showSummary({ success: 0, failed: 1, total: 1 });
+    if (finalize) {
+      progressDialog.hideCancel();
+      progressDialog.showSummary({ success: 0, failed: 1, total: 1 });
+    }
 
     return { success: false, message: error.message };
   } finally {
@@ -899,30 +926,31 @@ export async function syncAccount({
   }
 }
 
+/** An account that is mapped and has its date range chosen, ready to sync. */
+export interface PreparedAccount {
+  account: { accountId: string; [key: string]: unknown };
+  accountDisplayName: string;
+  monarchAccount: Record<string, unknown>;
+  fromDate: string;
+  reconstructBalance: boolean;
+  firstSync: boolean;
+}
+
+/** Outcome of preparing one account: ready, skipped by the user, or cancelled. */
+export type PrepareResult =
+  | { prepared: PreparedAccount }
+  | { skipped: true }
+  | { cancelled: true; message: string };
+
 /**
- * Full upload flow: resolve mapping → determine dates → create progress dialog → sync.
- *
- * This is the top-level entry point that UI managers call. It replaces per-integration
- * upload services by generically handling:
- * 1. Account mapping resolution (via accountMappingResolver)
- * 2. First-sync date suggestion (via optional suggestStartDate hook)
- * 3. Date picker display with reconstruction option
- * 4. Lookback calculation for subsequent syncs
- * 5. Progress dialog creation
- * 6. Delegation to syncAccount for the actual sync workflow
- *
- * @param {Object} params - Parameters
- * @param {string} params.integrationId - Integration identifier
- * @param {import('../../integrations/types').IntegrationManifest} params.manifest - Integration manifest
- * @param {import('../../integrations/types').SyncHooks} params.hooks - Sync hooks
- * @param {Object} params.api - Integration API client
- * @param {Object} params.account - Raw source account with accountId
- * @param {string} params.accountDisplayName - Display name for the account
- * @returns {Promise<{success: boolean, message: string, skipped?: boolean}>}
+ * Prepare one account for syncing: resolve its Monarch mapping (creating the
+ * account if needed) and determine the date range (first-sync date picker or
+ * lookback). Shows dialogs but no progress UI, so callers can prepare several
+ * accounts up front and sync them together.
  */
-export async function prepareAndSyncAccount({
+export async function prepareAccountForSync({
   integrationId, manifest, hooks, api, account, accountDisplayName,
-}) {
+}): Promise<PrepareResult> {
   const { accountId } = account;
 
   stateManager.setAccount(accountId, accountDisplayName);
@@ -936,8 +964,8 @@ export async function prepareAndSyncAccount({
     buildAccountEntry: hooks.buildAccountEntry,
   });
 
-  if (mappingResult.skipped) return { success: true, message: 'Skipped', skipped: true };
-  if (mappingResult.cancelled) return { success: false, message: 'Cancelled' };
+  if (mappingResult.skipped) return { skipped: true };
+  if (mappingResult.cancelled) return { cancelled: true, message: 'Cancelled' };
   const { monarchAccount } = mappingResult;
 
   // 2. Determine date range
@@ -949,9 +977,16 @@ export async function prepareAndSyncAccount({
     // Get suggested start date from hook (if provided)
     let defaultDate;
     if (hooks.suggestStartDate) {
-      const suggestion = await hooks.suggestStartDate(api, accountId);
-      if (suggestion) {
-        defaultDate = suggestion.date;
+      // Can take a moment (some integrations download history to find it), so
+      // say what is happening instead of leaving the screen empty.
+      const busy = showBusyOverlay(`Looking up the first transaction date for "${accountDisplayName}"...`);
+      try {
+        const suggestion = await hooks.suggestStartDate(api, accountId);
+        if (suggestion) {
+          defaultDate = suggestion.date;
+        }
+      } finally {
+        busy.close();
       }
     }
     if (!defaultDate) {
@@ -966,7 +1001,7 @@ export async function prepareAndSyncAccount({
     );
 
     if (!datePickerResult) {
-      return { success: false, message: 'Date selection cancelled' };
+      return { cancelled: true, message: 'Date selection cancelled' };
     }
     fromDate = datePickerResult.date;
     reconstructBalance = datePickerResult.reconstructBalance;
@@ -974,13 +1009,45 @@ export async function prepareAndSyncAccount({
     fromDate = calculateFromDateWithLookback(integrationId, accountId) || formatDaysAgoLocal(14);
   }
 
-  // 3. Create progress dialog
+  return {
+    prepared: {
+      account, accountDisplayName, monarchAccount, fromDate, reconstructBalance, firstSync,
+    },
+  };
+}
+
+/**
+ * Full upload flow for one account: prepare (mapping + dates), show a progress
+ * dialog, then sync. Several accounts of one integration should go through
+ * `syncAccountsTogether` (multiAccountSync.ts) so they share one dialog.
+ *
+ * @param {Object} params - Parameters
+ * @param {string} params.integrationId - Integration identifier
+ * @param {import('../../integrations/types').IntegrationManifest} params.manifest - Integration manifest
+ * @param {import('../../integrations/types').SyncHooks} params.hooks - Sync hooks
+ * @param {Object} params.api - Integration API client
+ * @param {Object} params.account - Raw source account with accountId
+ * @param {string} params.accountDisplayName - Display name for the account
+ * @returns {Promise<{success: boolean, message: string, skipped?: boolean}>}
+ */
+export async function prepareAndSyncAccount({
+  integrationId, manifest, hooks, api, account, accountDisplayName,
+}) {
+  const result = await prepareAccountForSync({
+    integrationId, manifest, hooks, api, account, accountDisplayName,
+  });
+
+  if ('skipped' in result) return { success: true, message: 'Skipped', skipped: true };
+  if ('cancelled' in result) return { success: false, message: result.message };
+  const { prepared } = result;
+
+  // Create progress dialog
   const progressDialog = showProgressDialog(
-    [{ key: accountId, nickname: accountDisplayName, name: `${manifest.displayName} Upload` }],
+    [{ key: account.accountId, nickname: accountDisplayName, name: `${manifest.displayName} Upload` }],
     `Syncing ${manifest.displayName} Data to Monarch Money`,
   );
 
-  // 4. Run sync
+  // Run sync
   return syncAccount({
     integrationId,
     manifest,
@@ -988,10 +1055,10 @@ export async function prepareAndSyncAccount({
     api,
     account,
     accountDisplayName,
-    monarchAccount,
-    fromDate,
-    reconstructBalance,
-    firstSync,
+    monarchAccount: prepared.monarchAccount,
+    fromDate: prepared.fromDate,
+    reconstructBalance: prepared.reconstructBalance,
+    firstSync: prepared.firstSync,
     progressDialog,
   });
 }
