@@ -623,13 +623,15 @@ All new integrations MUST follow the modular pattern in `src/integrations/{name}
 - `source/` — institution-specific auth (`auth.ts`), API client (`api.ts`), and UI injection config (`injectionPoint.ts`)
 - `sinks/monarch/` — Monarch transformation and `SyncHooks` (`syncHooks.ts`)
 
-Follow `.claude/skills/add-integration/SKILL.md` and [`docs/runbooks/adding-a-new-integration.md`](docs/runbooks/adding-a-new-integration.md) for the step-by-step guide, and see `src/integrations/mbna/`, `src/integrations/pcfinancial/`, and `src/integrations/neo/` for reference implementations.
+Follow the `add-integration` procedure in `.claude/skills/add-integration/SKILL.md` (Claude Code loads it as the `add-integration` skill; other agents should read the file and its references directly). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping. [`docs/runbooks/adding-a-new-integration.md`](docs/runbooks/adding-a-new-integration.md) is the source of truth for conventions and code. See `src/integrations/mbna/`, `src/integrations/pcfinancial/`, `src/integrations/neo/` and `src/integrations/ia/` for reference implementations.
 
 ### Checklist for Adding New Integrations
 
 - [ ] Read [`docs/runbooks/adding-a-new-integration.md`](docs/runbooks/adding-a-new-integration.md) before writing code
-- [ ] Discover deterministic backend APIs for accounts, balances, credit limits, and transactions (avoid DOM scraping)
-- [ ] Read credentials on demand from cookies/`sessionStorage`/`localStorage` (or rely on `HttpOnly` cookies); never store credentials ([ADR-010](docs/decisions/010-credentials-are-never-stored.md))
+- [ ] Start a living, anonymized plan at `docs/design/integration/{name}-integration-plan.md`
+- [ ] Use the richest stable source: backend APIs where they exist; otherwise compare export and HTML field by field
+- [ ] Confirm transaction and account IDs survive logging out and back in
+- [ ] Get credentials in order of preference: page `sessionStorage`/`localStorage`, then cookies (readable, or `HttpOnly` sent by the browser), then in-memory capture; never store them ([ADR-010](docs/decisions/010-credentials-are-never-stored.md))
 - [ ] Minimize required request headers by elimination
 - [ ] Create `src/integrations/{name}/` (`manifest.ts`, `source/auth.ts`, `source/api.ts`, `source/injectionPoint.ts`, `sinks/monarch/syncHooks.ts`, `sinks/monarch/index.ts`, `index.ts`)
 - [ ] Register in `src/integrations/index.ts` (and do **NOT** touch `src/core/config.ts`, `src/core/integrationCapabilities.ts`, or `src/ui/components/settingsModal.ts`)
