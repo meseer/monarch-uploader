@@ -30,8 +30,10 @@ const manifest: IntegrationManifest = {
   categoryConfig: {
     sourceLabel: 'PC Financial Category',
   },
+  txIdPrefix: 'pcf-tx',
   accountKeyName: 'pcfinancialAccount',
   settings: [
+    { key: 'includePendingTransactions', default: true },
     { key: 'storeTransactionDetailsInNotes', default: false },
     { key: 'transactionRetentionDays', default: 91 },
     { key: 'transactionRetentionCount', default: 1000 },

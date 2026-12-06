@@ -20,16 +20,21 @@ describe('PC Financial manifest', () => {
     });
   });
 
-  it('declares settings without dead includePendingTransactions toggle', () => {
+  it('declares settings with the includePendingTransactions toggle on by default', () => {
     const settingKeys = manifest.settings.map((s) => s.key);
     expect(settingKeys).toEqual([
+      'includePendingTransactions',
       'storeTransactionDetailsInNotes',
       'transactionRetentionDays',
       'transactionRetentionCount',
       'invertBalance',
       'skipCategorization',
     ]);
-    expect(settingKeys).not.toContain('includePendingTransactions');
+    expect(manifest.settings.find((s) => s.key === 'includePendingTransactions').default).toBe(true);
+  });
+
+  it('declares the pcf-tx prefix for pending transaction IDs', () => {
+    expect(manifest.txIdPrefix).toBe('pcf-tx');
   });
 
   it('enables category mappings keyed by PC Financial category', () => {

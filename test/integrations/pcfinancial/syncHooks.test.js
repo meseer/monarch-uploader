@@ -13,14 +13,19 @@ describe('PC Financial sync hooks', () => {
       signedFinalAmount: -24.5,
     };
     const invalid = [{ id: 'tx-bad', date: '2026-09-22', reasons: ['Unknown debit/credit indicator (missing)'] }];
-    const api = { getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [raw], invalid }) };
+    const api = {
+      getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [raw], invalid }),
+      getPendingTransactions: vi.fn().mockResolvedValue({ transactions: [], invalid: [] }),
+    };
     const onProgress = vi.fn();
 
     const fetched = await syncHooks.fetchTransactions(api, 'acc-1', '2026-09-01', { onProgress });
     const processed = syncHooks.processTransactions(fetched.settled, fetched.pending, { includePending: false });
 
     expect(onProgress).toHaveBeenCalledWith('Fetching posted transactions...');
-    expect(fetched.invalid).toBe(invalid);
+    expect(onProgress).toHaveBeenCalledWith('Fetching pending transactions...');
+    expect(api.getPendingTransactions).toHaveBeenCalledWith('acc-1');
+    expect(fetched.invalid).toEqual(invalid);
     expect(processed.settled).toEqual([{
       date: '2026-09-23',
       merchant: 'No Frills',
@@ -34,7 +39,7 @@ describe('PC Financial sync hooks', () => {
       bankCategoryLabel: null,
     }]);
     expect(syncHooks.getSettledRefId(processed.settled[0])).toBe('tx-1');
-    expect(syncHooks.getPendingRefId()).toBe('');
+    expect(syncHooks.getPendingRefId({})).toBe('');
   });
 
   it('sanitizes merchant names and carries the category group through', () => {

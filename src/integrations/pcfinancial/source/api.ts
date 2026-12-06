@@ -13,7 +13,7 @@ import { extractResponseErrorDetail, parseJsonBody } from '../../../core/httpRes
 import { debugLog, formatDate } from '../../../core/utils';
 import type { InvalidSourceTransaction } from '../../types';
 import { readSessionCredentials } from './auth';
-import { extractPostedDate, validateTransaction } from './transactionValidation';
+import { extractPostedDate, validatePendingTransaction, validateTransaction } from './transactionValidation';
 
 const BASE_URL = 'https://app.pcfinancial.ca/inet/banking/v2.0/accounts';
 const PAGE_SIZE = 20;
@@ -91,6 +91,20 @@ export interface PcFinancialTransaction extends Record<string, unknown> {
   signedFinalAmount: number;
 }
 
+/**
+ * A pending (authorized, not yet posted) transaction from
+ * `/authorized-transactions`, normalized to the posted shape.
+ *
+ * `transactionId` holds the `authorizationCode`; `transactionTimestamp` and
+ * `authorizedTimestamp` hold the authorization time in UTC; `postedDate` holds
+ * its UTC date.
+ */
+export interface PcFinancialPendingTransaction extends PcFinancialTransaction {
+  authorizationCode: string;
+  authorizedTimestamp: string;
+  isPending: true;
+}
+
 interface TransactionPage {
   transactions: unknown[];
   pagination: { totalCount: number; freezeMarker?: string };
@@ -103,6 +117,13 @@ export interface PostedTransactionsResult {
   invalid: InvalidSourceTransaction[];
 }
 
+export interface PendingTransactionsResult {
+  /** Valid, approved pending transactions, oldest-first */
+  transactions: PcFinancialPendingTransaction[];
+  /** Pending transactions that failed validation, oldest-first */
+  invalid: InvalidSourceTransaction[];
+}
+
 export interface PcFinancialApiClient {
   getAccounts(): Promise<PcFinancialAccount[]>;
   getAccountsSummary(): Promise<PcFinancialAccount[]>;
@@ -110,6 +131,7 @@ export interface PcFinancialApiClient {
   getBalance(accountId: string): Promise<{ currentBalance: number; currency: string }>;
   getCreditLimit(accountId: string): Promise<number | null>;
   getPostedTransactions(accountId: string, fromDate: string): Promise<PostedTransactionsResult>;
+  getPendingTransactions(accountId: string): Promise<PendingTransactionsResult>;
 }
 
 /**
@@ -204,6 +226,35 @@ export function validateTransactions(
     } else if (!result.invalid.date || result.invalid.date >= fromDate) {
       invalid.push(result.invalid);
     }
+  }
+  return { transactions, invalid };
+}
+
+/**
+ * Validate the authorized-transactions response (`{ data: [...] }`, newest
+ * first, unpaginated) and return its approved pending transactions,
+ * oldest-first. Declined authorizations are dropped.
+ *
+ * @param value - Parsed JSON response
+ * @param accountId - Session account ID the transactions were requested for
+ * @returns Valid and invalid pending transactions, oldest-first
+ */
+export function parsePendingTransactions(value: unknown, accountId: string): PendingTransactionsResult {
+  const data = (value as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) {
+    throw new Error('Unexpected PC Financial pending transaction response: data missing');
+  }
+
+  const transactions: PcFinancialPendingTransaction[] = [];
+  const invalid: InvalidSourceTransaction[] = [];
+  for (const raw of [...data].reverse()) {
+    const result = validatePendingTransaction(raw, accountId);
+    if (result.transaction) transactions.push(result.transaction);
+    else if (result.invalid) invalid.push(result.invalid);
+  }
+  const skipped = data.length - transactions.length - invalid.length;
+  if (skipped > 0) {
+    debugLog(`[PC Financial] Skipped ${skipped} non-approved pending authorization(s)`);
   }
   return { transactions, invalid };
 }
@@ -439,6 +490,15 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
       } while (offset < totalCount);
 
       return validateTransactions(rawTransactions.reverse(), sessionAccountId, fromDate);
+    },
+
+    async getPendingTransactions(accountId: string): Promise<PendingTransactionsResult> {
+      const sessionAccountId = resolveSessionAccountId(accountId);
+      const data = await requestJson<unknown>(
+        `/${encodeURIComponent(sessionAccountId)}/authorized-transactions`,
+        'PendingTransactions',
+      );
+      return parsePendingTransactions(data, sessionAccountId);
     },
   };
 }
