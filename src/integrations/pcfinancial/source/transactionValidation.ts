@@ -20,7 +20,7 @@
  */
 
 import type { InvalidSourceTransaction } from '../../types';
-import type { PcFinancialTransaction } from './api';
+import type { PcFinancialPendingTransaction, PcFinancialTransaction } from './api';
 
 const DATE_PREFIX_PATTERN = /^(\d{4}-\d{2}-\d{2})/;
 const NUMERIC_STRING_PATTERN = /^[-+]?\d+(\.\d+)?$/;
@@ -29,6 +29,15 @@ const MAX_DISPLAY_LENGTH = 40;
 export type TransactionValidationResult =
   | { transaction: PcFinancialTransaction; invalid?: undefined }
   | { transaction?: undefined; invalid: InvalidSourceTransaction };
+
+export type PendingValidationResult =
+  | { transaction: PcFinancialPendingTransaction; invalid?: undefined; skipped?: undefined }
+  | { transaction?: undefined; invalid: InvalidSourceTransaction; skipped?: undefined }
+  /** A declined or otherwise non-approved authorization: not money that moved, so not uploaded */
+  | { transaction?: undefined; invalid?: undefined; skipped: true };
+
+/** Authorization statuses that represent money actually held on the card. */
+const APPROVED_STATUS = 'APPROVED';
 
 /**
  * Shorten a string for display in the progress dialog.
@@ -172,5 +181,96 @@ export function validateTransaction(raw: unknown, accountId: string): Transactio
       debitCredit: debitCredit as 'DEBIT' | 'CREDIT',
       currencyCode: 'CAD',
     } as PcFinancialTransaction,
+  };
+}
+
+/**
+ * Read an ISO timestamp with a time zone (`Z` or `±hh:mm`) and return it in UTC.
+ *
+ * PC Financial reports `authorizedTimestamp` as `…-05:00` for pending
+ * authorizations and as `…Z` for posted transactions, so both are normalized
+ * before they are compared or hashed.
+ *
+ * @param value - Raw timestamp
+ * @returns Timestamp as a UTC ISO string, or `null` when it cannot be read
+ */
+export function extractUtcTimestamp(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T.*(Z|[+-]\d{2}:?\d{2})$/.test(value.trim())) return null;
+  const date = new Date(value.trim());
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/**
+ * Validate one pending (authorized) transaction and normalize it to the shape
+ * the sync relies on.
+ *
+ * Pending transactions have no `pcbTransactionNumber`; they are matched to
+ * their posted version by `authorizationCode` and `authorizedTimestamp`
+ * (see `getPendingIdFields` in the sync hooks), which both feeds carry.
+ * `postedDate` is set to the UTC date of the authorization so date filtering
+ * and invalid-transaction reporting work as they do for posted transactions.
+ *
+ * @param raw - Transaction from the authorized-transactions response
+ * @param accountId - Session account ID the transactions were requested for
+ * @returns The normalized transaction, an invalid-transaction report, or a skip
+ */
+export function validatePendingTransaction(raw: unknown, accountId: string): PendingValidationResult {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { invalid: { reasons: ['Unreadable pending transaction record'] } };
+  }
+
+  const tx = raw as Record<string, unknown>;
+  const status = typeof tx.authorizedTransactionStatus === 'string'
+    ? tx.authorizedTransactionStatus.trim().toUpperCase()
+    : '';
+  if (status && status !== APPROVED_STATUS) return { skipped: true };
+
+  const authorizationCode = extractTransactionId(tx.authorizationCode);
+  const authorizedTimestamp = extractUtcTimestamp(tx.authorizedTimestamp);
+  const amount = extractAmount(tx.signedFinalAmount);
+  const debitCredit = extractDebitCredit(tx.debitCredit);
+  const reasons: string[] = [];
+
+  if (tx.accountId !== undefined && tx.accountId !== null && tx.accountId !== accountId) {
+    reasons.push('Belongs to a different account');
+  }
+  if (!authorizationCode) reasons.push('Missing authorization code (needed to match the posted transaction)');
+  if (!authorizedTimestamp) reasons.push(`Unreadable authorization time (${describeValue(tx.authorizedTimestamp)})`);
+  if (amount === null) reasons.push(`Unreadable amount (${describeValue(tx.signedFinalAmount)})`);
+  if (!debitCredit) reasons.push(`Unknown debit/credit indicator (${describeValue(tx.debitCredit)})`);
+  if (!isCadCurrency(tx.currencyCode)) reasons.push(`Currency is ${describeValue(tx.currencyCode)}, not CAD`);
+
+  const postedDate = authorizedTimestamp ? authorizedTimestamp.slice(0, 10) : null;
+  const merchantName = typeof tx.merchantName === 'string' && tx.merchantName.trim() ? tx.merchantName.trim() : null;
+  if (reasons.length > 0) {
+    const label = [tx.merchantName, tx.description].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
+    return {
+      invalid: {
+        ...(authorizationCode ? { id: authorizationCode } : {}),
+        ...(postedDate ? { date: postedDate } : {}),
+        ...(label ? { description: truncate(label.trim()) } : {}),
+        ...(amount !== null ? { amount } : {}),
+        reasons,
+      },
+    };
+  }
+
+  return {
+    transaction: {
+      ...tx,
+      accountId,
+      transactionId: authorizationCode as string,
+      authorizationCode: authorizationCode as string,
+      authorizedTimestamp: authorizedTimestamp as string,
+      transactionTimestamp: authorizedTimestamp as string,
+      postedDate: postedDate as string,
+      signedFinalAmount: amount as number,
+      debitCredit: debitCredit as 'DEBIT' | 'CREDIT',
+      currencyCode: 'CAD',
+      // The authorization's own description names the request type ("Token
+      // Auth Request"), not the purchase, so the merchant stands in for it.
+      ...(merchantName ? { description: merchantName, authorizationDescription: tx.description } : {}),
+      isPending: true,
+    } as PcFinancialPendingTransaction,
   };
 }
