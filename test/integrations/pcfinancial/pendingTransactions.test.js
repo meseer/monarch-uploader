@@ -126,6 +126,12 @@ describe('validatePendingTransaction', () => {
     });
   });
 
+  it('leaves the description out of the report when there is no merchant or description', () => {
+    const result = validatePendingTransaction(pendingRaw({ merchantName: ' ', description: undefined, debitCredit: 'X' }), accountId);
+    expect(result.invalid).not.toHaveProperty('description');
+    expect(result.invalid.reasons).toEqual(['Unknown debit/credit indicator ("X")']);
+  });
+
   it('reports an unreadable authorization time and non-object records', () => {
     expect(validatePendingTransaction(pendingRaw({ authorizedTimestamp: 'soon' }), accountId).invalid).toMatchObject({
       id: '12345A',
@@ -214,6 +220,12 @@ describe('PC Financial pending ↔ posted matching', () => {
     expect(getPendingIdFields(posted({ authorizedTimestamp: undefined }))).toEqual(['posted', 'pcb-0001']);
   });
 
+  it('uses empty values for missing fields on unvalidated records', () => {
+    expect(getPendingIdFields({ authorizationCode: '12345A', authorizedTimestamp: '2026-12-01T23:30:00Z' }))
+      .toEqual(['auth', '12345A', '2026-12-01', '']);
+    expect(getPendingIdFields({})).toEqual(['posted', '']);
+  });
+
   it('drops a pending transaction once its posted version is in the feed', async () => {
     const result = await separateAndDeduplicateTransactions({
       txIdPrefix: manifest.txIdPrefix,
@@ -278,5 +290,10 @@ describe('PC Financial pending sync hooks', () => {
     const tx = { isPending: true, pendingId: 'pcf-tx:0123456789abcdef', referenceNumber: 'pcf-tx:0123456789abcdef' };
     expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: false })).toBe('pcf-tx:0123456789abcdef');
     expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: true })).toBe('pcf-tx:0123456789abcdef');
+  });
+
+  it('writes empty notes for a pending row without an ID', () => {
+    expect(syncHooks.buildTransactionNotes({ isPending: true, pendingId: null, referenceNumber: 'x' }, { storeTransactionDetailsInNotes: true }))
+      .toBe('');
   });
 });
