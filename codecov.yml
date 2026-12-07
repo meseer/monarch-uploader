@@ -1,0 +1,18 @@
+# Codecov configuration.
+#
+# The patch target is also enforced locally and in the required CI check by
+# scripts/check-patch-coverage.cjs, which reads it from this file. Keep the
+# `target: NN%` form so that script can parse it.
+coverage:
+  status:
+    project:
+      default:
+        # Overall coverage must not drop compared to the base branch,
+        # allowing for a little noise.
+        target: auto
+        threshold: 0.5%
+    patch:
+      default:
+        # Share of changed lines that must be fully covered (lines with an
+        # untaken branch count as partial, i.e. not covered).
+        target: 90%
