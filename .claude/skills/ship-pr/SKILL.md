@@ -23,8 +23,11 @@ Verified against the `Protect main` ruleset and repo settings:
 | `required_approving_review_count: 0` | No reviewer needed — you can self-merge once CI is green |
 | `delete_branch_on_merge` is **off** | Must pass `--delete-branch` explicitly |
 
-CI runs `npm run lint`, `npm run test:coverage`, and a dev build. `npm run build:full`
-locally is a superset, so a green local validation almost always means green CI.
+CI runs `npm audit`, lint, typecheck, `knip`, `npm run test:coverage`, the patch
+coverage check (`npm run coverage:patch`, PRs only) and a dev build. `npm run build:full`
+runs all of these except `npm audit`, so a green local validation almost always means
+green CI. The patch check compares against `origin/main`: run `git fetch origin` first
+if `main` moved.
 
 ## Steps
 

@@ -69,7 +69,8 @@ See `VERSIONING.md` for full details and examples.
 npm run build:full
 ```
 
-This single command runs: clean → lint → typecheck → test → Vite production build.
+This single command runs: clean → lint → typecheck → knip → tests with coverage
+thresholds → patch coverage check → Vite production build.
 
 All steps must complete with **zero errors**. Fix warnings even when the build
 succeeds.
@@ -82,7 +83,10 @@ If it fails, fix the root cause and re-run.
 |---------|---------|
 | `npm run lint` | ESLint checks (`npm run lint:fix` for auto-fixable issues) |
 | `npm run typecheck` | TypeScript type checking (`tsc --noEmit`) |
+| `npm run knip` | Unused files, dependencies and unresolved imports |
 | `npm test` | Vitest test suite |
+| `npm run test:coverage` | Tests plus the global coverage thresholds in `vite.config.mjs` |
+| `npm run coverage:patch` | Coverage of lines changed since `origin/main` (run `test:coverage` first) |
 | `npm run build` | Production Vite build only |
 | `npm run build:full` | All of the above in sequence |
 
@@ -95,6 +99,16 @@ If it fails, fix the root cause and re-run.
 - **New functions/methods**: Must have tests covering happy paths, error scenarios, and edge cases
 - **Modified code**: Update existing tests to reflect new behavior; add regression tests for bug fixes
 - **New UI components, services, API integrations, utilities**: All require test coverage
+
+### Patch Coverage Target
+
+At least **90%** of the source lines a change adds or modifies must be fully
+covered; a line with a branch that never runs counts as not covered. The target
+lives in `codecov.yml` (`coverage.status.patch.default.target`) and is enforced
+three ways from that one number: by Codecov's `codecov/patch` status, by
+`npm run coverage:patch` in `build:full`, and by the same script inside the
+required `test (24.x)` CI check. When it fails, the script lists the missed and
+partial lines.
 
 ### Test File Locations
 
