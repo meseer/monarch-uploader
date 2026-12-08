@@ -13,7 +13,7 @@ them.
 | Holdings | Sync positions? | Only if Monarch can represent them well; mutual funds usually not |
 | First-sync start date | From what? | Account open date or oldest transaction, else 90 days |
 | Balance history | Reconstruct history? From what? | Statements (MBNA) or cash flows on top of the last known balance (iA). Never invent market value |
-| Pending transactions | Include? | Yes if the source has stable pending IDs |
+| Pending transactions | Include? What is the matching key, and which imperfections are acceptable? | Yes if pending and settled share a stable ID, or a key built from shared fields (authorization code and date, or date, amount, merchant and card) gives the same value for both versions. Identical same-day purchases collapsing into one pending row is acceptable; a key that can differ between pending and settled is not |
 | Categories | Map institution categories? Which field is the key and which the label? | Stable code as key, label for display (PC Financial) |
 | Where the UI goes | Which pages and where on them? | The dashboard plus any page the user lands on to check balances |
 | Display name and logo | Settings tab name; Monarch logo | Short enough for the 250px tab column; logo from the user's Monarch upload |

@@ -1,7 +1,7 @@
 # Adding a New Integration — Optional Stages
 
 > **Status:** Active  
-> **Updated:** 2026-12-04  
+> **Updated:** 2026-12-08  
 > **Author:** @meseer  
 > **Note:** Stages 7–9 of [Adding a New Integration](adding-a-new-integration.md), split out to keep the runbook readable. Do Stages 0–6 first.  
 
@@ -147,161 +147,95 @@ On later syncs the orchestrator always calls the hook (when it exists and `metad
 
 ## Stage 8 — Pending transaction support *(optional)*
 
-**Goal:** Pending (unposted) transactions upload to Monarch tagged as "Pending". When they settle on the next sync, the pending version is removed and the settled version is uploaded without duplication.
+**Goal:** Pending (authorized, not yet settled) transactions upload to Monarch tagged "Pending". When one settles, a later sync updates **that same Monarch row** in place: the Pending tag and the ID in its notes are removed, the amount is corrected if it changed, and the user's edits (category, notes, splits) are kept. A pending transaction that disappears without settling (cancelled) is deleted from Monarch.
 
-Skip this stage if the institution does not return pending transactions, or if pending transactions lack stable identifying data for hashing.
+Pending support is only as good as the matching between a pending transaction and its settled version. Spend most of this stage on discovery (8.1) and on testing with real transactions (8.6); the code is small.
 
-### 8.1 Update the manifest
+### 8.1 Discover the lifecycle and the matching key
+
+A purchase can look different at every stage, and stages can overlap. Seen so far:
+
+- **More than two stages.** PC Financial has three: pending (`/authorized-transactions`), freshly posted (no stable transaction number yet, type `UNCATEGORIZED`, time reduced to a date) and settled (stable number, real time). IDs, timestamps and types change between them.
+- **Both lists at once.** Rogers Bank shows a freshly settled transaction in pending and settled together for a while. The orchestrator drops a pending transaction whose ID equals a settled one's, so this is harmless *if the IDs match*.
+- **No shared ID.** Pending transactions often carry no ID at all (MBNA's `referenceNumber` is `TEMP`; Rogers has neither `activityId` nor `referenceNumber`), or an ID the settled version doesn't keep. Then the key is built from identifying fields: a shared authorization code if there is one (PC Financial), otherwise date, amount, merchant and card (MBNA, Rogers).
+- **Amounts change.** Tips, fuel pre-authorizations and foreign exchange change the amount at settlement. Leave the amount out of the key when something better identifies the transaction; for foreign purchases use the original foreign amount and currency, which don't change (Rogers).
+- **Dates are written in different time zones per stage.** Rogers reports the pending date in Eastern time and the settled date in the user's local time, one day apart for late-evening purchases (it reads the full pending timestamp from a base64-encoded `activityId`). PC Financial writes the authorization time with an Eastern offset while pending, as a date-only Eastern midnight just after posting, and in UTC once settled. See [Time zones](#time-zones).
+
+Discovery can't be done in one sitting: follow real purchases through **every** stage over several days, and at each stage record which fields are present and how dates and amounts are written (anonymized, in the plan doc). Don't settle the key until you have seen at least one purchase settle.
+
+**An imperfect key can be acceptable.** A key built from date, amount and merchant can't tell apart two identical purchases at the same store on the same day: they show up as a single pending transaction, then settle as two. Nothing is lost after settlement (both settled transactions upload), so this is a known, accepted limitation (Rogers, MBNA). What is *not* acceptable is a key that differs between a purchase's pending and settled versions: reconciliation then deletes the Monarch row as cancelled, taking the user's edits with it, and uploads the settled version as new.
+
+#### Time zones
+
+Time zones are the most common source of mismatches. For every date field, in every stage, find out:
+
+- Is it a full timestamp or a date? With which offset: `Z`, the institution's zone (often Eastern), the user's zone, or the merchant's?
+- Does a date-only value come from the full time in some zone, or from somewhere else (for example the merchant's local date)?
+
+Rules:
+
+- Derive dates from the **full timestamp** wherever one exists, never from a date-only value when a full time is available.
+- Key on a date computed the same way for every stage. When a stage only has a date whose zone is uncertain, tolerate a one-day difference: PC Financial tries the transaction's own date, then the day before and after, and adopts the one whose ID was already uploaded (`sinks/monarch/pendingMatching.ts`).
+- The Monarch row's date is the user's local date of the full timestamp. Converting a date-only midnight to local time moves it a day back for users west of that zone; keep its date as written.
+- Test with late-evening purchases (after 7 pm Eastern is already the next day in UTC; 9 pm Pacific is the next day in Eastern time).
+
+### 8.2 Update the manifest
 
 ```js
-// Add txIdPrefix — required for pending transaction ID generation
-txIdPrefix: 'mybank-tx',  // ← ADD (format: '{id}-tx')
+txIdPrefix: 'mybank-tx',  // format: '{id}-tx'
 
 settings: [
   // ... existing settings ...
-  { key: 'includePendingTransactions', default: true },  // ← ADD
+  { key: 'includePendingTransactions', default: true },
 ],
 ```
 
-`txIdPrefix` is combined with a SHA-256 hash of stable transaction fields to create a deterministic ID like `mybank-tx:a1b2c3d4e5f67890`. This ID is stored in the Monarch transaction notes and used by the reconciliation service to match pending→settled transitions.
+The orchestrator hashes the fields from `getPendingIdFields` into an ID like `mybank-tx:a1b2c3d4e5f67890`. It is written into the pending row's notes and the dedup store, and reconciliation finds the row by it. **Once released, the key's inputs are frozen**: changing them orphans the IDs already in users' Monarch notes, and an orphaned pending row is deleted as cancelled.
 
-### 8.2 Implement `getPendingIdFields` in syncHooks
+### 8.3 Return pending transactions from `fetchTransactions`
 
-This hook returns the ordered field values that get hashed into the pending transaction ID. Choose fields that are:
-- **Stable**: the same values every time the pending transaction is fetched
-- **Unique enough**: combination distinguishes this pending transaction from others on the same day
-- **Available before settlement**: all fields must be present while the transaction is still pending
+Return raw pending transactions oldest-first alongside the settled ones. Records in an in-between stage (posted but missing the stable settled ID) belong in `pending`, not `invalid`: an invalid row marks the feed incomplete, which skips reconciliation on every sync until it is resolved.
 
-```js
-getPendingIdFields(tx) {
-  // Strip any variable suffix from the description for stable hashing.
-  // e.g., "Amazon.ca*RA6HH70U3 TORONTO ON" → "Amazon.ca"
-  let sanitizedDesc = (tx.description || '').trim();
-  const asteriskIdx = sanitizedDesc.indexOf('*');
-  if (asteriskIdx > 0) sanitizedDesc = sanitizedDesc.substring(0, asteriskIdx).trim();
+### 8.4 Implement the hooks
 
-  return [
-    tx.transactionDate || '',  // date the transaction occurred
-    sanitizedDesc,             // sanitized merchant description
-    String(tx.amount || 0),    // amount (as string)
-    tx.endingIn || '',         // card last 4 (if available, adds uniqueness for multi-card accounts)
-  ];
-},
-```
+| Hook | Called with | Returns |
+|---|---|---|
+| `getPendingIdFields(tx)` | **Raw** pending *and* settled transactions | The same ordered values for both versions of one purchase |
+| `getSettledAmount(tx)` | Raw settled transaction | Amount in Monarch's sign convention |
+| `getSettledRefId(tx)` | Processed settled transactions (upload dedup) **and raw** settled ones (reconciliation) | The stable settled ID from either shape |
+| `getPendingRefId(tx)` | Processed pending transaction | `tx.pendingId` |
+| `processTransactions(settled, pending, { includePending })` | Raw transactions; pending ones carry `generatedId`, all carry `txHashId` | Pending rows with `isPending: true` and `pendingId: tx.generatedId`; keep `txHashId` |
+| `buildTransactionNotes(tx)` | Processed transaction | Always the `pendingId` for pending rows |
 
-### 8.3 Implement `getSettledAmount` in syncHooks
+`getSettledRefId` is the easy one to get wrong. After settling a row, reconciliation calls it with the raw transaction and stores the result in the dedup store; if it returns nothing (for example because it reads a field only the processed shape has), the settled transaction is uploaded again as a duplicate. As a second line of defence, an integration can skip settled transactions whose pending ID is already uploaded, since their row is already in Monarch (PC Financial).
 
-Required for pending reconciliation — used to match a settled transaction's amount against what was stored for the pending version:
+Don't generate IDs yourself: the orchestrator calls `separateAndDeduplicateTransactions` from `services/common/pendingReconciliation` and attaches `generatedId`.
 
-```js
-getSettledAmount(settledTx) {
-  // Return the Monarch-normalized amount for a raw settled transaction.
-  // Must use the same sign convention as processTransactions.
-  const rawAmount = parseFloat(settledTx.amount) || 0;
-  return -rawAmount; // negate: institution positive = charge → Monarch negative
-},
-```
+### 8.5 How reconciliation runs
 
-### 8.4 Return pending transactions from the API
+On each sync, before uploading:
 
-Update `getTransactions()` to include pending transactions:
+1. Monarch rows tagged "Pending" for the account are fetched, and the source fetch window is extended back to the oldest one.
+2. For each row, the ID in its notes is looked up among the hashes of the fetched transactions:
+   - **settled** → notes ID and Pending tag removed, amount updated if it changed, settled ID stored in the dedup store;
+   - **still pending** → no change;
+   - **neither** → treated as cancelled and **deleted**.
 
-```js
-async getTransactions(accountId, startDate, { onProgress } = {}) {
-  const [settledData, pendingData] = await Promise.all([
-    mybankGet(`/accounts/${accountId}/transactions?from=${startDate}`),
-    mybankGet(`/accounts/${accountId}/pending-transactions`),
-  ]);
-  return {
-    allSettled: settledData.transactions || [],
-    allPending: pendingData.pendingTransactions || [],
-  };
-},
-```
+   If the feed can't be trusted (`sourceDataComplete: false`, any `invalid` rows, or an empty feed), this whole step is skipped for that sync: nothing is settled or deleted.
+3. New transactions are uploaded; pending ones already uploaded are skipped by `getPendingRefId`.
 
-### 8.5 Generate pending IDs in `processTransactions`
+### 8.6 ✅ Milestone 8 validation — real transactions only
 
-Update `processMybankTransactions` in `transactions.js` to generate pending IDs:
+Unit tests check the code against what you *believe* the institution sends; only real transactions confirm the belief. Every step below happens on the user's real account, over several days, checking Monarch after each sync:
 
-```js
-import { generatePendingTransactionId } from './pendingTransactions';
+1. **Pending:** sync with pending transactions on the account. They appear tagged "Pending" with the ID in their notes, with the right date (check a late-evening one if you can) and sign.
+2. **Re-sync:** nothing is uploaded; reconciliation reports nothing settled or cancelled.
+3. **Each in-between stage** (posted but not settled, or shown in both lists): no errors, nothing uploaded, no row deleted.
+4. **Settled:** the Pending tag and notes ID are removed from the same rows, edits made by the user while pending are kept, and the amount matches the settled one.
+5. **One more sync:** nothing is uploaded. The settled transaction must not appear a second time.
+6. **Cancelled** (if one happens): the row is deleted.
 
-function processOne(tx, isPending = false) {
-  const pendingId = isPending
-    ? generatePendingTransactionId('mybank-tx', syncHooks.getPendingIdFields(tx))
-    : null;
-
-  return {
-    date: tx.transactionDate || tx.postedDate || '',
-    merchant: applyMerchantMapping(tx.description || ''),
-    originalStatement: tx.description || '',
-    amount: -(tx.amount || 0),
-    referenceNumber: tx.referenceNumber || '',
-    isPending,
-    pendingId,
-    autoCategory: applyAutoCategory(tx.description || ''),
-  };
-}
-```
-
-### 8.6 Update `getPendingRefId` and `buildTransactionNotes`
-
-```js
-getPendingRefId(tx) {
-  return tx.pendingId;
-},
-
-buildTransactionNotes(tx, { storeTransactionDetailsInNotes = false } = {}) {
-  const parts = [];
-  // Always include pendingId for pending transactions (needed for reconciliation)
-  if (tx.isPending && tx.pendingId) {
-    parts.push(tx.pendingId);
-  }
-  if (storeTransactionDetailsInNotes && !tx.isPending && tx.referenceNumber) {
-    parts.push(`Ref: ${tx.referenceNumber}`);
-  }
-  return parts.join('\n');
-},
-```
-
-### 8.7 Create `sinks/monarch/pendingTransactions.js`
-
-This module provides the `generatePendingTransactionId` utility (the orchestrator's reconciliation service also uses this internally, but you need it available in your sink for `processTransactions`):
-
-```js
-import { createHash } from '../../../../../core/utils'; // or use a local SHA-256 impl
-
-/**
- * Generate a deterministic pending transaction ID.
- *
- * @param {string} prefix - Integration prefix (e.g., 'mybank-tx')
- * @param {Array<string>} fields - Ordered field values to hash
- * @returns {string} ID in format 'mybank-tx:a1b2c3d4e5f67890'
- */
-export function generatePendingTransactionId(prefix, fields) {
-  const input = fields.join('|');
-  // SHA-256, first 16 hex chars
-  const hash = Array.from(
-    new Uint8Array(
-      crypto.subtle
-        ? new TextEncoder().encode(input)
-        : []
-    )
-  ).map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16) || input.slice(0, 16);
-  return `${prefix}:${hash}`;
-}
-```
-
-In practice, re-use the existing `generatePendingTransactionId` from the common reconciliation service rather than reimplementing it. Check how MBNA imports it from the common service in `src/services/common/pendingReconciliation.js`.
-
-### ✅ Milestone 8 validation
-
-1. Navigate to the institution site when there are pending transactions on the account
-2. Run an upload — pending transactions appear in Monarch tagged "Pending"
-3. Wait for one or more pending transactions to settle (or simulate by checking the next day)
-4. Run another upload — the pending transaction should disappear and the settled version should appear
-5. No duplicate transactions appear
-6. Check that pending transaction notes contain the generated hash ID (e.g., `mybank-tx:a1b2c3d4`)
+If a category prompt appears for a transaction you expected to be a duplicate, it is about to be uploaded: **Cancel** (stops the upload), don't Skip.
 
 ---
 

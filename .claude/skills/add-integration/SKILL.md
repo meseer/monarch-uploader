@@ -14,7 +14,7 @@ and the runbook disagree, the runbook wins and the skill needs fixing.
 
 Working templates: `src/integrations/mbna/` (cookies, statements),
 `src/integrations/pcfinancial/` (`sessionStorage` token, categories, invalid
-rows), `src/integrations/neo/` (GraphQL) and `src/integrations/ia/` (no JSON
+rows, pending transactions matched by authorization code), `src/integrations/neo/` (GraphQL) and `src/integrations/ia/` (no JSON
 API: HTML balance page + xlsx export, page modes, cash-flow balance history).
 
 ## Non-negotiables
@@ -37,7 +37,15 @@ API: HTML balance page + xlsx export, page modes, cash-flow balance history).
    pick between an export (CSV/xlsx) and HTML by which carries more
    information, or combine them ([discovery.md](discovery.md#sources)).
 5. **IDs must be stable across login sessions**, not just across requests
-   ([discovery.md](discovery.md#ids)).
+   ([discovery.md](discovery.md#ids)), and a pending transaction's key must
+   match its settled version ([discovery.md](discovery.md#pending)).
+6. **Real transactions are the only proof.** Unit tests check the code against
+   what you believe the institution sends. Every capability is confirmed on the
+   user's real account, including each stage a pending transaction passes
+   through, over as many days as that takes ([live-testing.md](live-testing.md)).
+7. **Watch time zones.** Every date can be written in a different zone, and
+   differently per stage. Most off-by-one-day bugs come from here
+   ([discovery.md](discovery.md#time-zones)).
 
 ## Safety on the institution's site
 

@@ -487,7 +487,16 @@ export type ProcessTransactionsHook = (
   options: { includePending: boolean },
 ) => { settled: unknown[]; pending: unknown[] };
 
-/** Extract the dedup reference ID from a settled transaction. */
+/**
+ * Extract the dedup reference ID from a settled transaction.
+ *
+ * Called with two shapes: processed transactions (from `processTransactions`)
+ * when filtering uploads, and raw transactions (as returned by
+ * `fetchTransactions`) by pending reconciliation, which stores the result after
+ * settling a Monarch row in place. It must return the same ID for both; an
+ * empty result there leaves the settled transaction to be uploaded again as a
+ * duplicate.
+ */
 export type GetSettledRefIdHook = (tx: Record<string, unknown>) => string;
 
 /** Extract the dedup reference ID from a pending transaction. */
@@ -507,6 +516,11 @@ export type BuildTransactionNotesHook = (
 
 /**
  * Get the set of stable field values to hash for pending transaction ID generation.
+ *
+ * Called with raw pending AND raw settled transactions: the values must be the
+ * same for the pending and settled versions of one purchase, whatever each
+ * stage changes (IDs, amount, how dates and time zones are written). The inputs
+ * are frozen once released, because the hash is stored in Monarch notes.
  */
 export type GetPendingIdFieldsHook = (tx: Record<string, unknown>) => string[];
 
