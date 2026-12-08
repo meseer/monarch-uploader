@@ -1,7 +1,7 @@
 # Adding a New Integration — Step-by-Step Runbook
 
 > **Status:** Active  
-> **Updated:** 2026-12-04  
+> **Updated:** 2026-12-08  
 > **Author:** @meseer  
 
 > **AI agents:** run the `add-integration` skill (`.claude/skills/add-integration/`). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping, and follows this runbook for conventions and code. This runbook stays the source of truth: if the two disagree, fix the skill.
@@ -35,7 +35,7 @@ src/integrations/{name}/
         ├── index.ts               # Barrel re-export
         ├── transactions.ts        # Transaction processing + category resolution
         ├── balanceFormatter.ts    # (optional) Balance history sign convention
-        ├── pendingTransactions.ts # (optional) Pending TX dedup utilities
+        ├── pendingMatching.ts     # (optional) Pending ↔ settled matching helpers (Stage 8)
         └── syncHooks.ts           # SyncHooks implementation for the orchestrator
 ```
 
@@ -57,7 +57,7 @@ Build the integration in stages. Each stage ends with a concrete, browser-testab
 | 5 | Credit limit sync *(credit cards only)* | Credit limit appears in Monarch |
 | 6 | Settled transactions | Transactions upload; re-upload does not duplicate |
 | 7 | Balance reconstruction *(optional, [separate file](adding-a-new-integration-optional-stages.md))* | First-sync date picker appears with suggestion; history uploads |
-| 8 | Pending transactions *(optional, same file)* | Pending appear tagged; reconcile on next sync |
+| 8 | Pending transactions *(optional, same file)* | Pending appear tagged; each settles in place on a later sync, verified on real transactions over several days |
 | 9 | Category mappings *(optional, same file)* | Category mapping UI appears; mapped categories apply |
 | 10 | Tests + build validation | All tests pass, build succeeds |
 
@@ -117,7 +117,7 @@ Fetch accounts and transactions, log out and back in, fetch again and compare. U
 ### 0.6 Signs, dates and languages
 
 - Find which field gives a transaction's direction (PC Financial: `debitCredit`, not the sign of the amount). Monarch: money out negative, money in positive.
-- Convert UTC timestamps to the user's local date (PC Financial evening purchases otherwise land a day late).
+- Find the time zone of every date and timestamp field, per transaction stage: `Z`, the institution's zone (often Eastern), the user's, or the merchant's. Derive dates from full timestamps where they exist and convert them to the user's local date (PC Financial evening purchases otherwise land a day late). Date-only values keep their written date. Time zones are the most common source of off-by-one-day bugs; check late-evening transactions.
 - **English is required.** Other languages the site offers are optional to support, but never derive keys or IDs from localized text, so switching language can't create duplicates or break account matching.
 
 ---
@@ -862,7 +862,7 @@ const syncHooks = {
 export default syncHooks;
 ```
 
-**Choosing `getSettledRefId`:** The returned ID is stored in `uploadedTransactions` and compared on every subsequent upload. It must be unique per transaction and stable across fetches **and login sessions** (see [0.5](#05-confirm-ids-are-stable-across-login-sessions)). Use the institution's reference number, transaction ID, or confirmation number; if none is stable, generate one from language-independent fields. Only if that is impossible, set `hasDeduplication: false` in the manifest.
+**Choosing `getSettledRefId`:** It is called with processed transactions here and, if you add pending support (Stage 8), with raw ones by reconciliation, so read the ID from a field both shapes have. The returned ID is stored in `uploadedTransactions` and compared on every subsequent upload. It must be unique per transaction and stable across fetches **and login sessions** (see [0.5](#05-confirm-ids-are-stable-across-login-sessions)). Use the institution's reference number, transaction ID, or confirmation number; if none is stable, generate one from language-independent fields. Only if that is impossible, set `hasDeduplication: false` in the manifest.
 
 **Invalid rows:** validate each source transaction on its own. Return the ones you can't trust (missing ID, unreadable date or amount, unknown direction) in the optional `invalid` field of `fetchTransactions` instead of throwing: they are skipped, listed in the progress dialog, never marked as uploaded, and `lastSyncDate` is held back so the next sync fetches them again (PC Financial `source/transactionValidation.ts`, iA `rowClassifier.ts`). Never guess a direction.
 
@@ -1044,7 +1044,7 @@ Before calling the integration done, verify every item:
 - [ ] `src/integrations/{name}/sinks/monarch/transactions.ts` *(Stage 6+, or inline in `syncHooks.ts`)*
 - [ ] `src/integrations/{name}/source/balanceReconstruction.ts` *(Stage 7 only)*
 - [ ] `src/integrations/{name}/sinks/monarch/balanceFormatter.ts` *(Stage 7 only)*
-- [ ] `src/integrations/{name}/sinks/monarch/pendingTransactions.ts` *(Stage 8 only)*
+- [ ] Pending ↔ settled matching (`getPendingIdFields`, `getSettledAmount`) verified on real transactions through every stage *(Stage 8 only)*
 
 ### Registration & userscript metadata
 - [ ] Added `import * as {name}` and `{name}` entry to `src/integrations/index.ts`

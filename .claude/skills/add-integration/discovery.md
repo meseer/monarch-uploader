@@ -39,6 +39,12 @@ Then choose per need:
 1. **Backend JSON/GraphQL** if it exists. Replay it from the page with
    `fetch(url, { credentials: 'include' })` in `javascript_tool` to confirm it
    works outside the page's own code.
+
+If the network log missed the page's first requests,
+`performance.getEntriesByType('resource')` lists every URL the page called
+(strip query strings before returning them; the browser tool blocks them).
+To check that an endpoint without pagination metadata really returns
+everything, request it with `limit=1` and see whether the count changes.
 2. **No API:** compare the export with the HTML view **field by field** before
    choosing. Exports are sometimes poorer than the page (missing descriptions,
    fund names, sub-account, units, time of day) and sometimes richer. Record a
@@ -116,13 +122,54 @@ contribution, withdrawal, transfer, dividend, trade):
 
 - Which field gives direction? (PC Financial: `debitCredit`, not the sign of
   the amount.) Monarch: money out is negative, money in positive.
-- Date fields and their time zone. A UTC timestamp must become the user's
-  local date (PC Financial evening purchases landed a day late).
-- Posted vs. transaction date; pending/authorized rows and how they settle.
+- Date fields and their time zone (see [Time zones](#time-zones)).
+- Posted vs. transaction date. Pending/authorized rows: see [Pending](#pending).
 - Pagination and ordering; when stopping early on reverse-chronological
   pages, add a late-posting buffer (e.g. 7 days before `fromDate`).
 - Row types with no sample yet: write down an educated guess and plan to
   skip-and-report rows that don't fit, never to guess silently.
+
+## Time zones
+
+For every date and timestamp field, in every stage a transaction passes
+through, find out whether it is a full timestamp or a date, and in which zone:
+`Z`, the institution's (often Eastern), the user's or the merchant's.
+Examples: Rogers Bank reports the pending date in Eastern time and the settled
+date in the user's local time; PC Financial writes the same authorization time
+with an Eastern offset, then as a date-only Eastern midnight, then in UTC.
+
+- Derive dates from the full timestamp wherever one exists; convert it to the
+  user's local date for Monarch.
+- Keep a date-only value's written date. Converting midnight to local time
+  moves it a day back for users west of that zone.
+- Late-evening transactions expose the bugs: after 7 pm Eastern is the next
+  day in UTC, after 9 pm Pacific the next day in Eastern time. Look for one in
+  the user's history, and ask the user to watch for one during testing.
+
+## Pending
+
+If the institution shows pending transactions, they will be uploaded and later
+matched to their settled versions, so their key decides everything. Details
+and accepted trade-offs are in the runbook's
+[Stage 8](../../../docs/runbooks/adding-a-new-integration-optional-stages.md#stage-8--pending-transaction-support-optional).
+
+- **Follow real purchases through every stage**, over several days, and record
+  per stage which fields exist and how dates and amounts are written. There can
+  be more than two stages: PC Financial posts first without its stable ID or
+  real time, and fills them in a day later. Stages can overlap: Rogers Bank
+  lists a freshly settled transaction as both pending and settled.
+- **Find what pending and settled share.** An ID both keep is best; otherwise a
+  shared field such as an authorization code plus the date; otherwise
+  identifying fields (date, amount, merchant, card), as MBNA and Rogers do.
+- **Leave out what changes**: amounts change with tips, fuel
+  pre-authorizations and exchange rates (use the original foreign amount for
+  foreign purchases).
+- **An imperfect key can be fine** if nothing is lost after settlement: two
+  identical same-day purchases at one store may show as one pending row and
+  then settle as two. A key that differs between a purchase's pending and
+  settled versions is not fine: the pending row is deleted as cancelled, with
+  the user's edits.
+- Don't settle on a key until you have watched at least one purchase settle.
 
 ## Languages
 

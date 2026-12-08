@@ -28,14 +28,22 @@ git commit   # conventional message, no real values, Co-Authored-By trailer
 The identical tree means the tested build is what ships. If `main` moved,
 rebase and re-run `npm run build:full` instead.
 
+`git reset --soft` keeps the index of the old `HEAD`: an edit still in the
+working tree (such as a last leak fix) is not in the new commit. Run
+`git add -A` before committing, and confirm `git status --short` is empty
+afterwards.
+
 Check the author: `git log -1 --format='%an <%ae>'` must be the user's usual
 identity (as on `main`), not a machine hostname address.
 
 ## Leak scan
 
 Grep the squashed commit (diff and message) for every real value seen during
-discovery: account, contract, person and card numbers, balances, amounts,
-unit prices, names, emails. Keep the list in your working notes (never in the
+discovery and testing: account, contract, person and card numbers, balances,
+amounts, unit prices, names, emails, authorization codes, merchant names and
+locations, and the dates and times of specific transactions. Real values leak
+through code comments and examples as easily as through fixtures (a real
+authorization time once ended up in a comment explaining time zones). Keep the list in your working notes (never in the
 repo) and run it before each commit, not just at the end:
 
 ```bash
