@@ -119,7 +119,8 @@ export function loadUploadedPendingIds(accountId: string): Set<string> {
 /**
  * Attach `matchDate` to every transaction with an authorization: the first of
  * its own Eastern date, the day before and the day after whose ID is already
- * uploaded, or its own date when none is.
+ * uploaded, or its own date when none is. A transaction whose ID was found
+ * also gets `pendingIdUploaded: true`: its row is already in Monarch.
  *
  * @param transactions - Validated transactions
  * @param uploadedIds - `pcf-tx` IDs already uploaded for the account
@@ -141,7 +142,7 @@ export async function resolveMatchDates<T extends Record<string, unknown>>(
         if (offset !== 0) {
           debugLog(`[PC Financial] Matched authorization to uploaded ${id} using ${candidate} instead of ${ownDate}`);
         }
-        return { ...tx, matchDate: candidate };
+        return { ...tx, matchDate: candidate, pendingIdUploaded: true };
       }
     }
     return { ...tx, matchDate: ownDate };
