@@ -117,8 +117,17 @@ const syncHooks: SyncHooks = {
   },
   processTransactions(settled: unknown[], pending: unknown[], { includePending }: { includePending: boolean }) {
     const pendingWithIds = pending as Array<PcFinancialPendingTransaction & { generatedId?: string }>;
+    // A settled purchase whose pending ID was uploaded is already in Monarch:
+    // reconciliation settles that row in place. Uploading it again would
+    // duplicate it, including when its settled reference never reached the
+    // dedup store.
+    const settledTx = settled as Array<PcFinancialTransaction & { pendingIdUploaded?: boolean }>;
+    const notYetUploaded = settledTx.filter((tx) => tx.pendingIdUploaded !== true);
+    if (notYetUploaded.length < settledTx.length) {
+      debugLog(`[PC Financial hooks] Skipped ${settledTx.length - notYetUploaded.length} settled transaction(s) already in Monarch as pending`);
+    }
     return {
-      settled: (settled as PcFinancialTransaction[]).map((tx) => processTransaction(tx)),
+      settled: notYetUploaded.map((tx) => processTransaction(tx)),
       pending: includePending
         ? pendingWithIds
           .filter((tx) => Boolean(tx.generatedId))
@@ -127,7 +136,11 @@ const syncHooks: SyncHooks = {
     };
   },
   getSettledRefId(tx: Record<string, unknown>) {
-    return tx.referenceNumber as string;
+    // Called with processed transactions (upload dedup) and with raw validated
+    // ones (pending reconciliation), which carry the stable number in
+    // `transactionId`.
+    const ref = tx.referenceNumber ?? tx.transactionId;
+    return typeof ref === 'string' ? ref : '';
   },
   getPendingRefId(tx: Record<string, unknown>) {
     return (tx.pendingId as string) || '';
