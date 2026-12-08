@@ -1,10 +1,13 @@
-import { createApi, parsePendingTransactions } from '../../../src/integrations/pcfinancial/source/api';
+import { createApi, parsePendingTransactions, validateTransactions } from '../../../src/integrations/pcfinancial/source/api';
 import {
   extractUtcTimestamp,
+  isAwaitingSettlement,
+  isDateOnlyTimestamp,
+  toSourceDate,
   validatePendingTransaction,
   validateTransaction,
 } from '../../../src/integrations/pcfinancial/source/transactionValidation';
-import syncHooks, { getPendingIdFields } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
+import syncHooks, { getPendingIdFields, processTransaction } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
 import manifest from '../../../src/integrations/pcfinancial/manifest';
 import {
   generatePendingTransactionId,
@@ -50,6 +53,21 @@ const postedRaw = (extra = {}) => ({
   signedFinalAmount: 45,
   ...extra,
 });
+
+/**
+ * The same purchase freshly posted: no pcbTransactionNumber or settlementDate
+ * yet, type UNCATEGORIZED, and the time reduced to Eastern midnight.
+ */
+const unsettledRaw = (extra = {}) => {
+  const tx = postedRaw({
+    authorizedTimestamp: '2026-12-01T00:00:00-05:00',
+    transactionTimestamp: '2026-12-01T00:00:00-05:00',
+    type: 'UNCATEGORIZED',
+    ...extra,
+  });
+  delete tx.pcbTransactionNumber;
+  return tx;
+};
 
 function jsonResponse(data, status = 200) {
   return { status, responseText: JSON.stringify(data), responseHeaders: '', response: null };
@@ -253,11 +271,11 @@ describe('PC Financial pending sync hooks', () => {
   it('returns posted and pending transactions and merges invalid reports', async () => {
     const pendingTx = validatePendingTransaction(pendingRaw(), accountId).transaction;
     const api = {
-      getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [], invalid: [{ id: 'p', reasons: ['x'] }] }),
+      getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [], unsettled: [], invalid: [{ id: 'p', reasons: ['x'] }] }),
       getPendingTransactions: vi.fn().mockResolvedValue({ transactions: [pendingTx], invalid: [{ id: 'q', reasons: ['y'] }] }),
     };
     const fetched = await syncHooks.fetchTransactions(api, accountId, '2026-12-01', { onProgress: vi.fn() });
-    expect(fetched.pending).toEqual([pendingTx]);
+    expect(fetched.pending).toEqual([{ ...pendingTx, matchDate: '2026-12-01' }]);
     expect(fetched.invalid.map((tx) => tx.id)).toEqual(['p', 'q']);
   });
 
@@ -295,5 +313,91 @@ describe('PC Financial pending sync hooks', () => {
   it('writes empty notes for a pending row without an ID', () => {
     expect(syncHooks.buildTransactionNotes({ isPending: true, pendingId: null, referenceNumber: 'x' }, { storeTransactionDetailsInNotes: true }))
       .toBe('');
+  });
+});
+
+describe('Eastern-time helpers', () => {
+  it('gives the Eastern calendar date of a UTC timestamp, across DST', () => {
+    expect(toSourceDate('2026-12-02T03:30:00.000Z')).toBe('2026-12-01'); // 22:30 EST
+    expect(toSourceDate('2026-12-01T05:00:00.000Z')).toBe('2026-12-01'); // midnight EST
+    expect(toSourceDate('2026-07-01T03:30:00.000Z')).toBe('2026-06-30'); // 23:30 EDT
+  });
+
+  it('recognizes date-only (midnight with offset) timestamps', () => {
+    expect(isDateOnlyTimestamp('2026-12-01T00:00:00-05:00')).toBe(true);
+    expect(isDateOnlyTimestamp('2026-07-01T00:00:00.000-04:00')).toBe(true);
+    expect(isDateOnlyTimestamp('2026-12-01T00:00:00Z')).toBe(false);
+    expect(isDateOnlyTimestamp('2026-12-01T18:30:00-05:00')).toBe(false);
+    expect(isDateOnlyTimestamp(undefined)).toBe(false);
+  });
+
+  it('detects posted records still awaiting settlement', () => {
+    expect(isAwaitingSettlement(unsettledRaw())).toBe(true);
+    expect(isAwaitingSettlement(postedRaw())).toBe(false);
+    expect(isAwaitingSettlement(unsettledRaw({ authorizationCode: undefined }))).toBe(false);
+    expect(isAwaitingSettlement(null)).toBe(false);
+    expect(isAwaitingSettlement([])).toBe(false);
+  });
+});
+
+describe('PC Financial posted transactions awaiting settlement', () => {
+  it('returns unsettled records as pending instead of reporting them invalid', () => {
+    const result = validateTransactions([postedRaw(), unsettledRaw({ authorizationCode: '22222B' })], accountId, '2026-12-05');
+
+    expect(result.transactions).toEqual([]); // filtered by fromDate
+    expect(result.invalid).toEqual([]);
+    expect(result.unsettled).toHaveLength(1);
+    expect(result.unsettled[0]).toMatchObject({
+      transactionId: '22222B',
+      postedDate: '2026-12-01',
+      isPending: true,
+      signedFinalAmount: 45,
+    });
+    expect(result.unsettled[0].transactionTimestamp).toBeUndefined();
+  });
+
+  it('reports an unsettled record it cannot read', () => {
+    const result = validateTransactions([unsettledRaw({ authorizedTimestamp: 'n/a' })], accountId, '2026-12-01');
+    expect(result.unsettled).toEqual([]);
+    expect(result.invalid[0].reasons).toEqual(['Unreadable authorization time ("n/a")']);
+  });
+
+  it('drops an unsettled record with a declined status', () => {
+    const result = validateTransactions([unsettledRaw({ authorizedTransactionStatus: 'DECLINED' })], accountId, '2026-12-01');
+    expect(result).toEqual({ transactions: [], unsettled: [], invalid: [] });
+  });
+
+  it('dates an unsettled record by its posted date wherever the user is', () => {
+    const tx = validatePendingTransaction(unsettledRaw(), accountId).transaction;
+    // Eastern midnight is 21:00 the day before in Vancouver; the date must not move.
+    expect(processTransaction(tx, 'America/Vancouver', 'pcf-tx:0123456789abcdef').date).toBe('2026-12-01');
+  });
+
+  it('matches an evening purchase across pending, unsettled and settled forms', () => {
+    // 22:30 Eastern on Dec 1 is already Dec 2 in UTC.
+    const pendingTx = validatePendingTransaction(pendingRaw({ authorizedTimestamp: '2026-12-01T22:30:00-05:00' }), accountId).transaction;
+    const unsettledTx = validatePendingTransaction(unsettledRaw(), accountId).transaction;
+    const settledTx = validateTransaction(postedRaw({ authorizedTimestamp: '2026-12-02T03:30:00Z' }), accountId).transaction;
+
+    const expected = ['auth', '12345A', '2026-12-01', 'DEBIT'];
+    expect(getPendingIdFields(pendingTx)).toEqual(expected);
+    expect(getPendingIdFields(unsettledTx)).toEqual(expected);
+    expect(getPendingIdFields(settledTx)).toEqual(expected);
+  });
+
+  it('merges unsettled records with authorizations, oldest-first', async () => {
+    const unsettledTx = validatePendingTransaction(unsettledRaw({ authorizationCode: 'OLD001' }), accountId).transaction;
+    const pendingTx = validatePendingTransaction(pendingRaw({
+      authorizationCode: 'NEW001', authorizedTimestamp: '2026-12-03T10:00:00-05:00',
+    }), accountId).transaction;
+    const api = {
+      getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [], unsettled: [unsettledTx], invalid: [] }),
+      getPendingTransactions: vi.fn().mockResolvedValue({ transactions: [pendingTx], invalid: [] }),
+    };
+
+    const fetched = await syncHooks.fetchTransactions(api, accountId, '2026-12-01', { onProgress: vi.fn() });
+
+    expect(fetched.pending.map((tx) => tx.authorizationCode)).toEqual(['OLD001', 'NEW001']);
+    expect(fetched.invalid).toEqual([]);
   });
 });

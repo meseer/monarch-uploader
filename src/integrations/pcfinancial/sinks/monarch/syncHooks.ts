@@ -2,7 +2,7 @@ import { debugLog } from '../../../../core/utils';
 import { applyMerchantMapping } from '../../../../mappers/merchant';
 import type { SyncCallbacks, SyncHooks } from '../../../types';
 import { resolvePcFinancialCategories, type CategorizableTransaction } from './categories';
-import { extractUtcTimestamp } from '../../source/transactionValidation';
+import { getPendingIdFields, loadUploadedPendingIds, resolveMatchDates } from './pendingMatching';
 import type {
   PcFinancialAccount, PcFinancialApiClient, PcFinancialPendingTransaction, PcFinancialTransaction,
 } from '../../source/api';
@@ -65,38 +65,6 @@ function nonEmpty(value: unknown): string | null {
 }
 
 /**
- * Get the stable values that identify one card authorization, for the pending
- * transaction hash.
- *
- * PC Financial gives pending transactions no `pcbTransactionNumber`, and the
- * `transactionId` of a posted one changes on every request. What the pending
- * (`/authorized-transactions`) and posted (`/posted-transactions`) versions of
- * one purchase share is the authorization: `authorizationCode` and
- * `authorizedTimestamp`. The timestamp is reduced to its UTC date because the
- * two feeds format it differently (`-05:00` vs `Z`), and the amount is left
- * out because it can change at settlement (tips, fuel pre-authorizations).
- * `debitCredit` separates a purchase from a refund authorized the same day.
- *
- * Posted transactions without an authorization code (payments, interest,
- * fees) never had a pending version; they hash by their own stable
- * `pcbTransactionNumber` so they cannot collide with anything.
- *
- * The inputs are frozen once released: the hash is written into Monarch notes
- * (see `buildHashMaps` in `services/common/pendingReconciliation`).
- *
- * @param tx - Validated pending or posted transaction
- * @returns Field values to hash
- */
-export function getPendingIdFields(tx: Record<string, unknown>): string[] {
-  const authorizationCode = typeof tx.authorizationCode === 'string' ? tx.authorizationCode.trim() : '';
-  const authorizedAt = extractUtcTimestamp(tx.authorizedTimestamp);
-  if (authorizationCode && authorizedAt) {
-    return ['auth', authorizationCode, authorizedAt.slice(0, 10), String(tx.debitCredit ?? '')];
-  }
-  return ['posted', String(tx.transactionId ?? '')];
-}
-
-/**
  * Convert a PC Financial transaction to the shared sync shape.
  *
  * @param tx - Validated posted transaction from PC Financial
@@ -127,6 +95,8 @@ export function processTransaction(
   };
 }
 
+export { getPendingIdFields };
+
 const syncHooks: SyncHooks = {
   async fetchTransactions(api: unknown, accountId: string, fromDate: string, { onProgress }: SyncCallbacks) {
     const client = api as PcFinancialApiClient;
@@ -134,9 +104,13 @@ const syncHooks: SyncHooks = {
     const posted = await client.getPostedTransactions(accountId, fromDate);
     onProgress('Fetching pending transactions...');
     const pending = await client.getPendingTransactions(accountId);
+    // Posted-but-unsettled records join the authorizations, oldest-first.
+    const allPending = [...posted.unsettled, ...pending.transactions]
+      .sort((a, b) => a.authorizedTimestamp.localeCompare(b.authorizedTimestamp));
+    const uploadedIds = loadUploadedPendingIds(accountId);
     return {
-      settled: posted.transactions,
-      pending: pending.transactions,
+      settled: await resolveMatchDates(posted.transactions, uploadedIds),
+      pending: await resolveMatchDates(allPending, uploadedIds),
       metadata: {},
       invalid: [...posted.invalid, ...pending.invalid],
     };

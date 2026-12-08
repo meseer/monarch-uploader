@@ -40,6 +40,16 @@ export type PendingValidationResult =
 const APPROVED_STATUS = 'APPROVED';
 
 /**
+ * PC Financial's own time zone. Every timestamp it reports with an offset uses
+ * Eastern time, and a freshly posted transaction carries only a date, written
+ * as Eastern midnight.
+ */
+const SOURCE_TIME_ZONE = 'America/Toronto';
+
+/** A timestamp at exactly midnight with an explicit offset: a date, not a time. */
+const DATE_ONLY_TIMESTAMP_PATTERN = /^(\d{4}-\d{2}-\d{2})T00:00:00(\.0+)?[+-]\d{2}:?\d{2}$/;
+
+/**
  * Shorten a string for display in the progress dialog.
  *
  * @param value - String to shorten
@@ -187,9 +197,9 @@ export function validateTransaction(raw: unknown, accountId: string): Transactio
 /**
  * Read an ISO timestamp with a time zone (`Z` or `±hh:mm`) and return it in UTC.
  *
- * PC Financial reports `authorizedTimestamp` as `…-05:00` for pending
- * authorizations and as `…Z` for posted transactions, so both are normalized
- * before they are compared or hashed.
+ * PC Financial reports `authorizedTimestamp` as `…-05:00` for pending and
+ * freshly posted transactions and as `…Z` for settled ones, so all are
+ * normalized before they are compared or hashed.
  *
  * @param value - Raw timestamp
  * @returns Timestamp as a UTC ISO string, or `null` when it cannot be read
@@ -201,16 +211,68 @@ export function extractUtcTimestamp(value: unknown): string | null {
 }
 
 /**
- * Validate one pending (authorized) transaction and normalize it to the shape
- * the sync relies on.
+ * Get the calendar date of a UTC timestamp in PC Financial's time zone
+ * (Eastern).
+ *
+ * A purchase goes through three forms, each with a differently written time:
+ * pending (`18:30:00-05:00`), freshly posted (`00:00:00-05:00`, a date only)
+ * and settled (`23:30:00Z`). The Eastern date is the same in all three; the
+ * UTC date is not for purchases made after 7 pm Eastern.
+ *
+ * @param utcTimestamp - Timestamp as a UTC ISO string
+ * @returns Date as `YYYY-MM-DD`
+ */
+export function toSourceDate(utcTimestamp: string): string {
+  // The en-CA locale formats dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: SOURCE_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(utcTimestamp));
+}
+
+/**
+ * Check whether a timestamp carries only a date (Eastern midnight), as
+ * freshly posted transactions do.
+ *
+ * @param value - Raw timestamp
+ * @returns True for a date-only timestamp
+ */
+export function isDateOnlyTimestamp(value: unknown): boolean {
+  return typeof value === 'string' && DATE_ONLY_TIMESTAMP_PATTERN.test(value.trim());
+}
+
+/**
+ * Check whether a posted transaction has not been settled yet.
+ *
+ * PC Financial posts a purchase in two steps. A freshly posted record has no
+ * `pcbTransactionNumber` (the ID deduplication relies on), no
+ * `settlementDate`, type `UNCATEGORIZED` and a date-only timestamp; a day or
+ * so later it gains the number and the real authorization time. Until then the
+ * record still carries its `authorizationCode`, so it is handled like a
+ * pending transaction rather than rejected.
+ *
+ * @param raw - Transaction from the posted-transactions response
+ * @returns True when the record has an authorization code but no transaction number
+ */
+export function isAwaitingSettlement(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const tx = raw as Record<string, unknown>;
+  return extractTransactionId(tx.pcbTransactionNumber) === null && extractTransactionId(tx.authorizationCode) !== null;
+}
+
+/**
+ * Validate one pending transaction and normalize it to the shape the sync
+ * relies on. Used for authorizations from `/authorized-transactions` and for
+ * posted records that are not settled yet (see {@link isAwaitingSettlement}).
  *
  * Pending transactions have no `pcbTransactionNumber`; they are matched to
- * their posted version by `authorizationCode` and `authorizedTimestamp`
- * (see `getPendingIdFields` in the sync hooks), which both feeds carry.
- * `postedDate` is set to the UTC date of the authorization so date filtering
- * and invalid-transaction reporting work as they do for posted transactions.
+ * their settled version by `authorizationCode` and the Eastern date of
+ * `authorizedTimestamp` (see `getPendingIdFields` in the sync hooks), which
+ * every form carries. `postedDate` is set to that date so date filtering and
+ * invalid-transaction reporting work as they do for posted transactions. A
+ * date-only timestamp is not kept as `transactionTimestamp`, so the upload
+ * date is that date rather than Eastern midnight converted to local time.
  *
- * @param raw - Transaction from the authorized-transactions response
+ * @param raw - Transaction from the authorized-transactions response, or an unsettled posted one
  * @param accountId - Session account ID the transactions were requested for
  * @returns The normalized transaction, an invalid-transaction report, or a skip
  */
@@ -240,7 +302,8 @@ export function validatePendingTransaction(raw: unknown, accountId: string): Pen
   if (!debitCredit) reasons.push(`Unknown debit/credit indicator (${describeValue(tx.debitCredit)})`);
   if (!isCadCurrency(tx.currencyCode)) reasons.push(`Currency is ${describeValue(tx.currencyCode)}, not CAD`);
 
-  const postedDate = authorizedTimestamp ? authorizedTimestamp.slice(0, 10) : null;
+  const postedDate = authorizedTimestamp ? toSourceDate(authorizedTimestamp) : null;
+  const dateOnly = isDateOnlyTimestamp(tx.authorizedTimestamp);
   const merchantName = typeof tx.merchantName === 'string' && tx.merchantName.trim() ? tx.merchantName.trim() : null;
   if (reasons.length > 0) {
     const label = [tx.merchantName, tx.description].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
@@ -262,7 +325,7 @@ export function validatePendingTransaction(raw: unknown, accountId: string): Pen
       transactionId: authorizationCode as string,
       authorizationCode: authorizationCode as string,
       authorizedTimestamp: authorizedTimestamp as string,
-      transactionTimestamp: authorizedTimestamp as string,
+      transactionTimestamp: dateOnly ? undefined : authorizedTimestamp as string,
       postedDate: postedDate as string,
       signedFinalAmount: amount as number,
       debitCredit: debitCredit as 'DEBIT' | 'CREDIT',
