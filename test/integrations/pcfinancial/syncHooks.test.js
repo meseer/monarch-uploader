@@ -14,7 +14,7 @@ describe('PC Financial sync hooks', () => {
     };
     const invalid = [{ id: 'tx-bad', date: '2026-09-22', reasons: ['Unknown debit/credit indicator (missing)'] }];
     const api = {
-      getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [raw], invalid }),
+      getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [raw], unsettled: [], invalid }),
       getPendingTransactions: vi.fn().mockResolvedValue({ transactions: [], invalid: [] }),
     };
     const onProgress = vi.fn();

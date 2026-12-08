@@ -13,7 +13,9 @@ import { extractResponseErrorDetail, parseJsonBody } from '../../../core/httpRes
 import { debugLog, formatDate } from '../../../core/utils';
 import type { InvalidSourceTransaction } from '../../types';
 import { readSessionCredentials } from './auth';
-import { extractPostedDate, validatePendingTransaction, validateTransaction } from './transactionValidation';
+import {
+  extractPostedDate, isAwaitingSettlement, validatePendingTransaction, validateTransaction,
+} from './transactionValidation';
 
 const BASE_URL = 'https://app.pcfinancial.ca/inet/banking/v2.0/accounts';
 const PAGE_SIZE = 20;
@@ -111,8 +113,10 @@ interface TransactionPage {
 }
 
 export interface PostedTransactionsResult {
-  /** Valid, normalized transactions, oldest-first */
+  /** Valid, normalized settled transactions, oldest-first */
   transactions: PcFinancialTransaction[];
+  /** Posted but not yet settled transactions, normalized as pending, oldest-first */
+  unsettled: PcFinancialPendingTransaction[];
   /** Transactions that failed validation, oldest-first */
   invalid: InvalidSourceTransaction[];
 }
@@ -204,12 +208,13 @@ export function parseTransactionPage(value: unknown): TransactionPage {
 /**
  * Validate raw transactions (oldest-first) and keep those posted on or after
  * `fromDate`. Invalid transactions without a readable date are always kept so
- * they are reported.
+ * they are reported. Posted records not settled yet are returned separately,
+ * as pending transactions, whatever their date: they are recent by nature.
  *
  * @param rawTransactions - Raw transactions, oldest-first
  * @param accountId - Session account ID the transactions were requested for
  * @param fromDate - Earliest posted date to keep (`YYYY-MM-DD`)
- * @returns Valid and invalid transactions, oldest-first
+ * @returns Settled, unsettled and invalid transactions, oldest-first
  */
 export function validateTransactions(
   rawTransactions: unknown[],
@@ -217,9 +222,16 @@ export function validateTransactions(
   fromDate: string,
 ): PostedTransactionsResult {
   const transactions: PcFinancialTransaction[] = [];
+  const unsettled: PcFinancialPendingTransaction[] = [];
   const invalid: InvalidSourceTransaction[] = [];
 
   for (const raw of rawTransactions) {
+    if (isAwaitingSettlement(raw)) {
+      const pending = validatePendingTransaction(raw, accountId);
+      if (pending.transaction) unsettled.push(pending.transaction);
+      else if (pending.invalid) invalid.push(pending.invalid);
+      continue;
+    }
     const result = validateTransaction(raw, accountId);
     if (result.transaction) {
       if (result.transaction.postedDate >= fromDate) transactions.push(result.transaction);
@@ -227,7 +239,7 @@ export function validateTransactions(
       invalid.push(result.invalid);
     }
   }
-  return { transactions, invalid };
+  return { transactions, unsettled, invalid };
 }
 
 /**
