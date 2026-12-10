@@ -32,28 +32,32 @@ type ContainerWithListener = HTMLDivElement & {
   accountListener?: (() => void) | null;
 };
 
+const QUESTRADE_FONT_FAMILY = '"Open Sans", QuestradeSans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const QUESTRADE_CONNECTED_COLOR = 'var(--ads-color-primary-500, #227c20)';
+
 function createStatusIndicators(container: HTMLElement): StatusIndicators | null {
   if (!container) return null;
   const wrapper = document.createElement('div');
+  wrapper.id = 'questrade-status-container';
   wrapper.className = 'balance-uploader-status';
-  wrapper.style.cssText = 'display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; padding: 10px; border-radius: 4px; background-color: var(--mu-bg-tertiary, #f5f5f5); font-size: 14px;';
+  wrapper.style.cssText = 'display: flex; flex-direction: column; gap: 6px; margin: 12px 0 16px; padding: 12px 14px; border-radius: 8px; background-color: var(--mu-bg-secondary, #f7f9fb); border: 1px solid var(--mu-border-light, #e6ebf1); font-size: 13px; line-height: 18px;';
   const questradeStatus = document.createElement('div');
   questradeStatus.className = 'questrade-status-indicator';
   questradeStatus.textContent = 'Questrade: Checking...';
-  questradeStatus.style.cssText = 'display: flex; align-items: center; gap: 5px;';
+  questradeStatus.style.cssText = 'display: flex; align-items: center; gap: 6px; font-weight: 600;';
   wrapper.appendChild(questradeStatus);
   const questradeExpiry = document.createElement('div');
   questradeExpiry.className = 'questrade-expiry-indicator';
-  questradeExpiry.style.cssText = 'display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--mu-text-secondary, #666);';
+  questradeExpiry.style.cssText = 'display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mu-text-secondary, #5e6d83);';
   wrapper.appendChild(questradeExpiry);
   const monarchStatus = document.createElement('div');
   monarchStatus.className = 'monarch-status-indicator';
   monarchStatus.textContent = 'Monarch: Checking...';
-  monarchStatus.style.cssText = 'display: flex; align-items: center; gap: 5px;';
+  monarchStatus.style.cssText = 'display: flex; align-items: center; gap: 6px; font-weight: 600;';
   wrapper.appendChild(monarchStatus);
   const lastDownloaded = document.createElement('div');
   lastDownloaded.className = 'last-downloaded-note';
-  lastDownloaded.style.cssText = 'display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--mu-text-secondary, #666);';
+  lastDownloaded.style.cssText = 'display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mu-text-secondary, #5e6d83);';
   wrapper.appendChild(lastDownloaded);
   container.appendChild(wrapper);
   return { questrade: questradeStatus, questradeExpiry, monarch: monarchStatus, lastDownloaded };
@@ -66,7 +70,7 @@ export function updateStatusIndicators(indicators: StatusIndicators | null): voi
     const questradeToken = questradeApi.getToken() as QuestradeToken | null;
     if (questradeToken) {
       indicators.questrade.textContent = 'Questrade: Connected';
-      indicators.questrade.style.color = '#28a745';
+      indicators.questrade.style.color = QUESTRADE_CONNECTED_COLOR;
     } else {
       indicators.questrade.textContent = 'Questrade: Not connected';
       indicators.questrade.style.color = '#dc3545';
@@ -100,7 +104,7 @@ export function updateStatusIndicators(indicators: StatusIndicators | null): voi
     indicators.monarch.innerHTML = '';
     if (monarchCredentials) {
       indicators.monarch.textContent = 'Monarch: Connected';
-      indicators.monarch.style.color = '#28a745';
+      indicators.monarch.style.color = QUESTRADE_CONNECTED_COLOR;
     } else {
       const loginLink = createMonarchLoginLink('Monarch: Connect', () => {
         updateStatusIndicators(indicators);
@@ -120,101 +124,193 @@ export function updateStatusIndicators(indicators: StatusIndicators | null): voi
   }
 }
 
+function createHeaderWithGearButton(container: HTMLDivElement): void {
+  const header = document.createElement('div');
+  header.id = 'questrade-uploader-header';
+  header.style.cssText = 'display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px;';
+  const titleSection = document.createElement('div');
+  titleSection.style.cssText = 'display: flex; flex-direction: column; min-width: 0;';
+  const titleRow = document.createElement('div');
+  titleRow.style.cssText = 'display: flex; align-items: center; gap: 8px; flex-wrap: wrap;';
+  const title = document.createElement('h3');
+  title.id = 'questrade-uploader-title';
+  title.textContent = 'Balance History Uploader';
+  title.style.cssText = `margin: 0; font-family: ${QUESTRADE_FONT_FAMILY}; font-size: 16px; font-weight: 700; line-height: 24px; color: var(--mu-text-primary, #262d33);`;
+  titleRow.appendChild(title);
+  titleRow.appendChild(createVersionBadge('questrade'));
+  titleSection.appendChild(titleRow);
+  const subtitle = document.createElement('div');
+  subtitle.textContent = 'Questrade → Monarch Money';
+  subtitle.style.cssText = 'font-size: 12px; line-height: 18px; color: var(--mu-text-secondary, #5e6d83); margin-top: 2px;';
+  titleSection.appendChild(subtitle);
+  const settingsButton = document.createElement('button');
+  settingsButton.id = 'questrade-settings-button';
+  settingsButton.innerHTML = '⚙️';
+  settingsButton.title = 'Settings';
+  settingsButton.style.cssText = 'background: none; border: none; font-size: 16px; cursor: pointer; padding: 4px 8px; border-radius: 1000px; color: var(--mu-text-secondary, #5e6d83); transition: background-color 0.2s; flex-shrink: 0;';
+  settingsButton.addEventListener('click', showSettingsModal);
+  settingsButton.addEventListener('mouseover', () => { settingsButton.style.backgroundColor = 'var(--mu-hover-bg, #f0f3f7)'; });
+  settingsButton.addEventListener('mouseout', () => { settingsButton.style.backgroundColor = 'transparent'; });
+  header.appendChild(titleSection);
+  header.appendChild(settingsButton);
+  container.appendChild(header);
+}
+
 function createButtonContainer(): HTMLDivElement {
   const container = document.createElement('div');
   container.id = 'balance-uploader-container';
-  container.style.cssText = 'position: relative; margin: 15px 0; padding: 15px; background-color: var(--mu-bg-primary, white); color: var(--mu-text-primary, #333); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);';
-  const header = document.createElement('div');
-  header.style.cssText = 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;';
-  const titleSection = document.createElement('div');
-  titleSection.style.cssText = 'display: flex; flex-direction: column;';
-  const titleRow = document.createElement('div');
-  titleRow.style.cssText = 'display: flex; align-items: center; gap: 10px;';
-  const title = document.createElement('h3');
-  title.id = 'questrade-uploader-title';
-  title.textContent = 'Balance History Uploader';
-  title.style.cssText = 'margin: 0; font-size: 18px; font-weight: bold;';
-  titleRow.appendChild(title);
-  titleRow.appendChild(createVersionBadge('questrade'));
-  const settingsButton = document.createElement('button');
-  settingsButton.innerHTML = '⚙️';
-  settingsButton.title = 'Settings';
-  settingsButton.style.cssText = 'background: none; border: none; font-size: 16px; cursor: pointer; padding: 4px 8px; border-radius: 4px; color: #666; transition: background-color 0.2s;';
-  settingsButton.addEventListener('click', showSettingsModal);
-  settingsButton.addEventListener('mouseover', () => { settingsButton.style.backgroundColor = '#f0f0f0'; });
-  settingsButton.addEventListener('mouseout', () => { settingsButton.style.backgroundColor = 'transparent'; });
-  titleRow.appendChild(settingsButton);
-  titleSection.appendChild(titleRow);
-  const subtitle = document.createElement('div');
-  subtitle.textContent = 'Questrade → Monarch Money';
-  subtitle.style.cssText = 'font-size: 14px; color: #666;';
-  titleSection.appendChild(subtitle);
-  header.appendChild(titleSection);
-  container.appendChild(header);
+  container.style.cssText = `position: relative; margin: 0 0 16px 0; padding: 16px 20px; background-color: var(--mu-bg-primary, #ffffff); color: var(--mu-text-primary, #262d33); border: 1px solid var(--mu-border, #ced6e2); border-radius: 12px; box-shadow: none; font-family: ${QUESTRADE_FONT_FAMILY}; box-sizing: border-box;`;
+  createHeaderWithGearButton(container);
   return container;
 }
 
-function waitForTargetElement(selector: string, timeout = 30000): Promise<Element | null> {
+const HOME_SIDEBAR_DESKTOP_SELECTOR = 'app-content-cards-container[placement="home_sidebar"].d-lg-block';
+const HOME_SIDEBAR_FALLBACK_SELECTOR =
+  'app-content-cards-container[placement="home_sidebar"], .content-cards-container[data-placement="home_sidebar"]';
+const ACCOUNT_SIDEBAR_SELECTOR = 'app-general-account-sidebar';
+const RIGHT_COLUMN_FALLBACK_SELECTOR = 'div.col-12.col-lg-4';
+
+let sidebarObserver: MutationObserver | null = null;
+
+/**
+ * Recursively queries the DOM including open Shadow DOM roots.
+ */
+function querySelectorDeep(selector: string, root: ParentNode = document): Element | null {
+  const direct = root.querySelector(selector);
+  if (direct) return direct;
+  const elements = root.querySelectorAll('*');
+  for (let i = 0; i < elements.length; i += 1) {
+    const { shadowRoot } = elements[i];
+    if (shadowRoot) {
+      const found = querySelectorDeep(selector, shadowRoot);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function waitForTargetElementDeep(finder: () => Element | null, timeout = 30000): Promise<Element | null> {
   return new Promise((resolve) => {
-    const element = document.querySelector(selector);
-    if (element) {
-      resolve(element);
+    const existing = finder();
+    if (existing) {
+      resolve(existing);
       return;
     }
-    let observer: MutationObserver | null = null;
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-    let resolved = false;
-    observer = new MutationObserver((mutations, obs) => {
-      const targetElement = document.querySelector(selector);
-      if (targetElement && !resolved) {
-        resolved = true;
-        obs.disconnect();
-        if (timeoutId) { clearTimeout(timeoutId); }
-        debugLog(`Target element found: ${selector}`);
-        resolve(targetElement);
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    timeoutId = setTimeout(() => {
-      if (!resolved) {
-        resolved = true;
-        debugLog(`Timeout waiting for element: ${selector} (${timeout}ms)`);
-        if (observer) { observer.disconnect(); }
+    const pollIntervalMs = 200;
+    const deadline = Date.now() + timeout;
+    const intervalId = setInterval(() => {
+      const found = finder();
+      if (found) {
+        clearInterval(intervalId);
+        resolve(found);
+      } else if (Date.now() >= deadline) {
+        clearInterval(intervalId);
+        debugLog(`Timeout waiting for Questrade sidebar insertion point (${timeout}ms)`);
         resolve(null);
       }
-    }, timeout);
-    debugLog(`MutationObserver started, waiting for: ${selector}`);
+    }, pollIntervalMs);
   });
 }
 
-function createHeaderWithGearButton(container: HTMLDivElement): void {
-  const header = document.createElement('div');
-  header.style.cssText = 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;';
-  const titleSection = document.createElement('div');
-  titleSection.style.cssText = 'display: flex; flex-direction: column;';
-  const titleRow = document.createElement('div');
-  titleRow.style.cssText = 'display: flex; align-items: center; gap: 10px;';
-  const title = document.createElement('h3');
-  title.id = 'questrade-uploader-title';
-  title.textContent = 'Balance History Uploader';
-  title.style.cssText = 'margin: 0; font-size: 18px; font-weight: bold;';
-  titleRow.appendChild(title);
-  titleRow.appendChild(createVersionBadge('questrade'));
-  const settingsButton = document.createElement('button');
-  settingsButton.innerHTML = '⚙️';
-  settingsButton.title = 'Settings';
-  settingsButton.style.cssText = 'background: none; border: none; font-size: 16px; cursor: pointer; padding: 4px 8px; border-radius: 4px; color: #666; transition: background-color 0.2s;';
-  settingsButton.addEventListener('click', showSettingsModal);
-  settingsButton.addEventListener('mouseover', () => { settingsButton.style.backgroundColor = 'var(--mu-hover-bg, #f0f0f0)'; });
-  settingsButton.addEventListener('mouseout', () => { settingsButton.style.backgroundColor = 'transparent'; });
-  titleRow.appendChild(settingsButton);
-  titleSection.appendChild(titleRow);
-  const subtitle = document.createElement('div');
-  subtitle.textContent = 'Questrade → Monarch Money';
-  subtitle.style.cssText = 'font-size: 14px; color: var(--mu-text-secondary, #666);';
-  titleSection.appendChild(subtitle);
-  header.appendChild(titleSection);
-  container.appendChild(header);
+function observeSidebarContainer(
+  container: HTMLElement,
+  isStillActivePage: () => boolean,
+  reattach: () => void,
+): void {
+  if (sidebarObserver) {
+    sidebarObserver.disconnect();
+    sidebarObserver = null;
+  }
+  const root = container.getRootNode();
+  sidebarObserver = new MutationObserver(() => {
+    if (!isStillActivePage()) {
+      sidebarObserver?.disconnect();
+      sidebarObserver = null;
+      return;
+    }
+    if (!container.isConnected) {
+      reattach();
+    }
+  });
+  sidebarObserver.observe(root, { childList: true, subtree: true });
+}
+
+function findHomeSidebarCardsTarget(): Element | null {
+  return querySelectorDeep(HOME_SIDEBAR_DESKTOP_SELECTOR)
+    || querySelectorDeep(HOME_SIDEBAR_FALLBACK_SELECTOR);
+}
+
+function attachBeforeHomeSidebarTarget(container: HTMLElement, targetElement: Element): void {
+  // Insert before the host <app-content-cards-container> when present, because Questrade
+  // sets inline style="display: none;" on it when empty, which would hide children inside it.
+  const insertionTarget = targetElement.closest('app-content-cards-container') || targetElement;
+  insertionTarget.before(container);
+}
+
+function isPlacedBeforeHomeSidebar(container: HTMLElement): boolean {
+  const target = findHomeSidebarCardsTarget();
+  if (!target) return false;
+  const insertionTarget = target.closest('app-content-cards-container') || target;
+  return insertionTarget.previousElementSibling === container;
+}
+
+async function injectBeforeHomeSidebarCards(container: HTMLElement): Promise<boolean> {
+  const targetElement = await waitForTargetElementDeep(findHomeSidebarCardsTarget, 30000);
+  if (!targetElement) {
+    debugLog('Could not find home_sidebar content-cards-container insertion point after waiting');
+    toast.show('UI element not found - please refresh the page', 'warning');
+    return false;
+  }
+  debugLog('Adding button container before home_sidebar content-cards-container');
+  attachBeforeHomeSidebarTarget(container, targetElement);
+  observeSidebarContainer(container, isQuestradeAllAccountsPage, () => {
+    const target = findHomeSidebarCardsTarget();
+    if (target) {
+      debugLog('Re-attaching button container after Questrade view re-render');
+      attachBeforeHomeSidebarTarget(container, target);
+    }
+  });
+  return true;
+}
+
+function findAccountSidebarTarget(): Element | null {
+  return querySelectorDeep(ACCOUNT_SIDEBAR_SELECTOR)
+    || querySelectorDeep(RIGHT_COLUMN_FALLBACK_SELECTOR);
+}
+
+function attachInAccountSidebar(container: HTMLElement, targetElement: Element): void {
+  if (targetElement.matches(ACCOUNT_SIDEBAR_SELECTOR)) {
+    targetElement.before(container);
+  } else {
+    targetElement.prepend(container);
+  }
+}
+
+function isPlacedInAccountSidebar(container: HTMLElement): boolean {
+  const target = findAccountSidebarTarget();
+  if (!target) return false;
+  return target.matches(ACCOUNT_SIDEBAR_SELECTOR)
+    ? target.previousElementSibling === container
+    : target.firstElementChild === container;
+}
+
+async function injectInAccountSidebar(container: HTMLElement): Promise<boolean> {
+  const targetElement = await waitForTargetElementDeep(findAccountSidebarTarget, 30000);
+  if (!targetElement) {
+    debugLog('Could not find account right-sidebar insertion point after waiting');
+    toast.show('UI element not found - please refresh the page', 'warning');
+    return false;
+  }
+  debugLog('Adding button container to single-account right sidebar');
+  attachInAccountSidebar(container, targetElement);
+  observeSidebarContainer(container, () => /\/accounts\/[^/]+/.test(window.location.pathname), () => {
+    const target = findAccountSidebarTarget();
+    if (target) {
+      debugLog('Re-attaching single-account container after Questrade view re-render');
+      attachInAccountSidebar(container, target);
+    }
+  });
+  return true;
 }
 
 export async function initSingleAccountUI(): Promise<void> {
@@ -225,23 +321,15 @@ export async function initSingleAccountUI(): Promise<void> {
       debugLog('No account ID found in URL, skipping single account UI');
       return;
     }
-    let container = document.getElementById('balance-uploader-container') as ContainerWithListener | null;
+    let container = querySelectorDeep('#balance-uploader-container') as ContainerWithListener | null;
     let isNewContainer = false;
     if (!container) {
       container = createButtonContainer() as ContainerWithListener;
       isNewContainer = true;
-      let targetContainer = document.querySelector('.sidebar__content');
-      if (!targetContainer) {
-        debugLog('.sidebar__content not found, setting up observer to wait for it...');
-        targetContainer = await waitForTargetElement('.sidebar__content', 30000);
-        if (!targetContainer) {
-          debugLog('Could not find .sidebar__content insertion point after waiting');
-          toast.show('UI element not found - please refresh the page', 'warning');
-          return;
-        }
-      }
-      debugLog('Adding button container to .sidebar__content');
-      targetContainer.appendChild(container);
+    }
+    if (isNewContainer || !isPlacedInAccountSidebar(container)) {
+      const injected = await injectInAccountSidebar(container);
+      if (!injected) return;
     }
     if (!isNewContainer) {
       container.innerHTML = '';
@@ -267,8 +355,9 @@ export async function initSingleAccountUI(): Promise<void> {
       container.accountListener();
       container.accountListener = null;
     }
+    const targetContainer = container;
     container.accountListener = stateManager.addListener('account', (newState: ReturnType<typeof stateManager.getState>) => {
-      const existingBtn = document.getElementById('single-account-upload-btn');
+      const existingBtn = targetContainer.querySelector('#single-account-upload-btn');
       if (existingBtn && newState.currentAccount.id && newState.currentAccount.nickname !== 'unknown') {
         existingBtn.textContent = `Upload ${newState.currentAccount.nickname} to Monarch`;
         debugLog(`Updated upload button text to: ${newState.currentAccount.nickname}`);
@@ -281,30 +370,22 @@ export async function initSingleAccountUI(): Promise<void> {
     }
     debugLog(`Single account UI initialized for account: ${accountId}`);
   } catch (error) {
-    debugLog('Error initializing single account UI:', error);
+    debugLog('Error initializing single account UI:', error, 'error');
   }
 }
 
 export async function initAllAccountsUI(): Promise<void> {
   try {
     if (!isQuestradeAllAccountsPage()) return;
-    let container = document.getElementById('balance-uploader-container') as ContainerWithListener | null;
+    let container = querySelectorDeep('#balance-uploader-container') as ContainerWithListener | null;
     let isNewContainer = false;
     if (!container) {
       container = createButtonContainer() as ContainerWithListener;
       isNewContainer = true;
-      let targetContainer = document.querySelector('.sidebar__content');
-      if (!targetContainer) {
-        debugLog('.sidebar__content not found, setting up observer to wait for it...');
-        targetContainer = await waitForTargetElement('.sidebar__content', 30000);
-        if (!targetContainer) {
-          debugLog('Could not find .sidebar__content insertion point after waiting');
-          toast.show('UI element not found - please refresh the page', 'warning');
-          return;
-        }
-      }
-      debugLog('Adding button container to .sidebar__content');
-      targetContainer.appendChild(container);
+    }
+    if (isNewContainer || !isPlacedBeforeHomeSidebar(container)) {
+      const injected = await injectBeforeHomeSidebarCards(container);
+      if (!injected) return;
     }
     let accounts: unknown[] = [];
     const maxRetries = 10;
@@ -351,7 +432,7 @@ export async function initAllAccountsUI(): Promise<void> {
     }
     debugLog('All accounts UI initialized');
   } catch (error) {
-    debugLog('Error initializing all accounts UI:', error);
+    debugLog('Error initializing all accounts UI:', error, 'error');
   }
 }
 
@@ -366,13 +447,13 @@ export async function initUI(): Promise<void> {
       debugLog('Not on a supported Questrade page');
     }
   } catch (error) {
-    debugLog('Error initializing UI:', error);
+    debugLog('Error initializing UI:', error, 'error');
   }
 }
 
 function refreshQuestradeUI(): boolean {
   try {
-    const container = document.getElementById('balance-uploader-container');
+    const container = querySelectorDeep('#balance-uploader-container');
     if (!container) {
       debugLog('Questrade container not found, cannot refresh');
       return false;

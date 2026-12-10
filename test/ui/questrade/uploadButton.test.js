@@ -6,7 +6,7 @@
  * - Fallback: 2 weeks ago
  */
 
-import { calculateSingleAccountStartDate } from '../../../src/ui/questrade/components/uploadButton';
+import uploadButton, { calculateSingleAccountStartDate } from '../../../src/ui/questrade/components/uploadButton';
 import * as utilsModule from '../../../src/core/utils';
 import * as balanceModule from '../../../src/services/questrade/balance';
 
@@ -190,5 +190,53 @@ describe('calculateSingleAccountStartDate', () => {
 
       vi.spyOn(Date, 'now').mockRestore();
     });
+  });
+});
+
+describe('Questrade upload buttons — Questrade Pro pill styling', () => {
+  test('createBulkUploadButton renders full-width pill button with Questrade green hover/active states', () => {
+    const btn = uploadButton.createBulkUploadButton([{ id: '1' }, { id: '2' }]);
+
+    expect(btn.textContent).toBe('Sync All 2 Accounts');
+    expect(btn.disabled).toBe(false);
+    expect(btn.style.borderRadius).toBe('1000px');
+    expect(btn.style.width).toBe('100%');
+    expect(btn.style.backgroundColor).toContain('--ads-color-primary-500');
+
+    btn.dispatchEvent(new MouseEvent('mouseover'));
+    expect(btn.style.backgroundColor).toContain('--ads-color-primary-600');
+
+    btn.dispatchEvent(new MouseEvent('mousedown'));
+    expect(btn.style.backgroundColor).toContain('--ads-color-primary-700');
+
+    btn.dispatchEvent(new MouseEvent('mouseup'));
+    expect(btn.style.backgroundColor).toContain('--ads-color-primary-600');
+
+    btn.dispatchEvent(new MouseEvent('mouseout'));
+    expect(btn.style.backgroundColor).toContain('--ads-color-primary-500');
+  });
+
+  test('createBulkUploadButton renders disabled button when no accounts are available', () => {
+    const btn = uploadButton.createBulkUploadButton([]);
+
+    expect(btn.textContent).toBe('No Accounts Available');
+    expect(btn.disabled).toBe(true);
+    expect(btn.style.backgroundColor).toContain('--ads-color-primary-200');
+
+    // Hover/active events do not alter disabled button background
+    btn.dispatchEvent(new MouseEvent('mouseover'));
+    btn.dispatchEvent(new MouseEvent('mousedown'));
+    btn.dispatchEvent(new MouseEvent('mouseup'));
+    btn.dispatchEvent(new MouseEvent('mouseout'));
+    expect(btn.style.backgroundColor).toContain('--ads-color-primary-200');
+  });
+
+  test('createSingleAccountUploadButton renders full-width Questrade primary pill button', () => {
+    const btn = uploadButton.createSingleAccountUploadButton('acc1', 'TFSA');
+
+    expect(btn.textContent).toBe('Upload TFSA to Monarch');
+    expect(btn.style.borderRadius).toBe('1000px');
+    expect(btn.style.width).toBe('100%');
+    expect(btn.style.backgroundColor).toContain('--ads-color-primary-500');
   });
 });
