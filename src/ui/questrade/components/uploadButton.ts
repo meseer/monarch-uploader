@@ -49,9 +49,17 @@ export function calculateSingleAccountStartDate(accountId: string): string {
   return twoWeeksAgo;
 }
 
+const QUESTRADE_PRIMARY_BG = 'var(--ads-color-primary-500, #227c20)';
+const QUESTRADE_PRIMARY_HOVER_BG = 'var(--ads-color-primary-600, #217024)';
+const QUESTRADE_PRIMARY_ACTIVE_BG = 'var(--ads-color-primary-700, #1c5f1f)';
+const QUESTRADE_PRIMARY_DISABLED_BG = 'var(--ads-color-primary-200, #addeaf)';
+const QUESTRADE_FONT_FAMILY = '"Open Sans", QuestradeSans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
 interface ButtonOptions {
   color?: string;
   hoverColor?: string;
+  activeColor?: string;
+  fullWidth?: boolean;
   disabled?: boolean;
   id?: string;
   className?: string;
@@ -63,7 +71,7 @@ interface AccountContext {
 }
 
 /**
- * Creates a styled button
+ * Creates a styled button matching Questrade's primary pill button design
  * @param text - Button text
  * @param onClick - Click handler
  * @param options - Button options
@@ -72,17 +80,29 @@ interface AccountContext {
 function createButton(text: string, onClick: ((event: MouseEvent) => void) | null, options: ButtonOptions = {}): HTMLButtonElement {
   const button = document.createElement('button');
   button.textContent = text;
+  const baseBg = options.disabled ? QUESTRADE_PRIMARY_DISABLED_BG : (options.color || QUESTRADE_PRIMARY_BG);
+  const hoverBg = options.hoverColor || QUESTRADE_PRIMARY_HOVER_BG;
+  const activeBg = options.activeColor || QUESTRADE_PRIMARY_ACTIVE_BG;
+
   button.style.cssText = `
-    background-color: ${options.color || '#0073b1'};
-    color: white;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    ${options.fullWidth ? 'width: 100%;' : ''}
+    background-color: ${baseBg};
+    color: #ffffff;
     border: none;
-    border-radius: 4px;
-    padding: 8px 16px;
-    margin: 5px;
+    border-radius: 1000px;
+    padding: 6px 20px;
+    min-height: 36px;
+    margin: ${options.fullWidth ? '0' : '4px 0'};
+    font-family: ${QUESTRADE_FONT_FAMILY};
     font-size: 14px;
-    cursor: pointer;
-    transition: background-color 0.2s;
-    ${options.disabled ? 'opacity: 0.6; cursor: not-allowed;' : ''}
+    font-weight: 600;
+    line-height: 22px;
+    box-shadow: none;
+    cursor: ${options.disabled ? 'not-allowed' : 'pointer'};
+    transition: background-color 0.15s ease;
   `;
 
   if (options.id) {
@@ -95,16 +115,28 @@ function createButton(text: string, onClick: ((event: MouseEvent) => void) | nul
 
   button.disabled = Boolean(options.disabled);
 
-  // Add hover effect
+  // Add hover/active effects matching Questrade q-button-primary
   button.addEventListener('mouseover', () => {
     if (!button.disabled) {
-      button.style.backgroundColor = options.hoverColor || '#005d8f';
+      button.style.backgroundColor = hoverBg;
     }
   });
 
   button.addEventListener('mouseout', () => {
     if (!button.disabled) {
-      button.style.backgroundColor = options.color || '#0073b1';
+      button.style.backgroundColor = baseBg;
+    }
+  });
+
+  button.addEventListener('mousedown', () => {
+    if (!button.disabled) {
+      button.style.backgroundColor = activeBg;
+    }
+  });
+
+  button.addEventListener('mouseup', () => {
+    if (!button.disabled) {
+      button.style.backgroundColor = hoverBg;
     }
   });
 
@@ -231,7 +263,7 @@ function createSingleAccountUploadButton(fallbackAccountId: string, fallbackAcco
         progressDialog.hideCancel();
       }
     }
-  });
+  }, { fullWidth: true });
 
   return button;
 }
@@ -243,7 +275,7 @@ function createSingleAccountUploadButton(fallbackAccountId: string, fallbackAcco
  */
 function createBulkUploadButton(accounts: unknown[]): HTMLButtonElement {
   if (!accounts || accounts.length === 0) {
-    return createButton('No Accounts Available', null, { disabled: true });
+    return createButton('No Accounts Available', null, { disabled: true, fullWidth: true });
   }
 
   return createButton(`Sync All ${accounts.length} Accounts`, async () => {
@@ -260,7 +292,7 @@ function createBulkUploadButton(accounts: unknown[]): HTMLButtonElement {
       toast.show(`Error: ${(error as Error).message}`, 'error');
       debugLog('Error in bulk sync:', error);
     }
-  }, { color: '#17a2b8' });
+  }, { fullWidth: true });
 }
 
 /**
@@ -280,10 +312,11 @@ export function createTestingSection(accountContext: AccountContext | null = nul
   const testingSection = document.createElement('div');
   testingSection.id = 'questrade-testing-section';
   testingSection.style.cssText = `
-    border: 1px solid var(--mu-border, #ddd);
-    border-radius: 4px;
-    margin: 10px 0;
-    background-color: var(--mu-bg-secondary, #fafafa);
+    border: 1px solid var(--mu-border, #ced6e2);
+    border-radius: 8px;
+    margin: 12px 0 0;
+    background-color: var(--mu-bg-secondary, #f7f9fb);
+    overflow: hidden;
   `;
 
   // Create toggle header for testing section

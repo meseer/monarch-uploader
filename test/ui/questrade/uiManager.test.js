@@ -96,64 +96,68 @@ describe('Questrade UI Manager — injection point', () => {
   // ── initSingleAccountUI ────────────────────────────────────────────────────
 
   describe('initSingleAccountUI', () => {
-    test('injects #balance-uploader-container inside .sidebar__content', async () => {
-      const sidebar = document.createElement('div');
-      sidebar.className = 'sidebar__content';
-      document.body.appendChild(sidebar);
+    test('injects #balance-uploader-container before app-general-account-sidebar inside nested Shadow DOM', async () => {
+      const shell = document.createElement('investing-shell-root');
+      const shellShadow = shell.attachShadow({ mode: 'open' });
+      const trading = document.createElement('trading-root');
+      const tradingShadow = trading.attachShadow({ mode: 'open' });
+      shellShadow.appendChild(trading);
+      document.body.appendChild(shell);
+
+      const rightCol = document.createElement('div');
+      rightCol.className = 'col-12 col-lg-4 pl-lg-40 mt-lg-0';
+      const generalSidebar = document.createElement('app-general-account-sidebar');
+      rightCol.appendChild(generalSidebar);
+      tradingShadow.appendChild(rightCol);
 
       await initSingleAccountUI();
 
-      const container = document.getElementById('balance-uploader-container');
+      const container = tradingShadow.getElementById('balance-uploader-container');
       expect(container).not.toBeNull();
-      expect(sidebar.contains(container)).toBe(true);
+      expect(generalSidebar.previousElementSibling).toBe(container);
+      expect(rightCol.contains(container)).toBe(true);
+
+      // Second call reuses existing container without duplicating
+      await initSingleAccountUI();
+      expect(tradingShadow.querySelectorAll('#balance-uploader-container')).toHaveLength(1);
+
+      // Re-attaches if Angular re-renders the column
+      rightCol.remove();
+      const newRightCol = document.createElement('div');
+      newRightCol.className = 'col-12 col-lg-4 pl-lg-40 mt-lg-0';
+      const newGeneralSidebar = document.createElement('app-general-account-sidebar');
+      newRightCol.appendChild(newGeneralSidebar);
+      tradingShadow.appendChild(newRightCol);
+      await Promise.resolve();
+      expect(newGeneralSidebar.previousElementSibling).toBe(container);
     });
 
-    test('appends container as the last child of .sidebar__content', async () => {
-      const sidebar = document.createElement('div');
-      sidebar.className = 'sidebar__content';
+    test('falls back to prepending to div.col-12.col-lg-4 when app-general-account-sidebar is absent', async () => {
+      const rightCol = document.createElement('div');
+      rightCol.className = 'col-12 col-lg-4 pl-lg-40 mt-lg-0';
       const existingChild = document.createElement('div');
       existingChild.id = 'pre-existing';
-      sidebar.appendChild(existingChild);
-      document.body.appendChild(sidebar);
+      rightCol.appendChild(existingChild);
+      document.body.appendChild(rightCol);
 
       await initSingleAccountUI();
 
       const container = document.getElementById('balance-uploader-container');
-      expect(sidebar.lastElementChild).toBe(container);
-      expect(sidebar.firstElementChild).toBe(existingChild);
-    });
+      expect(rightCol.firstElementChild).toBe(container);
+      expect(rightCol.lastElementChild).toBe(existingChild);
 
-    test('appends after multiple pre-existing children', async () => {
-      const sidebar = document.createElement('div');
-      sidebar.className = 'sidebar__content';
-      ['a', 'b', 'c'].forEach((id) => {
-        const el = document.createElement('div');
-        el.id = id;
-        sidebar.appendChild(el);
-      });
-      document.body.appendChild(sidebar);
-
+      // Second call reuses without moving/duplicating
       await initSingleAccountUI();
-
-      const container = document.getElementById('balance-uploader-container');
-      expect(sidebar.lastElementChild).toBe(container);
-      expect(sidebar.children).toHaveLength(4);
+      expect(rightCol.querySelectorAll('#balance-uploader-container')).toHaveLength(1);
     });
 
-    test('shows toast and returns early when .sidebar__content is never found', async () => {
+    test('shows toast and returns early when account right sidebar is never found', async () => {
       const toast = toastModule.default;
-
-      const OriginalMutationObserver = global.MutationObserver;
-      global.MutationObserver = class {
-        constructor(cb) { this._cb = cb; }
-        observe() {}
-        disconnect() {}
-      };
 
       vi.useFakeTimers();
 
       const promise = initSingleAccountUI();
-      vi.runAllTimers();
+      await vi.advanceTimersByTimeAsync(30000);
       await promise;
 
       expect(toast.show).toHaveBeenCalledWith(
@@ -162,33 +166,18 @@ describe('Questrade UI Manager — injection point', () => {
       );
 
       vi.useRealTimers();
-      global.MutationObserver = OriginalMutationObserver;
     });
 
     test('does nothing when URL has no account ID', async () => {
       setPathname('/dashboard');
 
-      const sidebar = document.createElement('div');
-      sidebar.className = 'sidebar__content';
-      document.body.appendChild(sidebar);
+      const rightCol = document.createElement('div');
+      rightCol.className = 'col-12 col-lg-4';
+      document.body.appendChild(rightCol);
 
       await initSingleAccountUI();
 
       expect(document.getElementById('balance-uploader-container')).toBeNull();
-    });
-
-    test('reuses existing container without re-injecting', async () => {
-      const sidebar = document.createElement('div');
-      sidebar.className = 'sidebar__content';
-      document.body.appendChild(sidebar);
-
-      // First call — creates and injects
-      await initSingleAccountUI();
-      expect(sidebar.querySelectorAll('#balance-uploader-container')).toHaveLength(1);
-
-      // Second call — reuses, must not duplicate
-      await initSingleAccountUI();
-      expect(sidebar.querySelectorAll('#balance-uploader-container')).toHaveLength(1);
     });
   });
 
@@ -200,59 +189,162 @@ describe('Questrade UI Manager — injection point', () => {
       isQuestradeAllAccountsPage.mockReturnValue(true);
     });
 
-    test('injects #balance-uploader-container inside .sidebar__content', async () => {
-      const sidebar = document.createElement('div');
-      sidebar.className = 'sidebar__content';
-      document.body.appendChild(sidebar);
+    test('injects #balance-uploader-container before desktop home_sidebar inside nested Shadow DOM', async () => {
+      const shell = document.createElement('investing-shell-root');
+      const shellShadow = shell.attachShadow({ mode: 'open' });
+      const trading = document.createElement('trading-root');
+      const tradingShadow = trading.attachShadow({ mode: 'open' });
+      shellShadow.appendChild(trading);
+      document.body.appendChild(shell);
+
+      // Mobile placement appears earlier in DOM (hidden on desktop)
+      const mobileCol = document.createElement('div');
+      const mobileCards = document.createElement('app-content-cards-container');
+      mobileCards.setAttribute('placement', 'home_sidebar');
+      mobileCards.className = 'd-block d-lg-none mb-24';
+      mobileCol.appendChild(mobileCards);
+      tradingShadow.appendChild(mobileCol);
+
+      // Desktop right-sidebar placement
+      const desktopCol = document.createElement('div');
+      desktopCol.className = 'col-12 col-lg-4 pl-lg-40 mt-lg-0';
+      const existingSibling = document.createElement('div');
+      existingSibling.id = 'pre-existing';
+      const desktopCards = document.createElement('app-content-cards-container');
+      desktopCards.setAttribute('placement', 'home_sidebar');
+      desktopCards.className = 'd-none d-lg-block mt-32 mb-16';
+      desktopCards.style.display = 'none';
+      const innerCards = document.createElement('div');
+      innerCards.className = 'content-cards-container content-cards-container--empty';
+      innerCards.setAttribute('data-placement', 'home_sidebar');
+      desktopCards.appendChild(innerCards);
+      desktopCol.appendChild(existingSibling);
+      desktopCol.appendChild(desktopCards);
+      tradingShadow.appendChild(desktopCol);
+
+      await initAllAccountsUI();
+
+      const container = tradingShadow.getElementById('balance-uploader-container');
+      expect(container).not.toBeNull();
+      expect(desktopCards.contains(container)).toBe(false);
+      expect(desktopCards.previousElementSibling).toBe(container);
+      expect(existingSibling.nextElementSibling).toBe(container);
+      expect(mobileCol.contains(container)).toBe(false);
+
+      // Second call reuses existing container inside Shadow DOM without duplicating
+      await initAllAccountsUI();
+      expect(tradingShadow.querySelectorAll('#balance-uploader-container')).toHaveLength(1);
+
+      // Simulate Angular re-rendering the column (detaching container and replacing target)
+      desktopCol.remove();
+      const newDesktopCol = document.createElement('div');
+      newDesktopCol.className = 'col-12 col-lg-4 pl-lg-40 mt-lg-0';
+      const newDesktopCards = document.createElement('app-content-cards-container');
+      newDesktopCards.setAttribute('placement', 'home_sidebar');
+      newDesktopCards.className = 'd-none d-lg-block mt-32 mb-16';
+      newDesktopCol.appendChild(newDesktopCards);
+      tradingShadow.appendChild(newDesktopCol);
+
+      // Allow MutationObserver microtask to fire
+      await Promise.resolve();
+      expect(newDesktopCards.previousElementSibling).toBe(container);
+
+      // Navigating away from all-accounts page disconnects observer
+      utilsModule.isQuestradeAllAccountsPage.mockReturnValue(false);
+      container.remove();
+      await Promise.resolve();
+      expect(newDesktopCol.contains(container)).toBe(false);
+    });
+
+    test('waits via polling until target appears inside Shadow DOM', async () => {
+      vi.useFakeTimers();
+
+      const shell = document.createElement('investing-shell-root');
+      const shellShadow = shell.attachShadow({ mode: 'open' });
+      document.body.appendChild(shell);
+
+      const promise = initAllAccountsUI();
+
+      // Mount target after one poll interval
+      await vi.advanceTimersByTimeAsync(200);
+      const desktopCards = document.createElement('app-content-cards-container');
+      desktopCards.setAttribute('placement', 'home_sidebar');
+      desktopCards.className = 'd-none d-lg-block';
+      shellShadow.appendChild(desktopCards);
+
+      await vi.advanceTimersByTimeAsync(200);
+      await promise;
+
+      const container = shellShadow.getElementById('balance-uploader-container');
+      expect(container).not.toBeNull();
+      expect(desktopCards.previousElementSibling).toBe(container);
+
+      vi.useRealTimers();
+    });
+
+    test('moves existing container from single-account sidebar to home_sidebar when navigating back to all accounts', async () => {
+      const shell = document.createElement('investing-shell-root');
+      const shellShadow = shell.attachShadow({ mode: 'open' });
+      const rightCol = document.createElement('div');
+      rightCol.className = 'col-12 col-lg-4';
+      const generalSidebar = document.createElement('app-general-account-sidebar');
+      rightCol.appendChild(generalSidebar);
+      shellShadow.appendChild(rightCol);
+      document.body.appendChild(shell);
+
+      // First on single-account page -> container placed before app-general-account-sidebar
+      utilsModule.isQuestradeAllAccountsPage.mockReturnValue(false);
+      await initSingleAccountUI();
+      const container = shellShadow.getElementById('balance-uploader-container');
+      expect(generalSidebar.previousElementSibling).toBe(container);
+
+      // Navigate back to all-accounts page where home_sidebar is present
+      const desktopCards = document.createElement('app-content-cards-container');
+      desktopCards.setAttribute('placement', 'home_sidebar');
+      desktopCards.className = 'd-none d-lg-block';
+      rightCol.appendChild(desktopCards);
+
+      utilsModule.isQuestradeAllAccountsPage.mockReturnValue(true);
+      await initAllAccountsUI();
+
+      expect(desktopCards.previousElementSibling).toBe(container);
+    });
+
+    test('injects right before standalone .content-cards-container[data-placement="home_sidebar"]', async () => {
+      const column = document.createElement('div');
+      const cards = document.createElement('div');
+      cards.className = 'content-cards-container';
+      cards.setAttribute('data-placement', 'home_sidebar');
+      column.appendChild(cards);
+      document.body.appendChild(column);
 
       await initAllAccountsUI();
 
       const container = document.getElementById('balance-uploader-container');
       expect(container).not.toBeNull();
-      expect(sidebar.contains(container)).toBe(true);
-    });
-
-    test('appends container as the last child of .sidebar__content', async () => {
-      const sidebar = document.createElement('div');
-      sidebar.className = 'sidebar__content';
-      const existingChild = document.createElement('div');
-      existingChild.id = 'pre-existing';
-      sidebar.appendChild(existingChild);
-      document.body.appendChild(sidebar);
-
-      await initAllAccountsUI();
-
-      const container = document.getElementById('balance-uploader-container');
-      expect(sidebar.lastElementChild).toBe(container);
-      expect(sidebar.firstElementChild).toBe(existingChild);
+      expect(cards.previousElementSibling).toBe(container);
     });
 
     test('does nothing when isQuestradeAllAccountsPage returns false', async () => {
       const { isQuestradeAllAccountsPage } = utilsModule;
       isQuestradeAllAccountsPage.mockReturnValue(false);
 
-      const sidebar = document.createElement('div');
-      sidebar.className = 'sidebar__content';
-      document.body.appendChild(sidebar);
+      const cardsHost = document.createElement('app-content-cards-container');
+      cardsHost.setAttribute('placement', 'home_sidebar');
+      document.body.appendChild(cardsHost);
 
       await initAllAccountsUI();
 
       expect(document.getElementById('balance-uploader-container')).toBeNull();
     });
 
-    test('shows toast and returns early when .sidebar__content is never found', async () => {
+    test('shows toast and returns early when home_sidebar content-cards-container is never found', async () => {
       const toast = toastModule.default;
-
-      const OriginalMutationObserver = global.MutationObserver;
-      global.MutationObserver = class {
-        observe() {}
-        disconnect() {}
-      };
 
       vi.useFakeTimers();
 
       const promise = initAllAccountsUI();
-      vi.runAllTimers();
+      await vi.advanceTimersByTimeAsync(30000);
       await promise;
 
       expect(toast.show).toHaveBeenCalledWith(
@@ -261,7 +353,6 @@ describe('Questrade UI Manager — injection point', () => {
       );
 
       vi.useRealTimers();
-      global.MutationObserver = OriginalMutationObserver;
     });
   });
 });
