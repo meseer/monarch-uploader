@@ -20,18 +20,27 @@
 import { debugLog } from '../../core/utils';
 
 /**
- * How long a lock is honoured if it is never released.
- *
- * Longer than the longest legitimate sync of one account (waiting for Monarch to
- * process an import alone can take 10 minutes), short enough that a crashed tab
- * does not block the account for long. A tab that closes or reloads normally
- * releases its lock on `pagehide`.
+ * How often a running sync refreshes its lock.
  */
-export const SYNC_LOCK_TTL_MS = 20 * 60 * 1000;
+export const SYNC_LOCK_REFRESH_MS = 30 * 1000;
+
+/**
+ * How long a lock is honoured after its last refresh.
+ *
+ * A running sync refreshes its lock every SYNC_LOCK_REFRESH_MS, however long the
+ * sync takes (waiting for Monarch to process an import alone can take 10
+ * minutes). A lock that stops being refreshed was left behind: by a crashed tab,
+ * or by a reload whose `pagehide` release never reached storage. Chrome runs
+ * timers in a hidden tab as rarely as once a minute, so the TTL leaves room for
+ * a few missed refreshes before a live sync's lock could be taken over.
+ */
+export const SYNC_LOCK_TTL_MS = 3 * 60 * 1000;
 
 interface SyncLockRecord {
   token: string;
   acquiredAt: number;
+  /** Last refresh; absent in locks written before refreshing existed. */
+  refreshedAt?: number;
 }
 
 /** Handle for a held lock */
@@ -57,6 +66,7 @@ function readLock(key: string): SyncLockRecord | null {
   try {
     const record = JSON.parse(raw) as Partial<SyncLockRecord>;
     if (typeof record?.token === 'string' && typeof record.acquiredAt === 'number') {
+      if (typeof record.refreshedAt !== 'number') delete record.refreshedAt;
       return record as SyncLockRecord;
     }
   } catch {
@@ -76,10 +86,19 @@ function describeAge(ageMs: number): string {
 }
 
 /**
+ * Describe when an unrefreshed lock expires, for the "already running" message.
+ */
+function describeExpiry(idleMs: number): string {
+  const minutes = Math.ceil((SYNC_LOCK_TTL_MS - idleMs) / 60000);
+  return minutes <= 1 ? 'in about a minute' : `in ${minutes} minutes`;
+}
+
+/**
  * Acquire the sync lock for one account.
  *
  * Call it first thing inside the sync's `try`, and release it in `finally`.
- * An expired lock (older than SYNC_LOCK_TTL_MS) is taken over.
+ * The lock is refreshed every SYNC_LOCK_REFRESH_MS until released; a lock not
+ * refreshed for SYNC_LOCK_TTL_MS is taken over.
  *
  * @param integrationId - Integration identifier (e.g. 'rogersbank')
  * @param accountId - Source account ID
@@ -92,27 +111,37 @@ export function acquireSyncLock(integrationId: string, accountId: string): SyncL
   const existing = readLock(key);
 
   if (existing) {
-    const ageMs = now - existing.acquiredAt;
-    if (ageMs < SYNC_LOCK_TTL_MS) {
+    const idleMs = now - (existing.refreshedAt ?? existing.acquiredAt);
+    if (idleMs < SYNC_LOCK_TTL_MS) {
       throw new Error(
-        `Another sync of this account is already running (started ${describeAge(ageMs)}), possibly in another tab. `
-        + 'Wait for it to finish before syncing again.',
+        `Another sync of this account is already running (started ${describeAge(now - existing.acquiredAt)}), possibly in another tab. `
+        + `Wait for it to finish, or try again ${describeExpiry(idleMs)} if it has stopped.`,
       );
     }
-    debugLog(`[syncLock] Taking over expired lock ${key} (age ${Math.round(ageMs / 1000)}s)`);
+    debugLog(`[syncLock] Taking over abandoned lock ${key} (not refreshed for ${Math.round(idleMs / 1000)}s)`);
   }
 
   const token = `${now}-${Math.random().toString(36).slice(2)}`;
-  GM_setValue(key, JSON.stringify({ token, acquiredAt: now } satisfies SyncLockRecord));
+  GM_setValue(key, JSON.stringify({ token, acquiredAt: now, refreshedAt: now } satisfies SyncLockRecord));
   debugLog(`[syncLock] Acquired ${key}`);
+
+  // Keep the lock fresh while this sync runs. If it was taken over meanwhile
+  // (this tab stalled past the TTL), leave the new owner's lock alone.
+  const refresh = (): void => {
+    const current = readLock(key);
+    if (current?.token !== token) return;
+    GM_setValue(key, JSON.stringify({ ...current, refreshedAt: Date.now() } satisfies SyncLockRecord));
+  };
+  const refreshTimer = setInterval(refresh, SYNC_LOCK_REFRESH_MS);
 
   let released = false;
   const release = (): void => {
     if (released) return;
     released = true;
+    clearInterval(refreshTimer);
     window.removeEventListener('pagehide', release);
 
-    // Only remove our own lock: an expired one may have been taken over.
+    // Only remove our own lock: an abandoned one may have been taken over.
     if (readLock(key)?.token === token) {
       GM_deleteValue(key);
       debugLog(`[syncLock] Released ${key}`);

@@ -3,13 +3,15 @@
  * @module test/services/common/syncLock
  */
 
-import { acquireSyncLock, SYNC_LOCK_TTL_MS } from '../../../src/services/common/syncLock';
+import { acquireSyncLock, SYNC_LOCK_REFRESH_MS, SYNC_LOCK_TTL_MS } from '../../../src/services/common/syncLock';
 
 vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),
 }));
 
 const KEY = 'rogersbank_sync_lock_acc-1';
+const T0 = 1_000_000_000;
+const at = (ms) => vi.setSystemTime(T0 + ms);
 
 describe('syncLock', () => {
   let store;
@@ -19,20 +21,21 @@ describe('syncLock', () => {
     globalThis.GM_getValue = vi.fn((key, defaultValue) => (store.has(key) ? store.get(key) : defaultValue));
     globalThis.GM_setValue = vi.fn((key, value) => store.set(key, value));
     globalThis.GM_deleteValue = vi.fn((key) => store.delete(key));
-    vi.spyOn(Date, 'now').mockReturnValue(1_000_000_000);
+    vi.useFakeTimers({ now: T0 });
   });
 
   afterEach(() => {
     // Release every lock a test left held, so no pagehide listener leaks into
     // the next test through the shared window.
     window.dispatchEvent(new Event('pagehide'));
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
   it('stores the lock under {integration}_sync_lock_{accountId} and removes it on release', () => {
     const lock = acquireSyncLock('rogersbank', 'acc-1');
 
-    expect(JSON.parse(store.get(KEY))).toEqual({ token: expect.any(String), acquiredAt: 1_000_000_000 });
+    expect(JSON.parse(store.get(KEY))).toEqual({ token: expect.any(String), acquiredAt: T0, refreshedAt: T0 });
 
     lock.release();
     expect(store.has(KEY)).toBe(false);
@@ -47,9 +50,60 @@ describe('syncLock', () => {
 
   it('says how long ago the running sync started', () => {
     acquireSyncLock('rogersbank', 'acc-1');
-    Date.now.mockReturnValue(1_000_000_000 + 3 * 60_000 + 10_000);
+    vi.advanceTimersByTime(12 * 60_000 + 10_000);
 
-    expect(() => acquireSyncLock('rogersbank', 'acc-1')).toThrow('started 3 minutes ago');
+    expect(() => acquireSyncLock('rogersbank', 'acc-1')).toThrow('started 12 minutes ago');
+  });
+
+  it('says when a lock that stopped being refreshed expires', () => {
+    store.set(KEY, JSON.stringify({ token: 'gone', acquiredAt: T0, refreshedAt: T0 }));
+    at(30_000);
+    expect(() => acquireSyncLock('rogersbank', 'acc-1')).toThrow('try again in 3 minutes if it has stopped.');
+
+    at(SYNC_LOCK_TTL_MS - 30_000);
+    expect(() => acquireSyncLock('rogersbank', 'acc-1')).toThrow('try again in about a minute if it has stopped.');
+  });
+
+  it('refreshes a held lock so a long sync keeps it', () => {
+    acquireSyncLock('rogersbank', 'acc-1');
+    vi.advanceTimersByTime(SYNC_LOCK_REFRESH_MS);
+
+    expect(JSON.parse(store.get(KEY))).toMatchObject({ acquiredAt: T0, refreshedAt: T0 + SYNC_LOCK_REFRESH_MS });
+    vi.advanceTimersByTime(SYNC_LOCK_TTL_MS * 4);
+    expect(() => acquireSyncLock('rogersbank', 'acc-1')).toThrow('already running');
+  });
+
+  it('stops refreshing once released', () => {
+    acquireSyncLock('rogersbank', 'acc-1').release();
+    vi.advanceTimersByTime(SYNC_LOCK_REFRESH_MS * 3);
+
+    expect(store.has(KEY)).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('takes over a lock abandoned by a reload whose release never reached storage', () => {
+    store.set(KEY, JSON.stringify({ token: 'reloaded-tab', acquiredAt: T0, refreshedAt: T0 }));
+    at(SYNC_LOCK_TTL_MS);
+
+    expect(() => acquireSyncLock('rogersbank', 'acc-1')).not.toThrow();
+    expect(JSON.parse(store.get(KEY)).token).not.toBe('reloaded-tab');
+  });
+
+  it('judges a lock from an older version by when it was taken', () => {
+    store.set(KEY, JSON.stringify({ token: 'old', acquiredAt: T0, refreshedAt: 'soon' }));
+    at(SYNC_LOCK_TTL_MS - 1);
+    expect(() => acquireSyncLock('rogersbank', 'acc-1')).toThrow('already running');
+
+    at(SYNC_LOCK_TTL_MS);
+    expect(() => acquireSyncLock('rogersbank', 'acc-1')).not.toThrow();
+  });
+
+  it('does not refresh a lock another sync took over', () => {
+    acquireSyncLock('rogersbank', 'acc-1');
+    store.set(KEY, JSON.stringify({ token: 'new-owner', acquiredAt: T0, refreshedAt: T0 }));
+    vi.advanceTimersByTime(SYNC_LOCK_REFRESH_MS);
+
+    expect(JSON.parse(store.get(KEY))).toEqual({ token: 'new-owner', acquiredAt: T0, refreshedAt: T0 });
   });
 
   it('allows the account to sync again once the lock is released', () => {
@@ -67,14 +121,14 @@ describe('syncLock', () => {
 
   it('takes over a lock older than the TTL, left behind by a crashed tab', () => {
     acquireSyncLock('rogersbank', 'acc-1');
-    Date.now.mockReturnValue(1_000_000_000 + SYNC_LOCK_TTL_MS);
+    at(SYNC_LOCK_TTL_MS);
 
     expect(() => acquireSyncLock('rogersbank', 'acc-1')).not.toThrow();
   });
 
   it('does not delete a lock that another sync took over after it expired', () => {
     const stale = acquireSyncLock('rogersbank', 'acc-1');
-    Date.now.mockReturnValue(1_000_000_000 + SYNC_LOCK_TTL_MS);
+    at(SYNC_LOCK_TTL_MS);
     acquireSyncLock('rogersbank', 'acc-1');
     const takenOver = store.get(KEY);
 
