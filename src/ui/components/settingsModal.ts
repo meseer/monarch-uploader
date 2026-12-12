@@ -69,6 +69,8 @@ export function createSettingsModal(): HTMLElement {
     max-width: 95%;
     max-height: 90%;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
   `;
 
@@ -81,6 +83,7 @@ export function createSettingsModal(): HTMLElement {
     padding: 20px;
     border-bottom: 1px solid var(--mu-border, #e0e0e0);
     background-color: var(--mu-bg-secondary, #f8f9fa);
+    flex-shrink: 0;
   `;
 
   const title = document.createElement('h2');
@@ -115,20 +118,28 @@ export function createSettingsModal(): HTMLElement {
 
   modalContent.appendChild(header);
 
-  // Create main container with two columns
+  // Create main container with two columns. It shrinks below 550px on short
+  // viewports so the modal never overflows its 90% max-height.
   const mainContainer = document.createElement('div');
+  mainContainer.id = 'settings-main-container';
   mainContainer.style.cssText = `
     display: flex;
     height: 550px;
+    min-height: 0;
+    flex-shrink: 1;
   `;
 
   // Create tab navigation (left column)
+  // Scrolls vertically once the institution list outgrows the modal
   const tabNav = document.createElement('div');
+  tabNav.id = 'settings-tab-nav';
   tabNav.className = 'settings-tab-nav';
   tabNav.style.cssText = `
     display: flex;
     flex-direction: column;
     width: 250px;
+    flex-shrink: 0;
+    overflow-y: auto;
     background-color: var(--mu-bg-secondary, #f8f9fa);
     border-right: 1px solid var(--mu-border, #e0e0e0);
     padding: 10px 0;
@@ -255,6 +266,7 @@ export function createSettingsModal(): HTMLElement {
       width: 100%;
       text-align: left;
       display: block;
+      flex-shrink: 0;
     `;
 
     if (tab.id === activeTab) {
@@ -302,6 +314,7 @@ export function createSettingsModal(): HTMLElement {
   versionContainer.id = 'settings-version-container';
   versionContainer.style.cssText = `
     margin-top: auto;
+    flex-shrink: 0;
     padding: 15px 20px;
     border-top: 1px solid var(--mu-border, #e0e0e0);
   `;

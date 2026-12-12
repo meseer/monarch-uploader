@@ -277,6 +277,27 @@ describe('Settings Modal Component', () => {
       expect(modalContent.style.borderRadius).toBe('8px');
     });
 
+    test('should let the tab list scroll instead of squeezing tabs', () => {
+      modal = createSettingsModal();
+
+      const modalContent = modal.querySelector('.settings-modal-content');
+      expect(modalContent.style.display).toBe('flex');
+      expect(modalContent.style.flexDirection).toBe('column');
+
+      const mainContainer = modal.querySelector('#settings-main-container');
+      expect(mainContainer.style.minHeight).toBe('0px');
+
+      const tabNav = modal.querySelector('#settings-tab-nav');
+      expect(tabNav.style.overflowY).toBe('auto');
+
+      const tabButtons = modal.querySelectorAll('.settings-tab-button');
+      expect(tabButtons.length).toBeGreaterThan(0);
+      tabButtons.forEach((button) => {
+        expect(button.style.flexShrink).toBe('0');
+      });
+      expect(modal.querySelector('#settings-version-container').style.flexShrink).toBe('0');
+    });
+
     test('should create header with title and close button', () => {
       modal = createSettingsModal();
 
