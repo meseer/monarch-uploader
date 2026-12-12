@@ -210,27 +210,63 @@ async function uploadSingleAccountWithProgress(accountId: string): Promise<void>
   }
 }
 
+/** The button and group menu currently on the page */
+interface UploadControls {
+  button: HTMLButtonElement;
+  groupMenu: SyncGroupMenu | null;
+}
+
 /**
- * Run a bulk sync (every account, or one group) while the split button shows
- * it is busy. The sync dialog takes a moment to appear, so the label changes
- * first.
+ * Busy label of the sync in progress, or null when idle. Kept outside the
+ * button because the uiManager rebuilds the button mid-sync (on every auth
+ * state change, such as a token refresh), and a rebuilt button must stay busy.
  */
-async function runBulkSync(
-  uploadButton: HTMLButtonElement,
-  groupMenu: SyncGroupMenu | null,
-  group: WealthsimpleSyncGroup | null,
-): Promise<void> {
-  uploadButton.disabled = true;
-  groupMenu?.setDisabled(true);
-  uploadButton.textContent = group ? `Syncing ${WEALTHSIMPLE_SYNC_GROUP_LABELS[group]}...` : 'Syncing all...';
+let activeSyncLabel: string | null = null;
+let liveControls: UploadControls | null = null;
+
+/**
+ * Show the busy (or idle) state on the given controls.
+ */
+function renderBusyState({ button, groupMenu }: UploadControls): void {
+  const busy = activeSyncLabel !== null;
+  button.disabled = busy;
+  button.textContent = activeSyncLabel ?? getButtonLabel();
+  button.style.opacity = busy ? '0.6' : '1';
+  button.style.cursor = busy ? 'not-allowed' : 'pointer';
+  groupMenu?.setDisabled(busy);
+}
+
+/**
+ * Run a sync while the upload button shows it is busy. The sync dialog takes
+ * a moment to appear, so the label changes first. On finish, the button that
+ * is on the page then is reset, whichever one that is.
+ */
+async function runWithBusyButton(label: string, sync: () => Promise<void>): Promise<void> {
+  // Only a built button starts a sync, so there are always live controls
+  const renderLive = (): void => renderBusyState(liveControls as UploadControls);
+  activeSyncLabel = label;
+  renderLive();
   try {
-    await uploadAllWealthsimpleAccountsToMonarch(group);
+    await sync();
   } finally {
-    // Re-enable after the sync, relabelled for wherever we are now
-    uploadButton.disabled = false;
-    groupMenu?.setDisabled(false);
-    uploadButton.textContent = getButtonLabel();
+    activeSyncLabel = null;
+    renderLive();
   }
+}
+
+/**
+ * Run a bulk sync (every account, or one group).
+ */
+function runBulkSync(group: WealthsimpleSyncGroup | null): Promise<void> {
+  const label = group ? `Syncing ${WEALTHSIMPLE_SYNC_GROUP_LABELS[group]}...` : 'Syncing all...';
+  return runWithBusyButton(label, () => uploadAllWealthsimpleAccountsToMonarch(group));
+}
+
+/**
+ * Whether a sync started from this tab is still running. Exported for tests.
+ */
+export function isWealthsimpleSyncRunning(): boolean {
+  return activeSyncLabel !== null;
 }
 
 /**
@@ -293,9 +329,6 @@ export function createWealthsimpleUploadButton(): HTMLElement {
   // Get context-aware button label
   const buttonLabel = getButtonLabel();
 
-  // Set once the button exists; only bulk-sync pages get the group menu
-  let groupMenu: SyncGroupMenu | null = null;
-
   // Create upload button
   const uploadButton = createWealthsimpleButton(buttonLabel, async () => {
     // Check Monarch authentication before proceeding
@@ -315,9 +348,9 @@ export function createWealthsimpleUploadButton(): HTMLElement {
 
       if (accountId) {
         // Sync single account with progress dialog
-        await uploadSingleAccountWithProgress(accountId);
+        await runWithBusyButton('Syncing...', () => uploadSingleAccountWithProgress(accountId));
       } else {
-        await runBulkSync(uploadButton, groupMenu, null);
+        await runBulkSync(null);
       }
     } catch (error) {
       debugLog('Error in Wealthsimple sync:', error);
@@ -328,17 +361,19 @@ export function createWealthsimpleUploadButton(): HTMLElement {
   // Account pages sync one account, so only the bulk-sync button splits.
   // The uiManager rebuilds this button whenever the path changes.
   if (getCurrentAccountId()) {
+    liveControls = { button: uploadButton, groupMenu: null };
+    renderBusyState(liveControls);
     container.appendChild(uploadButton);
     return container;
   }
 
-  groupMenu = createSyncGroupMenu({
+  const groupMenu = createSyncGroupMenu({
     onSelect: async (group) => {
       const authenticated = await ensureMonarchAuthentication(null, 'sync Wealthsimple accounts');
       if (!authenticated) return;
       try {
         debugLog(`Starting Wealthsimple group sync (group: ${group})`);
-        await runBulkSync(uploadButton, groupMenu, group);
+        await runBulkSync(group);
       } catch (error) {
         debugLog(`Error in Wealthsimple group sync (group: ${group}):`, error);
         toast.show(`Sync failed: ${(error as Error).message}`, 'error');
@@ -352,6 +387,9 @@ export function createWealthsimpleUploadButton(): HTMLElement {
   splitButton.style.cssText = 'display: inline-flex; align-items: stretch; gap: 2px;';
   splitButton.append(uploadButton, groupMenu.toggle);
   container.appendChild(splitButton);
+
+  liveControls = { button: uploadButton, groupMenu };
+  renderBusyState(liveControls);
 
   return container;
 }

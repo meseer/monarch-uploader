@@ -105,6 +105,26 @@ function createRogersBankButton(text: string, onClick: ((event: MouseEvent) => v
   return button;
 }
 
+const UPLOAD_LABEL = 'Upload to Monarch';
+
+/**
+ * Whether an upload started from this page is running. Kept outside the button
+ * because the UI manager rebuilds the button on every auth state change, and
+ * each Monarch API call during an upload is one; a rebuilt button must stay busy.
+ */
+let uploadInProgress = false;
+let liveUploadButton: HTMLButtonElement | null = null;
+
+/**
+ * Show the busy (or idle) state on the upload button
+ */
+function renderBusyState(button: HTMLButtonElement): void {
+  button.disabled = uploadInProgress;
+  button.style.opacity = uploadInProgress ? '0.6' : '1';
+  button.style.cursor = uploadInProgress ? 'not-allowed' : 'pointer';
+  button.textContent = uploadInProgress ? 'Processing...' : UPLOAD_LABEL;
+}
+
 /**
  * Creates the main upload button for Rogers Bank
  */
@@ -150,16 +170,13 @@ export function createRogersBankUploadButton(): HTMLElement {
   }
 
   // Create upload button with actual functionality
-  const uploadButton = createRogersBankButton('Upload to Monarch', async () => {
-    // Disable before anything async. A second click while the first is still
+  const uploadButton = createRogersBankButton(UPLOAD_LABEL, async () => {
+    // Go busy before anything async. A second click while the first is still
     // waiting on the Monarch login would otherwise start a second upload of the
     // same transactions once the login completes.
-    if (uploadButton.disabled) return;
-    uploadButton.disabled = true;
-    uploadButton.style.opacity = '0.6';
-    uploadButton.style.cursor = 'not-allowed';
-    const originalText = uploadButton.textContent;
-    uploadButton.textContent = 'Processing...';
+    if (uploadInProgress) return;
+    uploadInProgress = true;
+    renderBusyState(liveUploadButton as HTMLButtonElement);
 
     try {
       // Check Monarch authentication before proceeding
@@ -185,14 +202,14 @@ export function createRogersBankUploadButton(): HTMLElement {
       debugLog('Error during transaction upload:', error);
       toast.show('Failed to upload transactions', 'error');
     } finally {
-      // Re-enable button
-      uploadButton.disabled = false;
-      uploadButton.style.opacity = '1';
-      uploadButton.style.cursor = 'pointer';
-      uploadButton.textContent = originalText;
+      // Re-enable whichever button is on the page now
+      uploadInProgress = false;
+      renderBusyState(liveUploadButton as HTMLButtonElement);
     }
   }, { color: '#28a745', id: 'rogersbank-upload-button' }); // Green color for upload action
 
+  liveUploadButton = uploadButton;
+  renderBusyState(uploadButton);
   container.appendChild(uploadButton);
 
   return container;
