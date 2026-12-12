@@ -5,7 +5,7 @@
  * Used by the settings UI to dynamically render appropriate options.
  */
 
-import { STORAGE, TRANSACTION_RETENTION_DEFAULTS, CARDHOLDER } from './config';
+import { STORAGE, TRANSACTION_RETENTION_DEFAULTS } from './config';
 import { getManifest } from './integrationRegistry';
 import type { IntegrationManifest } from '../integrations/types';
 
@@ -28,7 +28,6 @@ const FAVICON_DOMAINS: Record<string, string> = {
   [INTEGRATIONS.WEALTHSIMPLE]: 'wealthsimple.com',
   [INTEGRATIONS.QUESTRADE]: 'questrade.com',
   [INTEGRATIONS.CANADALIFE]: 'canadalife.com',
-  [INTEGRATIONS.ROGERSBANK]: 'rogersbank.com',
 };
 
 /**
@@ -158,43 +157,6 @@ export const INTEGRATION_CAPABILITIES: Record<string, LegacyIntegrationCapabilit
     settingDefaults: {
       [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS]: TRANSACTION_RETENTION_DEFAULTS.DAYS,
       [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT]: TRANSACTION_RETENTION_DEFAULTS.COUNT,
-    },
-  },
-
-  [INTEGRATIONS.ROGERSBANK]: {
-    id: INTEGRATIONS.ROGERSBANK,
-    displayName: 'Rogers Bank',
-    accountKeyName: 'rogersbankAccount',
-    configStorageKey: STORAGE.ROGERSBANK_CONFIG,
-    hasTransactions: true,
-    hasDeduplication: true,
-    hasBalanceHistory: true,
-    hasCreditLimit: true,
-    hasHoldings: false, // Credit card only
-    hasBalanceReconstruction: true,
-    hasCategorization: true, // Bank category to Monarch category mappings
-    hasCardholders: true, // name.nameOnCard present on every activity
-    categoryMappingsStorageKey: STORAGE.ROGERSBANK_CONFIG,
-    categorySourceLabel: 'Bank Category',
-    settings: [
-      ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES,
-      ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
-      ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT,
-      ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS,
-      ACCOUNT_SETTINGS.INVERT_BALANCE,
-      ACCOUNT_SETTINGS.SKIP_CATEGORIZATION,
-      ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE,
-      ACCOUNT_SETTINGS.CARDHOLDER_TAG_MODE,
-    ],
-    settingDefaults: {
-      [ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES]: false,
-      [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS]: TRANSACTION_RETENTION_DEFAULTS.DAYS,
-      [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT]: TRANSACTION_RETENTION_DEFAULTS.COUNT,
-      [ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS]: true,
-      [ACCOUNT_SETTINGS.INVERT_BALANCE]: false,
-      [ACCOUNT_SETTINGS.SKIP_CATEGORIZATION]: false,
-      [ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE]: CARDHOLDER.OWNER_MODE.OFF,
-      [ACCOUNT_SETTINGS.CARDHOLDER_TAG_MODE]: CARDHOLDER.TAG_MODE.OFF,
     },
   },
 };

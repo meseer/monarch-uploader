@@ -2,7 +2,8 @@
  * Legacy Storage Migration
  *
  * Eagerly migrates Rogers Bank legacy individual GM storage keys into the
- * consolidated `rogersbank_config` configStore structure, and deletes Rogers
+ * consolidated `rogersbank_config` configStore structure, saves the Rogers Bank
+ * balance sign setting where older versions left it implicit, and deletes Rogers
  * Bank and Wealthsimple credentials stored by earlier versions (ADR-010). This
  * runs at every script load so legacy data is handled promptly, not just lazily
  * on first read.
@@ -86,7 +87,7 @@ function safeDelete(key: string): void {
  * Delete Rogers Bank credentials stored by earlier versions.
  *
  * Rogers Bank credentials are now held in memory for the current page only
- * (see `src/api/rogersbank.ts`). Earlier versions persisted them, first under
+ * (see `src/integrations/rogersbank/source/credentialCapture.ts`). Earlier versions persisted them, first under
  * the individual legacy keys and later in the `auth` section of
  * `rogersbank_config`. This deletes both. Rogers Bank settings, category
  * mappings and `rogersbank_accounts_list` are left untouched.
@@ -193,6 +194,44 @@ export function purgeStoredWealthsimpleAuth(): number {
 }
 
 /**
+ * Save the Rogers Bank `invertBalance` setting on accounts that don't have one.
+ *
+ * Older versions did not save it: the balance was negated only for a Monarch
+ * account the uploader created (`monarchAccount.newlyCreated`), and the legacy
+ * sync saved the derived value on the next sync. The modular sync reads the
+ * saved setting only, so this saves the derived value at startup.
+ *
+ * Idempotent: writes only when an account lacks the setting.
+ * @returns {number} Number of accounts updated
+ */
+export function migrateRogersBankInvertBalance(): number {
+  try {
+    const raw = GM_getValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, undefined);
+    if (typeof raw !== 'string') return 0;
+
+    const accounts = JSON.parse(raw) as Array<Record<string, unknown>>;
+    if (!Array.isArray(accounts)) return 0;
+
+    let updated = 0;
+    const migrated = accounts.map((account) => {
+      if (!account || typeof account !== 'object' || account.invertBalance !== undefined) return account;
+      updated++;
+      const monarchAccount = account.monarchAccount as Record<string, unknown> | null | undefined;
+      return { ...account, invertBalance: monarchAccount?.newlyCreated === true };
+    });
+
+    if (updated > 0) {
+      GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(migrated));
+      debugLog(`[legacyMigration] Saved the Rogers Bank invertBalance setting on ${updated} account(s)`);
+    }
+    return updated;
+  } catch (error) {
+    debugLog('[legacyMigration] Error migrating the Rogers Bank invertBalance setting:', error);
+    return 0;
+  }
+}
+
+/**
  * Migrate lookback days from legacy individual keys to configStore
  * @returns {number} Number of legacy keys deleted
  */
@@ -285,6 +324,7 @@ export function migrateAllLegacyStorage(): number {
   totalDeleted += purgeStoredWealthsimpleAuth();
   totalDeleted += migrateLookbackDays();
   totalDeleted += migrateCategoryMappings();
+  migrateRogersBankInvertBalance();
 
   if (totalDeleted > 0) {
     debugLog(`[legacyMigration] Eager migration complete: deleted ${totalDeleted} legacy key(s)`);

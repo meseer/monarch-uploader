@@ -92,7 +92,7 @@ interface RegistryEntry {
   injectionPoint: InjectionPoint;
   api: ApiClient;
   syncHooks: SyncHooks;
-  auth?: unknown;
+  auth?: { onStatusChange?: (listener: () => void) => () => void } | null;
   [key: string]: unknown;
 }
 
@@ -106,6 +106,8 @@ interface UIState {
   uploadBusyLabel: string | null;
   /** Width of the idle button, kept while busy so the button doesn't shrink */
   uploadButtonWidth: number | null;
+  /** Whether the UI listens to the auth handler's status changes */
+  authListenerAttached: boolean;
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -132,6 +134,7 @@ function getUIState(integrationId: string): UIState {
       cancelInitialObserver: null,
       uploadBusyLabel: null,
       uploadButtonWidth: null,
+      authListenerAttached: false,
     });
   }
   return uiStateMap.get(integrationId) as UIState;
@@ -841,6 +844,27 @@ function updateConnectionStatusDisplay(connectionStatus: HTMLElement, registryEn
   }
 }
 
+/**
+ * Re-check the connection whenever the auth handler reports a change, e.g.
+ * when credentials are captured from the page's requests after the UI was
+ * shown. Attached once per integration; it acts on whichever container is in
+ * the page at the time.
+ */
+function listenForAuthChanges(registryEntry: RegistryEntry): void {
+  const { manifest, injectionPoint, auth } = registryEntry;
+  const state = getUIState(manifest.id);
+  if (state.authListenerAttached || typeof auth?.onStatusChange !== 'function') return;
+
+  auth.onStatusChange(() => {
+    const container = document.getElementById(injectionPoint.containerId);
+    const connectionStatus = container?.querySelector('#generic-connection-status') as HTMLElement | null;
+    if (!container || !connectionStatus) return;
+    debugLog(`[${manifest.displayName}] Auth status changed, re-checking the connection`);
+    verifyConnectionInBackground(container, connectionStatus, registryEntry, state.initGeneration);
+  });
+  state.authListenerAttached = true;
+}
+
 // ──────────────────────────────────────────────────────────────
 // Async Element Waiting
 // ──────────────────────────────────────────────────────────────
@@ -958,6 +982,7 @@ export async function initGenericUI(registryEntry: RegistryEntry): Promise<void>
     if (!state.navigationManager.isInitialized) {
       state.navigationManager.startMonitoring();
     }
+    listenForAuthChanges(registryEntry);
 
     // Try to create container immediately
     const container = createUIContainer(registryEntry);

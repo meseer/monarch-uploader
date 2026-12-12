@@ -9,26 +9,26 @@
  *
  * ```
  * {
- *   "name": { "nameOnCard": "MYKHAILO DELEGAN" },
- *   "cardNumber": "************8584",
+ *   "name": { "nameOnCard": "JANE DOE" },
+ *   "cardNumber": "************1234",
  *   ...
  * }
  * ```
  *
  * IMPORTANT: `cardNumber` is already part of the pending-transaction dedup hash
- * (see `generatePendingTransactionId`). The cardholder name must NEVER be added
+ * (see `getPendingIdFields` in sinks/monarch/transactions.ts). The cardholder name must NEVER be added
  * to that hash — doing so would invalidate every stored `rb-tx:` ID and cause
  * mass duplicate uploads.
  *
- * @module services/rogersbank/cardholderExtractor
+ * @module integrations/rogersbank/source/cardholderExtractor
  */
 
-import type { CardholderInfo } from '../../integrations/types';
+import type { CardholderInfo } from '../../types';
 
 /**
  * Extract the last 4 digits from a masked Rogers card number.
  *
- * Rogers reports `"************8584"`; we keep only the trailing digits so the
+ * Rogers reports `"************1234"`; we keep only the trailing digits so the
  * value is safe to display. Returns null when no digits are present.
  *
  * @param cardNumber - Masked card number from the API
@@ -68,8 +68,3 @@ export function extractRogersCardholder(tx: Record<string, unknown>): Cardholder
     cardLast4: extractCardLast4(tx?.cardNumber),
   };
 }
-
-export default {
-  extractRogersCardholder,
-  extractCardLast4,
-};

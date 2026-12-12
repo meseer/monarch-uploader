@@ -40,10 +40,6 @@ interface CanadaLifeAuth {
   token: string | null;
 }
 
-interface RogersBankAuth {
-  credentials: Record<string, unknown> | null;
-}
-
 interface WealthsimpleAuth {
   authenticated: boolean;
   identityId: string | null;
@@ -54,7 +50,6 @@ interface AuthState {
   questrade: QuestradeAuth;
   monarch: MonarchAuth;
   canadalife: CanadaLifeAuth;
-  rogersbank: RogersBankAuth;
   wealthsimple: WealthsimpleAuth;
 }
 
@@ -108,9 +103,6 @@ class StateManager {
         },
         canadalife: {
           token: null,
-        },
-        rogersbank: {
-          credentials: null,
         },
         wealthsimple: {
           authenticated: false,
@@ -201,13 +193,6 @@ class StateManager {
    */
   setCanadaLifeAuth(token: string | null): void {
     this.updateAuth('canadalife', { token });
-  }
-
-  /**
-   * Update Rogers Bank authentication credentials
-   */
-  setRogersBankAuth(credentials: Record<string, unknown> | null): void {
-    this.updateAuth('rogersbank', { credentials });
   }
 
   /**

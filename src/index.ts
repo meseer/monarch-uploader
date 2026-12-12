@@ -25,12 +25,12 @@ import { registerIntegration, getIntegration, getIntegrationForHostname } from '
 import { createGMHttpClient } from './core/httpClient';
 import { createGMStorageAdapter } from './core/storageAdapter';
 import { AVAILABLE_INTEGRATIONS } from './integrations';
+import type { IntegrationAuth, IntegrationModule } from './integrations/types';
 
 // Import API clients
 import { checkTokenStatus } from './api/questrade';
 import monarchApi from './api/monarch';
 import { setupTokenMonitoring, checkTokenStatus as checkCanadaLifeTokenStatus, loadCanadaLifeAccounts } from './api/canadalife';
-import { installRogersBankNetworkHooks, setupCredentialInterception } from './api/rogersbank';
 import { setupTokenMonitoring as setupWealthsimpleTokenMonitoring, checkAuth as checkWealthsimpleAuth } from './api/wealthsimple';
 
 // Import UI components
@@ -38,23 +38,45 @@ import { initTheme } from './ui/theme';
 import toast from './ui/toast';
 import { initUI, updateStatusIndicators } from './ui/questrade/uiManager';
 import { initCanadaLifeUI } from './ui/canadalife/uiManager';
-import { initRogersBankUI } from './ui/rogersbank/uiManager';
 import { initWealthsimpleUI } from './ui/wealthsimple/uiManager';
 import { initGenericUI } from './ui/generic/uiManager';
 import { loadCurrentAccountInfo } from './services/questrade/account';
 
 // Main IIFE - application entry point
 (function initMonarchUploader() {
-  // The header's run-at is document-start only so that Rogers Bank's network
-  // hooks exist before the bank page's first API requests; those carry the
-  // credentials and are made while the page boots. Nothing else runs this
-  // early: everything below starts at the point document-idle used to start
-  // the whole script, on every site.
-  if (isHostnameMatch(window.location.hostname, 'rogersbank.com')) {
-    installRogersBankNetworkHooks();
-  }
+  // The header's run-at is document-start only so that an integration that
+  // captures credentials from the page's own requests (Rogers Bank) can hook
+  // them before the page's first API request; those are made while the page
+  // boots. Only that integration's auth monitoring runs this early: everything
+  // below starts at the point document-idle used to start the whole script, on
+  // every site.
+  const siteIntegration = findSiteIntegration(window.location.hostname);
+  const siteAuth = siteIntegration ? startSiteAuthMonitoring(siteIntegration) : null;
 
   runWhenDocumentIdle(startMonarchUploader);
+
+  /**
+   * The modular integration whose site this page is on, if any
+   */
+  function findSiteIntegration(hostname: string): IntegrationModule | null {
+    return AVAILABLE_INTEGRATIONS.find((integration) => integration.manifest.matchDomains
+      .some((domain) => isHostnameMatch(hostname, domain))) ?? null;
+  }
+
+  /**
+   * Create the site integration's auth handler and start its monitoring, at
+   * document-start. The same handler is registered later.
+   */
+  function startSiteAuthMonitoring(integration: IntegrationModule): IntegrationAuth | null {
+    try {
+      const auth = integration.createAuth(createGMStorageAdapter());
+      if (typeof auth.setupMonitoring === 'function') auth.setupMonitoring();
+      return auth;
+    } catch (error) {
+      debugLog(`Error starting ${integration.manifest.id} auth monitoring:`, error);
+      return null;
+    }
+  }
 
   /**
    * Run a callback where run-at document-idle used to start the script:
@@ -97,7 +119,7 @@ import { loadCurrentAccountInfo } from './services/questrade/account';
       registerIntegration({
         manifest: integration.manifest,
         api: integration.createApi(httpClient, storage),
-        auth: integration.createAuth(storage),
+        auth: integration === siteIntegration && siteAuth ? siteAuth : integration.createAuth(storage),
         injectionPoint: integration.injectionPoint,
         monarchMapper: integration.monarchMapper || null,
         syncHooks: integration.syncHooks || null,
@@ -158,18 +180,6 @@ import { loadCurrentAccountInfo } from './services/questrade/account';
 
       // Set up periodic status checks
       setInterval(checkCanadaLifeStatus, 10000); // Check every 10 seconds
-      return;
-    }
-
-    // When running on Rogers Bank, initialize Rogers Bank application
-    if (isHostnameMatch(window.location.hostname, 'rogersbank.com')) {
-      debugLog('Running on Rogers Bank site');
-
-      // Initialize Rogers Bank components
-      initializeRogersBankApp();
-
-      // Initialize Monarch credential monitoring
-      initializeMonarchCredentialMonitoring();
       return;
     }
 
@@ -415,26 +425,6 @@ import { loadCurrentAccountInfo } from './services/questrade/account';
       loadMonarchCredentials();
     } catch (error) {
       debugLog('Error checking CanadaLife status:', error);
-    }
-  }
-
-  /**
-   * Initialize Rogers Bank application components
-   */
-  function initializeRogersBankApp(): void {
-    try {
-      debugLog('Initializing Rogers Bank application components...');
-
-      // The network hooks were installed at document-start; this publishes
-      // whatever they have captured since (and installs them if they weren't)
-      setupCredentialInterception();
-
-      // Initialize Rogers Bank UI
-      initRogersBankUI()
-        .then(() => debugLog('Rogers Bank UI initialized successfully'))
-        .catch((err) => debugLog('Error initializing Rogers Bank UI:', err));
-    } catch (error) {
-      debugLog('Error initializing Rogers Bank application:', error);
     }
   }
 

@@ -53,7 +53,11 @@ describe('Integration Capabilities', () => {
       expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.WEALTHSIMPLE]).toBeDefined();
       expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.QUESTRADE]).toBeDefined();
       expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.CANADALIFE]).toBeDefined();
-      expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.ROGERSBANK]).toBeDefined();
+    });
+
+    test('should not define capabilities for modular integrations, which declare them in their manifest', () => {
+      expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.ROGERSBANK]).toBeUndefined();
+      expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.MBNA]).toBeUndefined();
     });
 
     describe('Wealthsimple capabilities', () => {
@@ -154,64 +158,10 @@ describe('Integration Capabilities', () => {
         expect(cl.settings).not.toContain(ACCOUNT_SETTINGS.SKIP_CATEGORIZATION);
       });
     });
-
-    describe('Rogers Bank capabilities', () => {
-      const rb = INTEGRATION_CAPABILITIES[INTEGRATIONS.ROGERSBANK];
-
-      test('should have correct display name and account key', () => {
-        expect(rb.displayName).toBe('Rogers Bank');
-        expect(rb.accountKeyName).toBe('rogersbankAccount');
-      });
-
-      test('should support credit card features', () => {
-        expect(rb.hasTransactions).toBe(true);
-        expect(rb.hasDeduplication).toBe(true);
-        expect(rb.hasBalanceHistory).toBe(true);
-        expect(rb.hasCreditLimit).toBe(true);
-        expect(rb.hasBalanceReconstruction).toBe(true);
-      });
-
-      test('should not support holdings (credit card only)', () => {
-        expect(rb.hasHoldings).toBe(false);
-      });
-
-      test('should support cardholders (name.nameOnCard is on every activity)', () => {
-        expect(rb.hasCardholders).toBe(true);
-      });
-
-      test('should have transaction and pending settings but not strip store numbers', () => {
-        expect(rb.settings).toContain(ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES);
-        expect(rb.settings).toContain(ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS);
-        expect(rb.settings).toContain(ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT);
-        expect(rb.settings).toContain(ACCOUNT_SETTINGS.SKIP_CATEGORIZATION);
-        expect(rb.settings).toContain(ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS);
-        expect(rb.settings).toContain(ACCOUNT_SETTINGS.INVERT_BALANCE);
-        expect(rb.settings).not.toContain(ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS);
-      });
-
-      test('should have cardholder owner and tag mode settings', () => {
-        expect(rb.settings).toContain(ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE);
-        expect(rb.settings).toContain(ACCOUNT_SETTINGS.CARDHOLDER_TAG_MODE);
-      });
-
-      test('should have correct default values', () => {
-        expect(rb.settingDefaults[ACCOUNT_SETTINGS.SKIP_CATEGORIZATION]).toBe(false);
-        expect(rb.settingDefaults[ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS]).toBe(true);
-        expect(rb.settingDefaults[ACCOUNT_SETTINGS.INVERT_BALANCE]).toBe(false);
-        expect(rb.settingDefaults[ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES]).toBe(false);
-      });
-
-      test('should default both cardholder modes to off so existing syncs are unchanged', () => {
-        expect(rb.settingDefaults[ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE]).toBe('off');
-        expect(rb.settingDefaults[ACCOUNT_SETTINGS.CARDHOLDER_TAG_MODE]).toBe('off');
-      });
-    });
   });
 
   describe('hasCardholders across integrations', () => {
-    test('should be enabled only for card products that report a cardholder name', () => {
-      // Rogers exposes name.nameOnCard; the others have no cardholder concept
-      expect(hasCapability(INTEGRATIONS.ROGERSBANK, 'hasCardholders')).toBe(true);
+    test('should be disabled for legacy integrations, which have no cardholder concept', () => {
       expect(hasCapability(INTEGRATIONS.WEALTHSIMPLE, 'hasCardholders')).toBe(false);
       expect(hasCapability(INTEGRATIONS.QUESTRADE, 'hasCardholders')).toBe(false);
       expect(hasCapability(INTEGRATIONS.CANADALIFE, 'hasCardholders')).toBe(false);
@@ -245,13 +195,12 @@ describe('Integration Capabilities', () => {
     test('should return true for supported capabilities', () => {
       expect(hasCapability(INTEGRATIONS.WEALTHSIMPLE, 'hasTransactions')).toBe(true);
       expect(hasCapability(INTEGRATIONS.WEALTHSIMPLE, 'hasDeduplication')).toBe(true);
-      expect(hasCapability(INTEGRATIONS.ROGERSBANK, 'hasCreditLimit')).toBe(true);
+      expect(hasCapability(INTEGRATIONS.WEALTHSIMPLE, 'hasCreditLimit')).toBe(true);
     });
 
     test('should return false for unsupported capabilities', () => {
       expect(hasCapability(INTEGRATIONS.CANADALIFE, 'hasCreditLimit')).toBe(false);
       expect(hasCapability(INTEGRATIONS.QUESTRADE, 'hasCreditLimit')).toBe(false);
-      expect(hasCapability(INTEGRATIONS.ROGERSBANK, 'hasHoldings')).toBe(false);
     });
 
     test('should return false for invalid integration', () => {
@@ -325,7 +274,6 @@ describe('Integration Capabilities', () => {
       expect(getAccountKeyName(INTEGRATIONS.WEALTHSIMPLE)).toBe('wealthsimpleAccount');
       expect(getAccountKeyName(INTEGRATIONS.QUESTRADE)).toBe('questradeAccount');
       expect(getAccountKeyName(INTEGRATIONS.CANADALIFE)).toBe('canadalifeAccount');
-      expect(getAccountKeyName(INTEGRATIONS.ROGERSBANK)).toBe('rogersbankAccount');
     });
 
     test('should return null for invalid integration', () => {
@@ -338,25 +286,22 @@ describe('Integration Capabilities', () => {
       const result = getIntegrationsWithCapability('hasTransactions');
       expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
       expect(result).toContain(INTEGRATIONS.QUESTRADE);
-      expect(result).toContain(INTEGRATIONS.ROGERSBANK);
       expect(result).toContain(INTEGRATIONS.CANADALIFE);
     });
 
     test('should return integrations with credit limit', () => {
       const result = getIntegrationsWithCapability('hasCreditLimit');
       expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
-      expect(result).toContain(INTEGRATIONS.ROGERSBANK);
       expect(result).not.toContain(INTEGRATIONS.QUESTRADE);
       expect(result).not.toContain(INTEGRATIONS.CANADALIFE);
     });
 
     test('should return integrations with balance history', () => {
       const result = getIntegrationsWithCapability('hasBalanceHistory');
-      expect(result).toHaveLength(4);
+      expect(result).toHaveLength(3);
       expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
       expect(result).toContain(INTEGRATIONS.QUESTRADE);
       expect(result).toContain(INTEGRATIONS.CANADALIFE);
-      expect(result).toContain(INTEGRATIONS.ROGERSBANK);
     });
 
     test('should return empty array for non-existent capability', () => {
@@ -369,7 +314,6 @@ describe('Integration Capabilities', () => {
       const result = getIntegrationsWithSetting(ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS);
       expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
       expect(result).toContain(INTEGRATIONS.QUESTRADE);
-      expect(result).toContain(INTEGRATIONS.ROGERSBANK);
       expect(result).toContain(INTEGRATIONS.CANADALIFE);
     });
 
@@ -388,7 +332,6 @@ describe('Integration Capabilities', () => {
       expect(getDisplayName(INTEGRATIONS.WEALTHSIMPLE)).toBe('Wealthsimple');
       expect(getDisplayName(INTEGRATIONS.QUESTRADE)).toBe('Questrade');
       expect(getDisplayName(INTEGRATIONS.CANADALIFE)).toBe('Canada Life');
-      expect(getDisplayName(INTEGRATIONS.ROGERSBANK)).toBe('Rogers Bank');
     });
 
     test('should return the ID for invalid integration', () => {

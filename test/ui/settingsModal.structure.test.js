@@ -5,6 +5,7 @@
 
 import { createSettingsModal, showSettingsModal } from '../../src/ui/components/settingsModal';
 import { registerIntegration, clearRegistry } from '../../src/core/integrationRegistry';
+import rogersbankManifest from '../../src/integrations/rogersbank/manifest';
 import iaManifest from '../../src/integrations/ia/manifest';
 import stateManager from '../../src/core/state';
 import * as toastModule from '../../src/ui/toast';
@@ -222,10 +223,18 @@ describe('Settings Modal Component', () => {
   let checkMonarchAuth;
   let checkQuestradeAuth;
   let createMonarchLoginLink;
+  let rogersAuth;
 
   beforeEach(() => {
     vi.clearAllMocks();
     document.body.innerHTML = '';
+
+    // Rogers Bank is a modular integration: src/index.ts registers it at
+    // startup, and the modal builds its tab from the registry
+    rogersAuth = { checkStatus: vi.fn(() => ({ authenticated: false })) };
+    registerIntegration({
+      manifest: rogersbankManifest, api: {}, auth: rogersAuth, injectionPoint: { selectors: [], containerId: 'x' },
+    });
 
     toast = toastModule.default;
     checkMonarchAuth = authModule.checkMonarchAuth;
@@ -254,6 +263,9 @@ describe('Settings Modal Component', () => {
       modal.parentNode.removeChild(modal);
     }
     document.body.innerHTML = '';
+    // A test may leave GM_getValue throwing; the registry logs through it
+    globalThis.GM_getValue.mockImplementation(() => null);
+    clearRegistry();
   });
 
   describe('Modal Creation and Structure', () => {
@@ -427,12 +439,11 @@ describe('Settings Modal Component', () => {
         .querySelector('span[title]');
 
       afterEach(() => {
-        stateManager.setRogersBankAuth(null);
         configStoreModule.getAuth.mockImplementation(() => ({}));
       });
 
       test('should show connected status when a token was captured on this page', () => {
-        stateManager.setRogersBankAuth({ authToken: 'valid-token' });
+        rogersAuth.checkStatus.mockReturnValue({ authenticated: true });
 
         modal = createSettingsModal();
 

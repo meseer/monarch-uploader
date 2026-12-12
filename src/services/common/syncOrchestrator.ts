@@ -591,6 +591,7 @@ async function executePhase2Reconciliation({
       getPendingIdFields: hooks.getPendingIdFields,
       getSettledAmount: hooks.getSettledAmount,
       getSettledRefId: hooks.getSettledRefId,
+      buildSettledNotes: hooks.buildSettledNotes,
       sourceDataComplete,
     });
 
@@ -842,9 +843,11 @@ export async function syncAccount({
 
     progressDialog.updateStepStatus(accountId, 'balance', 'processing', 'Preparing...');
 
-    // Read invertBalance setting
+    // Read invertBalance setting, in the orchestrator's convention (false =
+    // negate the balance owed). Integrations that upload the balance as reported
+    // store the opposite flag.
     const balanceAccountData = accountService.getAccountData(integrationId, accountId);
-    const invertBalance = balanceAccountData?.invertBalance === true;
+    const invertBalance = (balanceAccountData?.invertBalance === true) !== (manifest.balanceUploadsAsReported === true);
 
     // Get current balance
     let currentBalance = null;

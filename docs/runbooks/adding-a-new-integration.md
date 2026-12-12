@@ -546,7 +546,9 @@ export function createAuth(_storage) {
 }
 ```
 
-**`setupMonitoring()`** is part of the `IntegrationAuth` contract in `src/integrations/types.ts`, but no modular integration uses approach C yet and nothing in `src/` calls it today. If you use approach C, wire up that call and check in Milestone 2 that capture works. If you use approach A or B, omit it entirely.
+**`setupMonitoring()`** is part of the `IntegrationAuth` contract in `src/integrations/types.ts`. `src/index.ts` calls it at `@run-at document-start` for the integration whose `matchDomains` match the page, before the page's first request, and registers that same auth instance later. If you use approach A or B, omit it or leave it empty.
+
+With approach C, also implement **`onStatusChange(listener)`**: call the listener whenever the captured credentials change, and return a function that removes it. The generic UI subscribes to it and re-checks the connection, so the upload button appears as soon as the page makes its first request. See `src/integrations/rogersbank/source/auth.ts` and `credentialCapture.ts` for a complete example.
 
 ### ✅ Milestone 2 validation
 

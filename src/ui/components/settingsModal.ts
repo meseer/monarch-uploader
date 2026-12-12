@@ -156,7 +156,7 @@ export function createSettingsModal(): HTMLElement {
 
   // IDs of legacy (hardcoded) integration tabs — these will be removed
   // as each integration is migrated to the modular architecture
-  const legacyIntegrationIds = new Set(['questrade', 'canadalife', 'rogersbank', 'wealthsimple']);
+  const legacyIntegrationIds = new Set(['questrade', 'canadalife', 'wealthsimple']);
 
   // Hardcoded legacy tabs (kept until each integration is migrated to module architecture)
   const legacyTabs: TabDefinition[] = [
@@ -169,11 +169,6 @@ export function createSettingsModal(): HTMLElement {
       id: 'canadalife',
       label: 'CanadaLife',
       faviconDomain: 'canadalife.com',
-    },
-    {
-      id: 'rogersbank',
-      label: 'Rogers Bank',
-      faviconDomain: 'rogersbank.com',
     },
     {
       id: 'wealthsimple',
@@ -363,9 +358,6 @@ function renderTabContent(container: HTMLElement, tabId: string): void {
   case 'canadalife':
     renderCanadaLifeTab(container);
     break;
-  case 'rogersbank':
-    renderRogersBankTab(container);
-    break;
   case 'wealthsimple':
     renderWealthsimpleTab(container);
     break;
@@ -519,32 +511,6 @@ function renderCanadaLifeTab(container: HTMLElement): void {
   mappingsSection.appendChild(accountCards);
 
   container.appendChild(mappingsSection);
-}
-
-function renderRogersBankTab(container: HTMLElement): void {
-  // Lookback Period Section
-  const lookbackSection = createLookbackPeriodSection('rogersbank');
-  container.appendChild(lookbackSection);
-
-  // Account Mappings Section using generic account cards
-  const mappingsSection = createSection('Account Mappings', '🔗', 'Rogers Bank to Monarch account mappings');
-
-  // Get accounts from unified account service (handles migration from legacy storage)
-  const accounts = accountService.getAccounts(INTEGRATIONS.ROGERSBANK);
-
-  const accountCards = createGenericAccountCards(INTEGRATIONS.ROGERSBANK, accounts, () => {
-    // Refresh callback
-    renderTabContent(container, 'rogersbank');
-  });
-  mappingsSection.appendChild(accountCards);
-
-  container.appendChild(mappingsSection);
-
-  // Category Mappings Section (capability-driven)
-  const categorySection = renderCategoryMappingsSectionIfEnabled(INTEGRATIONS.ROGERSBANK, () => {
-    renderTabContent(container, 'rogersbank');
-  });
-  container.appendChild(categorySection);
 }
 
 function renderWealthsimpleTab(container: HTMLElement): void {

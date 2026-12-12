@@ -9,19 +9,19 @@
  * network hooks can be installed early. On every other site nothing may run
  * that early: startup, and `initApp` 1 s later, must happen exactly when they
  * did under `@run-at document-idle`, i.e. once DOMContentLoaded has fired.
- * The only host check before `initApp` is the Rogers Bank one, so one other
- * host covers them all.
+ * Before `initApp` only the site's own modular integration starts its auth
+ * monitoring, and Questrade has none, so it covers every site without one.
  *
  * The real `src/index.ts` and every module it imports are loaded, so this also
  * checks that evaluating the bundle at document-start touches neither the DOM
  * nor userscript storage, and does not wrap the page's XHR or fetch.
  */
 
-import { simulateDocumentStart } from '../helpers/rogersBankPage';
+import { simulateDocumentStart } from '../../helpers/rogersBankPage';
 
 /** Evaluate the userscript bundle entry point, as the userscript manager does */
 async function injectUserscript() {
-  await import('../../src/index');
+  await import('../../../src/index');
 }
 
 /** `initApp` applies the theme first, so its style element marks that initApp ran */

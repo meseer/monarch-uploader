@@ -13,6 +13,7 @@ import * as ia from './ia';
 import * as mbna from './mbna';
 import * as neo from './neo';
 import * as pcfinancial from './pcfinancial';
+import * as rogersbank from './rogersbank';
 import * as tdwebbroker from './tdwebbroker';
 
 /* eslint-disable no-underscore-dangle */
@@ -29,8 +30,9 @@ const ALL: Record<string, IntegrationModule> = {
   mbna: mbna as unknown as IntegrationModule,
   neo: neo as unknown as IntegrationModule,
   pcfinancial: pcfinancial as unknown as IntegrationModule,
+  rogersbank: rogersbank as unknown as IntegrationModule,
   tdwebbroker: tdwebbroker as unknown as IntegrationModule,
-  // Future: wealthsimple, questrade, canadalife, rogersbank
+  // Future: wealthsimple, questrade, canadalife
 };
 
 /**

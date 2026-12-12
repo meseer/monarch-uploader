@@ -4,6 +4,8 @@
  */
 
 import { createSettingsModal, showSettingsModal } from '../../src/ui/components/settingsModal';
+import { registerIntegration, clearRegistry } from '../../src/core/integrationRegistry';
+import rogersbankManifest from '../../src/integrations/rogersbank/manifest';
 import * as toastModule from '../../src/ui/toast';
 import * as authModule from '../../src/services/auth';
 import * as authModule2 from '../../src/services/questrade/auth';
@@ -217,10 +219,18 @@ describe('Settings Modal Component', () => {
   let checkMonarchAuth;
   let checkQuestradeAuth;
   let createMonarchLoginLink;
+  let rogersAuth;
 
   beforeEach(() => {
     vi.clearAllMocks();
     document.body.innerHTML = '';
+
+    // Rogers Bank is a modular integration: src/index.ts registers it at
+    // startup, and the modal builds its tab from the registry
+    rogersAuth = { checkStatus: vi.fn(() => ({ authenticated: false })) };
+    registerIntegration({
+      manifest: rogersbankManifest, api: {}, auth: rogersAuth, injectionPoint: { selectors: [], containerId: 'x' },
+    });
 
     toast = toastModule.default;
     checkMonarchAuth = authModule.checkMonarchAuth;
@@ -249,6 +259,9 @@ describe('Settings Modal Component', () => {
       modal.parentNode.removeChild(modal);
     }
     document.body.innerHTML = '';
+    // A test may leave GM_getValue throwing; the registry logs through it
+    globalThis.GM_getValue.mockImplementation(() => null);
+    clearRegistry();
   });
 
   describe('Monarch Tab Functionality', () => {

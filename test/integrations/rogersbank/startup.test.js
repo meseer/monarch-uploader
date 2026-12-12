@@ -6,7 +6,7 @@
  * Startup on the Rogers Bank landing page (/home).
  *
  * The userscript runs at `@run-at document-start`. On Rogers Bank pages it
- * installs only the network hooks that early, so the requests the bank page
+ * starts only the Rogers Bank auth monitoring (the network hooks) that early, so the requests the bank page
  * makes while it boots (they carry the credentials) are captured. The rest of
  * startup, including `initApp`, still runs 1 s after DOMContentLoaded, as it
  * did under `@run-at document-idle`.
@@ -25,7 +25,7 @@ import {
   expectNoCredentialsInStorage,
   expectNoCredentialsInCalls,
   simulateDocumentStart,
-} from '../helpers/rogersBankPage';
+} from '../../helpers/rogersBankPage';
 
 const require = createRequire(import.meta.url);
 
@@ -33,10 +33,11 @@ const LANDING_PAGE_HTML = '<section aria-labelledby="master-card-section"></sect
 
 /** Evaluate the userscript bundle entry point, as the userscript manager does */
 async function injectUserscript() {
-  await import('../../src/index');
+  await import('../../../src/index');
 }
 
-const uploadButton = () => document.getElementById('rogersbank-upload-button');
+const uploadButton = () => document.getElementById('generic-upload-button');
+const institutionStatus = () => document.getElementById('institution-status-indicator');
 const uploaderContainer = () => document.getElementById('rogersbank-balance-uploader-container');
 const themeApplied = () => document.getElementById('monarch-uploader-theme') !== null;
 
@@ -63,7 +64,7 @@ describe('Rogers Bank startup at document-start', () => {
   });
 
   test('the userscript header runs the script at document-start', () => {
-    const generateMetadata = require('../../src/userscript-metadata.cjs');
+    const generateMetadata = require('../../../src/userscript-metadata.cjs');
 
     expect(generateMetadata()).toMatch(/^\/\/ @run-at\s+document-start$/m);
   });
@@ -86,14 +87,30 @@ describe('Rogers Bank startup at document-start', () => {
     // document-idle + 1 s, which is when the hooks used to be installed
     sendPageXhr(ACCOUNT_DETAIL_URL);
     page.finishParsing(LANDING_PAGE_HTML);
-    vi.advanceTimersByTime(999);
+    await vi.advanceTimersByTimeAsync(999);
     expect(uploaderContainer()).toBeNull();
 
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
 
     expect(uploadButton()).not.toBeNull();
-    expect(document.querySelector('.rogersbank-status').textContent).toBe('Rogers Bank: Connected');
-    expect((await import('../../src/api/rogersbank')).getRogersBankCredentials()).toEqual(expect.objectContaining(CAPTURED));
+    expect(institutionStatus().textContent).toContain('Rogers Bank: Connected');
+    const capture = await import('../../../src/integrations/rogersbank/source/credentialCapture');
+    expect(capture.getRogersBankCredentials()).toEqual(expect.objectContaining(CAPTURED));
+  });
+
+  test('shows the upload button as soon as the page makes its first API request after the UI started', async () => {
+    await injectUserscript();
+    page.finishParsing(LANDING_PAGE_HTML);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(uploadButton()).toBeNull();
+    expect(institutionStatus().textContent).toContain('Rogers Bank: Not connected');
+
+    sendPageXhr(ACCOUNT_DETAIL_URL);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(uploadButton()).not.toBeNull();
+    expect(institutionStatus().textContent).toContain('Rogers Bank: Connected');
   });
 
   test('does not wrap XMLHttpRequest a second time when the Rogers Bank app starts', async () => {
@@ -101,7 +118,7 @@ describe('Rogers Bank startup at document-start', () => {
     const hookedSend = XMLHttpRequest.prototype.send;
 
     page.finishParsing(LANDING_PAGE_HTML);
-    vi.advanceTimersByTime(1000);
+    await vi.advanceTimersByTimeAsync(1000);
 
     expect(uploaderContainer()).not.toBeNull();
     expect(XMLHttpRequest.prototype.send).toBe(hookedSend);
@@ -111,7 +128,7 @@ describe('Rogers Bank startup at document-start', () => {
     await injectUserscript();
     sendPageXhr(ACCOUNT_DETAIL_URL);
     page.finishParsing(LANDING_PAGE_HTML);
-    vi.advanceTimersByTime(1000);
+    await vi.advanceTimersByTimeAsync(1000);
 
     expect(uploadButton()).not.toBeNull();
     expectNoCredentialsInStorage(gmStore);
@@ -143,7 +160,7 @@ describe('Rogers Bank startup at document-start', () => {
     vi.advanceTimersByTime(999);
     expect(themeApplied()).toBe(false);
 
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(themeApplied()).toBe(true);
     expect(uploaderContainer()).not.toBeNull();
   });

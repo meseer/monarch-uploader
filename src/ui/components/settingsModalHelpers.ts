@@ -43,12 +43,6 @@ export function checkInstitutionConnection(institutionId: string): boolean {
     } catch {
       return false;
     }
-  case 'rogersbank': {
-    // Rogers Bank credentials live in memory only, so this is true only on a
-    // Rogers Bank page that has already captured a token.
-    const rbCredentials = stateManager.getState().auth.rogersbank.credentials;
-    return Boolean(rbCredentials?.authToken);
-  }
   case 'wealthsimple':
     // The Wealthsimple token is read from the page's cookie and never stored,
     // so this is true only on a Wealthsimple page with a valid token.

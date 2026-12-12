@@ -2,7 +2,8 @@
  * Test helpers that simulate the Rogers Bank page for credential capture.
  *
  * Rogers Bank credentials are captured from the bank page's own API requests
- * (see `setupCredentialInterception` in `src/api/rogersbank.ts`) and held in
+ * (see `installRogersBankNetworkHooks` in
+ * `src/integrations/rogersbank/source/credentialCapture.ts`) and held in
  * memory only. These helpers let a suite:
  * - install a fake `XMLHttpRequest` whose prototype the interceptor can wrap
  *   (jsdom's real XHR would try to hit the network),
@@ -57,7 +58,7 @@ const SECRET_VALUES = [
 
 /**
  * Replace the global XMLHttpRequest with an inert fake. Call before
- * `setupCredentialInterception()`, which wraps its prototype.
+ * `installRogersBankNetworkHooks()`, which wraps its prototype.
  */
 function installFakeXhr() {
   class FakeXMLHttpRequest {

@@ -1,22 +1,24 @@
 /**
- * Rogers Bank API client
- * Captures Rogers Bank credentials from the bank page's own API requests and
- * calls the Rogers Bank API with them.
+ * Rogers Bank credential capture
+ *
+ * Captures Rogers Bank credentials from the bank page's own API requests.
  *
  * Credentials (auth token, device ID, account/customer IDs and their encoded
  * header forms) are held in memory for the current page only. They are never
  * written to userscript (GM) storage: after a page reload they are captured
- * again from Rogers Bank's next API request.
+ * again from Rogers Bank's next API request (ADR-010, approach C).
  *
  * Any request to the Rogers Bank API that carries the credential headers is
  * enough, not only the transactions request, so the landing page (/home)
  * connects on its own. `installRogersBankNetworkHooks()` runs at document-start
- * (see src/index.ts) so the hooks exist before the bank page's first request.
+ * (`setupMonitoring` of this integration's auth handler, see src/index.ts) so
+ * the hooks exist before the bank page's first request.
+ *
+ * @module integrations/rogersbank/source/credentialCapture
  */
 
-import { debugLog } from '../core/utils';
-import stateManager from '../core/state';
-import toast from '../ui/toast';
+import { debugLog } from '../../../core/utils';
+import toast from '../../../ui/toast';
 
 // ============================================================
 // Interfaces
@@ -39,12 +41,6 @@ export interface RogersBankAuthStatus {
   source: string | null;
 }
 
-interface RogersBankAccountDetails {
-  balance: number;
-  creditLimit: number | null;
-  openedDate: string | null;
-}
-
 type CredentialField = 'authToken' | 'accountId' | 'customerId' | 'accountIdEncoded' | 'customerIdEncoded' | 'deviceId';
 
 /** A Rogers Bank API request seen by the network hooks */
@@ -59,14 +55,13 @@ interface ObservedRequest {
 // Constants
 // ============================================================
 
-const ROGERS_API_HOST = 'selfserve.apis.rogersbank.com';
+export const ROGERS_API_HOST = 'selfserve.apis.rogersbank.com';
 const REGENERATE_TOKEN_PATH = '/v1/authenticate/regeneratetoken/';
 
 /**
  * Credential headers on Rogers Bank API requests, and the field each fills.
- * Our own requests (`fetchRogersBankAccountDetails` here and
- * `fetchRogersBankTransactions` in rogersbank-upload.ts) send the same set,
- * mirroring the bank page's requests.
+ * Our own requests (source/api.ts) send the same set, mirroring the bank
+ * page's requests.
  */
 const CREDENTIAL_HEADERS: Record<string, CredentialField> = {
   authorization: 'authToken',
@@ -104,6 +99,9 @@ const credentials: RogersBankCredentials = {
 
 /** XMLHttpRequest prototypes already wrapped on this page */
 const hookedXhrPrototypes = new WeakSet<object>();
+
+/** Called whenever the captured credentials change */
+const credentialListeners = new Set<() => void>();
 
 // ============================================================
 // Credential state
@@ -146,16 +144,30 @@ function mergeCapturedCredentials(values: Partial<Record<CredentialField, string
 }
 
 /**
- * Publish the captured credentials so the UI can leave its "waiting for
- * credentials" state. Runs inside the bank page's own XHR/fetch call, so a
+ * Tell listeners the captured credentials changed, so the UI can leave its
+ * "not connected" state. Runs inside the bank page's own XHR/fetch call, so a
  * failing listener must not break that request.
  */
 function notifyCredentialListeners(): void {
-  try {
-    stateManager.setRogersBankAuth({ ...credentials });
-  } catch (error) {
-    debugLog('Error notifying listeners of captured Rogers Bank credentials:', error);
-  }
+  credentialListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch (error) {
+      debugLog('Error notifying listeners of captured Rogers Bank credentials:', error);
+    }
+  });
+}
+
+/**
+ * Listen for changes to the captured credentials. The listener gets no
+ * argument: it reads the current state through `checkRogersBankAuth()`.
+ * @returns A function that removes the listener
+ */
+export function onCredentialsChange(listener: () => void): () => void {
+  credentialListeners.add(listener);
+  return () => {
+    credentialListeners.delete(listener);
+  };
 }
 
 /**
@@ -200,19 +212,6 @@ export function checkRogersBankAuth(): RogersBankAuthStatus {
   };
 }
 
-/**
- * Check credential status and update state
- * @returns Credential info if valid
- */
-export function checkCredentialStatus(): RogersBankAuthStatus | null {
-  const authStatus = checkRogersBankAuth();
-
-  // Update state manager
-  stateManager.setRogersBankAuth(authStatus.authenticated ? authStatus.credentials : null);
-
-  return authStatus.authenticated ? authStatus : null;
-}
-
 // ============================================================
 // Request inspection
 // ============================================================
@@ -243,7 +242,7 @@ function isRegenerateTokenUrl(url: string): boolean {
  * ID-like path segment) are replaced with placeholders.
  * @returns e.g. `/corebank/v1/account/{id}/customer/{id}/detail`
  */
-function describeEndpoint(url: string): string {
+export function describeEndpoint(url: string): string {
   const pathname = parseUrl(url)?.pathname ?? '(unparseable URL)';
   return pathname
     .replace(/\/(account|customer)\/[^/]+/g, '/$1/{id}')
@@ -482,22 +481,6 @@ export function installRogersBankNetworkHooks(): void {
 }
 
 /**
- * Setup request interception to capture Rogers Bank credentials, then publish
- * whatever has been captured so far (the hooks may already have seen requests).
- */
-export function setupCredentialInterception(): void {
-  debugLog('Setting up Rogers Bank credential interception...');
-
-  installRogersBankNetworkHooks();
-
-  const authStatus = checkCredentialStatus();
-  debugLog('Rogers Bank credential interception ready:', {
-    connected: Boolean(authStatus),
-    missing: getMissingFields(),
-  });
-}
-
-/**
  * Clear the Rogers Bank credentials captured on this page.
  * Only the in-memory copy exists, so there is nothing to delete from storage.
  */
@@ -507,121 +490,7 @@ export function clearRogersBankCredentials(): void {
   (Object.keys(credentials) as Array<keyof RogersBankCredentials>).forEach((key) => {
     credentials[key] = null;
   });
-
-  // Update state manager
-  stateManager.setRogersBankAuth(null);
+  notifyCredentialListeners();
 
   debugLog('Rogers Bank credentials cleared');
-  toast.show('Rogers Bank credentials cleared', 'info');
 }
-
-// ============================================================
-// API calls
-// ============================================================
-
-/**
- * Fetch account details from Rogers Bank API
- * Returns balance, credit limit, and account opened date in a single API call
- * @returns Account details object
- */
-export async function fetchRogersBankAccountDetails(): Promise<RogersBankAccountDetails> {
-  try {
-    const creds = getRogersBankCredentials();
-
-    // Check if we have all required credentials
-    if (!creds.authToken || !creds.accountId || !creds.customerId
-        || !creds.accountIdEncoded || !creds.customerIdEncoded || !creds.deviceId) {
-      throw new Error('Missing Rogers Bank credentials. Please navigate to your account page first.');
-    }
-
-    const url = `https://selfserve.apis.rogersbank.com/corebank/v1/account/${creds.accountId}/customer/${creds.customerId}/detail`;
-
-    debugLog('Fetching Rogers Bank account details from:', describeEndpoint(url));
-
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        accept: 'application/json, text/plain, */*',
-        accountid: creds.accountIdEncoded,
-        authorization: creds.authToken,
-        channel: '101',
-        customerid: creds.customerIdEncoded,
-        deviceid: creds.deviceId,
-        isrefresh: 'false',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(`API request failed: ${response.status} ${response.statusText}`);
-    }
-
-    const data = await response.json();
-
-    // Check API response status
-    if (data.statusCode !== '200') {
-      throw new Error(`API returned error status: ${data.statusCode}`);
-    }
-
-    // Extract current balance
-    const currentBalance = data.accountDetail?.currentBalance?.value;
-    if (currentBalance === undefined || currentBalance === null) {
-      throw new Error('Current balance not found in API response');
-    }
-
-    const balanceValue = parseFloat(currentBalance);
-    if (Number.isNaN(balanceValue)) {
-      throw new Error('Invalid balance value received from API');
-    }
-
-    // Extract credit limit
-    const creditLimitValue = data.accountDetail?.creditLimit?.value;
-    let creditLimit: number | null = null;
-    if (creditLimitValue !== undefined && creditLimitValue !== null) {
-      creditLimit = parseFloat(creditLimitValue);
-      if (Number.isNaN(creditLimit)) {
-        debugLog('Warning: Invalid credit limit value, setting to null');
-        creditLimit = null;
-      }
-    }
-
-    // Extract account opened date (YYYY-MM-DD format expected)
-    const openedDate: string | null = data.accountDetail?.openedDate || null;
-
-    debugLog('Rogers Bank account details:', {
-      balance: balanceValue,
-      creditLimit,
-      openedDate,
-    });
-
-    return {
-      balance: balanceValue,
-      creditLimit,
-      openedDate,
-    };
-  } catch (error) {
-    debugLog('Error fetching Rogers Bank account details:', error);
-    throw error;
-  }
-}
-
-/**
- * Fetch current account balance from Rogers Bank API
- * @deprecated Use fetchRogersBankAccountDetails() instead for better efficiency
- * @returns Current balance (as negative value for credit card)
- */
-export async function fetchRogersBankBalance(): Promise<number> {
-  const details = await fetchRogersBankAccountDetails();
-  return details.balance;
-}
-
-// Export as default object
-export default {
-  getRogersBankCredentials,
-  checkRogersBankAuth,
-  checkCredentialStatus,
-  installRogersBankNetworkHooks,
-  setupCredentialInterception,
-  clearRogersBankCredentials,
-  fetchRogersBankAccountDetails,
-  fetchRogersBankBalance,
-};

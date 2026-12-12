@@ -750,6 +750,19 @@ describe('syncAccount', () => {
       const params = await runSync({ firstSync: false, accountData });
       expect(params.previousBalance).toBeNull();
     });
+
+    it.each([
+      [false, false, false],
+      [true, false, true],
+      [false, true, true],
+      [true, true, false],
+    ])('with invertBalance %s and balanceUploadsAsReported %s, passes invertBalance %s', async (saved, asReported, expected) => {
+      mockAccountService.getAccountData.mockReturnValue({ invertBalance: saved });
+      await syncAccount({
+        integrationId: 'test', manifest: { ...defaultManifest, balanceUploadsAsReported: asReported }, hooks: createMockHooks(), api: createMockApi(), account: { accountId: 'acc-1' }, accountDisplayName: 'Test Card', monarchAccount: { id: 'monarch-1' }, fromDate: '2024-01-01', firstSync: false, progressDialog: createMockProgressDialog(),
+      });
+      expect(balanceUploadModule.executeBalanceUploadStep).toHaveBeenCalledWith(expect.objectContaining({ invertBalance: expected }));
+    });
   });
 
   it('should NOT call buildBalanceHistory on firstSync when reconstructBalance is false', async () => {

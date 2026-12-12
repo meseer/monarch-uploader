@@ -11,8 +11,6 @@ import {
   MONARCH_CSV_OWNER_FIELD_KEY,
   MONARCH_CSV_ID_FIELD_KEY,
 } from '../core/config';
-import { applyMerchantMapping } from '../mappers/merchant';
-import { applyCategoryMapping } from '../mappers/category';
 // The notes-id rule lives with the retention rule it mirrors so the two halves
 // of the marker-tag invariant cannot drift apart.
 import { resolveNotesTransactionId } from '../core/markerTags';
@@ -25,11 +23,6 @@ import { resolveMonarchTransactionId } from '../core/transactionIds';
 
 /** A generic row for CSV conversion */
 type CSVRow = Record<string, string | number | null | undefined>;
-
-/** Options for Rogers Bank CSV conversion */
-interface RogersBankCSVOptions {
-  storeTransactionDetailsInNotes?: boolean;
-}
 
 /** Inputs for building the Monarch `Tags` column value */
 export interface MonarchTagInputs {
@@ -44,33 +37,6 @@ export interface MonarchTagInputs {
   ownerSyncPending?: boolean;
   /** Any additional tags, e.g. a foreign currency code */
   extraTags?: Array<string | null | undefined>;
-}
-
-/** Rogers Bank transaction shape (loose, from JS callers) */
-interface RogersBankTransaction {
-  date?: string;
-  merchant?: { name?: string; categoryDescription?: string; category?: string };
-  amount?: { value?: number };
-  activityType?: string;
-  referenceNumber?: string;
-  isPending?: boolean;
-  pendingId?: string;
-  /** Stable hash id present on settled rows too, for post-upload correlation */
-  txHashId?: string | null;
-  resolvedMonarchCategory?: string | null;
-  /** Monarch household member name — informational only (see MONARCH_CSV_COLUMNS) */
-  cardholderOwner?: string | null;
-  /** Cardholder label for the Tags column (set by cardholder service) */
-  cardholderTag?: string | null;
-  /** Monarch user id to assign after upload; presence queues the owner marker */
-  cardholderOwnerUserId?: string | null;
-  foreign?: {
-    originalAmount?: { value?: string; currency?: string };
-    conversionMarkupRate?: number;
-    conversionRate?: number | { source?: string; parsedValue?: number };
-    exchangeFee?: { value?: string; currency?: string };
-  };
-  [key: string]: unknown;
 }
 
 /** Options for MBNA CSV conversion */
@@ -418,136 +384,6 @@ export function buildMonarchTags({
 
   // De-duplicate while preserving order
   return [...new Set(tags)].join(',');
-}
-
-/**
- * Convert Rogers Bank transactions to Monarch CSV format
- *
- * Supports both settled and pending transactions:
- * - Settled transactions: standard CSV row with no tags
- * - Pending transactions: "Pending" tag and generated hash ID in notes (for reconciliation)
- */
-export function convertTransactionsToMonarchCSV(
-  transactions: RogersBankTransaction[],
-  accountName: string,
-  options: RogersBankCSVOptions = {},
-): string {
-  if (!transactions || transactions.length === 0) {
-    return '';
-  }
-
-  const { storeTransactionDetailsInNotes = false } = options;
-
-  // Transform transactions to Monarch format
-  const monarchRows: CSVRow[] = transactions.map((transaction) => {
-    // Apply merchant mapping
-    const mappedMerchant = applyMerchantMapping(transaction.merchant?.name || '');
-
-    // Use resolved Monarch category if available, otherwise fall back to old mapping
-    let mappedCategory: string;
-    if (transaction.resolvedMonarchCategory !== undefined && transaction.resolvedMonarchCategory !== null) {
-      // Transaction already has a resolved Monarch category from the category resolution process
-      mappedCategory = transaction.resolvedMonarchCategory;
-    } else {
-      // Fallback to old category mapping (for backward compatibility)
-      const originalCategory = transaction.merchant?.categoryDescription
-        || transaction.merchant?.category
-        || '';
-      const mappingResult = applyCategoryMapping(originalCategory);
-
-      // Ensure we never use raw bank categories in CSV - if mapping returns an object, use 'Uncategorized'
-      if (typeof mappingResult === 'object') {
-        mappedCategory = 'Uncategorized';
-      } else {
-        mappedCategory = mappingResult;
-      }
-    }
-
-    // Check if this is a pending transaction
-    const isPending = transaction.isPending === true;
-
-    // Build notes field
-    const notesParts: string[] = [];
-
-    // Include transaction details if setting is enabled (for settled transactions)
-    if (storeTransactionDetailsInNotes && !isPending) {
-      const details = `${transaction.activityType || ''} / ${transaction.referenceNumber || ''}`.trim();
-      if (details && details !== '/') {
-        notesParts.push(details);
-      }
-    }
-
-    // Add FX information for foreign currency transactions
-    if (transaction.foreign?.originalAmount?.value) {
-      const foreignAmount = transaction.foreign.originalAmount.value;
-      const foreignCurrency = transaction.foreign.originalAmount.currency || '';
-
-      if (isPending) {
-        // Pending: FX rate not yet available
-        notesParts.push(`${foreignAmount} ${foreignCurrency} @ pending`);
-      } else {
-        // Settled: prefer conversionMarkupRate (includes markup fee) over base conversionRate
-        const conversionRate = transaction.foreign.conversionMarkupRate
-          || (typeof transaction.foreign.conversionRate === 'number'
-            ? transaction.foreign.conversionRate
-            : (transaction.foreign.conversionRate as { parsedValue?: number })?.parsedValue || 0);
-
-        const rateStr = conversionRate > 0 ? conversionRate.toString() : 'N/A';
-        notesParts.push(`${foreignAmount} ${foreignCurrency} @ ${rateStr}`);
-
-        // Include exchange fee if available
-        if (transaction.foreign.exchangeFee?.value) {
-          const feeAmount = transaction.foreign.exchangeFee.value;
-          const feeCurrency = transaction.foreign.exchangeFee.currency || 'CAD';
-          notesParts.push(`Exchange fee: ${feeAmount} ${feeCurrency}`);
-        }
-      }
-    }
-
-    // Pending rows always carry their hash for reconciliation; settled rows
-    // carry it only when they still need a post-upload owner update.
-    const ownerSyncPending = Boolean(transaction.cardholderOwnerUserId);
-    const notesTxId = resolveNotesTransactionId({
-      isPending,
-      pendingId: transaction.pendingId,
-      txHashId: transaction.txHashId,
-      ownerSyncPending,
-    });
-    if (notesTxId) {
-      notesParts.push(notesTxId);
-    }
-
-    const notes = notesParts.join('\n');
-
-    return {
-      Date: transaction.date || '',
-      Merchant: mappedMerchant,
-      Category: mappedCategory ?? '',
-      Account: accountName,
-      'Original Statement': transaction.merchant?.name || '',
-      Notes: notes,
-      Amount: -(transaction.amount?.value || 0), // Negate amount for Rogers transactions
-      Tags: buildMonarchTags({ isPending, cardholderTag: transaction.cardholderTag, ownerSyncPending }),
-      Owner: transaction.cardholderOwner || '',
-      // Written unconditionally — unlike the notes id, which stays gated so
-      // notes remain byte-identical for users who have not opted into owner
-      // mapping. Same string either way.
-      Id: resolveMonarchTransactionId({
-        txHashId: transaction.txHashId,
-        pendingId: transaction.pendingId,
-      }),
-    };
-  });
-
-  debugLog('Transformed transactions for CSV:', {
-    originalCount: transactions.length,
-    transformedCount: monarchRows.length,
-    sample: monarchRows[0], // Log first row as sample
-    resolvedCategoryCount: transactions.filter((t) => t.resolvedMonarchCategory).length,
-    pendingCount: transactions.filter((t) => t.isPending).length,
-  });
-
-  return convertToCSV(monarchRows, MONARCH_CSV_COLUMNS);
 }
 
 /**
@@ -984,7 +820,6 @@ export function parseCSV(csvString: string, hasHeader: boolean = true): Record<s
 
 export default {
   convertToCSV,
-  convertTransactionsToMonarchCSV,
   buildMonarchTags,
   buildMonarchColumnMapping,
   extractCSVHeaderColumns,
