@@ -94,6 +94,7 @@ vi.mock('../../../src/services/common/deduplication', () => ({
 }));
 
 vi.mock('../../../src/services/common/pendingReconciliation', () => ({
+  collectMonarchPendingIds: vi.fn(() => new Set()),
   reconcilePendingTransactions: vi.fn(() => Promise.resolve({ success: true, settled: 0, cancelled: 0, failed: 0, noPendingTransactions: true })),
   separateAndDeduplicateTransactions: vi.fn(({ settled, pending }) => Promise.resolve({
     settled,

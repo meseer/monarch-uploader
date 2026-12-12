@@ -186,6 +186,31 @@ export function extractPendingIdFromNotes(txIdPrefix: string, notes: string): st
 }
 
 /**
+ * Collect the pending transaction IDs found in the notes of Monarch's pending
+ * transactions (the Phase 1 result).
+ *
+ * The uploader's own record of what it uploaded can silently miss entries: a
+ * userscript manager can drop writes (see `core/tabSuspension`). Monarch's
+ * pending rows are an independent record, so a pending transaction whose ID is
+ * already among them must not be uploaded again.
+ *
+ * @param txIdPrefix - Integration prefix (e.g., 'rb-tx')
+ * @param monarchPendingTransactions - Monarch transactions carrying the Pending tag
+ * @returns IDs in `{prefix}:{hash}` form
+ */
+export function collectMonarchPendingIds(
+  txIdPrefix: string,
+  monarchPendingTransactions: Array<Record<string, unknown>> | null | undefined,
+): Set<string> {
+  const ids = new Set<string>();
+  for (const tx of monarchPendingTransactions || []) {
+    const id = extractPendingIdFromNotes(txIdPrefix, tx.notes as string);
+    if (id) ids.add(id);
+  }
+  return ids;
+}
+
+/**
  * Remove the `{prefix}:{hash}` transaction ID from notes, preserving user content.
  *
  * Callers must first check `shouldRetainTxIdInNotes` — another marker tag may

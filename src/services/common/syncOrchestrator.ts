@@ -31,12 +31,14 @@ import { resolveAccountMapping } from './accountMappingResolver';
 import { syncCreditLimit } from './creditLimitSync';
 import { applyBalanceSign, executeBalanceUploadStep } from './balanceUpload';
 import { acquireSyncLock, type SyncLock } from './syncLock';
+import { ensureSafeToSync } from '../../ui/components/suspendedTabWarning';
 import { executeHoldingsStep, HOLDINGS_STEP_KEY, isHoldingsStepEnabled } from './holdingsStep';
 import {
   uploadTransactionsAndSaveRefs, formatTransactionUploadMessage, formatMonarchProcessingMessage,
 } from './transactionUpload';
 import { filterDuplicateSettledTransactions, filterDuplicatePendingTransactions } from './deduplication';
 import {
+  collectMonarchPendingIds,
   fetchMonarchPendingTransactions,
   reconcileFetchedPendingTransactions,
   separateAndDeduplicateTransactions,
@@ -356,6 +358,78 @@ async function fetchAndSeparateTransactions({
 }
 
 /**
+ * Add transaction refs to the account's dedup store, applying its retention.
+ *
+ * @param {string} integrationId - Integration identifier
+ * @param {string} accountId - Source account ID
+ * @param {Array} refs - Ref IDs or ref records to add
+ */
+function saveRefsToDedupStore(
+  integrationId: string,
+  accountId: string,
+  refs: (string | StoredTransaction)[],
+): void {
+  const acctData = accountService.getAccountData(integrationId, accountId);
+  const existingTransactions = (acctData?.uploadedTransactions || []) as StoredTransaction[];
+  const retentionSettings = getRetentionSettingsFromAccount(acctData);
+  const updatedTransactions = mergeAndRetainTransactions(
+    existingTransactions, refs, retentionSettings, getTodayLocal(),
+  );
+  accountService.updateAccountInList(integrationId, accountId, {
+    uploadedTransactions: updatedTransactions,
+  });
+}
+
+/**
+ * Drop transactions that were already uploaded.
+ *
+ * Settled and pending transactions are checked against the dedup store. Pending
+ * ones are also checked against the pending IDs Monarch already holds: the
+ * dedup store can silently miss entries when the userscript manager drops a
+ * write, and uploading those again would duplicate them. IDs found only in
+ * Monarch are written back to the dedup store, so it recovers.
+ *
+ * @returns {Object} newSettled, newPending and totalDuplicates
+ */
+function filterAlreadyUploaded({
+  integrationId, accountId, processed, hooks, monarchPendingIds,
+}: {
+  integrationId: string;
+  accountId: string;
+  processed: { settled: unknown[]; pending: unknown[] };
+  hooks: import('../../integrations/types').SyncHooks;
+  monarchPendingIds: Set<string>;
+}) {
+  const { newTransactions: newSettled, duplicateCount: settledDups } = filterDuplicateSettledTransactions(
+    integrationId, accountId, processed.settled, hooks.getSettledRefId,
+  );
+
+  const { newTransactions: unstoredPending, duplicateCount: storedPendingDups } = filterDuplicatePendingTransactions(
+    integrationId, accountId, processed.pending, hooks.getPendingRefId,
+  );
+
+  const inMonarch = unstoredPending.filter((tx) => monarchPendingIds.has(hooks.getPendingRefId(tx as Record<string, unknown>)));
+  const newPending = unstoredPending.filter((tx) => !inMonarch.includes(tx));
+
+  if (inMonarch.length > 0) {
+    debugLog(`[orchestrator] ${inMonarch.length} pending transaction(s) already in Monarch but missing from the dedup store — skipped and re-recorded`);
+    saveRefsToDedupStore(
+      integrationId,
+      accountId,
+      buildTransactionRefs(inMonarch as Array<Record<string, unknown>>, hooks.getPendingRefId),
+    );
+  }
+
+  const pendingDups = storedPendingDups + inMonarch.length;
+  const totalDuplicates = settledDups + pendingDups;
+  if (totalDuplicates > 0) {
+    debugLog(`[orchestrator] Filtered ${totalDuplicates} duplicates (${settledDups} settled, ${pendingDups} pending)`);
+  }
+
+  return { newSettled, newPending, totalDuplicates };
+}
+
+/**
  * Execute the transaction sync step (process, dedup, categorize, upload).
  *
  * Expects pre-fetched and separated transaction data from fetchAndSeparateTransactions.
@@ -373,6 +447,7 @@ async function fetchAndSeparateTransactions({
  * @param {Object|null} params.cardholderResolution - Result of syncCardholders (null when inactive)
  * @param {import('../../integrations/types').SyncHooks} params.hooks - Sync hooks
  * @param {Array} [params.invalid] - Invalid source transactions skipped by the fetch hook
+ * @param {Set<string>} [params.monarchPendingIds] - Pending IDs already in Monarch (Phase 1)
  * @param {Object} params.progressDialog - Progress dialog instance
  * @param {AbortController} params.abortController - Abort controller
  * @returns {Promise<Object>} Transaction step result
@@ -380,7 +455,7 @@ async function fetchAndSeparateTransactions({
 async function executeTransactionStep({
   integrationId, accountId, accountDisplayName, monarchAccountId, fromDate,
   includePendingTransactions, storeTransactionDetailsInNotes, dedupSettled, dedupPending,
-  cardholderResolution, hooks, invalid = [],
+  cardholderResolution, hooks, invalid = [], monarchPendingIds = new Set<string>(),
   progressDialog, abortController,
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
@@ -422,20 +497,10 @@ async function executeTransactionStep({
   });
 
   // ── Dedup against already-uploaded ───────────────────────
-  const { newTransactions: newSettled, duplicateCount: settledDups } = filterDuplicateSettledTransactions(
-    integrationId, accountId, processed.settled, hooks.getSettledRefId,
-  );
-
-  const { newTransactions: newPending, duplicateCount: pendingDups } = filterDuplicatePendingTransactions(
-    integrationId, accountId, processed.pending, hooks.getPendingRefId,
-  );
-
-  const totalDuplicates = settledDups + pendingDups;
+  const { newSettled, newPending, totalDuplicates } = filterAlreadyUploaded({
+    integrationId, accountId, processed, hooks, monarchPendingIds,
+  });
   const allNewTransactions = [...newSettled, ...newPending];
-
-  if (totalDuplicates > 0) {
-    debugLog(`[orchestrator] Filtered ${totalDuplicates} duplicates (${settledDups} settled, ${pendingDups} pending)`);
-  }
 
   let transactionUploadSuccess = false;
   // Invalid transactions turn the step into an error so they are noticed, even
@@ -599,15 +664,7 @@ async function executePhase2Reconciliation({
     const settledRefIds = (result.settledRefIds || []) as (string | StoredTransaction)[];
     if (settledRefIds.length > 0) {
       debugLog(`[orchestrator] Saving ${settledRefIds.length} reconciled settled ref IDs to dedup store`);
-      const acctData = accountService.getAccountData(integrationId, accountId);
-      const existingTransactions = (acctData?.uploadedTransactions || []) as StoredTransaction[];
-      const retentionSettings = getRetentionSettingsFromAccount(acctData);
-      const updatedTransactions = mergeAndRetainTransactions(
-        existingTransactions, settledRefIds, retentionSettings, getTodayLocal(),
-      );
-      accountService.updateAccountInList(integrationId, accountId, {
-        uploadedTransactions: updatedTransactions,
-      });
+      saveRefsToDedupStore(integrationId, accountId, settledRefIds);
     }
 
     const msg = formatReconciliationMessage(result);
@@ -702,6 +759,9 @@ export async function syncAccount({
   try {
     // Held for the whole sync: an overlapping sync of this account would read
     // the same dedup store and upload the same transactions a second time.
+    // A page that slept while open may have its saves dropped by the userscript
+    // manager; warn before anything is uploaded (see core/tabSuspension).
+    await ensureSafeToSync();
     syncLock = acquireSyncLock(integrationId, accountId);
 
     // ── STEP 1: Credit Limit Sync ──────────────────────────
@@ -811,6 +871,7 @@ export async function syncAccount({
         dedupSettled: fetchData.dedupSettled,
         dedupPending: fetchData.dedupPending,
         cardholderResolution,
+        monarchPendingIds: collectMonarchPendingIds(txIdPrefix, phase1Result?.monarchPendingTransactions),
         hooks, invalid: fetchData.invalid, progressDialog, abortController,
       });
     }
