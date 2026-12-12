@@ -155,6 +155,10 @@ describe('purgeStoredRogersBankCredentials', () => {
     migrateAllLegacyStorage();
 
     expect(store.has('rogersbank_auth_token')).toBe(false);
-    expect(storedConfig(store)).toEqual({ categoryMappings: CATEGORY_MAPPINGS });
+    expect(storedConfig(store)).toEqual({
+      categoryMappings: CATEGORY_MAPPINGS,
+      // Saved by the balance sign conversion that also runs at startup
+      settings: { balanceSignConvention: 'standard' },
+    });
   });
 });

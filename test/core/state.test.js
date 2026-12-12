@@ -52,9 +52,6 @@ describe('StateManager', () => {
         canadalife: {
           token: null,
         },
-        rogersbank: {
-          credentials: null,
-        },
         wealthsimple: {
           authenticated: false,
           identityId: null,
@@ -266,42 +263,6 @@ describe('StateManager', () => {
     });
   });
 
-  describe('setRogersBankAuth', () => {
-    it('should update Rogers Bank credentials', () => {
-      const credentials = {
-        username: 'testuser',
-        password: 'testpass',
-        deviceId: 'device123',
-      };
-
-      testStateManager.setRogersBankAuth(credentials);
-
-      const state = testStateManager.getState();
-      expect(state.auth.rogersbank).toEqual({
-        credentials,
-      });
-    });
-
-    it('should handle null credentials', () => {
-      testStateManager.setRogersBankAuth(null);
-
-      const state = testStateManager.getState();
-      expect(state.auth.rogersbank).toEqual({
-        credentials: null,
-      });
-    });
-
-    it('should notify auth listeners', () => {
-      const listener = vi.fn();
-      testStateManager.addListener('auth', listener);
-
-      const credentials = { username: 'test', password: 'test' };
-      testStateManager.setRogersBankAuth(credentials);
-
-      expect(listener).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe('setWealthsimpleAuth', () => {
     it('should update Wealthsimple auth information', () => {
       const authInfo = {
@@ -378,7 +339,6 @@ describe('StateManager', () => {
       ['setQuestradeAuth', { token: 't1', expires_at: 100 }, { token: 't2', expires_at: 100 }],
       ['setMonarchAuth', { csrfToken: 'c1', sessionExpiresAt: null }, { csrfToken: 'c2', sessionExpiresAt: null }],
       ['setCanadaLifeAuth', 'token-1', 'token-2'],
-      ['setRogersBankAuth', { authToken: 'a1' }, { authToken: 'a2' }],
       ['setWealthsimpleAuth',
         { authenticated: true, identityId: 'id-1', expiresAt: null },
         { authenticated: true, identityId: 'id-2', expiresAt: null }],
@@ -545,7 +505,6 @@ describe('StateManager', () => {
       testStateManager.setQuestradeAuth({ token: 'final-token', expires_at: 1640995200 });
       testStateManager.setMonarchAuth({ csrfToken: 'final-monarch-csrf', sessionExpiresAt: null });
       testStateManager.setCanadaLifeAuth('final-canadalife-token');
-      testStateManager.setRogersBankAuth({ username: 'final-user' });
 
       const state = testStateManager.getState();
 
@@ -553,7 +512,6 @@ describe('StateManager', () => {
       expect(state.auth.questrade.token).toBe('final-token');
       expect(state.auth.monarch.csrfToken).toBe('final-monarch-csrf');
       expect(state.auth.canadalife.token).toBe('final-canadalife-token');
-      expect(state.auth.rogersbank.credentials.username).toBe('final-user');
     });
   });
 

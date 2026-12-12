@@ -22,8 +22,25 @@ import {
 import { INTEGRATIONS, ACCOUNT_SETTINGS } from '../../../src/core/integrationCapabilities';
 import { STORAGE, TRANSACTION_RETENTION_DEFAULTS } from '../../../src/core/config';
 import * as accountServiceModule from '../../../src/services/common/accountService';
+import { registerIntegration, clearRegistry } from '../../../src/core/integrationRegistry';
+import rogersbankManifest from '../../../src/integrations/rogersbank/manifest';
 
 describe('Account Service', () => {
+  // Rogers Bank is a modular integration: its account key name comes from the
+  // registry, where src/index.ts registers it at startup
+  beforeAll(() => {
+    registerIntegration({
+      manifest: rogersbankManifest,
+      api: {},
+      auth: { checkStatus: vi.fn() },
+      injectionPoint: { selectors: [] },
+    });
+  });
+
+  afterAll(() => {
+    clearRegistry();
+  });
+
   // Create local storage simulation for GM functions
   let gmStorage = {};
 

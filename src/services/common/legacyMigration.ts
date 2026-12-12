@@ -2,7 +2,8 @@
  * Legacy Storage Migration
  *
  * Eagerly migrates Rogers Bank legacy individual GM storage keys into the
- * consolidated `rogersbank_config` configStore structure, and deletes Rogers
+ * consolidated `rogersbank_config` configStore structure, converts the Rogers
+ * Bank balance sign setting to the standard meaning, and deletes Rogers
  * Bank and Wealthsimple credentials stored by earlier versions (ADR-010). This
  * runs at every script load so legacy data is handled promptly, not just lazily
  * on first read.
@@ -86,7 +87,7 @@ function safeDelete(key: string): void {
  * Delete Rogers Bank credentials stored by earlier versions.
  *
  * Rogers Bank credentials are now held in memory for the current page only
- * (see `src/api/rogersbank.ts`). Earlier versions persisted them, first under
+ * (see `src/integrations/rogersbank/source/credentialCapture.ts`). Earlier versions persisted them, first under
  * the individual legacy keys and later in the `auth` section of
  * `rogersbank_config`. This deletes both. Rogers Bank settings, category
  * mappings and `rogersbank_accounts_list` are left untouched.
@@ -193,6 +194,62 @@ export function purgeStoredWealthsimpleAuth(): number {
 }
 
 /**
+ * Settings marker: Rogers Bank's `invertBalance` values use the standard
+ * meaning. Set by `migrateRogersBankBalanceSign` once it has converted them.
+ */
+const ROGERSBANK_BALANCE_SIGN_MARKER = 'balanceSignConvention';
+const STANDARD_BALANCE_SIGN = 'standard';
+
+/**
+ * Convert the Rogers Bank `invertBalance` setting to the standard meaning, once.
+ *
+ * The legacy Rogers Bank integration read the setting backwards: off uploaded
+ * the balance owed as reported (positive) and on negated it, and the setting
+ * was saved on for accounts the uploader created (older versions left it
+ * unsaved and derived it from `monarchAccount.newlyCreated`). Every other
+ * integration negates the balance owed unless the setting is on. This flips
+ * each saved value (deriving unsaved ones first), so every account keeps
+ * uploading the sign it did, then saves a marker so it never runs again.
+ *
+ * The marker is saved even when there are no Rogers Bank accounts yet, so
+ * accounts mapped later, already in the standard meaning, are never flipped.
+ * @returns {number} Number of accounts converted
+ */
+export function migrateRogersBankBalanceSign(): number {
+  try {
+    if (getSetting(INTEGRATIONS.ROGERSBANK, ROGERSBANK_BALANCE_SIGN_MARKER) === STANDARD_BALANCE_SIGN) return 0;
+
+    const raw = GM_getValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, undefined);
+    const accounts = typeof raw === 'string' ? JSON.parse(raw) as Array<Record<string, unknown>> : [];
+    if (!Array.isArray(accounts)) {
+      debugLog('[legacyMigration] Rogers Bank accounts list is not a list; balance sign not converted');
+      return 0;
+    }
+
+    let converted = 0;
+    const migrated = accounts.map((account) => {
+      if (!account || typeof account !== 'object') return account;
+      const monarchAccount = account.monarchAccount as Record<string, unknown> | null | undefined;
+      const legacyValue = account.invertBalance === undefined
+        ? monarchAccount?.newlyCreated === true
+        : account.invertBalance === true;
+      converted++;
+      return { ...account, invertBalance: !legacyValue };
+    });
+
+    if (converted > 0) {
+      GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(migrated));
+      debugLog(`[legacyMigration] Converted the Rogers Bank invertBalance setting on ${converted} account(s) to the standard meaning`);
+    }
+    setSetting(INTEGRATIONS.ROGERSBANK, ROGERSBANK_BALANCE_SIGN_MARKER, STANDARD_BALANCE_SIGN);
+    return converted;
+  } catch (error) {
+    debugLog('[legacyMigration] Error converting the Rogers Bank invertBalance setting:', error);
+    return 0;
+  }
+}
+
+/**
  * Migrate lookback days from legacy individual keys to configStore
  * @returns {number} Number of legacy keys deleted
  */
@@ -285,6 +342,7 @@ export function migrateAllLegacyStorage(): number {
   totalDeleted += purgeStoredWealthsimpleAuth();
   totalDeleted += migrateLookbackDays();
   totalDeleted += migrateCategoryMappings();
+  migrateRogersBankBalanceSign();
 
   if (totalDeleted > 0) {
     debugLog(`[legacyMigration] Eager migration complete: deleted ${totalDeleted} legacy key(s)`);

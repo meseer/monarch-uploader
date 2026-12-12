@@ -591,6 +591,7 @@ async function executePhase2Reconciliation({
       getPendingIdFields: hooks.getPendingIdFields,
       getSettledAmount: hooks.getSettledAmount,
       getSettledRefId: hooks.getSettledRefId,
+      buildSettledNotes: hooks.buildSettledNotes,
       sourceDataComplete,
     });
 

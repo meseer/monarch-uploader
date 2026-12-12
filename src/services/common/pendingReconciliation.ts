@@ -67,6 +67,8 @@ export interface ReconcileFetchedParams {
   getPendingIdFields: (tx: unknown) => string[];
   getSettledAmount: (tx: unknown) => number;
   getSettledRefId?: (tx: unknown) => string | null;
+  /** Optional: rewrite the notes of a row whose transaction settled */
+  buildSettledNotes?: (settledTx: Record<string, unknown>, notes: string) => string;
   /**
    * False when the source fetch was partial — e.g. the MBNA statement list could
    * not be read, so the feed covers the current cycle only. Omitted means the
@@ -478,6 +480,7 @@ export async function reconcileFetchedPendingTransactions({
   getPendingIdFields,
   getSettledAmount,
   getSettledRefId,
+  buildSettledNotes,
   sourceDataComplete,
 }: ReconcileFetchedParams): Promise<ReconciliationResult> {
   const result: ReconciliationResult = { success: true, settled: 0, cancelled: 0, failed: 0, error: null, settledRefIds: [] };
@@ -546,7 +549,10 @@ export async function reconcileFetchedPendingTransactions({
           // this transaction (e.g. an outstanding owner update). Stripping it
           // unconditionally here used to orphan those follow-up passes.
           const retainTxId = shouldRetainTxIdInNotes(selectTagsByIds(existingTags, remainingTagIds));
-          const finalNotes = retainTxId ? notes : cleanPendingIdFromNotes(txIdPrefix, notes);
+          const keptNotes = retainTxId ? notes : cleanPendingIdFromNotes(txIdPrefix, notes);
+          const finalNotes = buildSettledNotes
+            ? buildSettledNotes(settledTx as Record<string, unknown>, keptNotes)
+            : keptNotes;
 
           if (retainTxId) {
             debugLog(`[reconciliation:phase2] Retaining ${pendingId} in notes — another marker tag is still present`);
@@ -568,9 +574,12 @@ export async function reconcileFetchedPendingTransactions({
 
           await monarchApi.setTransactionTags(monarchTxId, remainingTagIds);
 
-          // Collect settled ref ID for dedup store
+          // Collect settled ref ID for dedup store. The settled transaction's
+          // hash is the pending ID that matched it; attach it so a transaction
+          // without its own reference number is keyed by its hash, as the
+          // upload step keys it.
           if (getSettledRefId) {
-            const settledRef = getSettledRefId(settledTx);
+            const settledRef = getSettledRefId({ ...(settledTx as Record<string, unknown>), txHashId: pendingId });
             if (settledRef) {
               result.settledRefIds.push(settledRef);
             }

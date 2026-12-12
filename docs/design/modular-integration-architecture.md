@@ -1,12 +1,12 @@
 # Modular Integration Architecture
 
 > **Status:** Active  
-> **Updated:** 2026-12-04  
+> **Updated:** 2026-12-12  
 > **Author:** @meseer  
 
 ## Overview
 
-This document describes the modular integration architecture for monarch-uploader. The architecture was designed incrementally alongside existing legacy integrations (Questrade, CanadaLife, Rogers Bank, Wealthsimple) and has been proven with **MBNA as the reference implementation**.
+This document describes the modular integration architecture for monarch-uploader. The architecture was designed incrementally alongside existing legacy integrations (Questrade, CanadaLife, Wealthsimple; Rogers Bank has since been migrated) and has been proven with **MBNA as the reference implementation**.
 
 The MBNA integration is fully operational under this architecture. All patterns documented here are derived from its implementation — not aspirational designs.
 
@@ -296,13 +296,12 @@ When a new data sink is added (e.g., Actual Budget), a parallel `sinks/actualbud
 INTEGRATION_CAPABILITIES = {
   questrade:    { ... },
   canadalife:   { ... },
-  rogersbank:   { ... },
   wealthsimple: { ... },
   // MBNA intentionally absent — served from manifest
 }
 
 FAVICON_DOMAINS = {
-  questrade, canadalife, rogersbank, wealthsimple
+  questrade, canadalife, wealthsimple
   // MBNA intentionally absent — served from manifest.faviconDomain
 }
 ```
@@ -397,9 +396,8 @@ The settings modal uses a hybrid approach during the migration period:
 ┌────────────────────────────────────────────────┐
 │  Questrade     ← hardcoded legacy tab          │
 │  CanadaLife    ← hardcoded legacy tab          │
-│  Rogers Bank   ← hardcoded legacy tab          │
 │  Wealthsimple  ← hardcoded legacy tab          │
-│  MBNA          ← dynamic modular tab           │
+│  MBNA, Rogers Bank, ... ← dynamic modular tabs │
 │  [future]      ← dynamic modular tab (auto)    │
 └────────────────────────────────────────────────┘
 ```
@@ -566,7 +564,7 @@ That document covers all stages from initial wiring (manifest + stubs) through a
 
 ## Migration Path for Legacy Integrations
 
-Questrade, CanadaLife, Rogers Bank, and Wealthsimple continue to work unchanged. The modular architecture is purely additive during the migration period.
+Questrade, CanadaLife and Wealthsimple continue to work unchanged. Rogers Bank was migrated in 11.1.0 (see below). The modular architecture is purely additive during the migration period.
 
 When migrating a legacy integration:
 
@@ -593,7 +591,7 @@ When migrating a legacy integration:
 | 4 | Generic `syncOrchestrator` + `pendingReconciliation` | ✅ Complete |
 | 5 | Generic `institutionUI.js` / `initGenericUI` | ✅ Complete |
 | 6 | Data sink abstraction (`src/sinks/`) | 🔲 Future |
-| 7 | Extract remaining integrations to modular (Wealthsimple, Questrade, Rogers Bank, CanadaLife) | 🔲 Future |
+| 7 | Extract remaining integrations to modular (Rogers Bank ✅; Wealthsimple, Questrade, CanadaLife remain) | ⏳ In progress |
 | 8 | Remove all legacy static maps once all integrations are modular | 🔲 Future |
 
 ---
@@ -608,19 +606,26 @@ When migrating a legacy integration:
 | **Wealthsimple** | ✅ Consolidated | ✅ Static | ✅ Static | Legacy |
 | **Questrade** | ✅ Consolidated | ✅ Static | ✅ Static | Legacy |
 | **Canada Life** | ✅ Consolidated | ✅ Static | ✅ Static | Legacy |
-| **Rogers Bank** | ⏳ 14 legacy keys remain | ✅ Static | ✅ Static | Legacy |
+| **Rogers Bank** | ⏳ 14 legacy keys remain | ✅ Absent (manifest-driven) | ⏳ Static (startup migration) | ✅ Modular |
 
 ### Rogers Bank — Remaining Legacy Work
 
-Rogers Bank credentials are no longer stored. The auth migration (eager in
-`legacyMigration.ts` and inline in `src/api/rogersbank.ts`) was replaced by
-`purgeStoredRogersBankCredentials()`, which runs at every script load and
+Rogers Bank is a modular integration (`src/integrations/rogersbank/`). It keeps
+the legacy storage keys, per-account settings and `rb-tx:` pending IDs, so
+existing account mappings, category mappings, dedup history and Monarch notes
+carry over. Its `invertBalance` setting has the standard meaning (off: the
+amount owed is uploaded negative). The legacy integration read it backwards, so
+`migrateRogersBankBalanceSign()` flips each saved value once at startup
+(deriving values older versions never saved), keeping every account's uploaded
+sign, and records a `balanceSignConvention` marker in `rogersbank_config`.
+
+Rogers Bank credentials are never stored: `purgeStoredRogersBankCredentials()`
 deletes the 7 legacy credential keys and the `auth` section of
-`rogersbank_config`. It writes nothing once they are gone. Key remaining tasks:
+`rogersbank_config` at every script load. Remaining tasks:
 
 1. Once users have 2+ successful syncs with consolidated storage, remove per-account prefix keys
 2. Remove global legacy keys from `config.ts` (14 keys total; the 7 credential keys can go once the purge has had time to run for existing users)
-3. Remove Rogers Bank-specific migration code from `accountService.ts`
+3. Remove Rogers Bank-specific migration code and static map entries from `accountService.ts` and `configStore.ts` (the startup migration needs them before the registry exists)
 
 See Section 5.1 of this document (legacy) for full Rogers Bank key inventory and migration path details.
 

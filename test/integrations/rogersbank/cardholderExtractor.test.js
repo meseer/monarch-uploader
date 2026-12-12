@@ -6,19 +6,19 @@
  * transactions.
  */
 
-import { extractRogersCardholder, extractCardLast4 } from '../../../src/services/rogersbank/cardholderExtractor';
+import { extractRogersCardholder, extractCardLast4 } from '../../../src/integrations/rogersbank/source/cardholderExtractor';
 
 describe('extractCardLast4', () => {
   it('extracts the last 4 digits from a masked card number', () => {
-    expect(extractCardLast4('************8584')).toBe('8584');
+    expect(extractCardLast4('************1234')).toBe('1234');
   });
 
   it('handles an unmasked card number', () => {
-    expect(extractCardLast4('4519123456788584')).toBe('8584');
+    expect(extractCardLast4('4500000000001234')).toBe('1234');
   });
 
   it('handles a card number with separators', () => {
-    expect(extractCardLast4('**** **** **** 8584')).toBe('8584');
+    expect(extractCardLast4('**** **** **** 1234')).toBe('1234');
   });
 
   it('returns the available digits when fewer than four are present', () => {
@@ -30,7 +30,7 @@ describe('extractCardLast4', () => {
     ['undefined', undefined],
     ['empty string', ''],
     ['fully masked with no digits', '****************'],
-    ['a number instead of a string', 8584],
+    ['a number instead of a string', 1234],
   ])('returns null for %s', (_label, value) => {
     expect(extractCardLast4(value)).toBeNull();
   });
@@ -42,13 +42,13 @@ describe('extractRogersCardholder', () => {
       date: '2026-09-04',
       amount: { value: '26.94', currency: 'CAD' },
       activityStatus: 'PENDING',
-      name: { nameOnCard: 'MYKHAILO DELEGAN' },
-      cardNumber: '************8584',
+      name: { nameOnCard: 'JANE DOE' },
+      cardNumber: '************1234',
     };
 
     expect(extractRogersCardholder(tx)).toEqual({
-      name: 'MYKHAILO DELEGAN',
-      cardLast4: '8584',
+      name: 'JANE DOE',
+      cardLast4: '1234',
     });
   });
 
@@ -58,43 +58,43 @@ describe('extractRogersCardholder', () => {
       amount: { value: '37.08', currency: 'CAD' },
       activityStatus: 'APPROVED',
       referenceNumber: '12305016246000016535079',
-      name: { nameOnCard: 'MYKHAILO DELEGAN' },
-      cardNumber: '************8584',
+      name: { nameOnCard: 'JANE DOE' },
+      cardNumber: '************1234',
     };
 
     expect(extractRogersCardholder(tx)).toEqual({
-      name: 'MYKHAILO DELEGAN',
-      cardLast4: '8584',
+      name: 'JANE DOE',
+      cardLast4: '1234',
     });
   });
 
   it('trims surrounding whitespace from the name', () => {
-    const tx = { name: { nameOnCard: '  MYKHAILO DELEGAN  ' }, cardNumber: '************8584' };
+    const tx = { name: { nameOnCard: '  JANE DOE  ' }, cardNumber: '************1234' };
 
-    expect(extractRogersCardholder(tx).name).toBe('MYKHAILO DELEGAN');
+    expect(extractRogersCardholder(tx).name).toBe('JANE DOE');
   });
 
   it('returns a null cardLast4 when cardNumber is missing', () => {
-    const tx = { name: { nameOnCard: 'MYKHAILO DELEGAN' } };
+    const tx = { name: { nameOnCard: 'JANE DOE' } };
 
-    expect(extractRogersCardholder(tx)).toEqual({ name: 'MYKHAILO DELEGAN', cardLast4: null });
+    expect(extractRogersCardholder(tx)).toEqual({ name: 'JANE DOE', cardLast4: null });
   });
 
   it('distinguishes two cardholders on the same account', () => {
     const first = extractRogersCardholder({
-      name: { nameOnCard: 'MYKHAILO DELEGAN' }, cardNumber: '************8584',
+      name: { nameOnCard: 'JANE DOE' }, cardNumber: '************1234',
     });
     const second = extractRogersCardholder({
       name: { nameOnCard: 'LIUBOV MONSAR' }, cardNumber: '************2142',
     });
 
-    expect(first).toEqual({ name: 'MYKHAILO DELEGAN', cardLast4: '8584' });
+    expect(first).toEqual({ name: 'JANE DOE', cardLast4: '1234' });
     expect(second).toEqual({ name: 'LIUBOV MONSAR', cardLast4: '2142' });
   });
 
   it.each([
-    ['no name object', { cardNumber: '************8584' }],
-    ['an empty name object', { name: {}, cardNumber: '************8584' }],
+    ['no name object', { cardNumber: '************1234' }],
+    ['an empty name object', { name: {}, cardNumber: '************1234' }],
     ['a null nameOnCard', { name: { nameOnCard: null } }],
     ['an empty nameOnCard', { name: { nameOnCard: '' } }],
     ['a whitespace-only nameOnCard', { name: { nameOnCard: '   ' } }],

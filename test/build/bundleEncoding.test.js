@@ -229,7 +229,7 @@ describe('built userscript encoding', () => {
       ['Wealthsimple', 'https://my.wealthsimple.com/app/home', 'Running on Wealthsimple site'],
       ['MBNA', 'https://service.mbna.ca/waw/mbna/account', 'Running on modular integration site: MBNA'],
       ['Neo Financial', 'https://member.neofinancial.com/accounts', 'Running on modular integration site: Neo Financial'],
-      ['Rogers Bank', 'https://selfserve.rogersbank.com/home', 'Running on Rogers Bank site'],
+      ['Rogers Bank', 'https://selfserve.rogersbank.com/home', 'Running on modular integration site: Rogers Bank'],
       ['Unrelated site', 'https://example.com/', 'Running on unsupported site: example.com'],
     ])('boots cleanly through DOMContentLoaded and initApp on %s (%s)', async (_label, url, expectedInitLog) => {
       const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', {

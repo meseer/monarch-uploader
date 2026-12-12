@@ -1,5 +1,5 @@
 /**
- * Tests for Rogers Bank API Client
+ * Tests for Rogers Bank credential capture
  *
  * Rogers Bank credentials are captured from the bank page's own API requests
  * and held in memory for the current page only. They must never be written to
@@ -11,35 +11,26 @@
 import {
   getRogersBankCredentials,
   checkRogersBankAuth,
-  checkCredentialStatus,
   installRogersBankNetworkHooks,
-  setupCredentialInterception,
   clearRogersBankCredentials,
-  fetchRogersBankAccountDetails,
-  fetchRogersBankBalance,
-} from '../../src/api/rogersbank';
+  onCredentialsChange,
+  describeEndpoint,
+} from '../../../src/integrations/rogersbank/source/credentialCapture';
 
-import { ACCOUNT_ID, CUSTOMER_ID, TRANSACTIONS_URL, REGENERATE_TOKEN_URL, ACCOUNT_DETAIL_URL, PROFILE_URL, PAGE_HEADERS, CAPTURED, installFakeXhr, sendPageXhr, useInMemoryGmStorage, expectNoCredentialsInStorage, expectNoCredentialsInCalls } from '../helpers/rogersBankPage';
+import { ACCOUNT_ID, CUSTOMER_ID, TRANSACTIONS_URL, REGENERATE_TOKEN_URL, ACCOUNT_DETAIL_URL, PROFILE_URL, PAGE_HEADERS, CAPTURED, installFakeXhr, sendPageXhr, useInMemoryGmStorage, expectNoCredentialsInStorage, expectNoCredentialsInCalls } from '../../helpers/rogersBankPage';
 
-vi.mock('../../src/core/utils', () => ({
+vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),
 }));
 
-vi.mock('../../src/core/state', () => ({
-  default: {
-    setRogersBankAuth: vi.fn(),
-  },
-}));
-
-vi.mock('../../src/ui/toast', () => ({
+vi.mock('../../../src/ui/toast', () => ({
   default: {
     show: vi.fn(),
   },
 }));
 
-import stateManager from '../../src/core/state';
-import { debugLog } from '../../src/core/utils';
-import toast from '../../src/ui/toast';
+import { debugLog } from '../../../src/core/utils';
+import toast from '../../../src/ui/toast';
 
 /** The per-request diagnostics logged by the network hooks */
 const observedRequestLogs = () => debugLog.mock.calls
@@ -64,18 +55,26 @@ const STORED_BY_OLD_VERSION = {
   rogersbank_device_id: 'old-legacy-device',
 };
 
-describe('Rogers Bank API Client', () => {
+describe('Rogers Bank credential capture', () => {
   let gmStore;
   let pageFetch;
+  let listener;
+  let unsubscribe;
 
   beforeEach(() => {
     clearRogersBankCredentials();
     vi.clearAllMocks();
+    listener = vi.fn();
+    unsubscribe = onCredentialsChange(listener);
     gmStore = useInMemoryGmStorage();
 
     installFakeXhr();
     pageFetch = vi.fn().mockResolvedValue({ ok: true, status: 200 });
     globalThis.fetch = pageFetch;
+  });
+
+  afterEach(() => {
+    unsubscribe();
   });
 
   describe('in-memory credentials', () => {
@@ -97,7 +96,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('are captured from the page and returned from memory', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(TRANSACTIONS_URL);
 
       expect(getRogersBankCredentials()).toEqual({
@@ -112,7 +111,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('are returned as a copy that callers cannot mutate', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(TRANSACTIONS_URL);
 
       const copy = getRogersBankCredentials();
@@ -122,20 +121,20 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('are gone after a page reload, because nothing was persisted', async () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(TRANSACTIONS_URL);
       expect(checkRogersBankAuth().authenticated).toBe(true);
 
       // A page reload re-evaluates the module against the same GM storage
       vi.resetModules();
-      const reloaded = await import('../../src/api/rogersbank');
+      const reloaded = await import('../../../src/integrations/rogersbank/source/credentialCapture');
 
       expect(reloaded.checkRogersBankAuth().authenticated).toBe(false);
       expect(reloaded.getRogersBankCredentials().authToken).toBeNull();
     });
 
     test('report unauthenticated while only some credentials are captured', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(PROFILE_URL, {
         Authorization: PAGE_HEADERS.Authorization,
       });
@@ -147,7 +146,7 @@ describe('Rogers Bank API Client', () => {
 
   describe('no credential persistence', () => {
     test('capturing from an XHR request writes nothing to GM storage', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(TRANSACTIONS_URL);
 
       expect(checkRogersBankAuth().authenticated).toBe(true);
@@ -156,7 +155,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('capturing from a fetch request writes nothing to GM storage', async () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       await globalThis.fetch(TRANSACTIONS_URL, { headers: PAGE_HEADERS });
 
       expect(checkRogersBankAuth().authenticated).toBe(true);
@@ -165,7 +164,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('a token refresh writes nothing to GM storage', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(TRANSACTIONS_URL);
       const regen = sendPageXhr(REGENERATE_TOKEN_URL, {}, 'POST');
       regen.responseHeaders.Accesstoken = 'Bearer refreshed-token';
@@ -181,7 +180,7 @@ describe('Rogers Bank API Client', () => {
         rogersbank_accounts_list: JSON.stringify([{ rogersbankAccount: { id: '12345' } }]),
       });
 
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(TRANSACTIONS_URL);
       clearRogersBankCredentials();
 
@@ -191,47 +190,37 @@ describe('Rogers Bank API Client', () => {
     });
   });
 
-  describe('checkCredentialStatus', () => {
-    test('returns null and publishes null state before capture', () => {
-      expect(checkCredentialStatus()).toBeNull();
-      expect(stateManager.setRogersBankAuth).toHaveBeenCalledWith(null);
-    });
-
-    test('returns the status and publishes credentials after capture', () => {
-      setupCredentialInterception();
-      sendPageXhr(TRANSACTIONS_URL);
-      stateManager.setRogersBankAuth.mockClear();
-
-      const result = checkCredentialStatus();
-
-      expect(result.authenticated).toBe(true);
-      expect(stateManager.setRogersBankAuth).toHaveBeenCalledWith(expect.objectContaining(CAPTURED));
-    });
-  });
-
-  describe('setupCredentialInterception', () => {
+  describe('network hooks', () => {
     test('wraps XMLHttpRequest and fetch', () => {
       const originalSend = XMLHttpRequest.prototype.send;
 
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       expect(XMLHttpRequest.prototype.send).not.toBe(originalSend);
       expect(globalThis.fetch).not.toBe(pageFetch);
     });
 
-    test('notifies the state manager when credentials are captured', () => {
-      setupCredentialInterception();
-      stateManager.setRogersBankAuth.mockClear();
+    test('notifies listeners when credentials are captured', () => {
+      installRogersBankNetworkHooks();
 
       sendPageXhr(TRANSACTIONS_URL);
 
-      expect(stateManager.setRogersBankAuth).toHaveBeenCalledWith(expect.objectContaining(CAPTURED));
+      expect(listener).toHaveBeenCalled();
+    });
+
+    test('stops notifying a listener once it unsubscribes', () => {
+      installRogersBankNetworkHooks();
+      unsubscribe();
+
+      sendPageXhr(TRANSACTIONS_URL);
+
+      expect(listener).not.toHaveBeenCalled();
     });
 
     test('still sends the page request and keeps the capture when a listener throws', () => {
       const sendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
-      setupCredentialInterception();
-      stateManager.setRogersBankAuth.mockImplementationOnce(() => {
+      installRogersBankNetworkHooks();
+      listener.mockImplementationOnce(() => {
         throw new Error('listener failed');
       });
 
@@ -241,7 +230,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('captures credentials from a fetch call with a Headers object', async () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       await globalThis.fetch(TRANSACTIONS_URL, { headers: new Headers(PAGE_HEADERS) });
 
@@ -250,7 +239,7 @@ describe('Rogers Bank API Client', () => {
 
     test('passes the page request through to the original XHR send', () => {
       const sendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       sendPageXhr(TRANSACTIONS_URL);
 
@@ -258,7 +247,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('does not replace a captured token from a later non-transaction call', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(TRANSACTIONS_URL);
 
       sendPageXhr(PROFILE_URL, {
@@ -269,7 +258,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('keeps the token when a regeneration response has no new token', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(TRANSACTIONS_URL);
       const regen = sendPageXhr(REGENERATE_TOKEN_URL, {}, 'POST');
       regen.listeners.load.call(regen);
@@ -283,7 +272,7 @@ describe('Rogers Bank API Client', () => {
         headers: new Headers({ Accesstoken: 'Bearer fetch-refreshed-token' }),
       };
       pageFetch.mockResolvedValue(response);
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       const result = await globalThis.fetch(REGENERATE_TOKEN_URL, {});
 
@@ -294,13 +283,13 @@ describe('Rogers Bank API Client', () => {
 
     test('propagates fetch errors from token regeneration', async () => {
       pageFetch.mockRejectedValue(new Error('Network error'));
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       await expect(globalThis.fetch(REGENERATE_TOKEN_URL, {})).rejects.toThrow('Network error');
     });
 
     test('passes non-Rogers Bank fetch calls through untouched', async () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       await globalThis.fetch('https://example.com/api/data', {});
 
@@ -311,7 +300,7 @@ describe('Rogers Bank API Client', () => {
 
   describe('capture from any Rogers Bank API request', () => {
     test('connects from the account details request the landing page makes', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       sendPageXhr(ACCOUNT_DETAIL_URL);
 
@@ -320,7 +309,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('connects from a fetch request to any account endpoint', async () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       await globalThis.fetch(ACCOUNT_DETAIL_URL.replace('/detail', '/rewards/summary?year=2026'), {
         headers: new Headers(PAGE_HEADERS),
@@ -331,7 +320,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('takes header credentials from a request with no IDs in its path, and the IDs from a later path', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       sendPageXhr(PROFILE_URL);
 
@@ -352,7 +341,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('picks up a token the page has rotated from its next fully authenticated request', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(ACCOUNT_DETAIL_URL);
 
       sendPageXhr(TRANSACTIONS_URL, { ...PAGE_HEADERS, Authorization: 'Bearer rotated-token' });
@@ -361,7 +350,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('only fills gaps from a request that lacks some credential headers', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(ACCOUNT_DETAIL_URL);
 
       sendPageXhr('https://selfserve.apis.rogersbank.com/corebank/v1/account/99999/customer/11111/detail', {
@@ -373,7 +362,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('follows the account of the latest fully authenticated request', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(ACCOUNT_DETAIL_URL);
 
       sendPageXhr('https://selfserve.apis.rogersbank.com/corebank/v1/account/99999/customer/67890/detail', {
@@ -389,7 +378,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('ignores requests to other hosts that carry the same headers', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       sendPageXhr('https://selfserve.rogersbank.com/corebank/v1/account/1/customer/2/detail');
       sendPageXhr('https://example.com/selfserve.apis.rogersbank.com/corebank/v1/account/1/customer/2/detail');
@@ -399,7 +388,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('does not carry headers over when the page reuses an XHR object', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       const xhr = new XMLHttpRequest();
       xhr.open('GET', 'https://example.com/other');
       Object.entries(PAGE_HEADERS).forEach(([name, value]) => xhr.setRequestHeader(name, value));
@@ -412,7 +401,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('captures from fetch called with a Request object', async () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       await globalThis.fetch({ url: ACCOUNT_DETAIL_URL, method: 'GET', headers: new Headers(PAGE_HEADERS) });
 
@@ -420,7 +409,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('captures from fetch called with a URL and an array of headers', async () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       await globalThis.fetch(new URL(ACCOUNT_DETAIL_URL), { headers: Object.entries(PAGE_HEADERS) });
 
@@ -428,19 +417,18 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('notifies listeners only when a captured value changes', () => {
-      setupCredentialInterception();
-      stateManager.setRogersBankAuth.mockClear();
+      installRogersBankNetworkHooks();
 
       sendPageXhr(ACCOUNT_DETAIL_URL);
       sendPageXhr(ACCOUNT_DETAIL_URL);
       sendPageXhr(TRANSACTIONS_URL);
 
-      expect(stateManager.setRogersBankAuth).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledTimes(1);
     });
 
     test('keeps sending the page request when capture itself fails', () => {
       const sendSpy = vi.spyOn(XMLHttpRequest.prototype, 'send');
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       debugLog.mockImplementationOnce(() => {
         throw new Error('logging failed');
       });
@@ -457,22 +445,11 @@ describe('Rogers Bank API Client', () => {
       const wrappedFetch = globalThis.fetch;
 
       installRogersBankNetworkHooks();
-      setupCredentialInterception();
       sendPageXhr(ACCOUNT_DETAIL_URL);
 
       expect(XMLHttpRequest.prototype.send).toBe(wrappedSend);
       expect(globalThis.fetch).toBe(wrappedFetch);
       expect(observedRequestLogs()).toHaveLength(1);
-    });
-
-    test('captures before setupCredentialInterception, which then publishes the capture', () => {
-      installRogersBankNetworkHooks();
-      sendPageXhr(ACCOUNT_DETAIL_URL);
-      stateManager.setRogersBankAuth.mockClear();
-
-      setupCredentialInterception();
-
-      expect(stateManager.setRogersBankAuth).toHaveBeenLastCalledWith(expect.objectContaining(CAPTURED));
     });
 
     test('shows no toast when capture happens before the page has a body', () => {
@@ -504,7 +481,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('logs each Rogers Bank request with its endpoint, header names and capture result', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       sendPageXhr(PROFILE_URL);
       sendPageXhr(`${ACCOUNT_DETAIL_URL}?fromDate=2026-01-01`, {});
@@ -535,7 +512,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('replaces ID-like path segments in logged endpoints', () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
 
       sendPageXhr('https://selfserve.apis.rogersbank.com/corebank/v1/statements/202601', {});
       sendPageXhr(`${REGENERATE_TOKEN_URL}abcdefghijklmnopqrstuvwxyz`, {}, 'POST');
@@ -547,7 +524,7 @@ describe('Rogers Bank API Client', () => {
     });
 
     test('never logs a credential value', async () => {
-      setupCredentialInterception();
+      installRogersBankNetworkHooks();
       sendPageXhr(ACCOUNT_DETAIL_URL);
       await globalThis.fetch(TRANSACTIONS_URL, {
         headers: new Headers({ ...PAGE_HEADERS, Authorization: 'Bearer rotated-token' }),
@@ -556,16 +533,6 @@ describe('Rogers Bank API Client', () => {
       regen.responseHeaders.Accesstoken = 'Bearer refreshed-token';
       regen.listeners.load.call(regen);
 
-      globalThis.fetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: vi.fn().mockResolvedValue({ statusCode: '200', accountDetail: { currentBalance: { value: '1' } } }),
-      });
-      await fetchRogersBankAccountDetails();
-
-      expect(debugLog).toHaveBeenCalledWith(
-        'Fetching Rogers Bank account details from:',
-        '/corebank/v1/account/{id}/customer/{id}/detail',
-      );
       expectNoCredentialsInCalls(debugLog, [ACCOUNT_ID, CUSTOMER_ID, 'rotated-token', 'refreshed-token']);
       expectNoCredentialsInCalls(toast.show, [ACCOUNT_ID, CUSTOMER_ID, 'rotated-token', 'refreshed-token']);
     });
@@ -591,154 +558,28 @@ describe('Rogers Bank API Client', () => {
   });
 
   describe('clearRogersBankCredentials', () => {
-    test('clears the in-memory credentials and the state', () => {
-      setupCredentialInterception();
+    test('clears the in-memory credentials and notifies listeners', () => {
+      installRogersBankNetworkHooks();
       sendPageXhr(TRANSACTIONS_URL);
-      stateManager.setRogersBankAuth.mockClear();
+      listener.mockClear();
 
       clearRogersBankCredentials();
 
       expect(checkRogersBankAuth().authenticated).toBe(false);
       expect(getRogersBankCredentials().authToken).toBeNull();
-      expect(stateManager.setRogersBankAuth).toHaveBeenCalledWith(null);
+      expect(listener).toHaveBeenCalledTimes(1);
     });
   });
 
-  describe('fetchRogersBankAccountDetails', () => {
-    let apiFetch;
-
-    /** Capture credentials from the page, then swap in a fetch mock for the API call */
-    function captureCredentials() {
-      setupCredentialInterception();
-      sendPageXhr(TRANSACTIONS_URL);
-      apiFetch = vi.fn();
-      globalThis.fetch = apiFetch;
-    }
-
-    function respondWith(data, init = { ok: true, status: 200 }) {
-      apiFetch.mockResolvedValue({ ...init, json: vi.fn().mockResolvedValue(data) });
-    }
-
-    test('calls the API with the captured credentials', async () => {
-      captureCredentials();
-      respondWith({
-        statusCode: '200',
-        accountDetail: {
-          currentBalance: { value: '1234.56' },
-          creditLimit: { value: '5000' },
-          openedDate: '2020-01-15',
-        },
-      });
-
-      const details = await fetchRogersBankAccountDetails();
-
-      expect(details).toEqual({ balance: 1234.56, creditLimit: 5000, openedDate: '2020-01-15' });
-      expect(apiFetch).toHaveBeenCalledWith(
-        'https://selfserve.apis.rogersbank.com/corebank/v1/account/12345/customer/67890/detail',
-        expect.objectContaining({
-          method: 'GET',
-          headers: expect.objectContaining({
-            accountid: CAPTURED.accountIdEncoded,
-            authorization: CAPTURED.authToken,
-            customerid: CAPTURED.customerIdEncoded,
-            deviceid: CAPTURED.deviceId,
-          }),
-        }),
-      );
-    });
-
-    test('throws when no credentials were captured on this page', async () => {
-      useInMemoryGmStorage(STORED_BY_OLD_VERSION);
-
-      await expect(fetchRogersBankAccountDetails()).rejects.toThrow(
-        'Missing Rogers Bank credentials. Please navigate to your account page first.',
-      );
-      expect(globalThis.fetch).not.toHaveBeenCalled();
-    });
-
-    test('throws when only some credentials were captured', async () => {
-      setupCredentialInterception();
-      sendPageXhr(PROFILE_URL, {
-        Authorization: PAGE_HEADERS.Authorization,
-      });
-
-      await expect(fetchRogersBankAccountDetails()).rejects.toThrow('Missing Rogers Bank credentials');
-    });
-
-    test('sets the credit limit to null when it is not a number', async () => {
-      captureCredentials();
-      respondWith({
-        statusCode: '200',
-        accountDetail: { currentBalance: { value: 10 }, creditLimit: { value: 'n/a' } },
-      });
-
-      const details = await fetchRogersBankAccountDetails();
-
-      expect(details.creditLimit).toBeNull();
-      expect(details.openedDate).toBeNull();
-    });
-  });
-
-  describe('fetchRogersBankBalance', () => {
-    let apiFetch;
-
-    beforeEach(() => {
-      setupCredentialInterception();
-      sendPageXhr(TRANSACTIONS_URL);
-      apiFetch = vi.fn();
-      globalThis.fetch = apiFetch;
-    });
-
-    test('returns the current balance', async () => {
-      apiFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: vi.fn().mockResolvedValue({ statusCode: '200', accountDetail: { currentBalance: { value: 1234.56 } } }),
-      });
-
-      await expect(fetchRogersBankBalance()).resolves.toBe(1234.56);
-    });
-
-    test('throws on an HTTP failure', async () => {
-      apiFetch.mockResolvedValue({ ok: false, status: 401, statusText: 'Unauthorized', json: vi.fn() });
-
-      await expect(fetchRogersBankBalance()).rejects.toThrow('API request failed: 401 Unauthorized');
-    });
-
-    test('throws on an API error status', async () => {
-      apiFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: vi.fn().mockResolvedValue({ statusCode: '500', message: 'Internal server error' }),
-      });
-
-      await expect(fetchRogersBankBalance()).rejects.toThrow('API returned error status: 500');
-    });
-
-    test('throws when the balance is missing', async () => {
-      apiFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: vi.fn().mockResolvedValue({ statusCode: '200', accountDetail: {} }),
-      });
-
-      await expect(fetchRogersBankBalance()).rejects.toThrow('Current balance not found in API response');
-    });
-
-    test('throws when the balance is not a number', async () => {
-      apiFetch.mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: vi.fn().mockResolvedValue({ statusCode: '200', accountDetail: { currentBalance: { value: 'not-a-number' } } }),
-      });
-
-      await expect(fetchRogersBankBalance()).rejects.toThrow('Invalid balance value received from API');
-    });
-
-    test('propagates network errors', async () => {
-      apiFetch.mockRejectedValue(new Error('Network error'));
-
-      await expect(fetchRogersBankBalance()).rejects.toThrow('Network error');
+  describe('describeEndpoint', () => {
+    test('reports an unparseable URL', () => {
+      const originalUrl = globalThis.URL;
+      globalThis.URL = function ThrowingURL() { throw new TypeError('bad'); };
+      try {
+        expect(describeEndpoint('anything')).toBe('(unparseable URL)');
+      } finally {
+        globalThis.URL = originalUrl;
+      }
     });
   });
 });

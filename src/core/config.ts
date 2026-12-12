@@ -282,7 +282,6 @@ export const ACCOUNT_STATUS = {
 export const COLORS = {
   CANADALIFE_BRAND: '#A20A29',
   QUESTRADE_BRAND: '#0073b1',
-  ROGERSBANK_BRAND: '#DA291C', // Rogers red
   WEALTHSIMPLE_BRAND: 'rgb(50, 48, 47)', // Wealthsimple dark gray
 } as const;
 
@@ -297,7 +296,6 @@ export const FONTS = {
 // These are used to set logos for manually created accounts
 export const LOGO_CLOUDINARY_IDS = {
   WEALTHSIMPLE: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/qpy5muxbdwcuzpq2krap',
-  ROGERS: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/bqobv1ada0bjpyg5gnio',
   CANADALIFE: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/pvkztvf863k4btje6tal',
   QUESTRADE: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/dyk2dqsh5q8txe76duml',
 } as const;

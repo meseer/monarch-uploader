@@ -9,7 +9,6 @@
 import {
   buildMonarchTags,
   MONARCH_CSV_COLUMNS,
-  convertTransactionsToMonarchCSV,
   convertMbnaTransactionsToMonarchCSV,
 } from '../../src/utils/csv';
 
@@ -105,80 +104,6 @@ describe('buildMonarchTags', () => {
 
   it('de-duplicates repeated tag values', () => {
     expect(buildMonarchTags({ cardholderTag: 'Mike', extraTags: ['Mike'] })).toBe('Mike');
-  });
-});
-
-describe('Rogers Bank CSV — Owner and cardholder tag', () => {
-  const rogersTx = (overrides = {}) => ({
-    date: '2026-09-03',
-    merchant: { name: 'Klarna* Airbnb CA', categoryDescription: 'Shopping' },
-    amount: { value: 37.08 },
-    activityType: 'TRANS',
-    referenceNumber: '12305016246000016535079',
-    resolvedMonarchCategory: 'Shopping',
-    ...overrides,
-  });
-
-  const parseRow = (csv) => parseRowAt(csv, 0);
-
-  it('writes the resolved Monarch member name into the Owner column', () => {
-    const csv = convertTransactionsToMonarchCSV(
-      [rogersTx({ cardholderOwner: 'Mykhailo Delegan' })],
-      'Rogers Mastercard',
-    );
-
-    expect(parseRow(csv).Owner).toBe('Mykhailo Delegan');
-  });
-
-  it('writes Shared into the Owner column when the service resolved Shared', () => {
-    const csv = convertTransactionsToMonarchCSV(
-      [rogersTx({ cardholderOwner: 'Shared' })],
-      'Rogers Mastercard',
-    );
-
-    expect(parseRow(csv).Owner).toBe('Shared');
-  });
-
-  it('leaves Owner empty when owner mapping is disabled', () => {
-    const csv = convertTransactionsToMonarchCSV([rogersTx()], 'Rogers Mastercard');
-
-    expect(parseRow(csv).Owner).toBe('');
-  });
-
-  it('writes the cardholder label into the Tags column', () => {
-    const csv = convertTransactionsToMonarchCSV(
-      [rogersTx({ cardholderTag: 'Mykhailo Delegan' })],
-      'Rogers Mastercard',
-    );
-
-    expect(parseRow(csv).Tags).toBe('Mykhailo Delegan');
-  });
-
-  it('emits both Pending and the cardholder tag for a pending transaction', () => {
-    const csv = convertTransactionsToMonarchCSV(
-      [rogersTx({ isPending: true, pendingId: 'rb-tx:abc123', cardholderTag: 'Mike' })],
-      'Rogers Mastercard',
-    );
-
-    expect(csv).toContain('"Pending,Mike"');
-  });
-
-  it('leaves Tags empty for a settled transaction with no cardholder tag', () => {
-    const csv = convertTransactionsToMonarchCSV([rogersTx()], 'Rogers Mastercard');
-
-    expect(parseRow(csv).Tags).toBe('');
-  });
-
-  it('tags two cardholders independently', () => {
-    const csv = convertTransactionsToMonarchCSV([
-      rogersTx({ cardholderTag: 'Mykhailo Delegan', cardholderOwner: 'Mykhailo Delegan' }),
-      rogersTx({ cardholderTag: 'Liubov Monsar', cardholderOwner: 'Shared' }),
-    ], 'Rogers Mastercard');
-
-    expect(parseRowAt(csv, 0).Tags).toBe('Mykhailo Delegan');
-    expect(parseRowAt(csv, 0).Owner).toBe('Mykhailo Delegan');
-    expect(parseRowAt(csv, 1).Tags).toBe('Liubov Monsar');
-    expect(parseRowAt(csv, 1).Owner).toBe('Shared');
   });
 });
 

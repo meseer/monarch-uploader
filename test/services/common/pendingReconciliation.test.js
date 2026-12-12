@@ -592,6 +592,55 @@ describe('reconcileFetchedPendingTransactions', () => {
     expect(result.settled).toBe(1);
     expect(result.settledRefIds).toEqual(['ref-abc']);
   });
+
+  it('should pass the matched pending ID to getSettledRefId as txHashId', async () => {
+    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.50 };
+    const pendingId = await generatePendingTransactionId('test-tx', getPendingIdFields(settledTx));
+    mockMonarchApi.updateTransaction.mockResolvedValue({});
+    mockMonarchApi.setTransactionTags.mockResolvedValue({});
+
+    const result = await reconcileFetchedPendingTransactions({
+      txIdPrefix: 'test-tx',
+      pendingTag,
+      monarchPendingTransactions: [{
+        id: 'mtx-1', notes: pendingId, amount: -42.50, tags: [pendingTag], ownedByUser: null,
+      }],
+      rawPending: [],
+      rawSettled: [settledTx],
+      getPendingIdFields,
+      getSettledAmount,
+      getSettledRefId: (tx) => tx.refId || tx.txHashId,
+    });
+
+    expect(result.settledRefIds).toEqual([pendingId]);
+    expect(settledTx.txHashId).toBeUndefined();
+  });
+
+  it('should let the integration rewrite the notes of a settled row', async () => {
+    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.50 };
+    const pendingId = await generatePendingTransactionId('test-tx', getPendingIdFields(settledTx));
+    mockMonarchApi.updateTransaction.mockResolvedValue({});
+    mockMonarchApi.setTransactionTags.mockResolvedValue({});
+    const buildSettledNotes = vi.fn((_tx, notes) => `settled details\n${notes}`.trim());
+
+    await reconcileFetchedPendingTransactions({
+      txIdPrefix: 'test-tx',
+      pendingTag,
+      monarchPendingTransactions: [{
+        id: 'mtx-1', notes: `my note\n${pendingId}`, amount: -42.50, tags: [pendingTag], ownedByUser: null,
+      }],
+      rawPending: [],
+      rawSettled: [settledTx],
+      getPendingIdFields,
+      getSettledAmount,
+      buildSettledNotes,
+    });
+
+    expect(buildSettledNotes).toHaveBeenCalledWith(settledTx, 'my note');
+    expect(mockMonarchApi.updateTransaction).toHaveBeenCalledWith('mtx-1', expect.objectContaining({
+      notes: 'settled details\nmy note',
+    }));
+  });
 });
 
 describe('formatReconciliationMessage', () => {

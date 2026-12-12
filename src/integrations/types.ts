@@ -307,6 +307,11 @@ export interface IntegrationAuth {
   clearCredentials(): void;
   /** Interval (ms) for periodic auth checks, or null for event-driven */
   pollingInterval: number | null;
+  /**
+   * Optional: listen for auth status changes (e.g. credentials captured from
+   * the page's requests after the UI was shown). Returns an unsubscribe function.
+   */
+  onStatusChange?(listener: () => void): () => void;
 }
 
 /** Factory function for creating an auth handler. */
@@ -427,6 +432,8 @@ export interface SyncHooks {
   extractCardholder?: ExtractCardholderHook;
   /** Get Monarch-normalized settled amount from a raw institution transaction */
   getSettledAmount?: (settledTx: Record<string, unknown>) => number;
+  /** Rewrite a Monarch row's notes when its pending transaction settles */
+  buildSettledNotes?: BuildSettledNotesHook;
   /** Build balance history for first-sync reconstruction */
   buildBalanceHistory?: BuildBalanceHistoryHook;
   /** Suggest a default start date for first sync */
@@ -519,8 +526,9 @@ export type ProcessTransactionsHook = (
  *
  * Called with two shapes: processed transactions (from `processTransactions`)
  * when filtering uploads, and raw transactions (as returned by
- * `fetchTransactions`) by pending reconciliation, which stores the result after
- * settling a Monarch row in place. It must return the same ID for both; an
+ * `fetchTransactions`, with the matched pending ID attached as `txHashId`) by
+ * pending reconciliation, which stores the result after settling a Monarch row
+ * in place. It must return the same ID for both; an
  * empty result there leaves the settled transaction to be uploaded again as a
  * duplicate.
  */
@@ -552,10 +560,21 @@ export type BuildTransactionNotesHook = (
 export type GetPendingIdFieldsHook = (tx: Record<string, unknown>) => string[];
 
 /**
+ * Rewrite the notes of a Monarch row whose pending transaction has settled,
+ * e.g. to replace a pending placeholder with the settled exchange rate.
+ *
+ * @param settledTx - The raw settled transaction
+ * @param notes - The row's notes, with the transaction ID already removed (or
+ *   kept, when another marker tag still needs it)
+ * @returns The notes to save
+ */
+export type BuildSettledNotesHook = (settledTx: Record<string, unknown>, notes: string) => string;
+
+/**
  * Cardholder identity extracted from a single raw institution transaction.
  *
  * `name` is the raw institution-reported name (typically uppercase, e.g.
- * "MYKHAILO DELEGAN") and is used as the stable storage key for the
+ * "JANE DOE") and is used as the stable storage key for the
  * cardholder → Monarch member mapping. Do not normalize it here.
  */
 export interface CardholderInfo {
@@ -574,6 +593,9 @@ export type ExtractCardholderHook = (tx: Record<string, unknown>) => CardholderI
 
 /**
  * Build balance history from statement/transaction data for first-sync reconstruction.
+ *
+ * Returning null on a later sync (not the first) uploads today's balance
+ * instead. On the first sync, an empty result skips the balance upload.
  */
 export type BuildBalanceHistoryHook = (params: {
   currentBalance: number;

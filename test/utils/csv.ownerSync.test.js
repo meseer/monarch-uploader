@@ -19,7 +19,6 @@
 
 import {
   buildMonarchTags,
-  convertTransactionsToMonarchCSV,
   convertMbnaTransactionsToMonarchCSV,
 } from '../../src/utils/csv';
 
@@ -36,7 +35,6 @@ vi.mock('../../src/mappers/category', () => ({
 }));
 
 const OWNER_ID = '162625044845828370';
-const HASH = 'rb-tx:abcdef0123456789';
 
 /**
  * Parse a CSV into rows of field values.
@@ -116,148 +114,6 @@ describe('buildMonarchTags — owner marker', () => {
   it('does not duplicate the marker', () => {
     expect(buildMonarchTags({ ownerSyncPending: true, extraTags: ['pendingOwnerUpdate'] }))
       .toBe('pendingOwnerUpdate');
-  });
-});
-
-describe('Rogers Bank CSV — owner sync emission', () => {
-  const rogersTx = (overrides = {}) => ({
-    date: '2026-09-03',
-    merchant: { name: 'Klarna* Airbnb CA', categoryDescription: 'Shopping' },
-    amount: { value: 37.08 },
-    activityType: 'TRANS',
-    referenceNumber: '12305016246000016535079',
-    resolvedMonarchCategory: 'Shopping',
-    txHashId: HASH,
-    ...overrides,
-  });
-
-  describe('when owner mapping is off (the default)', () => {
-    it('emits no marker tag', () => {
-      const csv = convertTransactionsToMonarchCSV([rogersTx()], 'Rogers Mastercard');
-
-      expect(field(csv, 0, 'Tags')).toBe('');
-    });
-
-    it('writes NO id into the notes of a settled row', () => {
-      // The critical no-regression case: users who have not opted in must see
-      // exactly the notes they saw before this feature existed.
-      const csv = convertTransactionsToMonarchCSV([rogersTx()], 'Rogers Mastercard');
-
-      expect(field(csv, 0, 'Notes')).toBe('');
-    });
-
-    it('still writes the id into the Id column of a settled row', () => {
-      // The Id column is NOT gated on owner mapping: Monarch reads it as a
-      // column rather than showing it to the user, so there is no cosmetic cost
-      // and every row gets a match key.
-      const csv = convertTransactionsToMonarchCSV([rogersTx()], 'Rogers Mastercard');
-
-      expect(field(csv, 0, 'Id')).toBe(HASH);
-    });
-
-    it('still writes the pending id for a pending row', () => {
-      const csv = convertTransactionsToMonarchCSV(
-        [rogersTx({ isPending: true, pendingId: HASH })],
-        'Rogers Mastercard',
-      );
-
-      expect(field(csv, 0, 'Notes')).toBe(HASH);
-      expect(field(csv, 0, 'Tags')).toBe('Pending');
-    });
-  });
-
-  describe('when a cardholder resolves to a household member', () => {
-    const owned = (extra = {}) => rogersTx({ cardholderOwnerUserId: OWNER_ID, ...extra });
-
-    it('emits the marker tag', () => {
-      const csv = convertTransactionsToMonarchCSV([owned()], 'Rogers Mastercard');
-
-      expect(field(csv, 0, 'Tags')).toBe('pendingOwnerUpdate');
-    });
-
-    it('writes the hash id into the notes of a SETTLED row', () => {
-      // Without this a transaction that settled before its first upload could
-      // never be matched back to its cardholder
-      const csv = convertTransactionsToMonarchCSV([owned()], 'Rogers Mastercard');
-
-      expect(field(csv, 0, 'Notes')).toBe(HASH);
-    });
-
-    it('emits both markers and the id for a PENDING row', () => {
-      const csv = convertTransactionsToMonarchCSV(
-        [owned({ isPending: true, pendingId: HASH })],
-        'Rogers Mastercard',
-      );
-
-      expect(field(csv, 0, 'Tags')).toBe('Pending,pendingOwnerUpdate');
-      expect(field(csv, 0, 'Notes')).toBe(HASH);
-    });
-
-    it('appends the id after existing notes content', () => {
-      const csv = convertTransactionsToMonarchCSV(
-        [owned()],
-        'Rogers Mastercard',
-        { storeTransactionDetailsInNotes: true },
-      );
-
-      const notes = field(csv, 0, 'Notes');
-      expect(notes).toBe(`TRANS / 12305016246000016535079\n${HASH}`);
-    });
-
-    it('keeps the Owner column populated for human inspection', () => {
-      // Monarch ignores this column; it exists so the generated CSV is readable
-      const csv = convertTransactionsToMonarchCSV(
-        [owned({ cardholderOwner: 'Mykhailo Delegan' })],
-        'Rogers Mastercard',
-      );
-
-      expect(field(csv, 0, 'Owner')).toBe('Mykhailo Delegan');
-    });
-
-    it('emits the cardholder tag alongside the marker', () => {
-      const csv = convertTransactionsToMonarchCSV(
-        [owned({ cardholderTag: 'Mykhailo Delegan' })],
-        'Rogers Mastercard',
-      );
-
-      expect(field(csv, 0, 'Tags')).toBe('pendingOwnerUpdate,Mykhailo Delegan');
-    });
-  });
-
-  describe('when a cardholder resolves to Shared or is unmapped', () => {
-    it('emits NO marker for a Shared cardholder', () => {
-      // Shared has no owner to apply, so marking it would queue work that could
-      // never complete and would strand the marker forever
-      const csv = convertTransactionsToMonarchCSV(
-        [rogersTx({ cardholderOwner: 'Shared', cardholderOwnerUserId: null })],
-        'Rogers Mastercard',
-      );
-
-      expect(field(csv, 0, 'Tags')).toBe('');
-      // No marker means no owner pass will look for this row, so the notes stay
-      // clean. The Id column is independent of that and still carries the hash.
-      expect(field(csv, 0, 'Notes')).toBe('');
-      expect(field(csv, 0, 'Id')).toBe(HASH);
-    });
-
-    it('still tags a Shared cardholder when tagging is enabled', () => {
-      const csv = convertTransactionsToMonarchCSV(
-        [rogersTx({ cardholderOwner: 'Shared', cardholderOwnerUserId: null, cardholderTag: 'Liubov Monsar' })],
-        'Rogers Mastercard',
-      );
-
-      expect(field(csv, 0, 'Tags')).toBe('Liubov Monsar');
-    });
-  });
-
-  it('marks only the rows that resolved to a member', () => {
-    const csv = convertTransactionsToMonarchCSV([
-      rogersTx({ cardholderOwnerUserId: OWNER_ID }),
-      rogersTx({ cardholderOwnerUserId: null }),
-    ], 'Rogers Mastercard');
-
-    expect(field(csv, 0, 'Tags')).toBe('pendingOwnerUpdate');
-    expect(field(csv, 1, 'Tags')).toBe('');
   });
 });
 
