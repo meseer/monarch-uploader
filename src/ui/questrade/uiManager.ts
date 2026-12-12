@@ -357,9 +357,9 @@ export async function initSingleAccountUI(): Promise<void> {
     }
     const targetContainer = container;
     container.accountListener = stateManager.addListener('account', (newState: ReturnType<typeof stateManager.getState>) => {
-      const existingBtn = targetContainer.querySelector('#single-account-upload-btn');
+      const existingBtn = targetContainer.querySelector<HTMLButtonElement>('#single-account-upload-btn');
       if (existingBtn && newState.currentAccount.id && newState.currentAccount.nickname !== 'unknown') {
-        existingBtn.textContent = `Upload ${newState.currentAccount.nickname} to Monarch`;
+        uploadButton.setSyncButtonIdleLabel(existingBtn, `Upload ${newState.currentAccount.nickname} to Monarch`);
         debugLog(`Updated upload button text to: ${newState.currentAccount.nickname}`);
       }
       updateStatusIndicators(indicators);

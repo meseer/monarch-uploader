@@ -7,6 +7,8 @@ import { initSingleAccountUI, initAllAccountsUI } from '../../../src/ui/questrad
 import * as uploadButtonModule from '../../../src/ui/questrade/components/uploadButton';
 import * as toastModule from '../../../src/ui/toast';
 import * as utilsModule from '../../../src/core/utils';
+import stateManager from '../../../src/core/state';
+import { createMonarchLoginLink } from '../../../src/ui/components/monarchLoginLink';
 
 // ── Dependency mocks ──────────────────────────────────────────────────────────
 
@@ -23,14 +25,17 @@ vi.mock('../../../src/core/config', () => ({
   },
 }));
 
-vi.mock('../../../src/core/state', () => ({
-  getState: vi.fn(() => ({
-    currentAccount: { id: null, nickname: 'unknown' },
-    ui: { indicators: {} },
-  })),
-  setUiElement: vi.fn(),
-  addListener: vi.fn(() => vi.fn()), // returns unsubscribe fn
-}));
+vi.mock('../../../src/core/state', () => {
+  const state = {
+    getState: vi.fn(() => ({
+      currentAccount: { id: null, nickname: 'unknown' },
+      ui: { indicators: {} },
+    })),
+    setUiElement: vi.fn(),
+    addListener: vi.fn(() => vi.fn()), // returns unsubscribe fn
+  };
+  return { ...state, default: state };
+});
 
 vi.mock('../../../src/api/questrade', () => ({
   default: {
@@ -54,6 +59,7 @@ vi.mock('../../../src/ui/questrade/components/uploadButton', () => ({
   default: {
     createSingleAccountUploadButton: vi.fn(),
     createBulkUploadButton: vi.fn(),
+    setSyncButtonIdleLabel: vi.fn(),
   },
   createTestingSection: vi.fn(() => null),
 }));
@@ -178,6 +184,48 @@ describe('Questrade UI Manager — injection point', () => {
       await initSingleAccountUI();
 
       expect(document.getElementById('balance-uploader-container')).toBeNull();
+    });
+  });
+
+  // ── account listener ───────────────────────────────────────────────────────
+
+  describe('account listener', () => {
+    // Inside a shadow root, like Questrade's page, so the sidebar observer
+    // watches that root and not the document the next test builds on
+    function setUpAccountSidebar() {
+      createMonarchLoginLink.mockReturnValue(document.createElement('a'));
+      const host = document.createElement('trading-root');
+      const rightCol = document.createElement('div');
+      rightCol.className = 'col-12 col-lg-4';
+      rightCol.appendChild(document.createElement('app-general-account-sidebar'));
+      host.attachShadow({ mode: 'open' }).appendChild(rightCol);
+      document.body.appendChild(host);
+    }
+
+    function accountListener() {
+      const call = stateManager.addListener.mock.calls.find(([event]) => event === 'account');
+      return call[1];
+    }
+
+    test('relabels the upload button through the busy-aware helper once the account is known', async () => {
+      setUpAccountSidebar();
+      const button = document.createElement('button');
+      uploadButtonModule.default.createSingleAccountUploadButton.mockReturnValue(button);
+
+      await initSingleAccountUI();
+      accountListener()({ currentAccount: { id: '12345', nickname: 'TFSA' } });
+
+      expect(uploadButtonModule.default.setSyncButtonIdleLabel)
+        .toHaveBeenCalledWith(button, 'Upload TFSA to Monarch');
+    });
+
+    test('leaves the label alone while the account is still unknown', async () => {
+      setUpAccountSidebar();
+
+      await initSingleAccountUI();
+      accountListener()({ currentAccount: { id: '12345', nickname: 'unknown' } });
+
+      expect(uploadButtonModule.default.setSyncButtonIdleLabel).not.toHaveBeenCalled();
     });
   });
 

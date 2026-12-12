@@ -91,6 +91,29 @@ describe('Rogers Bank upload button', () => {
     expect(button.disabled).toBe(false);
   });
 
+  it('keeps a button rebuilt mid-upload busy, and re-enables it when the upload ends', async () => {
+    // The UI manager rebuilds the button on every auth state change, which
+    // each Monarch API call during an upload triggers
+    let finishUpload;
+    ensureMonarchAuthentication.mockResolvedValue(true);
+    uploadRogersBankToMonarch.mockReturnValue(new Promise((resolve) => {
+      finishUpload = resolve;
+    }));
+
+    button.click();
+    await flush();
+    const rebuilt = createRogersBankUploadButton().querySelector('button');
+
+    expect(rebuilt.disabled).toBe(true);
+    expect(rebuilt.textContent).toBe('Processing...');
+
+    finishUpload({ success: true });
+    await flush();
+
+    expect(rebuilt.disabled).toBe(false);
+    expect(rebuilt.textContent).toBe('Upload to Monarch');
+  });
+
   it('logs upload summary via debugLog without calling console.log', async () => {
     ensureMonarchAuthentication.mockResolvedValue(true);
     uploadRogersBankToMonarch.mockResolvedValue({

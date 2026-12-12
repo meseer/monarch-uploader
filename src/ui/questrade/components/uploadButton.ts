@@ -187,6 +187,67 @@ function createButtonGroup(): HTMLDivElement {
 }
 
 /**
+ * Busy label of the sync in progress, or null when idle. Kept outside the
+ * button because the uiManager rebuilds its container while a sync runs, and a
+ * rebuilt button must stay busy.
+ */
+let activeSyncLabel: string | null = null;
+let liveSyncButton: HTMLButtonElement | null = null;
+
+/**
+ * Whether a sync started from this tab is still running
+ */
+export function isQuestradeSyncRunning(): boolean {
+  return activeSyncLabel !== null;
+}
+
+/**
+ * Show the busy (or idle) state on a sync button. The idle label lives in
+ * `data-idle-label` so a relabel while busy is not lost.
+ */
+function renderBusyState(button: HTMLButtonElement): void {
+  const busy = activeSyncLabel !== null;
+  button.disabled = busy;
+  button.textContent = activeSyncLabel ?? (button.dataset.idleLabel as string);
+  button.style.backgroundColor = busy ? QUESTRADE_PRIMARY_DISABLED_BG : QUESTRADE_PRIMARY_BG;
+  button.style.cursor = busy ? 'not-allowed' : 'pointer';
+}
+
+/**
+ * Make a button the page's sync button, showing a sync already in progress
+ */
+function registerSyncButton(button: HTMLButtonElement, idleLabel: string): void {
+  button.dataset.idleLabel = idleLabel;
+  liveSyncButton = button;
+  renderBusyState(button);
+}
+
+/**
+ * Change a sync button's idle label; shown now unless a sync is running
+ */
+export function setSyncButtonIdleLabel(button: HTMLButtonElement, label: string): void {
+  button.dataset.idleLabel = label;
+  if (!isQuestradeSyncRunning()) button.textContent = label;
+}
+
+/**
+ * Run a sync while the page's sync button shows it is busy. On finish, the
+ * button that is on the page then is reset, whichever one that is.
+ */
+async function runWithBusyButton(sync: () => Promise<void>): Promise<void> {
+  // Only a registered button starts a sync, so there is always a live one
+  const renderLive = (): void => renderBusyState(liveSyncButton as HTMLButtonElement);
+  activeSyncLabel = 'Syncing...';
+  renderLive();
+  try {
+    await sync();
+  } finally {
+    activeSyncLabel = null;
+    renderLive();
+  }
+}
+
+/**
  * Creates a single-account upload button that responds to state changes.
  * Shows a progress dialog with step-by-step details (same as all-accounts sync).
  * Automatically determines the start date using the same logic as the all-accounts sync:
@@ -198,14 +259,8 @@ function createButtonGroup(): HTMLDivElement {
  * @returns Upload button element
  */
 function createSingleAccountUploadButton(fallbackAccountId: string, fallbackAccountName: string): HTMLButtonElement {
-  // Create button with initial text
-  const button = createButton(`Upload ${fallbackAccountName} to Monarch`, async () => {
-    // Check Monarch authentication before proceeding
-    const authenticated = await ensureMonarchAuthentication(null, 'upload balance history');
-    if (!authenticated) {
-      return; // User cancelled authentication
-    }
-
+  // Sync the account open on the page, with a progress dialog
+  const syncAccount = async (): Promise<void> => {
     // Always get current state when button is clicked
     const currentState = stateManager.getState();
     const currentAccountId = currentState.currentAccount.id || fallbackAccountId;
@@ -263,8 +318,20 @@ function createSingleAccountUploadButton(fallbackAccountId: string, fallbackAcco
         progressDialog.hideCancel();
       }
     }
+  };
+
+  // Create button with initial text
+  const button = createButton(`Upload ${fallbackAccountName} to Monarch`, async () => {
+    // Check Monarch authentication before proceeding
+    const authenticated = await ensureMonarchAuthentication(null, 'upload balance history');
+    if (!authenticated) {
+      return; // User cancelled authentication
+    }
+
+    await runWithBusyButton(syncAccount);
   }, { fullWidth: true });
 
+  registerSyncButton(button, `Upload ${fallbackAccountName} to Monarch`);
   return button;
 }
 
@@ -278,21 +345,26 @@ function createBulkUploadButton(accounts: unknown[]): HTMLButtonElement {
     return createButton('No Accounts Available', null, { disabled: true, fullWidth: true });
   }
 
-  return createButton(`Sync All ${accounts.length} Accounts`, async () => {
+  const button = createButton(`Sync All ${accounts.length} Accounts`, async () => {
     // Check Monarch authentication before proceeding
     const authenticated = await ensureMonarchAuthentication(null, 'sync all accounts');
     if (!authenticated) {
       return; // User cancelled authentication
     }
 
-    try {
-      // Call the comprehensive sync function (balance + positions)
-      await syncAllAccountsToMonarch();
-    } catch (error) {
-      toast.show(`Error: ${(error as Error).message}`, 'error');
-      debugLog('Error in bulk sync:', error);
-    }
+    await runWithBusyButton(async () => {
+      try {
+        // Call the comprehensive sync function (balance + positions)
+        await syncAllAccountsToMonarch();
+      } catch (error) {
+        toast.show(`Error: ${(error as Error).message}`, 'error');
+        debugLog('Error in bulk sync:', error);
+      }
+    });
   }, { fullWidth: true });
+
+  registerSyncButton(button, `Sync All ${accounts.length} Accounts`);
+  return button;
 }
 
 /**
@@ -573,4 +645,5 @@ export default {
   createSingleAccountUploadButton,
   createBulkUploadButton,
   createTestingSection,
+  setSyncButtonIdleLabel,
 };
