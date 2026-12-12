@@ -209,6 +209,8 @@ export interface InjectionContainerStyle {
   margin?: string;
   /** Overrides the default 480px width cap, e.g. `none` for a full-width bar */
   maxWidth?: string;
+  /** Overrides the default `100%`, e.g. `auto` for a card that sits in a flex row */
+  width?: string;
   /** Overrides the default system font, e.g. to match the host site */
   fontFamily?: string;
   /** Extra left edge, e.g. a colored accent stripe */
@@ -235,6 +237,13 @@ export interface PageMode {
   extractAccountId?: (match: RegExpMatchArray) => string;
   /** UI type to render: 'single-account' or 'all-accounts' */
   uiType: string;
+  /**
+   * Optional: narrow the accounts an upload syncs on this page, e.g. to the
+   * account a details page shows. Receives the discovered accounts and the
+   * current `location.hash || location.pathname`; an empty result fails the
+   * upload with a message instead of syncing everything.
+   */
+  selectAccounts?: (accounts: Record<string, unknown>[], url: string) => Record<string, unknown>[];
   /** Per-page-mode CSS selectors (overrides global selectors) */
   selectors?: InjectionSelector[];
   /** Per-page-mode container style, merged over the global `containerStyle` */
@@ -243,8 +252,10 @@ export interface PageMode {
    * `stacked` (default) lays the header, status and button out one under the other.
    * `bar` is a slim full-width strip: title and status on the left, button on the right.
    * `compact` is for narrow cards: title on top, status on the left and button on the right.
+   * `inline` is one short row (title, status, button) that sits inside a toolbar or
+   * flex row of the page without making it taller; it sizes to its content.
    */
-  layout?: 'stacked' | 'bar' | 'compact';
+  layout?: 'stacked' | 'bar' | 'compact' | 'inline';
 }
 
 // ============================================================
@@ -422,7 +433,23 @@ export interface SyncHooks {
   suggestStartDate?: SuggestStartDateHook;
   /** Build the institution-specific account storage shape */
   buildAccountEntry?: BuildAccountEntryHook;
+  /**
+   * Fetch the account's positions for the holdings step (requires
+   * `capabilities.hasHoldings` and `holdingsHooks`).
+   */
+  fetchPositions?: FetchPositionsHook;
+  /** Position extraction and security mapping for the holdings step */
+  holdingsHooks?: HoldingsSyncHooks;
 }
+
+/**
+ * Fetch the raw positions of one account, cash included when the integration
+ * represents cash as holdings. Called once per sync, after transactions.
+ */
+export type FetchPositionsHook = (
+  api: IntegrationApi,
+  accountId: string,
+) => Promise<Record<string, unknown>[]>;
 
 /**
  * Fetch raw transactions from the institution API.

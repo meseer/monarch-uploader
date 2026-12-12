@@ -21,6 +21,7 @@ import monarchApi from '../../api/monarch';
 import accountService from '../common/accountService';
 import {
   findExistingHolding,
+  MONARCH_CASH_SECURITY_IDS,
   processAccountPositions as genericProcessAccountPositions,
 } from '../common/holdingsSync';
 import { showMonarchSecuritySelector } from '../../ui/components/securitySelector';
@@ -75,15 +76,6 @@ interface CashPositionResult {
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-
-/**
- * Hardcoded Monarch security IDs for cash currencies
- * These are well-known securities in Monarch for representing cash holdings
- */
-const MONARCH_CASH_SECURITY_IDS: Record<string, string> = {
-  CAD: '207574838264130301', // Canadian Dollar (CUR:CAD)
-  USD: '77359007714940929', // US Dollar (CUR:USD)
-};
 
 /**
  * Cash holding storage keys (used in holdingsMappings)

@@ -36,7 +36,8 @@ interface PageMode {
   urlPattern: RegExp;
   selectors?: SelectorEntry[];
   containerStyle?: InjectionContainerStyle;
-  layout?: 'stacked' | 'bar' | 'compact';
+  layout?: 'stacked' | 'bar' | 'compact' | 'inline';
+  selectAccounts?: (accounts: AccountSummary[], url: string) => AccountSummary[];
 }
 
 interface SelectorEntry {
@@ -355,7 +356,7 @@ function resolveContainerStyle(injectionPoint: InjectionPoint): InjectionContain
  * on every initialization. Both layouts hide the "X → Monarch Money" subtitle
  * (the status line already names the institution) to keep the element short.
  */
-function ensureLayoutStyles(containerId: string, integrationId: string, layout: 'bar' | 'compact'): void {
+function ensureLayoutStyles(containerId: string, integrationId: string, layout: 'bar' | 'compact' | 'inline'): void {
   const styleId = `${containerId}-layout-style`;
   if (document.getElementById(styleId)) return;
 
@@ -404,9 +405,32 @@ function ensureLayoutStyles(containerId: string, integrationId: string, layout: 
     ${root}[data-layout="compact"] #generic-upload-button { padding: 9px 14px !important; font-size: 13px !important; }
   `;
 
+  // One row sized to its content, for a page's own toolbar or flex row. The
+  // version badge goes too, and long status text is cut rather than wrapped.
+  const inlineCss = `
+    ${root}[data-layout="inline"] {
+      width: auto !important; flex: 0 1 auto; min-width: 0; align-self: center;
+      grid-template-columns: auto minmax(0, auto) auto;
+      grid-template-areas: "head stat btn";
+      gap: 0 10px; white-space: nowrap;
+    }
+    ${root}[data-layout="inline"] #${integrationId}-ui-header [id$="-version-badge"] { display: none !important; }
+    ${root}[data-layout="inline"] #${integrationId}-uploader-title { font-size: 14px !important; }
+    ${root}[data-layout="inline"] #${integrationId}-ui-header > div > div { gap: 4px !important; }
+    ${root}[data-layout="inline"] #${integrationId}-settings-button { padding: 2px 4px !important; font-size: 12px !important; }
+    ${root}[data-layout="inline"] > #generic-connection-status {
+      flex-direction: column !important; flex-wrap: nowrap; gap: 0 !important; overflow: hidden;
+    }
+    ${root}[data-layout="inline"] > #generic-connection-status > * {
+      font-size: 11px !important; line-height: 14px; overflow: hidden; text-overflow: ellipsis;
+    }
+    ${root}[data-layout="inline"] #generic-upload-button { padding: 7px 10px !important; font-size: 13px !important; }
+  `;
+
+  const layoutCss = { bar: barCss, compact: compactCss, inline: inlineCss };
   const style = document.createElement('style');
   style.id = styleId;
-  style.textContent = shared + (layout === 'bar' ? barCss : compactCss);
+  style.textContent = shared + layoutCss[layout];
   document.head.appendChild(style);
 }
 
@@ -476,13 +500,13 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
     font-size: 14px;
     box-shadow: ${style.boxShadow || '0 2px 4px rgba(0,0,0,0.1)'};
     max-width: ${style.maxWidth || '480px'};
-    width: 100%;
+    width: ${style.width || '100%'};
     box-sizing: border-box;
     overflow: hidden;
   `;
 
   const layout = getActivePageMode(injectionPoint)?.layout;
-  if (layout === 'bar' || layout === 'compact') {
+  if (layout === 'bar' || layout === 'compact' || layout === 'inline') {
     container.dataset.layout = layout;
     ensureLayoutStyles(containerId, manifest.id, layout);
   }
@@ -586,8 +610,21 @@ function setUploadBusy(state: UIState, label: string | null): void {
 }
 
 /**
+ * The accounts an upload on the current page syncs: all of them, unless the
+ * active page mode narrows them (a single-account page). Returns null when the
+ * page mode cannot find its account in the list.
+ */
+function selectPageAccounts(injectionPoint: InjectionPoint, accounts: AccountSummary[]): AccountSummary[] | null {
+  const pageMode = getActivePageMode(injectionPoint);
+  if (!pageMode?.selectAccounts) return accounts;
+  const selected = pageMode.selectAccounts(accounts, window.location.hash || window.location.pathname);
+  return selected.length > 0 ? selected : null;
+}
+
+/**
  * Handle the upload button click.
- * Maps every account first, then syncs them all under one progress dialog.
+ * Maps every account first (or only the page's accounts on a single-account
+ * page), then syncs them all under one progress dialog.
  */
 async function handleUploadClick(_button: HTMLButtonElement, registryEntry: RegistryEntry): Promise<void> {
   const { manifest, api, syncHooks } = registryEntry;
@@ -620,7 +657,18 @@ async function handleUploadClick(_button: HTMLButtonElement, registryEntry: Regi
       }
     }
 
-    debugLog(`${logPrefix} Processing`, state.cachedAccounts.length, 'account(s)');
+    // A single-account page may show an account opened since the list was
+    // cached: refresh once before giving up.
+    let accounts = selectPageAccounts(registryEntry.injectionPoint, state.cachedAccounts);
+    if (!accounts) {
+      state.cachedAccounts = await api.getAccountsSummary();
+      accounts = selectPageAccounts(registryEntry.injectionPoint, state.cachedAccounts);
+    }
+    if (!accounts) {
+      throw new Error(`Could not tell which ${manifest.displayName} account this page shows. Please refresh the page.`);
+    }
+
+    debugLog(`${logPrefix} Processing`, accounts.length, 'of', state.cachedAccounts.length, 'account(s)');
 
     setUploadBusy(state, 'Syncing...');
     const result = await syncAccountsTogether({
@@ -628,7 +676,7 @@ async function handleUploadClick(_button: HTMLButtonElement, registryEntry: Regi
       manifest,
       hooks: syncHooks,
       api,
-      accounts: state.cachedAccounts
+      accounts: accounts
         .filter((account) => account.accountId)
         .map((account) => ({
           account,

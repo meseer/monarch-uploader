@@ -1,0 +1,139 @@
+/**
+ * Open TD WebBroker orders as pending Monarch transactions.
+ *
+ * An open order is uploaded tagged "Pending". When it fills, its activity row
+ * must produce the same pending-id fields so reconciliation settles the
+ * Monarch row in place: account, trade date, side, security and quantity.
+ * Activity rows carry no order number, so these identifying fields are the
+ * only link. This is an assumption until a fill has been observed (plan Q5):
+ * a mismatch only means the pending row is deleted as cancelled and the
+ * filled trade uploaded as a new row.
+ *
+ * @module integrations/tdwebbroker/sinks/monarch/pendingOrders
+ */
+
+import { debugLog } from '../../../../core/utils';
+import { tdDate } from '../../source/dates';
+import type { TdOpenOrder } from '../../source/types';
+import { securityOf, type TdActivityRow } from './activity';
+
+/** Order states that will never fill. */
+const DEAD_STATUS = /CANCEL|EXPIR|REJECT|DELETE/i;
+
+/** An open order normalized for the pending pipeline. */
+export interface TdPendingOrder {
+  source: 'order';
+  orderId: string;
+  accountId: string;
+  currency: string;
+  date: string;
+  side: 'BUY' | 'SELL';
+  symbol: string;
+  quantity: number;
+  amount: number;
+  orderType: string;
+  limitPrice: number | null;
+  status: string;
+  /** Attached by the orchestrator */
+  generatedId?: string;
+}
+
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/** Estimated cash effect of an order in Monarch's sign convention. */
+function estimateAmount(order: TdOpenOrder, side: 'BUY' | 'SELL', quantity: number): number | null {
+  const estimate = order.orderEstimate || {};
+  const commission = typeof estimate.commission === 'number' ? estimate.commission : 0;
+  let principal = typeof estimate.principalValue === 'number' ? estimate.principalValue : null;
+  if (principal === null && typeof order.extendedTerms?.limitPrice === 'number') {
+    principal = order.extendedTerms.limitPrice * quantity;
+  }
+  if (side === 'BUY') {
+    if (typeof estimate.total === 'number' && estimate.total !== 0) return -round2(Math.abs(estimate.total));
+    return principal === null ? null : -round2(Math.abs(principal) + Math.abs(commission));
+  }
+  return principal === null ? null : round2(Math.abs(principal) - Math.abs(commission));
+}
+
+/**
+ * Normalize open orders; drops orders that can no longer fill or have no
+ * usable amount.
+ *
+ * @param orders - Orders of one account
+ * @param currency - Account currency
+ * @returns Pending orders
+ */
+export function normalizeOpenOrders(orders: TdOpenOrder[], currency: string): TdPendingOrder[] {
+  const pending: TdPendingOrder[] = [];
+  for (const order of orders) {
+    const side = String(order.extendedTerms?.orderAction || '').toUpperCase();
+    const status = String(order.orderStatus || '');
+    const symbol = String(order.security?.symbol || order.security?.displayTicker || '').trim().toUpperCase();
+    const quantity = Math.abs(Number(order.quantity) || 0);
+    const date = tdDate(order.orderSubmissionDate);
+    if ((side !== 'BUY' && side !== 'SELL') || DEAD_STATUS.test(status) || !symbol || !quantity || !date || !order.id) {
+      debugLog('[TD WebBroker] Open order skipped:', { side, status, hasSymbol: Boolean(symbol), quantity, date });
+      continue;
+    }
+    const amount = estimateAmount(order, side, quantity);
+    if (amount === null) {
+      debugLog('[TD WebBroker] Open order skipped: no amount estimate');
+      continue;
+    }
+    pending.push({
+      source: 'order',
+      orderId: String(order.id),
+      accountId: order.accountNumber,
+      currency,
+      date,
+      side,
+      symbol,
+      quantity,
+      amount,
+      orderType: String(order.extendedTerms?.orderType || ''),
+      limitPrice: typeof order.extendedTerms?.limitPrice === 'number' ? order.extendedTerms.limitPrice : null,
+      status,
+    });
+  }
+  return pending.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Pending-id fields: identical for an order and the activity row of its fill.
+ * Frozen once released (the hash is stored in Monarch notes).
+ *
+ * @param tx - Raw pending order or raw activity row
+ * @returns Ordered field values
+ */
+export function pendingIdFields(tx: Record<string, unknown>): string[] {
+  if (tx.source === 'order') {
+    const order = tx as unknown as TdPendingOrder;
+    return [order.accountId, order.date, order.side, order.symbol, String(order.quantity)];
+  }
+  const row = tx as unknown as TdActivityRow;
+  if (row.kind === 'buy' || row.kind === 'sell') {
+    return [row.accountId, row.date, row.kind.toUpperCase(), securityOf(row), String(Math.abs(row.quantity ?? 0))];
+  }
+  // Not a trade: can never match an order.
+  return [row.accountId, 'activity', row.referenceNumber];
+}
+
+/**
+ * Convert a pending order to the shape the orchestrator uploads.
+ *
+ * @param order - Pending order (with `generatedId`)
+ * @returns Normalized pending transaction
+ */
+export function processPendingOrder(order: TdPendingOrder): Record<string, unknown> {
+  const price = order.limitPrice !== null ? ` @ ${order.limitPrice}` : '';
+  return {
+    date: order.date,
+    merchant: order.symbol,
+    originalStatement: `${order.side} ${order.quantity} ${order.symbol} (${order.orderType || 'order'}${price}, ${order.status || 'open'})`,
+    amount: order.amount,
+    referenceNumber: order.generatedId || '',
+    isPending: true,
+    pendingId: order.generatedId || null,
+    autoCategory: order.side === 'BUY' ? 'Buy' : 'Sell',
+  };
+}

@@ -1,7 +1,7 @@
 # Adding a New Integration — Step-by-Step Runbook
 
 > **Status:** Active  
-> **Updated:** 2026-12-08  
+> **Updated:** 2026-12-12  
 > **Author:** @meseer  
 
 > **AI agents:** run the `add-integration` skill (`.claude/skills/add-integration/`). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping, and follows this runbook for conventions and code. This runbook stays the source of truth: if the two disagree, fix the skill.
@@ -278,7 +278,7 @@ const injectionPoint: IntegrationInjectionPoint = {
     {
       id: 'dashboard',
       urlPattern: /\/dashboard\/?$/, // matched against location.hash || location.pathname (not the host)
-      uiType: 'all-accounts',   // informational: the generic UI always offers all mapped accounts
+      uiType: 'all-accounts',   // informational; use selectAccounts (below) to narrow a page's upload
       selectors: [
         { selector: '.quick-actions-container', insertMethod: 'insertAfter' },
         { selector: 'header', insertMethod: 'append' }, // fallback
@@ -310,8 +310,9 @@ export default injectionPoint;
 
 **`pageModes`:** Use one mode per place the uploader appears. Patterns are matched against `location.hash || location.pathname`, never the host, so a mode for another host is told apart by its path; never put a person's or account's number in a pattern (use `\d+`). Each mode can set its own:
 
-- `containerStyle` — merged over the global one, for pages that look different (iA's two hosts). It also takes `buttonColor`, for sites whose actions aren't green.
-- `layout` — `'compact'` for narrow cards (title on top, status left, button right) or `'bar'` for a full-width strip (title and status left, button right). Both hide the redundant subtitle. Omit for the default stacked card.
+- `containerStyle` — merged over the global one, for pages that look different (iA's two hosts). It also takes `buttonColor`, for sites whose actions aren't green, and `width` (default `100%`): `width: 'auto'` with `margin: '0 0 0 auto'` puts a card at the right end of a page's flex row.
+- `layout` — `'compact'` for narrow cards (title on top, status left, button right), `'bar'` for a full-width strip (title and status left, button right), or `'inline'` for one short row (title, status, button) that sits inside a page's own flex row or toolbar without making it taller; `inline` sizes to its content and hides the version badge too. All three hide the redundant subtitle. Omit for the default stacked card.
+- `selectAccounts(accounts, url)` — on a page about one account, return only the accounts an upload there should sync (from the discovered list and `location.hash || location.pathname`). An empty result refreshes the account list once, then fails the upload with a message rather than syncing everything. TD WebBroker's account page uses it to sync only the account (currency side) it shows.
 
 **Match the institution's own design.** Copy the neighbouring cards' background, border, radius, shadow, padding, font and action colour; sites differ completely (Wealthsimple vs iA). Prototype in the live page before writing code, and check a narrow window.
 

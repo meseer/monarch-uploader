@@ -1,0 +1,166 @@
+import { debugLog, getTodayLocal } from '../../../../core/utils';
+import { applyBalanceSign } from '../../../../services/common/balanceUpload';
+import type { SyncCallbacks, SyncHooks } from '../../../types';
+import type { TdApiClient } from '../../source/api';
+import { earliestActivityDate, tdDate } from '../../source/dates';
+import type { TdAccount, TdActivityRecord, TdBalanceTrendPoint } from '../../source/types';
+import {
+  buildActivityRows, processActivityRow, type ProcessedTdActivity, type TdActivityRow,
+} from './activity';
+import { buildTrendSeries } from './balanceHistory';
+import { fetchTdPositions, holdingsHooks } from './holdings';
+import {
+  normalizeOpenOrders, pendingIdFields, processPendingOrder, type TdPendingOrder,
+} from './pendingOrders';
+
+/** Chart points and the rate that converts them to CAD, for balance history. */
+interface TrendMetadata {
+  trendPoints: TdBalanceTrendPoint[];
+  trendRate: number;
+}
+
+/** Balance trend for history; a failure only loses history, never the sync. */
+async function fetchTrend(client: TdApiClient, accountId: string): Promise<TrendMetadata> {
+  try {
+    const trend = await client.getBalanceTrend(accountId);
+    const trendRate = await client.getFxRate(trend.currency || 'CAD', 'CAD');
+    return { trendPoints: trend.points, trendRate };
+  } catch (error) {
+    debugLog('[TD WebBroker] Balance trend unavailable:', (error as Error).message);
+    return { trendPoints: [], trendRate: 1 };
+  }
+}
+
+/**
+ * Activity of the window: a dated search (posted history, at most two years
+ * back) plus an undated one (adds today's rows).
+ */
+async function fetchActivity(client: TdApiClient, accountId: string, fromDate: string, today: string): Promise<TdActivityRecord[][]> {
+  const earliest = earliestActivityDate(today);
+  const startDate = fromDate < earliest ? earliest : fromDate;
+  if (startDate !== fromDate) {
+    debugLog(`[TD WebBroker] Activity before ${earliest} is not available; starting there instead of ${fromDate}`);
+  }
+  const dated = startDate <= today ? await client.searchActivity(accountId, { startDate, endDate: today }) : [];
+  const recent = await client.searchActivity(accountId);
+  return [dated, recent];
+}
+
+const syncHooks: SyncHooks = {
+  async fetchTransactions(api: unknown, accountId: string, fromDate: string, { onProgress }: SyncCallbacks) {
+    const client = api as TdApiClient;
+    const today = getTodayLocal();
+    const account = await client.getAccount(accountId);
+
+    onProgress('Fetching activity...');
+    const sources = await fetchActivity(client, accountId, fromDate, today);
+    const { rows, invalid } = await buildActivityRows(accountId, account.currency, sources);
+    const settled = rows.filter((row) => row.date >= fromDate);
+    if (invalid.length > 0) {
+      debugLog(`[TD WebBroker] ${invalid.length} activity row(s) skipped:`, invalid.map((item) => item.reasons.join(' ')));
+    }
+
+    onProgress('Fetching open orders...');
+    let pending: TdPendingOrder[] = [];
+    let sourceDataComplete = true;
+    try {
+      pending = normalizeOpenOrders(await client.getOpenOrders(accountId), account.currency);
+    } catch (error) {
+      // Without the order list, pending rows must not be read as cancelled.
+      debugLog('[TD WebBroker] Open orders unavailable:', (error as Error).message);
+      sourceDataComplete = false;
+    }
+
+    onProgress('Fetching balance history...');
+    const metadata = await fetchTrend(client, accountId);
+    return {
+      settled, pending, metadata: metadata as unknown as Record<string, unknown>, invalid, sourceDataComplete,
+    };
+  },
+
+  processTransactions(settled: unknown[], pending: unknown[], { includePending }: { includePending: boolean }) {
+    return {
+      settled: (settled as TdActivityRow[]).map((row) => processActivityRow(row)),
+      pending: includePending ? (pending as TdPendingOrder[]).map((order) => processPendingOrder(order)) : [],
+    };
+  },
+
+  // Called with processed and raw rows: both carry `referenceNumber`.
+  getSettledRefId(tx: Record<string, unknown>) {
+    return String(tx.referenceNumber || '');
+  },
+
+  getPendingRefId(tx: Record<string, unknown>) {
+    return String(tx.pendingId || '');
+  },
+
+  getPendingIdFields(tx: Record<string, unknown>) {
+    return pendingIdFields(tx);
+  },
+
+  getSettledAmount(tx: Record<string, unknown>) {
+    return Number((tx as unknown as TdActivityRow).amount) || 0;
+  },
+
+  // Categories are assigned directly from the action code.
+  async resolveCategories(transactions: unknown[]) {
+    return transactions;
+  },
+
+  buildTransactionNotes(
+    tx: Record<string, unknown>,
+    { storeTransactionDetailsInNotes = false }: { storeTransactionDetailsInNotes?: boolean } = {},
+  ) {
+    // Pending rows carry only their ID: reconciliation finds them by it.
+    if (tx.isPending) return tx.pendingId ? String(tx.pendingId) : '';
+    const { notes, details } = tx as Pick<ProcessedTdActivity, 'notes' | 'details'>;
+    return [notes, storeTransactionDetailsInNotes ? details : ''].filter(Boolean).join('\n');
+  },
+
+  // The performance chart's points since the window start (only new ones on
+  // later syncs), converted to CAD at today's rate, then today's balance.
+  buildBalanceHistory({
+    currentBalance, metadata, fromDate, invertBalance, previousBalance = null, today = getTodayLocal(),
+  }) {
+    if (currentBalance === null || currentBalance === undefined) return null;
+    const { trendPoints = [], trendRate = 1 } = (metadata ?? {}) as Partial<TrendMetadata>;
+    const series = buildTrendSeries({
+      points: trendPoints, rate: trendRate, currentBalance, fromDate, after: previousBalance?.date ?? null, today,
+    });
+    return series.map(({ date, amount }) => ({
+      date,
+      amount: (applyBalanceSign(amount, invertBalance) as number) || 0,
+    }));
+  },
+
+  // Start of the performance history, else as far back as activity goes.
+  async suggestStartDate(api: unknown, accountId: string) {
+    try {
+      const trend = await (api as TdApiClient).getBalanceTrend(accountId);
+      const start = tdDate(trend.startDate) || trend.points.map((point) => tdDate(point.date)).filter(Boolean).sort()[0];
+      if (start) return { date: start, description: 'Start of the performance history' };
+    } catch (error) {
+      debugLog('[TD WebBroker] Could not read the performance history start:', (error as Error).message);
+    }
+    return { date: earliestActivityDate(getTodayLocal()), description: 'Oldest activity TD shows (2 years)' };
+  },
+
+  buildAccountEntry(account: Record<string, unknown>) {
+    const td = account as unknown as TdAccount;
+    // The opaque API id is deliberately not stored.
+    return {
+      id: td.accountId,
+      accountId: td.accountId,
+      groupNumber: td.groupNumber,
+      currency: td.currency,
+      typeCode: td.typeCode,
+      nickname: td.displayName,
+      displayName: td.displayName,
+    };
+  },
+
+  fetchPositions: fetchTdPositions as SyncHooks['fetchPositions'],
+  holdingsHooks,
+};
+
+export default syncHooks;
