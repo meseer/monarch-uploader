@@ -166,60 +166,59 @@ class StateManager {
   }
 
   /**
+   * Store one integration's auth state, notifying 'auth' listeners only when it
+   * changed. Callers such as checkMonarchAuth() write the same values before
+   * every API request, and the listeners rebuild UI on each notification.
+   */
+  private updateAuth<K extends keyof AuthState>(key: K, value: AuthState[K]): void {
+    if (JSON.stringify(this.state.auth[key]) === JSON.stringify(value)) return;
+
+    const prevState = { ...this.state, auth: { ...this.state.auth } };
+    this.state.auth = { ...this.state.auth, [key]: value };
+
+    this.notifyListeners('auth', prevState, this.state);
+  }
+
+  /**
    * Update Questrade authentication token
    */
   setQuestradeAuth(tokenInfo: { token: string; expires_at: number } | null): void {
-    const prevState = { ...this.state };
-    this.state.auth.questrade = {
+    this.updateAuth('questrade', {
       token: tokenInfo ? tokenInfo.token : null,
       expiresAt: tokenInfo ? tokenInfo.expires_at * 1000 : 0,
-    };
-
-    this.notifyListeners('auth', prevState, this.state);
+    });
   }
 
   /**
    * Update Monarch authentication credentials (CSRF token + session expiry)
    */
   setMonarchAuth(credentials: { csrfToken: string | null; sessionExpiresAt: string | null } | null): void {
-    const prevState = { ...this.state };
-    this.state.auth.monarch = credentials || { csrfToken: null, sessionExpiresAt: null };
-
-    this.notifyListeners('auth', prevState, this.state);
+    this.updateAuth('monarch', credentials || { csrfToken: null, sessionExpiresAt: null });
   }
 
   /**
    * Update CanadaLife authentication token
    */
   setCanadaLifeAuth(token: string | null): void {
-    const prevState = { ...this.state };
-    this.state.auth.canadalife = { token };
-
-    this.notifyListeners('auth', prevState, this.state);
+    this.updateAuth('canadalife', { token });
   }
 
   /**
    * Update Rogers Bank authentication credentials
    */
   setRogersBankAuth(credentials: Record<string, unknown> | null): void {
-    const prevState = { ...this.state };
-    this.state.auth.rogersbank = { credentials };
-
-    this.notifyListeners('auth', prevState, this.state);
+    this.updateAuth('rogersbank', { credentials });
   }
 
   /**
    * Update Wealthsimple authentication status
    */
   setWealthsimpleAuth(authInfo: WealthsimpleAuth | null): void {
-    const prevState = { ...this.state };
-    this.state.auth.wealthsimple = authInfo || {
+    this.updateAuth('wealthsimple', authInfo || {
       authenticated: false,
       identityId: null,
       expiresAt: null,
-    };
-
-    this.notifyListeners('auth', prevState, this.state);
+    });
   }
 
   /**

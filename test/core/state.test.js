@@ -372,6 +372,60 @@ describe('StateManager', () => {
     });
   });
 
+  describe('auth notifications only on change', () => {
+    // Each setter, a value for it, and a different value
+    const setters = [
+      ['setQuestradeAuth', { token: 't1', expires_at: 100 }, { token: 't2', expires_at: 100 }],
+      ['setMonarchAuth', { csrfToken: 'c1', sessionExpiresAt: null }, { csrfToken: 'c2', sessionExpiresAt: null }],
+      ['setCanadaLifeAuth', 'token-1', 'token-2'],
+      ['setRogersBankAuth', { authToken: 'a1' }, { authToken: 'a2' }],
+      ['setWealthsimpleAuth',
+        { authenticated: true, identityId: 'id-1', expiresAt: null },
+        { authenticated: true, identityId: 'id-2', expiresAt: null }],
+    ];
+
+    it.each(setters)('%s does not notify when given the same values again', (setter, value) => {
+      const listener = vi.fn();
+      testStateManager[setter](value);
+      testStateManager.addListener('auth', listener);
+
+      testStateManager[setter](JSON.parse(JSON.stringify(value)));
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it.each(setters)('%s notifies when the values change', (setter, value, changed) => {
+      const listener = vi.fn();
+      testStateManager[setter](value);
+      testStateManager.addListener('auth', listener);
+
+      testStateManager[setter](changed);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(setters)('%s does not notify when cleared while already empty', (setter) => {
+      const listener = vi.fn();
+      testStateManager.addListener('auth', listener);
+
+      testStateManager[setter](null);
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('passes listeners the auth state from before the change', () => {
+      const listener = vi.fn();
+      testStateManager.setMonarchAuth({ csrfToken: 'old', sessionExpiresAt: null });
+      testStateManager.addListener('auth', listener);
+
+      testStateManager.setMonarchAuth({ csrfToken: 'new', sessionExpiresAt: null });
+
+      const [next, prev] = listener.mock.calls[0];
+      expect(prev.auth.monarch.csrfToken).toBe('old');
+      expect(next.auth.monarch.csrfToken).toBe('new');
+    });
+  });
+
   describe('addListener', () => {
     it('should add listener for specific event type', () => {
       const listener = vi.fn();
