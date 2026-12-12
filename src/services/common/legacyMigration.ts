@@ -2,8 +2,8 @@
  * Legacy Storage Migration
  *
  * Eagerly migrates Rogers Bank legacy individual GM storage keys into the
- * consolidated `rogersbank_config` configStore structure, saves the Rogers Bank
- * balance sign setting where older versions left it implicit, and deletes Rogers
+ * consolidated `rogersbank_config` configStore structure, converts the Rogers
+ * Bank balance sign setting to the standard meaning, and deletes Rogers
  * Bank and Wealthsimple credentials stored by earlier versions (ADR-010). This
  * runs at every script load so legacy data is handled promptly, not just lazily
  * on first read.
@@ -194,39 +194,57 @@ export function purgeStoredWealthsimpleAuth(): number {
 }
 
 /**
- * Save the Rogers Bank `invertBalance` setting on accounts that don't have one.
- *
- * Older versions did not save it: the balance was negated only for a Monarch
- * account the uploader created (`monarchAccount.newlyCreated`), and the legacy
- * sync saved the derived value on the next sync. The modular sync reads the
- * saved setting only, so this saves the derived value at startup.
- *
- * Idempotent: writes only when an account lacks the setting.
- * @returns {number} Number of accounts updated
+ * Settings marker: Rogers Bank's `invertBalance` values use the standard
+ * meaning. Set by `migrateRogersBankBalanceSign` once it has converted them.
  */
-export function migrateRogersBankInvertBalance(): number {
+const ROGERSBANK_BALANCE_SIGN_MARKER = 'balanceSignConvention';
+const STANDARD_BALANCE_SIGN = 'standard';
+
+/**
+ * Convert the Rogers Bank `invertBalance` setting to the standard meaning, once.
+ *
+ * The legacy Rogers Bank integration read the setting backwards: off uploaded
+ * the balance owed as reported (positive) and on negated it, and the setting
+ * was saved on for accounts the uploader created (older versions left it
+ * unsaved and derived it from `monarchAccount.newlyCreated`). Every other
+ * integration negates the balance owed unless the setting is on. This flips
+ * each saved value (deriving unsaved ones first), so every account keeps
+ * uploading the sign it did, then saves a marker so it never runs again.
+ *
+ * The marker is saved even when there are no Rogers Bank accounts yet, so
+ * accounts mapped later, already in the standard meaning, are never flipped.
+ * @returns {number} Number of accounts converted
+ */
+export function migrateRogersBankBalanceSign(): number {
   try {
+    if (getSetting(INTEGRATIONS.ROGERSBANK, ROGERSBANK_BALANCE_SIGN_MARKER) === STANDARD_BALANCE_SIGN) return 0;
+
     const raw = GM_getValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, undefined);
-    if (typeof raw !== 'string') return 0;
+    const accounts = typeof raw === 'string' ? JSON.parse(raw) as Array<Record<string, unknown>> : [];
+    if (!Array.isArray(accounts)) {
+      debugLog('[legacyMigration] Rogers Bank accounts list is not a list; balance sign not converted');
+      return 0;
+    }
 
-    const accounts = JSON.parse(raw) as Array<Record<string, unknown>>;
-    if (!Array.isArray(accounts)) return 0;
-
-    let updated = 0;
+    let converted = 0;
     const migrated = accounts.map((account) => {
-      if (!account || typeof account !== 'object' || account.invertBalance !== undefined) return account;
-      updated++;
+      if (!account || typeof account !== 'object') return account;
       const monarchAccount = account.monarchAccount as Record<string, unknown> | null | undefined;
-      return { ...account, invertBalance: monarchAccount?.newlyCreated === true };
+      const legacyValue = account.invertBalance === undefined
+        ? monarchAccount?.newlyCreated === true
+        : account.invertBalance === true;
+      converted++;
+      return { ...account, invertBalance: !legacyValue };
     });
 
-    if (updated > 0) {
+    if (converted > 0) {
       GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(migrated));
-      debugLog(`[legacyMigration] Saved the Rogers Bank invertBalance setting on ${updated} account(s)`);
+      debugLog(`[legacyMigration] Converted the Rogers Bank invertBalance setting on ${converted} account(s) to the standard meaning`);
     }
-    return updated;
+    setSetting(INTEGRATIONS.ROGERSBANK, ROGERSBANK_BALANCE_SIGN_MARKER, STANDARD_BALANCE_SIGN);
+    return converted;
   } catch (error) {
-    debugLog('[legacyMigration] Error migrating the Rogers Bank invertBalance setting:', error);
+    debugLog('[legacyMigration] Error converting the Rogers Bank invertBalance setting:', error);
     return 0;
   }
 }
@@ -324,7 +342,7 @@ export function migrateAllLegacyStorage(): number {
   totalDeleted += purgeStoredWealthsimpleAuth();
   totalDeleted += migrateLookbackDays();
   totalDeleted += migrateCategoryMappings();
-  migrateRogersBankInvertBalance();
+  migrateRogersBankBalanceSign();
 
   if (totalDeleted > 0) {
     debugLog(`[legacyMigration] Eager migration complete: deleted ${totalDeleted} legacy key(s)`);

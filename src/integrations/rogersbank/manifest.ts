@@ -3,7 +3,10 @@
  *
  * Storage keys, settings and IDs are the ones the legacy integration used, so
  * existing account mappings, category mappings, dedup history and `rb-tx:`
- * notes carry over unchanged.
+ * notes carry over unchanged. `invertBalance` has the standard meaning (off:
+ * the amount owed is uploaded negative); values saved by the legacy
+ * integration, which read it backwards, are converted once at startup
+ * (`migrateRogersBankBalanceSign` in services/common/legacyMigration.ts).
  *
  * @module integrations/rogersbank/manifest
  */
@@ -70,15 +73,6 @@ const manifest: IntegrationManifest = {
     { key: 'cardholderOwnerMode', default: 'off' },
     { key: 'cardholderTagMode', default: 'off' },
   ],
-
-  // ── Balance sign ──────────────────────────────────────────
-  // Rogers Bank uploads the balance as reported (the amount owed, positive)
-  // and negates it when the account's invertBalance setting is on. Kept from
-  // the legacy integration, so saved invertBalance values mean what they did.
-  balanceUploadsAsReported: true,
-  // An account created from the uploader is a manual account, which needs the
-  // negated balance.
-  newAccountSettings: { invertBalance: true },
 
   // ── Account creation defaults ─────────────────────────────
   accountCreateDefaults: {

@@ -843,11 +843,9 @@ export async function syncAccount({
 
     progressDialog.updateStepStatus(accountId, 'balance', 'processing', 'Preparing...');
 
-    // Read invertBalance setting, in the orchestrator's convention (false =
-    // negate the balance owed). Integrations that upload the balance as reported
-    // store the opposite flag.
+    // Read invertBalance setting
     const balanceAccountData = accountService.getAccountData(integrationId, accountId);
-    const invertBalance = (balanceAccountData?.invertBalance === true) !== (manifest.balanceUploadsAsReported === true);
+    const invertBalance = balanceAccountData?.invertBalance === true;
 
     // Get current balance
     let currentBalance = null;

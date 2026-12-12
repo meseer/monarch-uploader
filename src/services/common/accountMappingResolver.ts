@@ -58,7 +58,6 @@ interface ResolveAccountMappingParams {
     accountCreateDefaults?: Record<string, unknown>;
     accountDefaultsForAccount?: (account: Record<string, unknown>) => IntegrationAccountDefaults;
     logoCloudinaryId?: string | null;
-    newAccountSettings?: Record<string, unknown>;
   };
   account: { accountId: string; [key: string]: unknown };
   accountDisplayName: string;
@@ -185,7 +184,6 @@ export async function resolveAccountMapping({
       syncEnabled: true,
       lastSyncDate: null,
       ...settingsDefaults,
-      ...(monarchAccount.newlyCreated ? manifest.newAccountSettings : undefined),
       ...cardholderSettings,
     };
     accountService.upsertAccount(integrationId, mappingData);

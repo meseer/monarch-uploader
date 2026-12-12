@@ -78,19 +78,6 @@ export interface IntegrationManifest {
   accountCreateDefaults?: IntegrationAccountCreateDefaults;
   /** Resolve creation defaults and initial settings for mixed account types. */
   accountDefaultsForAccount?: (account: Record<string, unknown>) => IntegrationAccountDefaults;
-  /**
-   * Per-account settings saved when the user creates a new Monarch account
-   * from the uploader, rather than mapping an existing one.
-   */
-  newAccountSettings?: Record<string, unknown>;
-  /**
-   * How the balance sign follows the account's `invertBalance` setting.
-   * Default (false): a balance owed is negated for Monarch unless
-   * `invertBalance` is on. True: the balance is uploaded as the source reports
-   * it unless `invertBalance` is on (Rogers Bank's convention, kept so saved
-   * settings mean what they did).
-   */
-  balanceUploadsAsReported?: boolean;
 
   /** CSS color for brand theming */
   brandColor: string;

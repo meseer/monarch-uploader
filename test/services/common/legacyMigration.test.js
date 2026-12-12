@@ -259,7 +259,8 @@ describe('Legacy Storage Migration', () => {
 
       expect(total).toBe(1);
       expect(configStore.clearAuth).toHaveBeenCalledWith('rogersbank');
-      expect(mockConfigData.rogersbank_config).toEqual({ settings: { lookbackDays: 7 } });
+      // The balance sign conversion, which also runs at startup, adds its marker
+      expect(mockConfigData.rogersbank_config).toEqual({ settings: { lookbackDays: 7, balanceSignConvention: 'standard' } });
     });
 
     test('should be idempotent — second run returns 0', () => {

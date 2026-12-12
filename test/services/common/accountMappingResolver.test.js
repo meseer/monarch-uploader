@@ -264,24 +264,6 @@ describe('resolveAccountMapping', () => {
     expect(monarchApi.setAccountLogo).toHaveBeenCalledWith('monarch-new', 'production/logos/test-logo');
   });
 
-  it('should save the manifest\'s new-account settings only for an account the uploader created', async () => {
-    accountService.getMonarchAccountMapping.mockReturnValue(null);
-    accountService.getAccountData.mockReturnValue(null);
-    const manifest = { ...SAMPLE_MANIFEST, newAccountSettings: { invertBalance: true } };
-    const resolve = (monarchAccount) => {
-      showMonarchAccountSelectorWithCreate.mockImplementationOnce((_accts, callback) => callback(monarchAccount));
-      return resolveAccountMapping({
-        integrationId: 'test', manifest, account: SAMPLE_ACCOUNT, accountDisplayName: 'Test Card (4201)', buildAccountEntry,
-      });
-    };
-
-    await resolve({ id: 'monarch-new', displayName: 'New Card', newlyCreated: true });
-    await resolve({ id: 'monarch-old', displayName: 'Old Card' });
-
-    expect(accountService.upsertAccount.mock.calls[0][1]).toEqual(expect.objectContaining({ invertBalance: true }));
-    expect(accountService.upsertAccount.mock.calls[1][1].invertBalance).toBeUndefined();
-  });
-
   it('should show a busy overlay while saving and setting the logo, then remove it', async () => {
     accountService.getMonarchAccountMapping.mockReturnValue(null);
     accountService.getAccountData.mockReturnValue(null);

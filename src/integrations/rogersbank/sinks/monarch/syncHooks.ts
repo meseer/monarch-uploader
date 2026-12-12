@@ -64,8 +64,8 @@ async function fetchTransactions(
  * Daily balance history for the first sync, rebuilt from settled activities.
  * Later syncs get today's balance as a one-day history.
  *
- * `invertBalance` here is the orchestrator's: false means the balance is
- * negated for Monarch (see `balanceUploadsAsReported` in the manifest).
+ * Rogers reports the amount owed as positive, so it is negated for Monarch
+ * unless the account's `invertBalance` setting is on.
  */
 function buildBalanceHistory({
   currentBalance, metadata, fromDate, invertBalance, firstSync, today,

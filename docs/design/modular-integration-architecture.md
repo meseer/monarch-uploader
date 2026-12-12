@@ -613,11 +613,11 @@ When migrating a legacy integration:
 Rogers Bank is a modular integration (`src/integrations/rogersbank/`). It keeps
 the legacy storage keys, per-account settings and `rb-tx:` pending IDs, so
 existing account mappings, category mappings, dedup history and Monarch notes
-carry over. Two manifest fields keep its balance sign convention:
-`balanceUploadsAsReported` (the balance is uploaded as Rogers reports it unless
-`invertBalance` is on) and `newAccountSettings` (accounts created from the
-uploader get `invertBalance: true`). `migrateRogersBankInvertBalance()` saves
-the setting on accounts where older versions left it implicit.
+carry over. Its `invertBalance` setting has the standard meaning (off: the
+amount owed is uploaded negative). The legacy integration read it backwards, so
+`migrateRogersBankBalanceSign()` flips each saved value once at startup
+(deriving values older versions never saved), keeping every account's uploaded
+sign, and records a `balanceSignConvention` marker in `rogersbank_config`.
 
 Rogers Bank credentials are never stored: `purgeStoredRogersBankCredentials()`
 deletes the 7 legacy credential keys and the `auth` section of

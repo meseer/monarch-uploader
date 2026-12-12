@@ -57,11 +57,6 @@ describe('Rogers Bank manifest', () => {
     });
   });
 
-  test('uploads the balance as reported and negates it for accounts it creates', () => {
-    expect(manifest.balanceUploadsAsReported).toBe(true);
-    expect(manifest.newAccountSettings).toEqual({ invertBalance: true });
-  });
-
   test('stores no credentials', () => {
     expect(manifest.configSchema.auth).toEqual([]);
   });
