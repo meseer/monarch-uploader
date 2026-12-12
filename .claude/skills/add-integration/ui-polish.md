@@ -44,6 +44,12 @@ For judgement calls (which placement, how much information to show), run the
   number in a pattern; use `\d+`.
 - `layout: 'compact'`: narrow cards; title on top, status left, button right.
 - `layout: 'bar'`: full-width strip; title and status left, button right.
+- `layout: 'inline'`: one short row inside a page's own flex row or toolbar,
+  sized to its content.
+- `containerStyle.width: 'auto'` plus `margin: '0 0 0 auto'`: a card that sits
+  at the right end of a page's flex row (TD WebBroker's account page).
+- `selectAccounts(accounts, url)`: limit an upload to the account(s) a page
+  shows.
 - `manifest.shortName`: keeps status lines short ("iA: Connected").
 - `api.checkConnection()`: shows the button at once and verifies the session
   in the background instead of waiting for full account discovery.

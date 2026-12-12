@@ -734,6 +734,12 @@ export function showProgressDialog(
           el.icon.style.color = getStepColor(status);
           el.icon.dataset.status = status;
         }
+        // An error raised outside any step (such as a sync already running)
+        // has no step to show it, so it goes on the account row. Otherwise
+        // the row would keep saying "Pending" next to a red mark.
+        if (status === 'error' && message && !el.steps.some((step) => step.status === 'error')) {
+          el.status.textContent = message;
+        }
       } else {
         // No steps initialized, use legacy behavior
         el.status.textContent = message || status;

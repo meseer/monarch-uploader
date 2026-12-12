@@ -123,7 +123,7 @@ describe('Generic UI Manager per-page-mode style and layout', () => {
   it('merges the page mode style over the global one', async () => {
     await initGenericUI(buildEntry({
       containerStyle: {
-        padding: '24px 32px', border: 'none', maxWidth: 'none', fontFamily: 'Open Sans', borderLeft: '4px solid #064DD9', buttonColor: '#064DD9',
+        padding: '24px 32px', border: 'none', maxWidth: 'none', width: 'auto', fontFamily: 'Open Sans', borderLeft: '4px solid #064DD9', buttonColor: '#064DD9',
       },
     }));
     const container = document.getElementById('monarch-uploader-style-test');
@@ -131,6 +131,7 @@ describe('Generic UI Manager per-page-mode style and layout', () => {
     expect(container.style.background).toBe('rgb(255, 255, 255)');
     expect(container.style.borderRadius).toBe('4px');
     expect(container.style.maxWidth).toBe('none');
+    expect(container.style.width).toBe('auto');
     expect(container.style.fontFamily).toBe('Open Sans');
     expect(container.style.borderLeft).toContain('4px solid');
     expect(container.querySelector('#generic-upload-button').style.backgroundColor).toBe('rgb(6, 77, 217)');
@@ -140,6 +141,7 @@ describe('Generic UI Manager per-page-mode style and layout', () => {
     await initGenericUI(buildEntry());
     const container = document.getElementById('monarch-uploader-style-test');
     expect(container.style.maxWidth).toBe('480px');
+    expect(container.style.width).toBe('100%');
     expect(container.dataset.layout).toBeUndefined();
     expect(container.querySelector('#generic-upload-button').style.backgroundColor).toBe('rgb(40, 167, 69)');
     expect(document.getElementById('monarch-uploader-style-test-layout-style')).toBeNull();

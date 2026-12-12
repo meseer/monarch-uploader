@@ -226,7 +226,8 @@ export function getLastUpdateDate(accountId: string, institutionType: string): s
     }
   }
 
-  if (institutionType !== 'questrade' && institutionType !== 'canadalife' && institutionType !== 'wealthsimple' && institutionType !== 'rogersbank') {
+  // A registered integration with no lastSyncDate is simply on its first sync.
+  if (!integrationId) {
     debugLog(`Unknown institution type: ${institutionType}`);
   }
   return null;

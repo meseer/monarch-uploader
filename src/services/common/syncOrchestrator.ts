@@ -31,6 +31,7 @@ import { resolveAccountMapping } from './accountMappingResolver';
 import { syncCreditLimit } from './creditLimitSync';
 import { applyBalanceSign, executeBalanceUploadStep } from './balanceUpload';
 import { acquireSyncLock, type SyncLock } from './syncLock';
+import { executeHoldingsStep, HOLDINGS_STEP_KEY, isHoldingsStepEnabled } from './holdingsStep';
 import {
   uploadTransactionsAndSaveRefs, formatTransactionUploadMessage, formatMonarchProcessingMessage,
 } from './transactionUpload';
@@ -71,10 +72,12 @@ import type { InvalidSourceTransaction } from '../../integrations/types';
  * @param {boolean} options.includeTransactions - Whether to include transaction step
  * @param {boolean} options.includePending - Whether to include pending reconciliation step
  * @param {boolean} options.includeOwnerSync - Whether to include the post-upload owner sync step
+ * @param {boolean} options.includeHoldings - Whether to include the holdings step
  * @returns {Array<{key: string, name: string}>} Step definitions
  */
 function buildSyncSteps({
   hasCreditLimit = false, includeTransactions = true, includePending = true, includeOwnerSync = false,
+  includeHoldings = false,
 }) {
   const steps = [];
 
@@ -94,6 +97,10 @@ function buildSyncSteps({
   // upload just created.
   if (includeOwnerSync) {
     steps.push({ key: 'ownerSync', name: 'Owner sync' });
+  }
+
+  if (includeHoldings) {
+    steps.push({ key: HOLDINGS_STEP_KEY, name: 'Holdings sync' });
   }
 
   steps.push({ key: 'balance', name: 'Balance upload' });
@@ -676,6 +683,7 @@ export async function syncAccount({
   const retentionLookbackDays = (accountData?.transactionRetentionDays as number | undefined)
     ?? TRANSACTION_RETENTION_DEFAULTS.DAYS;
   const pendingEnabled = Boolean(includePendingTransactions && txIdPrefix && hooks.getPendingIdFields);
+  const holdingsEnabled = isHoldingsStepEnabled(capabilities, hooks);
 
   // Initialize progress dialog steps
   progressDialog.initSteps(accountId, buildSyncSteps({
@@ -683,6 +691,7 @@ export async function syncAccount({
     includeTransactions: capabilities.hasTransactions,
     includePending: pendingEnabled,
     includeOwnerSync: ownerSyncEnabled,
+    includeHoldings: holdingsEnabled,
   }));
 
   const abortController = new AbortController();
@@ -817,6 +826,14 @@ export async function syncAccount({
         ownerAssignments: txStepResult?.ownerAssignments ?? new Map(),
         lookbackDays: retentionLookbackDays > 0 ? retentionLookbackDays : 365,
         progressDialog,
+      });
+    }
+
+    // ── STEP 4.95: Holdings (opt-in, non-fatal) ────────────
+    if (holdingsEnabled) {
+      if (abortController.signal.aborted) throw new Error('Cancelled');
+      await executeHoldingsStep({
+        integrationId, accountId, monarchAccountId, api, hooks, progressDialog, monarchAccount,
       });
     }
 

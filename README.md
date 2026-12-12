@@ -3,7 +3,7 @@
 <!-- Badge section -->
 [![CI](https://github.com/meseer/monarch-uploader/actions/workflows/ci.yml/badge.svg)](https://github.com/meseer/monarch-uploader/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/meseer/monarch-uploader/branch/main/graph/badge.svg)](https://codecov.io/gh/meseer/monarch-uploader)
-[![Version](https://img.shields.io/badge/version-10.1.4-blue)](https://github.com/meseer/monarch-uploader)
+[![Version](https://img.shields.io/badge/version-11.0.0-blue)](https://github.com/meseer/monarch-uploader)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 A userscript that automatically syncs balance history, transactions, holdings, and more from Canadian financial institutions to [Monarch Money](https://www.monarchmoney.com/).
@@ -27,6 +27,7 @@ A userscript that automatically syncs balance history, transactions, holdings, a
 | PC Financial | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ | PC Mastercard and PC Money accounts |
 | Questrade | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | Investment accounts (TFSA, RRSP, margin, etc.) |
 | Rogers Bank | ✅ | ✅ | ❌ | ✅ | ✅ | ? | Credit cards |
+| TD Direct Investing | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | WebBroker self-directed accounts: CAD and USD sides sync as separate Monarch accounts (USD balances converted at TD's rate); open orders upload as pending; activity reaches back 2 years |
 | Wealthsimple | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Investment, Cash, and Credit Card accounts |
 
 ## Installation

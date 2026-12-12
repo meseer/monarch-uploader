@@ -38,6 +38,17 @@ import type {
   MonarchHoldingsData,
 } from '../../integrations/types';
 
+// ── Constants ─────────────────────────────────────────────────────────────────
+
+/**
+ * Monarch's own securities for cash: Canadian Dollar (CUR:CAD) and US Dollar
+ * (CUR:USD). Cash balances are synced as holdings of these.
+ */
+export const MONARCH_CASH_SECURITY_IDS: Record<string, string> = {
+  CAD: '207574838264130301',
+  USD: '77359007714940929',
+};
+
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface HoldingMapping {
@@ -466,7 +477,7 @@ export async function processAccountPositions(
         const monarchSecurityId = await hooks.resolveSecurityMapping(accountId, position);
 
         if (!monarchSecurityId) {
-          debugLog(`[holdingsSync] Skipping position ${symbol} (user cancelled or unmappable)`);
+          debugLog(`[holdingsSync] Skipping position ${symbol} (user cancelled or unmappable)`, 'warning');
           result.positionsSkipped += 1;
           continue;
         }
@@ -483,7 +494,7 @@ export async function processAccountPositions(
         result.positionsProcessed += 1;
         debugLog(`[holdingsSync] Successfully processed position ${symbol}`);
       } catch (error: unknown) {
-        debugLog(`[holdingsSync] Error processing position ${symbol}:`, error);
+        debugLog(`[holdingsSync] Could not sync position ${symbol}:`, error, 'warning');
         result.positionsSkipped += 1;
       }
     }
