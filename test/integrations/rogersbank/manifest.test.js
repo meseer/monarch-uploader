@@ -80,7 +80,17 @@ describe('Rogers Bank injection point', () => {
 
   test('keeps the legacy container ID, width and brand color', () => {
     expect(injectionPoint.containerId).toBe('rogersbank-balance-uploader-container');
-    expect(injectionPoint.containerStyle).toEqual({ maxWidth: '380px', buttonColor: '#DA291C' });
+    expect(injectionPoint.containerStyle).toEqual({
+      background: '#FFFFFF',
+      border: 'none',
+      borderRadius: '15px',
+      boxShadow: '0 10px 20px rgba(73, 72, 72, 0.15)',
+      padding: '20px',
+      margin: '20px 0',
+      maxWidth: '380px',
+      fontFamily: 'ui-sans-serif, system-ui, sans-serif',
+      buttonColor: '#DA291C',
+    });
   });
 
   test('appends to the Mastercard section', () => {

@@ -31,8 +31,18 @@ const injectionPoint: IntegrationInjectionPoint = {
 
   containerId: 'rogersbank-balance-uploader-container',
 
+  // Matches the Mastercard card above it (`main-card`'s white panel): no
+  // border, 15px corners, the site's soft drop shadow and its Tailwind font
+  // stack. The button uses the red of the "Redeem rewards" button.
   containerStyle: {
+    background: '#FFFFFF',
+    border: 'none',
+    borderRadius: '15px',
+    boxShadow: '0 10px 20px rgba(73, 72, 72, 0.15)',
+    padding: '20px',
+    margin: '20px 0',
     maxWidth: '380px',
+    fontFamily: 'ui-sans-serif, system-ui, sans-serif',
     buttonColor: '#DA291C',
   },
 };
