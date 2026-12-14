@@ -9,6 +9,7 @@ import { INTEGRATIONS } from '../../core/integrationCapabilities';
 import stateManager from '../../core/state';
 import accountService from '../common/accountService';
 import { acquireSyncLock, type SyncLock } from '../common/syncLock';
+import { ensureSafeToSync } from '../../ui/components/suspendedTabWarning';
 import balanceService, {
   fetchBalanceHistory, extractBalanceChange, getAccountsForSync, markAccountAsClosed, storeDateRange,
 } from './balance';
@@ -55,6 +56,9 @@ async function syncAccountToMonarch(accountId, accountName, fromDate, toDate, pr
   try {
     // Held for the whole sync: an overlapping sync of this account would read
     // the same dedup store and upload the same transactions a second time.
+    // A page that slept while open may have its saves dropped by the userscript
+    // manager; warn before anything is uploaded (see core/tabSuspension).
+    await ensureSafeToSync();
     syncLock = acquireSyncLock(INTEGRATIONS.QUESTRADE, accountId);
 
     debugLog(`Starting sync for account ${accountName} (${accountId})`);

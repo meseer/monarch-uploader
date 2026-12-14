@@ -17,6 +17,7 @@ import {
   clearLastUploadedDate,
 } from './core/utils';
 import { isHostnameMatch } from './core/domainMatch';
+import { startTabSuspensionMonitor } from './core/tabSuspension';
 import { clearSavedCategoryMappings } from './mappers/category';
 import { migrateAllLegacyStorage } from './services/common/legacyMigration';
 import stateManager from './core/state';
@@ -109,6 +110,10 @@ import { loadCurrentAccountInfo } from './services/questrade/account';
 
     // Run eager migration of all legacy storage keys to configStore
     migrateAllLegacyStorage();
+
+    // Notice when the computer sleeps or the browser freezes this page, so a
+    // sync can warn that the userscript manager may drop what it saves.
+    startTabSuspensionMonitor();
 
     // Register modular integrations in the runtime registry
     // This must happen before any UI renders so settings tabs and

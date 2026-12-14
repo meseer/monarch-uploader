@@ -19,6 +19,7 @@ import { ensureMonarchAuthentication } from '../ui/components/monarchLoginLink';
 import accountService from './common/accountService';
 import { formatMonarchProcessingMessage } from './common/transactionUpload';
 import { acquireSyncLock, type SyncLock } from './common/syncLock';
+import { ensureSafeToSync } from '../ui/components/suspendedTabWarning';
 import { INTEGRATIONS, ACCOUNT_SETTINGS } from '../core/integrationCapabilities';
 import {
   fetchActivitiesForDateRange,
@@ -508,6 +509,9 @@ async function uploadSingleAccount(canadalifeAccount, startDate, endDate, progre
   try {
     // Held for the whole sync: an overlapping sync of this account would read
     // the same dedup store and upload the same transactions a second time.
+    // A page that slept while open may have its saves dropped by the userscript
+    // manager; warn before anything is uploaded (see core/tabSuspension).
+    await ensureSafeToSync();
     syncLock = acquireSyncLock(INTEGRATIONS.CANADALIFE, accountId);
 
     // Set current account context

@@ -37,6 +37,7 @@ import { isInvestmentAccount, processAccountPositions, processCashPositions } fr
 import { fetchAndProcessTransactions, formatReconciliationMessage } from './wealthsimple/transactions';
 import { fetchMonarchPendingTransactions, type FetchPendingResult } from './common/pendingReconciliation';
 import { acquireSyncLock, type SyncLock } from './common/syncLock';
+import { ensureSafeToSync } from '../ui/components/suspendedTabWarning';
 import {
   getWealthsimpleSyncGroup,
   WEALTHSIMPLE_SYNC_GROUP_LABELS,
@@ -575,6 +576,9 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
   try {
     // Held for the whole sync: an overlapping sync of this account would read
     // the same dedup store and upload the same transactions a second time.
+    // A page that slept while open may have its saves dropped by the userscript
+    // manager; warn before anything is uploaded (see core/tabSuspension).
+    await ensureSafeToSync();
     syncLock = acquireSyncLock(INTEGRATIONS.WEALTHSIMPLE, account.id);
 
     debugLog(`Uploading Wealthsimple account ${account.id} to Monarch with step tracking...`);

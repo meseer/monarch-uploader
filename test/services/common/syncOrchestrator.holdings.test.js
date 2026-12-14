@@ -57,6 +57,7 @@ vi.mock('../../../src/services/common/deduplication', () => ({
   filterDuplicatePendingTransactions: vi.fn((i, a, txs) => ({ newTransactions: txs, duplicateCount: 0 })),
 }));
 vi.mock('../../../src/services/common/pendingReconciliation', () => ({
+  collectMonarchPendingIds: vi.fn(() => new Set()),
   fetchMonarchPendingTransactions: vi.fn(),
   reconcileFetchedPendingTransactions: vi.fn(),
   separateAndDeduplicateTransactions: vi.fn(),

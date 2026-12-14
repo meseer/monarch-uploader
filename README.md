@@ -3,7 +3,7 @@
 <!-- Badge section -->
 [![CI](https://github.com/meseer/monarch-uploader/actions/workflows/ci.yml/badge.svg)](https://github.com/meseer/monarch-uploader/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/meseer/monarch-uploader/branch/main/graph/badge.svg)](https://codecov.io/gh/meseer/monarch-uploader)
-[![Version](https://img.shields.io/badge/version-11.1.0-blue)](https://github.com/meseer/monarch-uploader)
+[![Version](https://img.shields.io/badge/version-11.2.0-blue)](https://github.com/meseer/monarch-uploader)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 A userscript that automatically syncs balance history, transactions, holdings, and more from Canadian financial institutions to [Monarch Money](https://www.monarchmoney.com/).
@@ -42,6 +42,8 @@ Install a userscript manager for your browser. Either option works — pick whic
 - [Brave / Edge](https://chrome.google.com/webstore/detail/violentmonkey/jinjaccalgkegednnccohejagnlnfdag)
 
 > ⚠️ **Violentmonkey is not available on Chrome.** It was removed from the Chrome Web Store due to its Manifest V2 architecture, with no Manifest V3 rewrite planned in the foreseeable future. Chrome users should use **Tampermonkey** (see below), or switch to [Brave](https://brave.com/) or [Firefox](https://www.mozilla.org/firefox/).
+
+> ⚠️ **Reload long-open pages before syncing.** In Brave and Edge, Violentmonkey can silently stop saving the uploader's data for a page that stayed open while the computer slept, and the next sync then uploads the same transactions again. The uploader warns you before syncing from such a page; choose **Reload page**.
 
 #### Option B: Tampermonkey (works on all browsers including Chrome)
 
