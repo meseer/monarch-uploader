@@ -112,7 +112,31 @@ beyond the session check.
 |---|---|
 | D1 for everything | Shared database; per-user writes must be serialized by hand; read replicas are eventually consistent unless every request uses sessions carefully |
 | Workers KV | Eventually consistent, last-write-wins: the same kind of silent loss we are leaving |
-| Supabase / Postgres (`mobile-app/backend.md`) | A second provider; row-level security instead of isolation by construction |
+| Supabase / Postgres (`mobile-app/backend.md`) | See §3.3 |
+
+### 3.3 Supabase compared with Cloudflare
+
+The mobile app design chose Supabase (Postgres, Auth, Realtime). Both
+platforms can hold this data. The real difference is sign-in, which Supabase
+provides ready-made and Cloudflare leaves to us.
+
+| | Supabase | Cloudflare (this design) |
+|---|---|---|
+| **Sign-in** | Built in: Google, Apple, GitHub, email, MFA, refresh tokens, account linking | Built by us, or taken from a library or a managed identity service (§4.1) |
+| **Session in the userscript** | The client holds a JWT and refresh token. The userscript has nowhere to keep them: not GM storage (ADR-010, and it drops writes), not the bank page's `localStorage`, and memory only means signing in again on every page load. A custom cookie flow in front of Supabase would be needed. | An `HttpOnly` cookie on our own domain, sent by the browser. The script never handles it (§4.1) |
+| **Isolation between users** | Row-level security policies; one wrong policy exposes other users' rows | One Durable Object per user; a request can only reach its own user's data |
+| **Concurrency** | Leases, dedup appends and conditional updates need transactions and locks written with care | A Durable Object handles one request at a time; atomic by construction |
+| **Consistency** | Strong (single primary) | Strong within a user's Durable Object |
+| **Location** | One region for the database | Each Durable Object runs near where it was first used |
+| **Mobile app** | Official SDKs with session handling; Realtime for live updates | Plain HTTPS API; live updates possible through Durable Object WebSockets |
+| **Operations** | Table editor, SQL across all users for support and analytics; free projects pause after about a week idle, so production needs a paid plan | Per-user data is harder to query across users or inspect; nothing pauses; low cost at this scale |
+| **Lock-in** | Postgres: portable to any host | Durable Objects are Cloudflare-only; the SQLite schema is portable |
+
+**Conclusion:** keep the data on Cloudflare. Supabase's main advantage is
+ready-made sign-in, and that can be had without moving the data: a managed
+identity service can sit in front of the Worker (option C in §4.1). Moving
+everything to Supabase would give up the cookie-held session the userscript
+needs and the isolation and serialization that ADR-011 relies on.
 
 ---
 
@@ -121,13 +145,23 @@ beyond the session check.
 ### 4.1 Sign-in
 
 Users sign in to the backend itself, with OAuth (Google first; GitHub and Apple
-as candidates), on the backend's own pages:
+as candidates), on the backend's own pages. Phase 0 decides who runs the OAuth
+part:
+
+| Option | How | For | Against |
+|---|---|---|---|
+| **A. Our own code** | The Worker runs the OAuth flows | No other provider | Sign-in, account linking and Apple sign-in are security-sensitive code we own |
+| **B. A library on Workers** | An auth library that runs on Workers and stores in D1 | Less code; data stays on Cloudflare | We still own the integration and upgrades |
+| **C. Managed identity** | Supabase Auth, Clerk or similar verifies who the user is; the Worker checks its token once, then sets our own session cookie | Proven sign-in, MFA, ready for the mobile app's SDKs | A second provider in the sign-in path; its outage blocks new sign-ins (existing sessions keep working) |
+
+Whichever option is chosen, the userscript sees the same flow:
 
 1. A request returns `401`, or the user opens settings without a session. The
    uploader shows **Sign in to Monarch Uploader**.
-2. That opens `https://{backend}/signin` in a new tab. The Worker runs the OAuth
-   flow, creates a session in D1, and sets a session cookie on the backend's
-   domain: `HttpOnly; Secure; SameSite=None`.
+2. That opens `https://{backend}/signin` in a new tab. The user signs in
+   through the chosen option. The Worker then creates its own session in D1 and
+   sets a session cookie on the backend's domain:
+   `HttpOnly; Secure; SameSite=None`.
 3. The page says the user can close the tab. The uploader retries; the browser
    now sends the cookie with every `GM_xmlhttpRequest` to the backend.
 
@@ -435,7 +469,7 @@ credentials, no full transactions, no statements.
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **0. Spike** | Minimal Worker with OAuth and a cookie session; a test userscript calling it through `GM_xmlhttpRequest` | Cookie sending verified (or the §4.3 fallback chosen) on Violentmonkey and Tampermonkey in Brave, Chrome, Edge and Firefox; Durable Object latency measured from Canada |
+| **0. Spike** | Minimal Worker with a cookie session; a test userscript calling it through `GM_xmlhttpRequest`; a trial of sign-in options B and C (§4.1) | Cookie sending verified (or the §4.3 fallback chosen) on Violentmonkey and Tampermonkey in Brave, Chrome, Edge and Firefox; Durable Object latency measured from Canada; sign-in option chosen and recorded in an ADR |
 | **1. Backend MVP** | Sign-in, Durable Object schema, §6 API, retention alarms, leases, import, export, delete; staging and production environments | API tests pass; a load test of one sync per account per user meets latency targets |
 | **2. One integration** | `stateStore`, backend client, sign-in UI; Rogers Bank on the backend behind a development-mode flag; import for that integration | Rogers Bank syncs from two browsers without duplicates; a forced sleep and lost tab no longer duplicate |
 | **3. All integrations** | Modular integrations, then Questrade, Wealthsimple, Canada Life; import for all; GM state read only for import | Major release; GM state no longer written |
@@ -458,17 +492,19 @@ On first sign-in, each device sends its GM state for every integration to
 
 ## 11. Open questions
 
-1. **Identity providers:** Google only at first, or Google plus GitHub? Apple
+1. **Who runs sign-in** (§4.1: own code, a library, or a managed identity
+   service such as Supabase Auth)? Decided in Phase 0.
+2. **Identity providers:** Google only at first, or Google plus GitHub? Apple
    matters once the mobile app exists.
-2. **Merchant names** in `uploaded_refs`: keep them for the settings list, or
+3. **Merchant names** in `uploaded_refs`: keep them for the settings list, or
    drop them for minimization?
-3. **Client-side encryption:** worth a passphrase prompt for users?
-4. **Repository layout:** the Worker in this repository (`backend/`, sharing
+4. **Client-side encryption:** worth a passphrase prompt for users?
+5. **Repository layout:** the Worker in this repository (`backend/`, sharing
    TypeScript types) or a separate one?
-5. **Domain and branding** for the service and its sign-in pages.
-6. **Costs and limits:** free tier only, or a paid plan sized by Phase 1
+6. **Domain and branding** for the service and its sign-in pages.
+7. **Costs and limits:** free tier only, or a paid plan sized by Phase 1
    measurements? Is there a per-user cap on accounts and refs?
-7. **Monarch household check** (§4.4): block, or only warn?
+8. **Monarch household check** (§4.4): block, or only warn?
 
 ---
 
