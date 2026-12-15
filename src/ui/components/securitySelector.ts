@@ -13,6 +13,7 @@ interface PositionSecurity {
   listingMarket?: string;
   listingExchange?: string;
   description?: string;
+  name?: string;
 }
 
 interface Position {
@@ -20,6 +21,12 @@ interface Position {
   symbol?: string;
   listingExchange?: string;
   description?: string;
+  name?: string;
+  key?: string;
+}
+
+interface SecuritySelectorOptions {
+  sourceLabel?: string;
 }
 
 interface MonarchSecurity {
@@ -88,13 +95,14 @@ function buildSearchErrorMessage(error: Error): HTMLDivElement {
 export async function showMonarchSecuritySelector(
   position: Position,
   callback: SecurityCallback,
+  options: SecuritySelectorOptions = {},
 ): Promise<void> {
   debugLog('Starting security selector for position:', position);
 
   // Extract security details from nested security object
   const symbol = position.security?.symbol || position.symbol || '';
   const exchange = position.security?.listingMarket || position.security?.listingExchange || position.listingExchange || '';
-  const description = position.security?.description || position.description || '';
+  const description = position.security?.description || position.security?.name || position.description || position.name || '';
 
   // Extract search term - for symbols with dots (e.g., "BRK.B"), search by the part before the dot
   const searchTerm = symbol.includes('.') ? symbol.split('.')[0] : symbol;
@@ -148,7 +156,8 @@ export async function showMonarchSecuritySelector(
     margin-bottom: 15px;
   `;
 
-  let detailsHtml = '<div style="font-weight: bold; margin-bottom: 8px; color: var(--mu-text-primary, #333);">Questrade Position:</div>';
+  const heading = options.sourceLabel ? `${escapeHtml(options.sourceLabel)} Position:` : 'Position:';
+  let detailsHtml = `<div style="font-weight: bold; margin-bottom: 8px; color: var(--mu-text-primary, #333);">${heading}</div>`;
 
   if (symbol) {
     detailsHtml += `<div style="margin-bottom: 4px;">
@@ -169,6 +178,15 @@ export async function showMonarchSecuritySelector(
       <span style="color: var(--mu-text-secondary, #666);">Description:</span> 
       <span style="font-weight: 500; color: var(--mu-text-primary, #333);">${escapeHtml(toCamelCase(description))}</span>
     </div>`;
+  }
+
+  if (!symbol && !exchange && !description) {
+    detailsHtml += position.key
+      ? `<div style="margin-bottom: 4px;">
+          <span style="color: var(--mu-text-secondary, #666);">Identifier:</span> 
+          <span style="font-weight: 500; color: var(--mu-text-primary, #333);">${escapeHtml(position.key)}</span>
+        </div>`
+      : '<div style="color: var(--mu-text-secondary, #666);">No security details available</div>';
   }
 
   securityDetails.innerHTML = detailsHtml;
@@ -310,10 +328,8 @@ export async function showMonarchSecuritySelector(
     }, 300);
   });
 
-  // Perform initial search with search term
-  if (searchTerm) {
-    performSearch(searchTerm);
-  }
+  // Perform initial search (or show prompt when there is no symbol to search)
+  performSearch(searchTerm);
 
   // Add cancel button
   const cancelBtn = document.createElement('button');

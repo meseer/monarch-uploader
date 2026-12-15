@@ -5,9 +5,13 @@
 import {
   executeHoldingsStep, HOLDINGS_STEP_KEY, isHoldingsStepEnabled, tracksHoldings,
 } from '../../../src/services/common/holdingsStep';
+import monarchApi from '../../../src/api/monarch';
+import accountService from '../../../src/services/common/accountService';
 import { processAccountPositions } from '../../../src/services/common/holdingsSync';
 
 vi.mock('../../../src/core/utils', () => ({ debugLog: vi.fn() }));
+vi.mock('../../../src/api/monarch', () => ({ default: { getFilteredAccounts: vi.fn() } }));
+vi.mock('../../../src/services/common/accountService', () => ({ default: { updateAccountInList: vi.fn() } }));
 vi.mock('../../../src/services/common/holdingsSync', () => ({ processAccountPositions: vi.fn() }));
 
 const holdingsHooks = { getPositionKey: vi.fn() };
@@ -22,7 +26,10 @@ const params = (overrides = {}) => ({
   ...overrides,
 });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  monarchApi.getFilteredAccounts.mockResolvedValue([]);
+});
 
 describe('isHoldingsStepEnabled', () => {
   it('needs the capability and both hooks', () => {
@@ -50,9 +57,49 @@ describe('executeHoldingsStep', () => {
   it('skips a balance-only Monarch account without fetching positions', async () => {
     const p = params({ monarchAccount: { id: 'm-1', isManual: true, manualInvestmentsTrackingMethod: null } });
     expect(await executeHoldingsStep(p)).toBeNull();
+    expect(monarchApi.getFilteredAccounts).not.toHaveBeenCalled();
     expect(p.hooks.fetchPositions).not.toHaveBeenCalled();
     expect(processAccountPositions).not.toHaveBeenCalled();
     expect(p.progressDialog.updateStepStatus).toHaveBeenCalledWith('acc-1', HOLDINGS_STEP_KEY, 'skipped', 'Monarch account tracks balance only');
+  });
+
+  it('refreshes missing Monarch tracking metadata and skips balance-only accounts', async () => {
+    monarchApi.getFilteredAccounts.mockResolvedValue([
+      { id: 'm-1', displayName: 'TD RRSP', isManual: true, manualInvestmentsTrackingMethod: null },
+    ]);
+    const p = params({ monarchAccount: { id: 'm-1', displayName: 'TD RRSP' } });
+    expect(await executeHoldingsStep(p)).toBeNull();
+    expect(monarchApi.getFilteredAccounts).toHaveBeenCalledWith({});
+    expect(accountService.updateAccountInList).toHaveBeenCalledWith('test', 'acc-1', {
+      monarchAccount: { id: 'm-1', displayName: 'TD RRSP', isManual: true, manualInvestmentsTrackingMethod: null },
+    });
+    expect(p.hooks.fetchPositions).not.toHaveBeenCalled();
+    expect(p.progressDialog.updateStepStatus).toHaveBeenCalledWith('acc-1', HOLDINGS_STEP_KEY, 'skipped', 'Monarch account tracks balance only');
+  });
+
+  it('refreshes manual account missing tracking method and syncs when Monarch tracks holdings', async () => {
+    monarchApi.getFilteredAccounts.mockResolvedValue([
+      { id: 'm-1', displayName: 'TD RRSP', isManual: true, manualInvestmentsTrackingMethod: 'holdings' },
+    ]);
+    processAccountPositions.mockResolvedValue({ success: true, positionsProcessed: 1, positionsSkipped: 0 });
+    const p = params({ monarchAccount: { id: 'm-1', isManual: true } });
+    const result = await executeHoldingsStep(p);
+    expect(result.positionsProcessed).toBe(1);
+    expect(accountService.updateAccountInList).toHaveBeenCalledWith('test', 'acc-1', {
+      monarchAccount: { id: 'm-1', displayName: 'TD RRSP', isManual: true, manualInvestmentsTrackingMethod: 'holdings' },
+    });
+  });
+
+  it('skips Monarch account refresh for non-manual accounts and falls back on refresh errors', async () => {
+    processAccountPositions.mockResolvedValue({ success: true, positionsProcessed: 1, positionsSkipped: 0 });
+    const nonManual = params({ monarchAccount: { id: 'm-1', isManual: false } });
+    await executeHoldingsStep(nonManual);
+    expect(monarchApi.getFilteredAccounts).not.toHaveBeenCalled();
+
+    monarchApi.getFilteredAccounts.mockRejectedValueOnce(new Error('network down'));
+    const uncached = params({ monarchAccount: { id: 'm-1' } });
+    const result = await executeHoldingsStep(uncached);
+    expect(result.positionsProcessed).toBe(1);
   });
 
   it('fetches positions and hands them to the holdings orchestrator', async () => {

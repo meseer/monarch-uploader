@@ -37,6 +37,20 @@ describe('normalizePosition', () => {
     expect(normalizePosition({ symbol: 'D', quantity: 2 }, 'CAD').averageCost).toBeNull();
   });
 
+  it('reads alternative nested security fields and logs when symbol is missing', () => {
+    const position = normalizePosition({
+      securityInfo: { ticker: 'xeqt', longDescription: 'iShares Core Equity', exchangeCode: 'TSX' },
+      securityNumber: 'S9',
+      quantity: 5,
+    }, 'CAD');
+    expect(position).toMatchObject({
+      key: 'S9', symbol: 'XEQT', security: { symbol: 'XEQT', description: 'iShares Core Equity', listingMarket: 'TSX' },
+    });
+
+    const symbolless = normalizePosition({ securityNumber: 'S10', quantity: 2 }, 'CAD');
+    expect(symbolless).toMatchObject({ key: 'S10', symbol: '', quantity: 2 });
+  });
+
   it('returns null without a key or a quantity', () => {
     expect(normalizePosition({ quantity: 1 }, 'CAD')).toBeNull();
     expect(normalizePosition({ symbol: 'A', quantity: 'many' }, 'CAD')).toBeNull();
@@ -80,6 +94,7 @@ describe('resolveTdSecurity', () => {
 
     showMonarchSecuritySelector.mockImplementationOnce((p, done) => done({ id: 'sec-2' }));
     expect(await resolveTdSecurity(CAD_NO, position)).toBe('sec-2');
+    expect(showMonarchSecuritySelector).toHaveBeenCalledWith(position, expect.any(Function), { sourceLabel: 'TD Direct Investing' });
 
     showMonarchSecuritySelector.mockImplementationOnce((p, done) => done(null));
     expect(await resolveTdSecurity(CAD_NO, position)).toBeNull();

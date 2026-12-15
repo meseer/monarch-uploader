@@ -434,6 +434,35 @@ describe('Security Selector Component', () => {
 
       const details = document.getElementById('security-selector-details');
       expect(details).toBeTruthy();
+      expect(details.textContent).toContain('Position:');
+      expect(details.textContent).not.toContain('Questrade');
+      expect(details.textContent).toContain('No security details available');
+
+      const results = document.getElementById('security-selector-results');
+      expect(results.textContent).toContain('Enter a search term to find securities');
+    });
+
+    test('should display custom source label, security name, and identifier fallback', async () => {
+      monarchApi.searchSecurities.mockResolvedValue([]);
+
+      showMonarchSecuritySelector(
+        { security: { symbol: 'XEQT', name: 'ISHARES CORE EQUITY ETF' } },
+        mockCallback,
+        { sourceLabel: 'TD Direct Investing' },
+      );
+      vi.advanceTimersByTime(100);
+
+      let details = document.getElementById('security-selector-details');
+      expect(details.textContent).toContain('TD Direct Investing Position:');
+      expect(details.textContent).toContain('Ishares Core Equity Etf');
+
+      document.body.innerHTML = '';
+      showMonarchSecuritySelector({ key: 'SEC-999' }, mockCallback, { sourceLabel: 'TD Direct Investing' });
+      vi.advanceTimersByTime(100);
+
+      details = document.getElementById('security-selector-details');
+      expect(details.textContent).toContain('Identifier:');
+      expect(details.textContent).toContain('SEC-999');
     });
 
     test('should show loading indicator during search', async () => {

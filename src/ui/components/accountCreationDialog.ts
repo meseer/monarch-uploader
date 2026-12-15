@@ -59,7 +59,8 @@ interface CreatedAccount {
   type?: { name: string };
   subtype?: { name: string };
   newlyCreated: boolean;
-  manualInvestmentsTrackingMethod?: string;
+  isManual?: boolean;
+  manualInvestmentsTrackingMethod?: string | null;
   /**
    * Cardholder sync choices, present only when `supportsCardholders` was set.
    *
@@ -457,25 +458,29 @@ export async function showAccountCreationDialog(
           cleanupKeyboard();
           overlay.remove();
           // Add newlyCreated flag so callers can set institution-specific logos
-          // For holdings mode, include manualInvestmentsTrackingMethod for position sync support
+          // Preserve isManual + manualInvestmentsTrackingMethod so holdings sync can skip balance-only accounts
           resolve({
             ...createdAccount,
+            id: accountId,
+            isManual: true,
             newlyCreated: true,
-            ...(isHoldingsMode && { manualInvestmentsTrackingMethod: 'holdings' }),
+            manualInvestmentsTrackingMethod: isHoldingsMode
+              ? 'holdings'
+              : ((createdAccount.manualInvestmentsTrackingMethod as string | null | undefined) ?? null),
             ...cardholderChoices,
-          } as CreatedAccount);
+          });
         } else {
           // Fallback: return minimal account object
           cleanupKeyboard();
           overlay.remove();
-          // For holdings mode, include manualInvestmentsTrackingMethod for position sync support
           resolve({
             id: accountId,
             displayName: accountName,
             type: { name: accountType },
             subtype: { name: accountSubtype },
+            isManual: true,
             newlyCreated: true,
-            ...(isHoldingsMode && { manualInvestmentsTrackingMethod: 'holdings' }),
+            manualInvestmentsTrackingMethod: isHoldingsMode ? 'holdings' : null,
             ...cardholderChoices,
           });
         }
