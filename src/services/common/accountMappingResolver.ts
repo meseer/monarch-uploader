@@ -180,6 +180,10 @@ export async function resolveAccountMapping({
       monarchAccount: {
         id: monarchAccount.id,
         displayName: monarchAccount.displayName,
+        ...(typeof monarchAccount.isManual === 'boolean' ? { isManual: monarchAccount.isManual } : {}),
+        ...(monarchAccount.manualInvestmentsTrackingMethod !== undefined
+          ? { manualInvestmentsTrackingMethod: monarchAccount.manualInvestmentsTrackingMethod }
+          : {}),
       },
       syncEnabled: true,
       lastSyncDate: null,

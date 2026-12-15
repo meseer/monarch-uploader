@@ -486,4 +486,35 @@ describe('resolveAccountMapping', () => {
       testAccount: { id: 'acc-123', custom: 'field' },
     }));
   });
+
+  it('should persist isManual and manualInvestmentsTrackingMethod on the saved mapping', async () => {
+    accountService.getMonarchAccountMapping.mockReturnValue(null);
+    accountService.getAccountData.mockReturnValue(null);
+
+    showMonarchAccountSelectorWithCreate.mockImplementation((_accts, callback) => {
+      callback({
+        id: 'monarch-rrsp',
+        displayName: 'TD RRSP',
+        isManual: true,
+        manualInvestmentsTrackingMethod: null,
+      });
+    });
+
+    await resolveAccountMapping({
+      integrationId: 'tdwebbroker',
+      manifest: SAMPLE_MANIFEST,
+      account: SAMPLE_ACCOUNT,
+      accountDisplayName: 'TD RRSP',
+      buildAccountEntry,
+    });
+
+    expect(accountService.upsertAccount).toHaveBeenCalledWith('tdwebbroker', expect.objectContaining({
+      monarchAccount: {
+        id: 'monarch-rrsp',
+        displayName: 'TD RRSP',
+        isManual: true,
+        manualInvestmentsTrackingMethod: null,
+      },
+    }));
+  });
 });

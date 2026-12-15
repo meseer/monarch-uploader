@@ -156,7 +156,7 @@ export async function resolveSecurityMapping(accountId: string, position: Record
 
     // Show security selector to user
     const selectedSecurity = await new Promise<Record<string, unknown> | null>((resolve) => {
-      showMonarchSecuritySelector(position, resolve as (result: unknown) => void);
+      showMonarchSecuritySelector(position, resolve as (result: unknown) => void, { sourceLabel: 'Questrade' });
     });
 
     if (!selectedSecurity) {

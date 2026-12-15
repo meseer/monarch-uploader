@@ -422,7 +422,7 @@ export async function resolveSecurityMapping(accountId: string, position: Wealth
     };
 
     const selectedSecurity = await new Promise<{ id: string; name: string } | null>((resolve) => {
-      showMonarchSecuritySelector(positionInfo, resolve as (result: unknown) => void);
+      showMonarchSecuritySelector(positionInfo, resolve as (result: unknown) => void, { sourceLabel: 'Wealthsimple' });
     });
 
     if (!selectedSecurity) {

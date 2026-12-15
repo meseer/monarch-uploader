@@ -222,6 +222,7 @@ describe('Questrade Positions Service', () => {
       expect(showMonarchSecuritySelector).toHaveBeenCalledWith(
         position,
         expect.any(Function),
+        { sourceLabel: 'Questrade' },
       );
     });
 

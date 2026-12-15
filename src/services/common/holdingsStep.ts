@@ -13,6 +13,8 @@
  */
 
 import { debugLog } from '../../core/utils';
+import monarchApi from '../../api/monarch';
+import accountService from './accountService';
 import { processAccountPositions } from './holdingsSync';
 import type {
   HoldingsSyncResult, IntegrationApi, IntegrationCapabilities, SyncHooks,
@@ -52,6 +54,44 @@ export function tracksHoldings(monarchAccount: Record<string, unknown> | null | 
   return monarchAccount.manualInvestmentsTrackingMethod === 'holdings';
 }
 
+/** Whether the stored mapping already carries enough Monarch metadata to know if it tracks holdings. */
+function hasTrackingInfo(monarchAccount: Record<string, unknown> | null | undefined): boolean {
+  if (typeof monarchAccount?.isManual !== 'boolean') return false;
+  if (monarchAccount.isManual === false) return true;
+  return monarchAccount.manualInvestmentsTrackingMethod !== undefined;
+}
+
+/**
+ * Refresh Monarch account tracking metadata when the stored mapping lacks it
+ * (e.g., mappings saved before `isManual` / `manualInvestmentsTrackingMethod`
+ * were persisted, or accounts chosen from the selector without those fields).
+ */
+async function resolveMonarchAccountForHoldings(
+  integrationId: string,
+  accountId: string,
+  monarchAccountId: string,
+  monarchAccount: Record<string, unknown> | null | undefined,
+): Promise<Record<string, unknown> | null | undefined> {
+  if (hasTrackingInfo(monarchAccount)) return monarchAccount;
+  try {
+    const accounts = await monarchApi.getFilteredAccounts({});
+    const fresh = accounts.find((acc) => acc.id === monarchAccountId);
+    if (!fresh) return monarchAccount;
+    const enriched = {
+      ...(monarchAccount || {}),
+      id: monarchAccountId,
+      displayName: monarchAccount?.displayName ?? fresh.displayName,
+      isManual: fresh.isManual,
+      manualInvestmentsTrackingMethod: fresh.manualInvestmentsTrackingMethod,
+    };
+    accountService.updateAccountInList(integrationId, accountId, { monarchAccount: enriched });
+    return enriched;
+  } catch (error) {
+    debugLog(`[holdingsStep] Could not refresh Monarch account ${monarchAccountId}:`, (error as Error).message);
+    return monarchAccount;
+  }
+}
+
 /**
  * Fetch positions and sync them to Monarch holdings.
  *
@@ -83,7 +123,10 @@ export async function executeHoldingsStep({
     report('skipped', 'Not available');
     return null;
   }
-  if (!tracksHoldings(monarchAccount)) {
+  const resolvedAccount = await resolveMonarchAccountForHoldings(
+    integrationId, accountId, monarchAccountId, monarchAccount,
+  );
+  if (!tracksHoldings(resolvedAccount)) {
     debugLog(`[holdingsStep] Skipping holdings for ${integrationId}/${accountId}: the Monarch account tracks balance only`);
     report('skipped', 'Monarch account tracks balance only');
     return null;
