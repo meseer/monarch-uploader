@@ -78,6 +78,10 @@ describe('uploadAllWealthsimpleAccountsToMonarch with an account group', () => {
     return showProgressDialog.mock.calls[0][0].map((entry) => entry.key);
   }
 
+  function dialogAccount(id) {
+    return showProgressDialog.mock.calls[0][0].find((entry) => entry.key === id);
+  }
+
   function balanceFetchIds() {
     return wealthsimpleApi.fetchAccountBalances.mock.calls[0][0].map((entry) => entry.id);
   }
@@ -94,7 +98,8 @@ describe('uploadAllWealthsimpleAccountsToMonarch with an account group', () => {
   test('Spend & Save covers chequing, credit card and line of credit', async () => {
     await uploadAllWealthsimpleAccountsToMonarch('spendSave');
 
-    expect(dialogAccountIds()).toEqual(['chq', 'cc', 'loc']);
+    // The unmapped account is listed as skipped, but not synced
+    expect(dialogAccountIds()).toEqual(['chq', 'cc', 'loc', 'mystery']);
     expect(balanceFetchIds()).toEqual(['chq', 'cc', 'loc']);
     expect(showProgressDialog.mock.calls[0][1]).toBe('Uploading Wealthsimple Spend & Save Accounts to Monarch');
   });
@@ -102,7 +107,8 @@ describe('uploadAllWealthsimpleAccountsToMonarch with an account group', () => {
   test('Investing covers investment accounts and crypto', async () => {
     await uploadAllWealthsimpleAccountsToMonarch('investing');
 
-    expect(dialogAccountIds()).toEqual(['tfsa', 'crypto']);
+    expect(dialogAccountIds()).toEqual(['tfsa', 'crypto', 'mystery']);
+    expect(balanceFetchIds()).toEqual(['tfsa', 'crypto']);
     expect(showProgressDialog.mock.calls[0][1]).toBe('Uploading Wealthsimple Investing Accounts to Monarch');
   });
 
@@ -122,9 +128,55 @@ describe('uploadAllWealthsimpleAccountsToMonarch with an account group', () => {
 
     await uploadAllWealthsimpleAccountsToMonarch('spendSave');
 
-    expect(dialogAccountIds()).toEqual(['chq']);
-    // The skipped TFSA is outside the group, so it is not counted
+    // The skipped card is listed after the synced account; the skipped TFSA
+    // is outside the group, so it is neither listed nor counted
+    expect(dialogAccountIds()).toEqual(['chq', 'cc']);
+    expect(balanceFetchIds()).toEqual(['chq']);
+    expect(mockProgressDialog.updateProgress).toHaveBeenCalledWith('cc', 'skipped', 'Sync turned off');
     expect(mockProgressDialog.showSummary).toHaveBeenCalledWith({ success: 0, failed: 1, skipped: 1 });
+  });
+
+  test('unsupported account types are listed as skipped with their type', async () => {
+    await uploadAllWealthsimpleAccountsToMonarch('spendSave');
+
+    expect(mockProgressDialog.updateProgress).toHaveBeenCalledWith('mystery', 'skipped', 'Unsupported account type: SOMETHING_NEW');
+    expect(mockProgressDialog.showSummary).toHaveBeenCalledWith({ success: 0, failed: 3, skipped: 1 });
+  });
+
+  test('unsupported accounts with sync turned off are not listed', async () => {
+    accountService.syncAccountListWithAPI.mockResolvedValue([
+      account('chq', 'CASH'),
+      account('mystery', 'SOMETHING_NEW', false),
+    ]);
+
+    await uploadAllWealthsimpleAccountsToMonarch('spendSave');
+
+    expect(dialogAccountIds()).toEqual(['chq']);
+  });
+
+  test('every dialog row carries its account type', async () => {
+    await uploadAllWealthsimpleAccountsToMonarch();
+
+    expect(dialogAccount('chq').typeLabel).toBe('Cash');
+    expect(dialogAccount('cc').typeLabel).toBe('Credit Card');
+    // Unknown types fall back to the raw type
+    expect(dialogAccount('mystery').typeLabel).toBe('SOMETHING_NEW');
+  });
+
+  test('a full sync marks the transaction step of an unsupported type as skipped', async () => {
+    await uploadAllWealthsimpleAccountsToMonarch();
+
+    expect(mockProgressDialog.initSteps).toHaveBeenCalledWith('mystery', [
+      { key: 'unsupportedType', name: 'Transaction sync' },
+      { key: 'balance', name: 'Balance upload' },
+    ]);
+    expect(mockProgressDialog.updateStepStatus).toHaveBeenCalledWith(
+      'mystery', 'unsupportedType', 'skipped', 'Unsupported account type: SOMETHING_NEW',
+    );
+    // Supported accounts get no such step
+    expect(mockProgressDialog.updateStepStatus).not.toHaveBeenCalledWith(
+      'chq', 'unsupportedType', expect.anything(), expect.anything(),
+    );
   });
 
   test('tells the user when the group has no accounts', async () => {

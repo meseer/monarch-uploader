@@ -16,7 +16,7 @@ vi.mock('../../../src/api/wealthsimple', () => ({
 vi.mock('../../../src/services/wealthsimple-upload', () => ({
   uploadAllWealthsimpleAccountsToMonarch: vi.fn(),
   uploadWealthsimpleAccountToMonarchWithSteps: vi.fn(),
-  buildSyncStepsForAccount: vi.fn(() => []),
+  initSyncSteps: vi.fn(),
 }));
 
 vi.mock('../../../src/services/wealthsimple/account', () => ({

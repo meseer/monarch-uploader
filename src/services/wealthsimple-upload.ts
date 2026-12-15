@@ -39,7 +39,9 @@ import { fetchMonarchPendingTransactions, type FetchPendingResult } from './comm
 import { acquireSyncLock, type SyncLock } from './common/syncLock';
 import { ensureSafeToSync } from '../ui/components/suspendedTabWarning';
 import {
+  getAccountTypeDisplayName,
   getWealthsimpleSyncGroup,
+  isSupportedWealthsimpleAccountType,
   WEALTHSIMPLE_SYNC_GROUP_LABELS,
   type WealthsimpleSyncGroup,
 } from '../mappers/wealthsimple-account-types';
@@ -56,6 +58,7 @@ export interface SyncResult {
 
 export interface ProgressDialog {
   updateStepStatus: (accountId: string, step: string, status: string, message: string) => void;
+  updateProgress: (accountId: string, status: string, message: string) => void;
   updateBalanceChange: (accountId: string, data: Record<string, unknown>) => void;
   initSteps: (accountId: string, steps: Array<{ key: string; name: string }>) => void;
   onCancel: (cb: () => void) => void;
@@ -350,6 +353,9 @@ export function buildSyncStepsForAccount(consolidatedAccount: ConsolidatedAccoun
 
   if (WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES.has(accountType)) {
     steps.push({ key: 'transactions', name: 'Transaction sync' });
+  } else if (!isSupportedWealthsimpleAccountType(accountType)) {
+    // Shown as skipped so the dialog says why only the balance was uploaded
+    steps.push({ key: 'unsupportedType', name: 'Transaction sync' });
   }
 
   if (accountType === 'CREDIT_CARD') {
@@ -369,10 +375,45 @@ export function buildSyncStepsForAccount(consolidatedAccount: ConsolidatedAccoun
   return steps;
 }
 
+/** An account a bulk sync leaves out, with the reason shown in the dialog */
+interface SkippedAccount {
+  account: ConsolidatedAccount;
+  reason: string;
+}
+
+/**
+ * Show an account's sync steps in the dialog. For an unsupported type, the
+ * transaction step is marked skipped up front with the raw type, so the user
+ * can tell why only the balance is uploaded.
+ */
+export function initSyncSteps(
+  progressDialog: Pick<ProgressDialog, 'initSteps' | 'updateStepStatus'>,
+  consolidatedAccount: ConsolidatedAccount,
+): void {
+  const { id, type } = consolidatedAccount.wealthsimpleAccount;
+  const steps = buildSyncStepsForAccount(consolidatedAccount);
+  progressDialog.initSteps(id, steps);
+  if (steps.some((step) => step.key === 'unsupportedType')) {
+    progressDialog.updateStepStatus(id, 'unsupportedType', 'skipped', `Unsupported account type: ${type}`);
+  }
+}
+
 interface AccountSelection {
   accountsToSync: ConsolidatedAccount[];
-  /** Accounts in scope that are excluded because sync is disabled */
-  skippedCount: number;
+  /** Accounts listed in the dialog as skipped: sync turned off, or a type no group covers */
+  skippedAccounts: SkippedAccount[];
+}
+
+/**
+ * Accounts of a type the uploader cannot map belong to no sync group, so a
+ * group sync never reaches them. They are listed as skipped so the user can
+ * see they exist rather than have them silently left out.
+ */
+function findUnsupportedAccounts(accounts: ConsolidatedAccount[], group: WealthsimpleSyncGroup | null): SkippedAccount[] {
+  if (!group) return [];
+  return accounts
+    .filter((acc) => acc.syncEnabled !== false && !isSupportedWealthsimpleAccountType(acc.wealthsimpleAccount.type))
+    .map((account) => ({ account, reason: 'Unsupported account type' }));
 }
 
 /**
@@ -394,10 +435,19 @@ function selectAccountsToSync(
   }
 
   const accountsToSync = inScope.filter((acc) => acc.syncEnabled !== false);
-  const skippedCount = inScope.length - accountsToSync.length;
+  const skippedAccounts: SkippedAccount[] = [
+    ...inScope
+      .filter((acc) => acc.syncEnabled === false)
+      .map((account) => ({ account, reason: 'Sync turned off' })),
+    ...findUnsupportedAccounts(accounts, group),
+  ];
 
-  if (skippedCount > 0) {
-    debugLog(`Skipping ${skippedCount} account(s) marked as skipped`);
+  if (skippedAccounts.length > 0) {
+    debugLog(`Skipping ${skippedAccounts.length} account(s):`, skippedAccounts.map((s) => ({
+      id: s.account.wealthsimpleAccount.id,
+      type: s.account.wealthsimpleAccount.type,
+      reason: s.reason,
+    })));
   }
 
   if (accountsToSync.length === 0) {
@@ -406,7 +456,27 @@ function selectAccountsToSync(
     return null;
   }
 
-  return { accountsToSync, skippedCount };
+  return { accountsToSync, skippedAccounts };
+}
+
+/** Dialog row for an account: its name, plus its type so unsupported ones stand out */
+function toDialogAccount(acc: ConsolidatedAccount): { key: string; nickname?: string; name: string; typeLabel: string } {
+  const account = acc.wealthsimpleAccount;
+  return {
+    key: account.id,
+    nickname: account.nickname,
+    name: account.nickname || account.id,
+    typeLabel: getAccountTypeDisplayName(account.type),
+  };
+}
+
+/** Mark the skipped accounts' rows; the reason names the type when it is unsupported */
+function showSkippedAccounts(progressDialog: ProgressDialog, skippedAccounts: SkippedAccount[]): void {
+  for (const { account, reason } of skippedAccounts) {
+    const { id, type } = account.wealthsimpleAccount;
+    const message = isSupportedWealthsimpleAccountType(type) ? reason : `${reason}: ${type}`;
+    progressDialog.updateProgress(id, 'skipped', message);
+  }
 }
 
 /**
@@ -431,15 +501,11 @@ export async function uploadAllWealthsimpleAccountsToMonarch(
 
     const selection = selectAccountsToSync(accounts, group);
     if (!selection) return;
-    const { accountsToSync, skippedCount } = selection;
+    const { accountsToSync, skippedAccounts } = selection;
 
     debugLog(`Processing ${accountsToSync.length} Wealthsimple account(s):`, accountsToSync);
 
-    const accountsForDialog = accountsToSync.map((acc) => ({
-      key: acc.wealthsimpleAccount.id,
-      nickname: acc.wealthsimpleAccount.nickname,
-      name: acc.wealthsimpleAccount.nickname || acc.wealthsimpleAccount.id,
-    }));
+    const accountsForDialog = [...accountsToSync, ...skippedAccounts.map((s) => s.account)].map(toDialogAccount);
 
     const dialogTitle = group
       ? `Uploading Wealthsimple ${WEALTHSIMPLE_SYNC_GROUP_LABELS[group]} Accounts to Monarch`
@@ -451,6 +517,7 @@ export async function uploadAllWealthsimpleAccountsToMonarch(
       isCancelled = true;
       toast.show('Upload cancelled by user', 'info');
     });
+    showSkippedAccounts(progressDialog, skippedAccounts);
 
     const accountsForBalanceFetch = accountsToSync.map((acc) => ({
       id: acc.wealthsimpleAccount.id,
@@ -484,8 +551,7 @@ export async function uploadAllWealthsimpleAccountsToMonarch(
 
       const account = consolidatedAccount.wealthsimpleAccount;
 
-      const steps = buildSyncStepsForAccount(consolidatedAccount);
-      progressDialog.initSteps(account.id, steps);
+      initSyncSteps(progressDialog, consolidatedAccount);
 
       const currentBalance = balanceResult.balances.get(account.id);
 
@@ -527,7 +593,7 @@ export async function uploadAllWealthsimpleAccountsToMonarch(
       }
     }
 
-    const totalSkipped = skippedCount + skippedDuringSync;
+    const totalSkipped = skippedAccounts.length + skippedDuringSync;
     const totalFailed = stats.failed + balanceUnavailableCount;
     progressDialog.showSummary({
       success: stats.success,
