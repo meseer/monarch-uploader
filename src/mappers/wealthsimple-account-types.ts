@@ -47,6 +47,7 @@ const WEALTHSIMPLE_ACCOUNT_TYPE_DISPLAY_NAMES = {
   // Wealthsimple models these as automated portfolios, but they behave as
   // savings accounts (no holdings, interest-bearing), so they map to depository.
   HISA_PORTFOLIO_NON_REGISTERED: 'HISA Non-Registered',
+  HISA_PORTFOLIO_NON_REGISTERED_USD: 'HISA Non-Registered USD',
 
   // Credit cards
   CREDIT_CARD: 'Credit Card',
@@ -88,6 +89,7 @@ const WEALTHSIMPLE_TO_MONARCH_ACCOUNT_TYPES: Record<string, MonarchAccountTypeMa
 
   // High-interest savings accounts
   HISA_PORTFOLIO_NON_REGISTERED: { type: 'depository', subtype: 'savings' },
+  HISA_PORTFOLIO_NON_REGISTERED_USD: { type: 'depository', subtype: 'savings' },
 
   // Credit cards
   CREDIT_CARD: { type: 'credit', subtype: 'credit_card' },

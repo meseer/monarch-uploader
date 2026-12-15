@@ -77,6 +77,19 @@ describe('Wealthsimple account type mappings', () => {
       });
     });
 
+    describe('HISA_PORTFOLIO_NON_REGISTERED_USD', () => {
+      test('maps to depository savings, same as the CAD HISA', () => {
+        expect(getMonarchAccountTypeMapping('HISA_PORTFOLIO_NON_REGISTERED_USD')).toEqual({
+          type: 'depository',
+          subtype: 'savings',
+        });
+      });
+
+      test('has the expected display name', () => {
+        expect(getAccountTypeDisplayName('HISA_PORTFOLIO_NON_REGISTERED_USD')).toBe('HISA Non-Registered USD');
+      });
+    });
+
     describe('YOUTH_CASH', () => {
       test('maps to depository checking, same as a regular CASH account', () => {
         expect(getMonarchAccountTypeMapping('YOUTH_CASH')).toEqual({
@@ -112,6 +125,7 @@ describe('Wealthsimple account type capability sets', () => {
       expect(WEALTHSIMPLE_CASH_LIKE_TYPES.has('CASH_USD')).toBe(true);
       expect(WEALTHSIMPLE_CASH_LIKE_TYPES.has('YOUTH_CASH')).toBe(true);
       expect(WEALTHSIMPLE_CASH_LIKE_TYPES.has('HISA_PORTFOLIO_NON_REGISTERED')).toBe(true);
+      expect(WEALTHSIMPLE_CASH_LIKE_TYPES.has('HISA_PORTFOLIO_NON_REGISTERED_USD')).toBe(true);
     });
 
     test('excludes credit, loan and investment types', () => {
@@ -122,21 +136,24 @@ describe('Wealthsimple account type capability sets', () => {
     });
   });
 
-  describe('HISA_PORTFOLIO_NON_REGISTERED registration', () => {
+  describe.each([
+    ['HISA_PORTFOLIO_NON_REGISTERED'],
+    ['HISA_PORTFOLIO_NON_REGISTERED_USD'],
+  ])('%s registration', (type) => {
     test('supports transaction upload', () => {
-      expect(WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES.has('HISA_PORTFOLIO_NON_REGISTERED')).toBe(true);
+      expect(WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES.has(type)).toBe(true);
     });
 
     test('supports pending reconciliation', () => {
-      expect(WEALTHSIMPLE_PENDING_RECONCILIATION_TYPES.has('HISA_PORTFOLIO_NON_REGISTERED')).toBe(true);
+      expect(WEALTHSIMPLE_PENDING_RECONCILIATION_TYPES.has(type)).toBe(true);
     });
 
     test('does NOT need balance reconstruction (balance comes from the API)', () => {
-      expect(WEALTHSIMPLE_BALANCE_RECONSTRUCTION_TYPES.has('HISA_PORTFOLIO_NON_REGISTERED')).toBe(false);
+      expect(WEALTHSIMPLE_BALANCE_RECONSTRUCTION_TYPES.has(type)).toBe(false);
     });
 
     test('is NOT an investment account (no holdings or cash sync steps)', () => {
-      expect(isInvestmentAccount('HISA_PORTFOLIO_NON_REGISTERED')).toBe(false);
+      expect(isInvestmentAccount(type)).toBe(false);
     });
   });
 
@@ -266,6 +283,7 @@ describe('getWealthsimpleSyncGroup', () => {
     ['CASH_USD'],
     ['YOUTH_CASH'],
     ['HISA_PORTFOLIO_NON_REGISTERED'],
+    ['HISA_PORTFOLIO_NON_REGISTERED_USD'],
     ['CREDIT_CARD'],
     ['PORTFOLIO_LINE_OF_CREDIT'],
   ])('puts %s in Spend & Save', (type) => {

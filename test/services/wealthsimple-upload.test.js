@@ -612,6 +612,17 @@ describe('Wealthsimple Upload Service', () => {
       expect(stepKeys).not.toContain('creditLimit');
     });
 
+    it('builds savings-account steps for HISA_PORTFOLIO_NON_REGISTERED_USD', () => {
+      isInvestmentAccount.mockReturnValue(false);
+
+      const consolidatedAccount = {
+        wealthsimpleAccount: { id: 'non-registered-usdhisa01', type: 'HISA_PORTFOLIO_NON_REGISTERED_USD' },
+      };
+      const stepKeys = buildSyncStepsForAccount(consolidatedAccount).map((s) => s.key);
+
+      expect(stepKeys).toEqual(['pendingReconciliation', 'transactions', 'balance']);
+    });
+
     it('builds cash-account steps for YOUTH_CASH', () => {
       // Youth Cash accounts behave exactly like regular CASH accounts: no
       // holdings, no credit limit, and balance comes straight from the API.
