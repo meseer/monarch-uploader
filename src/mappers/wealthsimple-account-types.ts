@@ -22,6 +22,13 @@ const WEALTHSIMPLE_ACCOUNT_TYPE_DISPLAY_NAMES = {
   MANAGED_PORTFOLIO_JOINT_RESP_FAMILY: 'Managed Family RESP',
   MANAGED_PORTFOLIO_RESP: 'Managed RESP',
   MANAGED_PORTFOLIO_JOINT_RESP: 'Managed RESP',
+  MANAGED_RESP_INDIVIDUAL: 'Managed RESP',
+  MANAGED_RESP_INDIVIDUAL_SELF: 'Managed RESP',
+  MANAGED_RESP_INDIVIDUAL_OTHER: 'Managed RESP',
+  MANAGED_JOINT_RESP_INDIVIDUAL_OTHER: 'Managed RESP',
+  MANAGED_PORTFOLIO_RESP_INDIVIDUAL_SELF: 'Managed RESP',
+  MANAGED_PORTFOLIO_RESP_INDIVIDUAL_OTHER: 'Managed RESP',
+  MANAGED_PORTFOLIO_JOINT_RESP_INDIVIDUAL_OTHER: 'Managed RESP',
   MANAGED_NON_REGISTERED: 'Managed Non-Registered',
   MANAGED_TFSA: 'Managed TFSA',
   MANAGED_RRSP: 'Managed RRSP',
@@ -30,6 +37,10 @@ const WEALTHSIMPLE_ACCOUNT_TYPE_DISPLAY_NAMES = {
   SELF_DIRECTED_RESP_FAMILY: 'Self Directed Family RESP',
   SELF_DIRECTED_JOINT_RESP_FAMILY: 'Self Directed Family RESP',
   SELF_DIRECTED_RESP: 'Self Directed RESP',
+  SELF_DIRECTED_RESP_INDIVIDUAL: 'Self Directed RESP',
+  SELF_DIRECTED_RESP_INDIVIDUAL_SELF: 'Self Directed RESP',
+  SELF_DIRECTED_RESP_INDIVIDUAL_OTHER: 'Self Directed RESP',
+  SELF_DIRECTED_JOINT_RESP_INDIVIDUAL_OTHER: 'Self Directed RESP',
   SELF_DIRECTED_NON_REGISTERED: 'Self Directed Non-Registered',
   SELF_DIRECTED_NON_REGISTERED_MARGIN: 'Self Directed Non-Registered Margin',
   SELF_DIRECTED_TFSA: 'Self Directed TFSA',
@@ -42,6 +53,8 @@ const WEALTHSIMPLE_ACCOUNT_TYPE_DISPLAY_NAMES = {
   // Youth Cash accounts behave like regular CASH accounts but are opened for
   // kids and teenagers (raw Wealthsimple type is the same `ca_cash_msb`).
   YOUTH_CASH: 'Youth Cash',
+  // Business chequing (raw type `ca_cash_corporate`) behaves like CASH
+  BUSINESS_CHEQUING: 'Business Chequing',
 
   // High-interest savings accounts
   // Wealthsimple models these as automated portfolios, but they behave as
@@ -68,6 +81,13 @@ const WEALTHSIMPLE_TO_MONARCH_ACCOUNT_TYPES: Record<string, MonarchAccountTypeMa
   MANAGED_PORTFOLIO_JOINT_RESP_FAMILY: { type: 'brokerage', subtype: 'resp' },
   MANAGED_PORTFOLIO_RESP: { type: 'brokerage', subtype: 'resp' },
   MANAGED_PORTFOLIO_JOINT_RESP: { type: 'brokerage', subtype: 'resp' },
+  MANAGED_RESP_INDIVIDUAL: { type: 'brokerage', subtype: 'resp' },
+  MANAGED_RESP_INDIVIDUAL_SELF: { type: 'brokerage', subtype: 'resp' },
+  MANAGED_RESP_INDIVIDUAL_OTHER: { type: 'brokerage', subtype: 'resp' },
+  MANAGED_JOINT_RESP_INDIVIDUAL_OTHER: { type: 'brokerage', subtype: 'resp' },
+  MANAGED_PORTFOLIO_RESP_INDIVIDUAL_SELF: { type: 'brokerage', subtype: 'resp' },
+  MANAGED_PORTFOLIO_RESP_INDIVIDUAL_OTHER: { type: 'brokerage', subtype: 'resp' },
+  MANAGED_PORTFOLIO_JOINT_RESP_INDIVIDUAL_OTHER: { type: 'brokerage', subtype: 'resp' },
   MANAGED_NON_REGISTERED: { type: 'brokerage', subtype: 'brokerage' },
   MANAGED_TFSA: { type: 'brokerage', subtype: 'tfsa' },
   MANAGED_RRSP: { type: 'brokerage', subtype: 'rrsp' },
@@ -76,6 +96,10 @@ const WEALTHSIMPLE_TO_MONARCH_ACCOUNT_TYPES: Record<string, MonarchAccountTypeMa
   SELF_DIRECTED_RESP_FAMILY: { type: 'brokerage', subtype: 'resp' },
   SELF_DIRECTED_JOINT_RESP_FAMILY: { type: 'brokerage', subtype: 'resp' },
   SELF_DIRECTED_RESP: { type: 'brokerage', subtype: 'resp' },
+  SELF_DIRECTED_RESP_INDIVIDUAL: { type: 'brokerage', subtype: 'resp' },
+  SELF_DIRECTED_RESP_INDIVIDUAL_SELF: { type: 'brokerage', subtype: 'resp' },
+  SELF_DIRECTED_RESP_INDIVIDUAL_OTHER: { type: 'brokerage', subtype: 'resp' },
+  SELF_DIRECTED_JOINT_RESP_INDIVIDUAL_OTHER: { type: 'brokerage', subtype: 'resp' },
   SELF_DIRECTED_NON_REGISTERED: { type: 'brokerage', subtype: 'brokerage' },
   SELF_DIRECTED_NON_REGISTERED_MARGIN: { type: 'brokerage', subtype: 'brokerage' },
   SELF_DIRECTED_TFSA: { type: 'brokerage', subtype: 'tfsa' },
@@ -86,6 +110,7 @@ const WEALTHSIMPLE_TO_MONARCH_ACCOUNT_TYPES: Record<string, MonarchAccountTypeMa
   CASH: { type: 'depository', subtype: 'checking' },
   CASH_USD: { type: 'depository', subtype: 'checking' },
   YOUTH_CASH: { type: 'depository', subtype: 'checking' },
+  BUSINESS_CHEQUING: { type: 'depository', subtype: 'checking' },
 
   // High-interest savings accounts
   HISA_PORTFOLIO_NON_REGISTERED: { type: 'depository', subtype: 'savings' },
@@ -103,6 +128,15 @@ const WEALTHSIMPLE_TO_MONARCH_ACCOUNT_TYPES: Record<string, MonarchAccountTypeMa
  */
 export function getMonarchAccountTypeMapping(wealthsimpleType: string): MonarchAccountTypeMapping | null {
   return WEALTHSIMPLE_TO_MONARCH_ACCOUNT_TYPES[wealthsimpleType] || null;
+}
+
+/**
+ * Whether the uploader knows how to map a Wealthsimple account type to Monarch.
+ * Accounts of other types still upload a balance in a full sync, but they belong
+ * to no sync group and get no transaction sync.
+ */
+export function isSupportedWealthsimpleAccountType(wealthsimpleType: string): boolean {
+  return getMonarchAccountTypeMapping(wealthsimpleType) !== null;
 }
 
 /**

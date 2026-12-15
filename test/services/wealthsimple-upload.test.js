@@ -5,6 +5,7 @@
 import {
   uploadAllWealthsimpleAccountsToMonarch,
   buildSyncStepsForAccount,
+  initSyncSteps,
   getLastUploadDate,
   clearLastUploadDate,
 } from '../../src/services/wealthsimple-upload';
@@ -532,7 +533,7 @@ describe('Wealthsimple Upload Service', () => {
       expect(stepKeys).toContain('cashSync');
     });
 
-    it('includes only balance step for unknown account type', () => {
+    it('includes a skipped-type marker and the balance step for unknown account type', () => {
       isInvestmentAccount.mockReturnValue(false);
 
       const consolidatedAccount = {
@@ -541,7 +542,43 @@ describe('Wealthsimple Upload Service', () => {
       const steps = buildSyncStepsForAccount(consolidatedAccount);
       const stepKeys = steps.map((s) => s.key);
 
-      expect(stepKeys).toEqual(['balance']);
+      expect(stepKeys).toEqual(['unsupportedType', 'balance']);
+    });
+
+    it('initSyncSteps marks an unsupported type\'s transaction step as skipped', () => {
+      isInvestmentAccount.mockReturnValue(false);
+      const dialog = { initSteps: vi.fn(), updateStepStatus: vi.fn() };
+
+      initSyncSteps(dialog, { wealthsimpleAccount: { id: 'unknown-1', type: 'UNKNOWN_TYPE' } });
+
+      expect(dialog.initSteps).toHaveBeenCalledWith('unknown-1', [
+        { key: 'unsupportedType', name: 'Transaction sync' },
+        { key: 'balance', name: 'Balance upload' },
+      ]);
+      expect(dialog.updateStepStatus).toHaveBeenCalledWith(
+        'unknown-1', 'unsupportedType', 'skipped', 'Unsupported account type: UNKNOWN_TYPE',
+      );
+    });
+
+    it('initSyncSteps leaves supported types\' steps pending', () => {
+      isInvestmentAccount.mockReturnValue(false);
+      const dialog = { initSteps: vi.fn(), updateStepStatus: vi.fn() };
+
+      initSyncSteps(dialog, { wealthsimpleAccount: { id: 'cash-1', type: 'CASH' } });
+
+      expect(dialog.initSteps).toHaveBeenCalledTimes(1);
+      expect(dialog.updateStepStatus).not.toHaveBeenCalled();
+    });
+
+    it('builds cash-account steps for BUSINESS_CHEQUING', () => {
+      isInvestmentAccount.mockReturnValue(false);
+
+      const consolidatedAccount = {
+        wealthsimpleAccount: { id: 'ca-cash-corporate-test01', type: 'BUSINESS_CHEQUING' },
+      };
+      const stepKeys = buildSyncStepsForAccount(consolidatedAccount).map((s) => s.key);
+
+      expect(stepKeys).toEqual(['pendingReconciliation', 'transactions', 'balance']);
     });
 
     it('includes creditLimit step only for CREDIT_CARD', () => {

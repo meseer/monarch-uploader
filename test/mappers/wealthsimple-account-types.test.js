@@ -10,6 +10,7 @@ import {
   getMonarchAccountTypeMapping,
   getAccountTypeDisplayName,
   getWealthsimpleSyncGroup,
+  isSupportedWealthsimpleAccountType,
   WEALTHSIMPLE_SYNC_GROUPS,
   WEALTHSIMPLE_SYNC_GROUP_LABELS,
 } from '../../src/mappers/wealthsimple-account-types';
@@ -228,6 +229,64 @@ describe('Wealthsimple account type capability sets', () => {
       expect(WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES.has(type)).toBe(true);
       expect(WEALTHSIMPLE_PENDING_RECONCILIATION_TYPES.has(type)).toBe(true);
       expect(isInvestmentAccount(type)).toBe(true);
+    });
+  });
+
+  describe('Individual RESP registration (*_RESP_INDIVIDUAL* types)', () => {
+    // Wealthsimple now reports individual RESPs with these names rather than
+    // MANAGED_RESP / SELF_DIRECTED_RESP / MANAGED_PORTFOLIO_*_RESP.
+    const individualRespTypes = [
+      { type: 'MANAGED_RESP_INDIVIDUAL', displayName: 'Managed RESP' },
+      { type: 'MANAGED_RESP_INDIVIDUAL_SELF', displayName: 'Managed RESP' },
+      { type: 'MANAGED_RESP_INDIVIDUAL_OTHER', displayName: 'Managed RESP' },
+      { type: 'MANAGED_JOINT_RESP_INDIVIDUAL_OTHER', displayName: 'Managed RESP' },
+      { type: 'MANAGED_PORTFOLIO_RESP_INDIVIDUAL_SELF', displayName: 'Managed RESP' },
+      { type: 'MANAGED_PORTFOLIO_RESP_INDIVIDUAL_OTHER', displayName: 'Managed RESP' },
+      { type: 'MANAGED_PORTFOLIO_JOINT_RESP_INDIVIDUAL_OTHER', displayName: 'Managed RESP' },
+      { type: 'SELF_DIRECTED_RESP_INDIVIDUAL', displayName: 'Self Directed RESP' },
+      { type: 'SELF_DIRECTED_RESP_INDIVIDUAL_SELF', displayName: 'Self Directed RESP' },
+      { type: 'SELF_DIRECTED_RESP_INDIVIDUAL_OTHER', displayName: 'Self Directed RESP' },
+      { type: 'SELF_DIRECTED_JOINT_RESP_INDIVIDUAL_OTHER', displayName: 'Self Directed RESP' },
+    ];
+
+    test.each(individualRespTypes)('$type maps to brokerage resp and has display name', ({ type, displayName }) => {
+      expect(getMonarchAccountTypeMapping(type)).toEqual({ type: 'brokerage', subtype: 'resp' });
+      expect(getAccountTypeDisplayName(type)).toBe(displayName);
+      expect(getWealthsimpleSyncGroup(type)).toBe('investing');
+    });
+
+    test.each(individualRespTypes)('$type supports transactions, pending reconciliation, and investment position sync', ({ type }) => {
+      expect(WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES.has(type)).toBe(true);
+      expect(WEALTHSIMPLE_PENDING_RECONCILIATION_TYPES.has(type)).toBe(true);
+      expect(isInvestmentAccount(type)).toBe(true);
+    });
+  });
+
+  describe('BUSINESS_CHEQUING registration', () => {
+    test('maps to depository checking with a display name', () => {
+      expect(getMonarchAccountTypeMapping('BUSINESS_CHEQUING')).toEqual({ type: 'depository', subtype: 'checking' });
+      expect(getAccountTypeDisplayName('BUSINESS_CHEQUING')).toBe('Business Chequing');
+      expect(getWealthsimpleSyncGroup('BUSINESS_CHEQUING')).toBe('spendSave');
+    });
+
+    test('is treated with cash-account semantics', () => {
+      expect(WEALTHSIMPLE_CASH_LIKE_TYPES.has('BUSINESS_CHEQUING')).toBe(true);
+      expect(WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES.has('BUSINESS_CHEQUING')).toBe(true);
+      expect(WEALTHSIMPLE_PENDING_RECONCILIATION_TYPES.has('BUSINESS_CHEQUING')).toBe(true);
+      expect(WEALTHSIMPLE_BALANCE_RECONSTRUCTION_TYPES.has('BUSINESS_CHEQUING')).toBe(false);
+      expect(isInvestmentAccount('BUSINESS_CHEQUING')).toBe(false);
+    });
+  });
+
+  describe('isSupportedWealthsimpleAccountType', () => {
+    test('is true for mapped types', () => {
+      expect(isSupportedWealthsimpleAccountType('CASH')).toBe(true);
+      expect(isSupportedWealthsimpleAccountType('MANAGED_TFSA')).toBe(true);
+    });
+
+    test('is false for unmapped and empty types', () => {
+      expect(isSupportedWealthsimpleAccountType('SOMETHING_NEW')).toBe(false);
+      expect(isSupportedWealthsimpleAccountType('')).toBe(false);
     });
   });
 

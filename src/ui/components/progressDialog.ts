@@ -32,6 +32,8 @@ interface AccountInput {
   nickname?: string;
   name?: string;
   status?: string;
+  /** Human-readable account type, shown before the account key */
+  typeLabel?: string;
 }
 
 interface BalanceChangeData {
@@ -436,7 +438,8 @@ export function showProgressDialog(
 
     const accountIdDiv = document.createElement('div');
     accountIdDiv.style.cssText = 'font-size: 0.85em; color: var(--mu-text-muted, #888); font-weight: normal;';
-    accountIdDiv.textContent = accountKey;
+    accountIdDiv.id = `balance-uploader-account-subtitle-${accountKey}`;
+    accountIdDiv.textContent = account.typeLabel ? `${account.typeLabel} · ${accountKey}` : accountKey;
     accountNameContainer.appendChild(accountIdDiv);
 
     accountRow.appendChild(accountNameContainer);

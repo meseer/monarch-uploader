@@ -11,13 +11,13 @@ import toast from '../../toast';
 import {
   uploadAllWealthsimpleAccountsToMonarch,
   uploadWealthsimpleAccountToMonarchWithSteps,
-  buildSyncStepsForAccount,
+  initSyncSteps,
   type SyncResult,
 } from '../../../services/wealthsimple-upload';
 import { ensureMonarchAuthentication } from '../../components/monarchLoginLink';
 import { syncAccountListWithAPI, type ConsolidatedAccount } from '../../../services/wealthsimple/account';
 import { getDefaultDateRange } from '../../../services/wealthsimple/balance';
-import { WEALTHSIMPLE_SYNC_GROUP_LABELS, type WealthsimpleSyncGroup } from '../../../mappers/wealthsimple-account-types';
+import { getAccountTypeDisplayName, WEALTHSIMPLE_SYNC_GROUP_LABELS, type WealthsimpleSyncGroup } from '../../../mappers/wealthsimple-account-types';
 import { showProgressDialog } from '../../components/progressDialog';
 import { createSyncGroupMenu, type SyncGroupMenu } from './syncGroupMenu';
 
@@ -135,6 +135,7 @@ async function uploadSingleAccountWithProgress(accountId: string): Promise<void>
       key: account.id,
       nickname: account.nickname,
       name: account.nickname || account.id,
+      typeLabel: getAccountTypeDisplayName(account.type),
     }];
 
     // Create progress dialog for single account
@@ -164,8 +165,7 @@ async function uploadSingleAccountWithProgress(accountId: string): Promise<void>
     }
 
     // Initialize steps for this account
-    const steps = buildSyncStepsForAccount(consolidatedAccount);
-    progressDialog.initSteps(accountId, steps);
+    initSyncSteps(progressDialog, consolidatedAccount);
 
     // Check for cancellation before upload
     if (isCancelled) {
