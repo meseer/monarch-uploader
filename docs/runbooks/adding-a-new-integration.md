@@ -4,7 +4,7 @@
 > **Updated:** 2026-12-12  
 > **Author:** @meseer  
 
-> **AI agents:** run the `add-integration` skill (`.claude/skills/add-integration/`). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping, and follows this runbook for conventions and code. This runbook stays the source of truth: if the two disagree, fix the skill.
+> **AI agents:** run the `add-integration` skill (`.agents/skills/add-integration/`). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping, and follows this runbook for conventions and code. This runbook stays the source of truth: if the two disagree, fix the skill.
 
 > **Reference implementations:** See `src/integrations/mbna/`, `src/integrations/pcfinancial/`, `src/integrations/neo/` and `src/integrations/ia/` (no JSON API: HTML balance page and xlsx export).
 > All patterns here are derived from working code — not aspirational designs.

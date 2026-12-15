@@ -435,9 +435,8 @@ Not `SecuritySelectorModal` (PascalCase) and not `security_selector_modal`
 feature branch → PR → merge workflow. **You MUST manage this entire lifecycle
 automatically** — do not leave manual steps for the user.
 
-**Follow the `ship-pr` procedure** in `.claude/skills/ship-pr/SKILL.md` to execute this
-workflow (Claude Code loads it as the `ship-pr` skill; other agents should read the
-file directly). It is the authoritative procedure and records the ruleset constraints
+**Follow the `ship-pr` procedure** in `.agents/skills/ship-pr/SKILL.md` to execute this
+workflow (symlinked at `.claude/skills/` for Claude Code). It is the authoritative procedure and records the ruleset constraints
 that gate merging: squash-only merge, the required `test (24.x)` status check,
 strict up-to-date enforcement (a branch behind `main` must be updated and
 re-tested), and `delete_branch_on_merge` being disabled. The summary below is
@@ -637,7 +636,7 @@ All new integrations MUST follow the modular pattern in `src/integrations/{name}
 - `source/` — institution-specific auth (`auth.ts`), API client (`api.ts`), and UI injection config (`injectionPoint.ts`)
 - `sinks/monarch/` — Monarch transformation and `SyncHooks` (`syncHooks.ts`)
 
-Follow the `add-integration` procedure in `.claude/skills/add-integration/SKILL.md` (Claude Code loads it as the `add-integration` skill; other agents should read the file and its references directly). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping. [`docs/runbooks/adding-a-new-integration.md`](docs/runbooks/adding-a-new-integration.md) is the source of truth for conventions and code. See `src/integrations/mbna/`, `src/integrations/pcfinancial/`, `src/integrations/neo/` and `src/integrations/ia/` for reference implementations.
+Follow the `add-integration` procedure in `.agents/skills/add-integration/SKILL.md` (symlinked at `.claude/skills/` for Claude Code). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping. [`docs/runbooks/adding-a-new-integration.md`](docs/runbooks/adding-a-new-integration.md) is the source of truth for conventions and code. See `src/integrations/mbna/`, `src/integrations/pcfinancial/`, `src/integrations/neo/` and `src/integrations/ia/` for reference implementations.
 
 ### Checklist for Adding New Integrations
 
