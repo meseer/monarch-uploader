@@ -68,6 +68,26 @@ describe('fetchTransactions', () => {
     expect(result.sourceDataComplete).toBe(false);
   });
 
+  it('enriches settled trades from historical orders when open orders do not contain them', async () => {
+    const buyActivity = activity({ tradeDate: '2026-03-01T00:00:00-0500', action: 'BUY', securityNumber: '28749F', quantity: 50, netAmount: -700 });
+    const api = makeApi({
+      searchActivity: vi.fn(async (id, range) => (range ? [buyActivity] : [])),
+      getOpenOrders: vi.fn(async () => []),
+      getHistoricalOrders: vi.fn(async () => [{
+        id: 'hist-1', accountNumber: CAD_NO, orderSubmissionDate: '2026-03-01T09:30:00-0500', quantity: 50,
+        security: { symbol: 'DLR' }, extendedTerms: { orderAction: 'BUY', orderType: 'LIMIT', limitPrice: 14 }, orderStatus: 'FILLED',
+      }]),
+    });
+    const result = await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
+    expect(api.getHistoricalOrders).toHaveBeenCalledWith(CAD_NO);
+    expect(result.settled[0]).toMatchObject({ symbol: 'DLR', orderInfo: { orderType: 'LIMIT', limitPrice: 14, status: 'FILLED' } });
+
+    // Historical orders failure is non-fatal
+    api.getHistoricalOrders.mockRejectedValueOnce(new Error('hist down'));
+    const fallback = await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
+    expect(fallback.settled[0].symbol).toBeUndefined();
+  });
+
   it('keeps syncing without balance history when the trend fails', async () => {
     const api = makeApi({ getBalanceTrend: vi.fn(async () => { throw new Error('nope'); }) });
     const result = await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
@@ -105,13 +125,23 @@ describe('processing and ids', () => {
     expect(await syncHooks.resolveCategories(settled)).toBe(settled);
   });
 
-  it('writes only the id into pending notes and details on request', () => {
+  it('writes order summary + id into pending notes, details on request, and updates settled notes', () => {
+    expect(syncHooks.buildTransactionNotes({ isPending: true, notes: 'BUY 10 DLR (LIMIT @ 14.63, OPEN)', pendingId: 'tdwebbroker-tx:1' }, {}))
+      .toBe('BUY 10 DLR (LIMIT @ 14.63, OPEN)\ntdwebbroker-tx:1');
     expect(syncHooks.buildTransactionNotes({ isPending: true, pendingId: 'tdwebbroker-tx:1' }, {})).toBe('tdwebbroker-tx:1');
     expect(syncHooks.buildTransactionNotes({ isPending: true }, {})).toBe('');
     const tx = { isPending: false, notes: 'BUY 1 A', details: 'BUY' };
     expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: false })).toBe('BUY 1 A');
     expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: true })).toBe('BUY 1 A\nBUY');
     expect(syncHooks.buildTransactionNotes({ notes: '', details: 'X' })).toBe('');
+
+    const settledRow = {
+      kind: 'buy', date: '2026-03-10', symbol: 'DLR', quantity: 10, commission: -9.99, amount: -156.29,
+      currency: 'CAD', actionCode: 'BUY', category: 'Buy', referenceNumber: 'tdwebbroker:1',
+      orderInfo: { orderType: 'LIMIT', limitPrice: 14.63, status: 'FILLED' },
+    };
+    expect(syncHooks.buildSettledNotes(settledRow, 'BUY 10 DLR (LIMIT @ 14.63, PARTIALLY_FILLED)\nMy custom note'))
+      .toBe('BUY 10 DLR (LIMIT @ 14.63, FILLED), commission 9.99\nMy custom note');
   });
 });
 

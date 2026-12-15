@@ -149,8 +149,14 @@ describe('tdwebbroker API — orders, positions, trend', () => {
     expect(orders[0]).toMatchObject({ accountNumber: CAD_NO, orderSubmissionDate: '2026-01-15T09:30:00-0500' });
   });
 
-  it('tolerates an order list without terms', async () => {
+  it('tolerates an order list without terms and reads historical orders', async () => {
     expect(await createApi(routedClient(standard({ '/v3/orders': json({}) }))).getOpenOrders(CAD_NO)).toEqual([]);
+    const histClient = routedClient(standard({
+      '/v3/orders/historical': json({ orderTerms: [
+        { accountInfo: { accountNumber: CAD_NO }, orderSubmissionDate: '2026-01-14T10:00:00-0500', order: [{ id: 'h1' }] },
+      ] }),
+    }));
+    expect((await createApi(histClient).getHistoricalOrders(CAD_NO)).map((o) => o.id)).toEqual(['h1']);
   });
 
   it('reads positions with the live cash, falling back to the plain cash balance', async () => {

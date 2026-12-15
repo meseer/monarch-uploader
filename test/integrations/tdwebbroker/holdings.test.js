@@ -37,9 +37,31 @@ describe('normalizePosition', () => {
     expect(normalizePosition({ symbol: 'D', quantity: 2 }, 'CAD').averageCost).toBeNull();
   });
 
+  it('reads TD live position payload with object symbol, quote desc, securityId and averageCostPerUnit', () => {
+    const position = normalizePosition({
+      name: 'GLB X US DOLL CURR-A ETF',
+      symbol: { tickerSymbol: 'DLR', formattedSymbol: 'DLR', market: 'CA' },
+      quote: { desc: 'GLOBAL X U.S. DOLLAR CURRENCY ETF' },
+      averageCostPerUnit: 14.6305,
+      quantity: 21302,
+      bookValue: 311658.27,
+      securityId: '28749F',
+      cusip: '379948102',
+    }, 'CAD');
+    expect(position).toEqual({
+      kind: 'security',
+      key: '28749F',
+      symbol: 'DLR',
+      quantity: 21302,
+      averageCost: 14.6305,
+      currency: 'CAD',
+      security: { symbol: 'DLR', description: 'GLOBAL X U.S. DOLLAR CURRENCY ETF', listingMarket: 'CA' },
+    });
+  });
+
   it('reads alternative nested security fields and logs when symbol is missing', () => {
     const position = normalizePosition({
-      securityInfo: { ticker: 'xeqt', longDescription: 'iShares Core Equity', exchangeCode: 'TSX' },
+      securityInfo: { ticker: 'xeqt', description: 'iShares Core Equity', exchange: 'TSX' },
       securityNumber: 'S9',
       quantity: 5,
     }, 'CAD');

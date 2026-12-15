@@ -10,7 +10,7 @@ import {
 import { buildTrendSeries } from './balanceHistory';
 import { fetchTdPositions, holdingsHooks } from './holdings';
 import {
-  normalizeOpenOrders, pendingIdFields, processPendingOrder, type TdPendingOrder,
+  enrichActivityFromOrders, normalizeOpenOrders, pendingIdFields, processPendingOrder, type TdPendingOrder,
 } from './pendingOrders';
 
 /** Chart points and the rate that converts them to CAD, for balance history. */
@@ -61,20 +61,33 @@ const syncHooks: SyncHooks = {
     }
 
     onProgress('Fetching open orders...');
+    let rawOrders: Awaited<ReturnType<TdApiClient['getOpenOrders']>> = [];
     let pending: TdPendingOrder[] = [];
     let sourceDataComplete = true;
     try {
-      pending = normalizeOpenOrders(await client.getOpenOrders(accountId), account.currency);
+      rawOrders = await client.getOpenOrders(accountId);
+      pending = normalizeOpenOrders(rawOrders, account.currency);
     } catch (error) {
       // Without the order list, pending rows must not be read as cancelled.
       debugLog('[TD WebBroker] Open orders unavailable:', (error as Error).message);
       sourceDataComplete = false;
     }
 
+    let enrichedSettled = enrichActivityFromOrders(settled, rawOrders);
+    const needsOrderLookup = enrichedSettled.some((row) => (row.kind === 'buy' || row.kind === 'sell') && !row.orderInfo);
+    if (needsOrderLookup && client.getHistoricalOrders) {
+      try {
+        const historical = await client.getHistoricalOrders(accountId);
+        enrichedSettled = enrichActivityFromOrders(enrichedSettled, historical);
+      } catch (error) {
+        debugLog('[TD WebBroker] Historical orders unavailable:', (error as Error).message);
+      }
+    }
+
     onProgress('Fetching balance history...');
     const metadata = await fetchTrend(client, accountId);
     return {
-      settled, pending, metadata: metadata as unknown as Record<string, unknown>, invalid, sourceDataComplete,
+      settled: enrichedSettled, pending, metadata: metadata as unknown as Record<string, unknown>, invalid, sourceDataComplete,
     };
   },
 
@@ -111,10 +124,19 @@ const syncHooks: SyncHooks = {
     tx: Record<string, unknown>,
     { storeTransactionDetailsInNotes = false }: { storeTransactionDetailsInNotes?: boolean } = {},
   ) {
-    // Pending rows carry only their ID: reconciliation finds them by it.
-    if (tx.isPending) return tx.pendingId ? String(tx.pendingId) : '';
+    // Pending rows carry their order summary plus the pending ID so reconciliation finds them.
+    if (tx.isPending) return [tx.notes ? String(tx.notes) : '', tx.pendingId ? String(tx.pendingId) : ''].filter(Boolean).join('\n');
     const { notes, details } = tx as Pick<ProcessedTdActivity, 'notes' | 'details'>;
     return [notes, storeTransactionDetailsInNotes ? details : ''].filter(Boolean).join('\n');
+  },
+
+  buildSettledNotes(settledTx: Record<string, unknown>, existingNotes: string) {
+    const settledNotes = processActivityRow(settledTx as unknown as TdActivityRow).notes;
+    const userLines = existingNotes
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !/^(BUY|SELL)\s+\d/.test(line));
+    return [settledNotes, ...userLines].filter(Boolean).join('\n');
   },
 
   // The performance chart's points since the window start (only new ones on
