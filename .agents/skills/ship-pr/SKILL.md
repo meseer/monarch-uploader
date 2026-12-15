@@ -69,7 +69,7 @@ node -p "require('./src/scriptInfo.json').version"
 ```
 
 Skip this only for changes that cannot affect the built userscript at all — for
-example edits confined to `.claude/`, `.github/`, or `docs/`.
+example edits confined to `.agents/`, `.claude/`, `.github/`, or `docs/`.
 
 ### 4. Validate locally
 
