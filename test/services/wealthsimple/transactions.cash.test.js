@@ -184,6 +184,23 @@ describe('Wealthsimple Transaction Service - Cash', () => {
       expect(wealthsimpleApi.fetchTransactions).toHaveBeenCalledWith('non-registered-_O2LAk4_EQ', '2025-01-01');
     });
 
+    it('should route HISA_PORTFOLIO_NON_REGISTERED_USD to the cash transaction processor', async () => {
+      const usdHisaAccount = {
+        wealthsimpleAccount: {
+          id: 'non-registered-usdhisa01',
+          nickname: 'USD Savings',
+          type: 'HISA_PORTFOLIO_NON_REGISTERED_USD',
+        },
+      };
+
+      wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
+
+      const result = await fetchAndProcessTransactions(usdHisaAccount, '2025-01-01', '2025-01-31');
+
+      expect(result).toEqual([]);
+      expect(wealthsimpleApi.fetchTransactions).toHaveBeenCalledWith('non-registered-usdhisa01', '2025-01-01');
+    });
+
     it('should process a HISA internal transfer using unifiedStatus (cash semantics)', async () => {
       const hisaAccount = {
         wealthsimpleAccount: {
