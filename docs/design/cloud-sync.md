@@ -3,7 +3,8 @@
 ## Monarch Uploader - Firebase Cloud Sync
 
 **Version:** 1.1  
-**Status:** Draft  
+**Status:** Superseded  
+**Superseded by:** [Backend State Service](backend-state-service.md) ([ADR-011](../decisions/011-uploader-state-lives-in-a-hosted-backend.md))  
 **Author:** AI Assistant  
 **Date:** February 2026
 

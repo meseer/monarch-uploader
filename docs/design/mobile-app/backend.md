@@ -1,9 +1,10 @@
 # Backend — Low-Level Design
 
-> **Status:** Draft  
+> **Status:** Superseded  
 > **Updated:** 2026-02-25  
 > **Author:** @meseer  
-> **Note:** Low-level design for the own backend service. Part of the [Mobile App Architecture](./architecture.md).
+> **Note:** Low-level design for the own backend service. Part of the [Mobile App Architecture](./architecture.md).  
+> **Superseded by:** [Backend State Service](../backend-state-service.md) for the technology, data model and API. The backend's role described here (source of truth, dedup ledger, multi-device) stands.
 
 ---
 
