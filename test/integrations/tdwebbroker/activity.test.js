@@ -90,17 +90,58 @@ describe('buildActivityRows', () => {
 describe('processActivityRow', () => {
   const build = async (overrides, currency = 'CAD') => (await buildActivityRows(CAD_NO, currency, [[activity(overrides)]])).rows[0];
 
-  it('uploads a trade with its details in notes', async () => {
-    const row = await build({ action: 'BUY', symbol: 'AAA', quantity: 10, price: 12.5, commission: 9.99, netAmount: -134.99 });
+  it('uploads a trade with its details in notes and normalizes negative commission', async () => {
+    const row = await build({ action: 'BUY', symbol: 'AAA', quantity: 10, price: 12.5, commission: -9.99, netAmount: -134.99 });
     expect(processActivityRow(row)).toMatchObject({
       date: '2026-01-15', merchant: 'AAA', originalStatement: 'SAMPLE ROW', amount: -134.99, isPending: false, pendingId: null,
       autoCategory: 'Buy', notes: 'BUY 10 AAA @ 12.5, commission 9.99', details: 'BUY, settles 2026-01-16',
     });
+
+    const enriched = {
+      ...row,
+      symbol: 'DLR',
+      price: undefined,
+      orderInfo: { orderType: 'LIMIT', limitPrice: 14.63, averageFillPrice: null, status: 'FILLED' },
+    };
+    expect(processActivityRow(enriched)).toMatchObject({
+      merchant: 'DLR',
+      notes: 'BUY 10 DLR (LIMIT @ 14.63, FILLED), commission 9.99',
+    });
+
+    const enrichedPriceOnly = {
+      ...row,
+      price: 14.63,
+      orderInfo: { orderType: undefined, limitPrice: null, averageFillPrice: null, status: undefined },
+    };
+    expect(processActivityRow(enrichedPriceOnly).notes).toBe('BUY 10 AAA (order @ 14.63), commission 9.99');
+
+    const enrichedAvgFill = {
+      ...row,
+      price: undefined,
+      orderInfo: { orderType: 'LIMIT', limitPrice: 14.64, averageFillPrice: 14.63, status: 'FILLED' },
+    };
+    expect(processActivityRow(enrichedAvgFill).notes).toBe('BUY 10 AAA (LIMIT @ 14.63, FILLED), commission 9.99');
+
+    const enrichedEmpty = {
+      ...row,
+      price: undefined,
+      orderInfo: { orderType: undefined, limitPrice: null, averageFillPrice: null, status: undefined },
+    };
+    expect(processActivityRow(enrichedEmpty).notes).toBe('BUY 10 AAA, commission 9.99');
   });
 
-  it('notes the currency of USD rows and names cash rows plainly', async () => {
-    const sell = processActivityRow(await build({ action: 'SELL', securityNumber: '999', quantity: -5, netAmount: 50, settlementDate: undefined }, 'USD'));
-    expect(sell).toMatchObject({ merchant: '999', notes: 'SELL 5 999\nAmount in USD', details: 'SELL' });
+  it('prefers description over opaque securityNumber when symbol is absent, and names cash rows plainly', async () => {
+    const sell = processActivityRow(await build({
+      action: 'SELL', securityNumber: '999', description: 'GLB X US DOLL CURR-A ETF', quantity: -5, netAmount: 50, settlementDate: undefined,
+    }, 'USD'));
+    expect(sell).toMatchObject({
+      merchant: 'GLB X US DOLL CURR-A ETF',
+      notes: 'SELL 5 GLB X US DOLL CURR-A ETF\nAmount in USD',
+      details: 'SELL',
+    });
+
+    const noDesc = processActivityRow(await build({ action: 'SELL', securityNumber: '999', description: '', quantity: -5, netAmount: 50 }));
+    expect(noDesc).toMatchObject({ merchant: '999', notes: 'SELL 5 999' });
 
     expect(processActivityRow(await build({ netAmount: 100 })).merchant).toBe('Transfer In');
     expect(processActivityRow(await build({ action: 'TFR-OUT', netAmount: -100 })).merchant).toBe('Transfer Out');

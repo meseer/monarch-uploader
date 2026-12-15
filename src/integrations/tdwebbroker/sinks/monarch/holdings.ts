@@ -71,28 +71,31 @@ function firstString(...values: unknown[]): string {
  */
 export function normalizePosition(record: Loose, currency: string): TdPosition | null {
   const security = nested(record.security ?? record.securityInfo ?? record.instrument);
+  const symbolObj = nested(record.symbol);
+  const quote = nested(record.quote);
   const symbol = firstString(
-    record.symbol, record.displayTicker, record.ticker, record.tradingSymbol, record.securitySymbol,
-    security.symbol, security.displayTicker, security.ticker, security.tradingSymbol,
+    symbolObj.tickerSymbol, symbolObj.formattedSymbol, record.symbol, record.displayTicker,
+    record.ticker, security.symbol, security.displayTicker, security.ticker,
   ).toUpperCase();
-  const key = firstString(record.securityNumber, security.securityNumber, record.cusip, security.cusip) || symbol;
+  const key = firstString(
+    record.securityId, record.securityNumber, security.securityNumber, record.cusip, security.cusip,
+  ) || symbol;
   const quantity = firstNumber(record.quantity, nested(record.position).quantity, record.openQuantity);
   if (!key || quantity === null) return null;
 
   const description = firstString(
-    record.description, record.securityDescription, record.longDescription, record.shortDescription,
-    record.securityName, security.description, security.longDescription, security.shortDescription, security.name,
+    quote.desc, record.name, record.description, record.securityDescription,
+    security.description, security.name,
   );
   const listingMarket = firstString(
-    record.market, record.exchange, record.marketCode, record.exchangeCode,
-    security.market, security.exchange, security.marketCode, security.exchangeCode,
+    symbolObj.market, record.market, record.exchange, security.market, security.exchange,
   );
   if (!symbol) {
     debugLog('[TD WebBroker] Position missing symbol; record keys:', Object.keys(record), 'security keys:', Object.keys(security));
   }
 
   const bookValue = firstNumber(record.bookValue, record.totalBookValue, nested(record.bookValue).amount);
-  const averageCost = firstNumber(record.averageCost, record.averagePrice, record.bookValuePerUnit)
+  const averageCost = firstNumber(record.averageCostPerUnit, record.averageCost, record.averagePrice, record.bookValuePerUnit)
     ?? (bookValue !== null && quantity !== 0 ? bookValue / quantity : null);
   return {
     kind: 'security',

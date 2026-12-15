@@ -1,5 +1,5 @@
 import {
-  normalizeOpenOrders, pendingIdFields, processPendingOrder,
+  enrichActivityFromOrders, normalizeOpenOrders, pendingIdFields, processPendingOrder,
 } from '../../../src/integrations/tdwebbroker/sinks/monarch/pendingOrders';
 import { buildActivityRows } from '../../../src/integrations/tdwebbroker/sinks/monarch/activity';
 import { CAD_NO, activity } from './helpers';
@@ -23,7 +23,7 @@ describe('normalizeOpenOrders', () => {
     const [pending] = normalizeOpenOrders([order()], 'CAD');
     expect(pending).toEqual({
       source: 'order', orderId: 'ord-1', accountId: CAD_NO, currency: 'CAD', date: '2026-01-15', side: 'BUY',
-      symbol: 'AAA', quantity: 10, amount: -109.99, orderType: 'LIMIT', limitPrice: 10, status: 'OPEN',
+      symbol: 'AAA', description: '', quantity: 10, amount: -109.99, orderType: 'LIMIT', limitPrice: 10, status: 'OPEN',
     });
   });
 
@@ -35,11 +35,14 @@ describe('normalizeOpenOrders', () => {
     expect(normalizeOpenOrders([noTotal, limitOnly, sell, sellFromLimit], 'CAD').map((p) => p.amount)).toEqual([-105, -100, 190, 200]);
   });
 
-  it('drops orders that cannot fill or cannot be valued, and sorts by date', () => {
+  it('drops closed/filled orders while keeping partially filled orders, and sorts by date', () => {
     const kept = normalizeOpenOrders([
-      order({ id: 'late', orderSubmissionDate: '2026-01-20T10:00:00-0500', security: { displayTicker: 'bbb' } }),
+      order({ id: 'late', orderSubmissionDate: '2026-01-20T10:00:00-0500', security: { displayTicker: 'bbb' }, orderStatus: 'PARTIALLY_FILLED' }),
       order({ orderStatus: 'CANCELLED' }),
       order({ orderStatus: 'EXPIRED' }),
+      order({ orderStatus: 'FILLED' }),
+      order({ orderStatus: 'FULLY_FILLED' }),
+      order({ orderStatus: 'EXECUTED' }),
       order({ extendedTerms: { orderAction: 'SHORT' } }),
       order({ security: {} }),
       order({ quantity: 0 }),
@@ -49,7 +52,7 @@ describe('normalizeOpenOrders', () => {
       order({ id: 'early' }),
     ], 'USD');
     expect(kept.map((p) => p.orderId)).toEqual(['early', 'late']);
-    expect(kept[1]).toMatchObject({ symbol: 'BBB', currency: 'USD' });
+    expect(kept[1]).toMatchObject({ symbol: 'BBB', currency: 'USD', status: 'PARTIALLY_FILLED' });
   });
 
   it('keeps defaults for orders without type, limit or status', () => {
@@ -81,12 +84,59 @@ describe('pending id fields', () => {
   });
 });
 
+describe('enrichActivityFromOrders', () => {
+  it('attaches symbol and order details to matching buy/sell activity rows so pending ids align', async () => {
+    const expiredOrder = order({
+      quantity: 21302,
+      security: { symbol: 'WRONG' },
+      extendedTerms: { orderAction: 'BUY', orderType: 'LIMIT', limitPrice: 14.5, averageFillPrice: 0 },
+      orderStatus: 'EXPIRED',
+    });
+    const filledOrder = order({
+      quantity: 21302,
+      security: { symbol: 'DLR', description: 'GLB X US DOLL CURR-A ETF' },
+      extendedTerms: { orderAction: 'BUY', orderType: 'LIMIT', limitPrice: 14.64, averageFillPrice: 14.63 },
+      orderStatus: 'FILLED',
+    });
+    const gtcSell = order({
+      orderSubmissionDate: '2026-01-10T09:30:00-0500',
+      details: { lastUpdatedTimestamp: '2026-01-15T14:00:00-0500' },
+      quantity: 5,
+      security: { displayTicker: 'XEQT' },
+      extendedTerms: { orderAction: 'SELL', orderType: '', limitPrice: 0, averageFillPrice: 0 },
+      orderStatus: '',
+    });
+    const { rows } = await buildActivityRows(CAD_NO, 'CAD', [[
+      activity({ action: 'BUY', securityNumber: '28749F', quantity: 21302, netAmount: -311658.25, commission: -9.99 }),
+      activity({ action: 'SELL', securityNumber: '11111A', quantity: -5, netAmount: 150 }),
+      activity({ action: 'BUY', securityNumber: '22222B', quantity: 99, netAmount: -99 }),
+      activity({ action: 'TFR-IN', netAmount: 100 }),
+    ]]);
+    const enriched = enrichActivityFromOrders(rows, [expiredOrder, order({ security: {} }), filledOrder, gtcSell]);
+    const buy = enriched.find((r) => r.securityNumber === '28749F');
+    const sell = enriched.find((r) => r.securityNumber === '11111A');
+    const unmatched = enriched.find((r) => r.securityNumber === '22222B');
+    expect(buy.symbol).toBe('DLR');
+    expect(buy.orderInfo).toEqual({ orderType: 'LIMIT', limitPrice: 14.64, averageFillPrice: 14.63, status: 'FILLED' });
+    expect(sell.symbol).toBe('XEQT');
+    expect(sell.orderInfo).toEqual({ orderType: undefined, limitPrice: null, averageFillPrice: null, status: undefined });
+    expect(unmatched.orderInfo).toBeUndefined();
+
+    const [pending] = normalizeOpenOrders([{ ...filledOrder, orderStatus: 'PARTIALLY_FILLED' }], 'CAD');
+    expect(pendingIdFields(buy)).toEqual(pendingIdFields(pending));
+    expect(enrichActivityFromOrders(enriched, [])).toEqual(enriched);
+    // Already-enriched rows are not overwritten by a second pass
+    expect(enrichActivityFromOrders(enriched, [{ ...filledOrder, orderStatus: 'OTHER' }]).find((r) => r.securityNumber === '28749F').orderInfo.status).toBe('FILLED');
+  });
+});
+
 describe('processPendingOrder', () => {
-  it('builds a pending row carrying the generated id', () => {
-    const [pending] = normalizeOpenOrders([order()], 'CAD');
+  it('builds a pending row with order summary in notes and description in originalStatement', () => {
+    const [pending] = normalizeOpenOrders([order({ security: { symbol: 'aaa', description: 'Alpha ETF' } })], 'CAD');
     expect(processPendingOrder({ ...pending, generatedId: 'tdwebbroker-tx:abc' })).toEqual({
-      date: '2026-01-15', merchant: 'AAA', originalStatement: 'BUY 10 AAA (LIMIT @ 10, OPEN)', amount: -109.99,
+      date: '2026-01-15', merchant: 'AAA', originalStatement: 'Alpha ETF', amount: -109.99,
       referenceNumber: 'tdwebbroker-tx:abc', isPending: true, pendingId: 'tdwebbroker-tx:abc', autoCategory: 'Buy',
+      notes: 'BUY 10 AAA (LIMIT @ 10, OPEN)',
     });
   });
 
@@ -95,7 +145,7 @@ describe('processPendingOrder', () => {
       extendedTerms: { orderAction: 'SELL' }, orderEstimate: { principalValue: 50 }, orderStatus: '',
     })], 'CAD');
     expect(processPendingOrder(pending)).toMatchObject({
-      originalStatement: 'SELL 10 AAA (order, open)', referenceNumber: '', pendingId: null, autoCategory: 'Sell', amount: 50,
+      originalStatement: 'AAA', notes: 'SELL 10 AAA (order, open)', referenceNumber: '', pendingId: null, autoCategory: 'Sell', amount: 50,
     });
   });
 });

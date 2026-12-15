@@ -19,6 +19,14 @@ import { securityOf, type TdActivityRow } from './activity';
 
 /** Order states that will never fill. */
 const DEAD_STATUS = /CANCEL|EXPIR|REJECT|DELETE/i;
+/** Order states that have already finished filling (not partial). */
+const FILLED_STATUS = /\b(FILLED|FULLY_FILLED|EXECUTED|COMPLETED?)\b/i;
+
+/** Whether an order is no longer pending (cancelled/expired or completely filled). */
+function isClosedOrderStatus(status: string): boolean {
+  if (DEAD_STATUS.test(status)) return true;
+  return !/PARTIAL/i.test(status) && FILLED_STATUS.test(status);
+}
 
 /** An open order normalized for the pending pipeline. */
 export interface TdPendingOrder {
@@ -29,6 +37,7 @@ export interface TdPendingOrder {
   date: string;
   side: 'BUY' | 'SELL';
   symbol: string;
+  description: string;
   quantity: number;
   amount: number;
   orderType: string;
@@ -71,7 +80,7 @@ export function normalizeOpenOrders(orders: TdOpenOrder[], currency: string): Td
     const symbol = String(order.security?.symbol || order.security?.displayTicker || '').trim().toUpperCase();
     const quantity = Math.abs(Number(order.quantity) || 0);
     const date = tdDate(order.orderSubmissionDate);
-    if ((side !== 'BUY' && side !== 'SELL') || DEAD_STATUS.test(status) || !symbol || !quantity || !date || !order.id) {
+    if ((side !== 'BUY' && side !== 'SELL') || isClosedOrderStatus(status) || !symbol || !quantity || !date || !order.id) {
       debugLog('[TD WebBroker] Open order skipped:', { side, status, hasSymbol: Boolean(symbol), quantity, date });
       continue;
     }
@@ -88,6 +97,7 @@ export function normalizeOpenOrders(orders: TdOpenOrder[], currency: string): Td
       date,
       side,
       symbol,
+      description: String(order.security?.description || '').trim(),
       quantity,
       amount,
       orderType: String(order.extendedTerms?.orderType || ''),
@@ -118,6 +128,58 @@ export function pendingIdFields(tx: Record<string, unknown>): string[] {
   return [row.accountId, 'activity', row.referenceNumber];
 }
 
+/** Extract positive fill price or null. */
+function positiveNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Extract ticker symbol from a raw TD order. */
+function orderSymbolOf(order: TdOpenOrder): string {
+  return String(order.security?.symbol || order.security?.displayTicker || '').trim().toUpperCase();
+}
+
+/** Whether a raw TD order matches a settled buy/sell activity row. */
+function orderMatchesActivity(order: TdOpenOrder, row: TdActivityRow): boolean {
+  if (DEAD_STATUS.test(String(order.orderStatus || ''))) return false;
+  const orderSide = String(order.extendedTerms?.orderAction || '').toUpperCase();
+  const orderQty = Math.abs(Number(order.quantity) || 0);
+  if (!orderSymbolOf(order) || orderSide !== row.kind.toUpperCase() || orderQty !== Math.abs(row.quantity ?? 0)) {
+    return false;
+  }
+  return tdDate(order.orderSubmissionDate) === row.date
+    || tdDate(order.details?.lastUpdatedTimestamp) === row.date;
+}
+
+/**
+ * Enrich settled buy/sell activity rows with ticker symbol and order details
+ * from TD's orders feed (open + historical). Runs after `buildActivityRows` so
+ * settled `referenceNumber` hashes remain unchanged across syncs, while
+ * merchant names, trade notes, and pending-id reconciliation all get the real
+ * ticker symbol instead of TD's internal `securityNumber`.
+ *
+ * @param rows - Settled activity rows
+ * @param orders - Raw TD orders (including filled orders)
+ * @returns Activity rows with `symbol` and `orderInfo` attached when matched
+ */
+export function enrichActivityFromOrders(rows: TdActivityRow[], orders: TdOpenOrder[]): TdActivityRow[] {
+  if (orders.length === 0) return rows;
+  return rows.map((row) => {
+    if ((row.kind !== 'buy' && row.kind !== 'sell') || row.orderInfo) return row;
+    const match = orders.find((order) => orderMatchesActivity(order, row));
+    if (!match) return row;
+    return {
+      ...row,
+      symbol: row.symbol || orderSymbolOf(match),
+      orderInfo: {
+        orderType: String(match.extendedTerms?.orderType || '') || undefined,
+        limitPrice: positiveNumber(match.extendedTerms?.limitPrice),
+        averageFillPrice: positiveNumber(match.extendedTerms?.averageFillPrice),
+        status: String(match.orderStatus || '') || undefined,
+      },
+    };
+  });
+}
+
 /**
  * Convert a pending order to the shape the orchestrator uploads.
  *
@@ -126,14 +188,16 @@ export function pendingIdFields(tx: Record<string, unknown>): string[] {
  */
 export function processPendingOrder(order: TdPendingOrder): Record<string, unknown> {
   const price = order.limitPrice !== null ? ` @ ${order.limitPrice}` : '';
+  const summary = `${order.side} ${order.quantity} ${order.symbol} (${order.orderType || 'order'}${price}, ${order.status || 'open'})`;
   return {
     date: order.date,
     merchant: order.symbol,
-    originalStatement: `${order.side} ${order.quantity} ${order.symbol} (${order.orderType || 'order'}${price}, ${order.status || 'open'})`,
+    originalStatement: order.description || order.symbol,
     amount: order.amount,
     referenceNumber: order.generatedId || '',
     isPending: true,
     pendingId: order.generatedId || null,
     autoCategory: order.side === 'BUY' ? 'Buy' : 'Sell',
+    notes: summary,
   };
 }

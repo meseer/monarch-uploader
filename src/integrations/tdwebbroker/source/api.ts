@@ -74,6 +74,7 @@ export interface TdApiClient {
   getPositions(accountId: string): Promise<TdPositionsSnapshot>;
   searchActivity(accountId: string, range?: { startDate: string; endDate: string }): Promise<TdActivityRecord[]>;
   getOpenOrders(accountId: string): Promise<TdOpenOrder[]>;
+  getHistoricalOrders?(accountId: string): Promise<TdOpenOrder[]>;
   getBalanceTrend(accountId: string): Promise<TdBalanceTrend>;
 }
 
@@ -197,9 +198,9 @@ export function createApi(httpClient: HttpClient): TdApiClient {
     throw new Error('TD WebBroker activity kept paging past the limit; the history is incomplete.');
   }
 
-  async function getOpenOrders(accountId: string): Promise<TdOpenOrder[]> {
+  async function fetchOrders(accountId: string, path: string, what: string): Promise<TdOpenOrder[]> {
     const account = await getAccount(accountId);
-    const body = await call<TdOrdersResponse>('GET', '/v3/orders', 'orders');
+    const body = await call<TdOrdersResponse>('GET', path, what);
     const terms = Array.isArray(body?.orderTerms) ? body.orderTerms : [];
     return terms
       .filter((term) => term.accountInfo?.accountId === account.apiId || term.accountInfo?.accountNumber === accountId)
@@ -208,6 +209,14 @@ export function createApi(httpClient: HttpClient): TdApiClient {
         accountNumber: accountId,
         orderSubmissionDate: term.orderSubmissionDate,
       })));
+  }
+
+  async function getOpenOrders(accountId: string): Promise<TdOpenOrder[]> {
+    return fetchOrders(accountId, '/v3/orders', 'orders');
+  }
+
+  async function getHistoricalOrders(accountId: string): Promise<TdOpenOrder[]> {
+    return fetchOrders(accountId, '/v3/orders/historical', 'historical orders');
   }
 
   async function getFxRate(from: string, to: string): Promise<number> {
@@ -257,6 +266,7 @@ export function createApi(httpClient: HttpClient): TdApiClient {
     },
     searchActivity,
     getOpenOrders,
+    getHistoricalOrders,
     async getBalanceTrend(accountId: string) {
       const account = await getAccount(accountId);
       const body = await call<TdChartResponse>(

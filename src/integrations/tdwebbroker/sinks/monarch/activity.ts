@@ -47,9 +47,18 @@ interface TdActivityRowBase extends TdActivityRecord {
   amount: number;
 }
 
+/** Order metadata attached to an activity row when matched to a TD order. */
+export interface TdOrderInfo {
+  orderType?: string;
+  limitPrice?: number | null;
+  averageFillPrice?: number | null;
+  status?: string;
+}
+
 /** A validated activity row with its generated reference id. */
 export interface TdActivityRow extends TdActivityRowBase {
   referenceNumber: string;
+  orderInfo?: TdOrderInfo;
 }
 
 /** An activity row in the shape the orchestrator uploads. */
@@ -174,15 +183,21 @@ export async function buildActivityRows(
   return { rows, invalid: uniqueInvalid };
 }
 
+/** Display name for a security: ticker symbol first, then description, then TD security number. */
+function securityLabel(row: TdActivityRow): string {
+  const symbol = String(row.symbol || '').trim().toUpperCase();
+  const description = String(row.description || '').trim();
+  return symbol || description || securityOf(row);
+}
+
 /** Merchant shown in Monarch. */
 function merchantFor(row: TdActivityRow): string {
-  const security = securityOf(row);
   const description = String(row.description || '').trim();
   switch (row.kind) {
   case 'buy':
   case 'sell':
   case 'dividend':
-    return security || description || 'Unknown security';
+    return securityLabel(row) || 'Unknown security';
   case 'interest':
     return 'Interest';
   case 'transfer':
@@ -192,12 +207,25 @@ function merchantFor(row: TdActivityRow): string {
   }
 }
 
-/** Trade details: "BUY 10 XYZ @ 12.34, commission 9.99". */
+/** Trade details: "BUY 10 XYZ (LIMIT @ 12.34, FILLED), commission 9.99". */
 function tradeNotes(row: TdActivityRow): string {
   if (row.kind !== 'buy' && row.kind !== 'sell') return '';
-  const parts = [`${row.kind.toUpperCase()} ${trimmed(Math.abs(row.quantity ?? 0), 6)} ${securityOf(row)}`.trim()];
-  if (typeof row.price === 'number') parts[0] += ` @ ${trimmed(row.price, 6)}`;
-  if (typeof row.commission === 'number' && row.commission !== 0) parts.push(`commission ${row.commission.toFixed(2)}`);
+  const head = `${row.kind.toUpperCase()} ${trimmed(Math.abs(row.quantity ?? 0), 6)} ${securityLabel(row)}`.trim();
+  const info = row.orderInfo;
+  let summary = head;
+  if (info) {
+    const price = typeof row.price === 'number' ? row.price : (info.averageFillPrice ?? info.limitPrice ?? null);
+    const pricePart = typeof price === 'number' ? ` @ ${trimmed(price, 6)}` : '';
+    const typePart = `${info.orderType || (pricePart ? 'order' : '')}${pricePart}`.trim();
+    const detail = [typePart, info.status || ''].filter(Boolean).join(', ');
+    if (detail) summary += ` (${detail})`;
+  } else if (typeof row.price === 'number') {
+    summary += ` @ ${trimmed(row.price, 6)}`;
+  }
+  const parts = [summary];
+  if (typeof row.commission === 'number' && row.commission !== 0) {
+    parts.push(`commission ${Math.abs(row.commission).toFixed(2)}`);
+  }
   return parts.join(', ');
 }
 
