@@ -142,3 +142,20 @@ All trading/account data lives on `https://catrade.wbcasecurities.com/api/tradin
 | 2026-12-15 | Completed Phase 2 live discovery on `www.webull.ca/center/` and `catrade.wbcasecurities.com`. |
 | 2026-12-15 | Settled Phase 3 decisions (scope, holdings, account model, UI placement); ready for Phase 4 build. |
 | 2026-12-15 | Implemented, live-tested on `www.webull.ca/center/`, added cash-flow balance reconstruction, earliest-statement start date, checkbox CSS fix, and official Webull logo. |
+
+
+## Monthly PDF Statement Parsing (v12.1.0)
+
+Webull Canada's web portal exposes monthly account statements via three signed endpoints:
+- `POST /statement/listStatement?secAccountId={id}` — paginated list of `ACCOUNT_STATEMENT` records (`id`, `date` as `YYYY-MM`, `showName`).
+- `GET /statement/queryStatementFile?secAccountId={id}&recordId={recordId}` — resolves the statement download path.
+- `POST /statement/download?secAccountId={id}&path={encodedPath}` (`responseType: 'arraybuffer'`) — returns unencrypted `/FlateDecode` PDF bytes.
+
+### Zero-Dependency Extraction & Dual-Format Parsing
+- `src/integrations/webull/source/pdfExtractor.ts` decompresses `/FlateDecode` streams using the browser's built-in `DecompressionStream('deflate')` and tokenizes PDF content streams into positioned `(x, y, text)` visual rows (handling `Tm`/`Td`/`TD`/`TL`/`T*`/`Tj`/`'`/`TJ` arrays, escapes, and literal strings containing `ET`).
+- `src/integrations/webull/source/statementParser.ts` supports both statement layouts:
+  1. **Redesigned unified Portfolio Statement** (checked first): extracts per-account CAD & USD values plus the `Current period: USD 1.00 = CAD ...` rate from `Portfolio Summary`, merges kerning-split text, handles parenthesized negative amounts, and isolates the target account in multi-account PDFs.
+  2. **Legacy CIIS single-currency statement**: extracts `ACCOUNT SUMMARY` totals and footer exchange rates across separate CAD and USD PDFs for the same month, distinguishes `Debited To Account` vs `Credited To Account` by X-column, stops before `TRADES TO SETTLE AFTER`, and consolidates CAD + USD × FX into a single month-end CAD checkpoint.
+- Non-trade activities (interest, dividends, fees/withholding tax, cash transfers/bonuses, and `$0` in-kind share transfers with share count in notes) are converted with deterministic `webull-stmt:` content-hashed reference IDs while skipping `Bought`/`Sold` rows (handled by `/order/list`).
+- Balance history emits only real month-end CAD checkpoints plus today's live balance (no synthetic daily interpolation between statements).
+- Any statement download or unrecognized-format error is non-fatal and surfaced on the `Transaction sync` step in the progress dialog while trades, holdings, and current balance still sync.

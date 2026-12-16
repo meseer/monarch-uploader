@@ -193,7 +193,14 @@ const HOST_STYLE_GUARD_SELECTORS = HOST_STYLE_GUARD_SCOPES
   .flatMap((scope) => [`${scope} label::before`, `${scope} label::after`])
   .join(',\n');
 
-const HOST_STYLE_GUARD_CSS = `${HOST_STYLE_GUARD_SELECTORS} {\n  content: none !important;\n  display: none !important;\n}`;
+const HOST_CHECKBOX_GUARD_SELECTORS = HOST_STYLE_GUARD_SCOPES
+  .map((scope) => `${scope} input[type="checkbox"]`)
+  .join(',\n');
+
+const HOST_STYLE_GUARD_CSS = [
+  `${HOST_STYLE_GUARD_SELECTORS} {\n  content: none !important;\n  display: none !important;\n}`,
+  `${HOST_CHECKBOX_GUARD_SELECTORS} {\n  appearance: auto !important;\n  -webkit-appearance: checkbox !important;\n}`,
+].join('\n');
 
 /**
  * Build CSS string from theme variables

@@ -25,6 +25,9 @@ import type {
   WebullRawOrderGroup,
   WebullRawOrderItem,
   WebullRawPosition,
+  WebullRawStatementItem,
+  WebullStatementFileResponse,
+  WebullStatementListResponse,
 } from './types';
 
 export const WEBULL_API_BASE = 'https://catrade.wbcasecurities.com/api/trading/v1';
@@ -38,6 +41,8 @@ const SIGNER_MESSAGE = 'Webull Canada request signer is unavailable. Reload webu
 
 const ORDER_PAGE_SIZE = 50;
 const MAX_ORDER_PAGES = 40;
+const STATEMENT_PAGE_SIZE = 20;
+const MAX_STATEMENT_PAGES = 20;
 
 /** Shape of Webull's page-level request signing helper (`window.WebullCaptcha`). */
 export interface WebullRequestSigner {
@@ -74,6 +79,8 @@ export interface WebullApiClient {
   getOrders(accountId: string, fromDate?: string): Promise<WebullRawOrderItem[]>;
   getFundingTransfers(accountId: string): Promise<WebullRawFundingTransfer[]>;
   getStatementDates(accountId: string): Promise<string[]>;
+  listStatements(accountId: string): Promise<WebullRawStatementItem[]>;
+  downloadStatementPdf(accountId: string, recordId: string): Promise<ArrayBuffer>;
 }
 
 /**
@@ -395,6 +402,66 @@ export function createApi(
     return Array.isArray(dates) ? dates.filter((d) => typeof d === 'string' && d.trim().length > 0) : [];
   }
 
+  async function listStatements(accountId: string): Promise<WebullRawStatementItem[]> {
+    const secAccountId = await resolveSecAccountId(accountId);
+    const collected: WebullRawStatementItem[] = [];
+
+    for (let pageNo = 1; pageNo <= MAX_STATEMENT_PAGES; pageNo += 1) {
+      const resp = await requestJson<WebullStatementListResponse>(
+        `/statement/listStatement?secAccountId=${encodeURIComponent(secAccountId)}`,
+        'statement list',
+        'POST',
+        { pageNo, pageSize: STATEMENT_PAGE_SIZE, type: 'ACCOUNT_STATEMENT' },
+      );
+      const items = Array.isArray(resp?.data) ? resp.data : [];
+      collected.push(...items);
+      const totalPage = resp?.pagination?.totalPage ?? 1;
+      if (items.length < STATEMENT_PAGE_SIZE || pageNo >= totalPage) break;
+    }
+
+    return collected;
+  }
+
+  async function downloadStatementPdf(accountId: string, recordId: string): Promise<ArrayBuffer> {
+    const secAccountId = await resolveSecAccountId(accountId);
+    const fileInfo = await requestJson<WebullStatementFileResponse>(
+      `/statement/queryStatementFile?secAccountId=${encodeURIComponent(secAccountId)}&recordId=${encodeURIComponent(recordId)}`,
+      'statement file query',
+    );
+    const filePath = typeof fileInfo?.path === 'string' ? fileInfo.path.trim() : '';
+    if (!filePath) {
+      throw new Error(`Webull Canada statement ${recordId} is missing a download path.`);
+    }
+
+    const creds = requireCredentials(auth);
+    const signer = signerOverride ?? getWebullSigner();
+    if (!signer) {
+      throw new Error(SIGNER_MESSAGE);
+    }
+    const url = `${WEBULL_API_BASE}/statement/download?secAccountId=${encodeURIComponent(secAccountId)}&path=${encodeURIComponent(filePath)}`;
+    const headers = buildSignedHeaders(url, creds, signer);
+    const response = await httpClient.request({
+      method: 'POST',
+      url,
+      headers,
+      responseType: 'arraybuffer',
+    });
+    if (response.status === 401) throw new Error(SESSION_MESSAGE);
+    if (response.status === 403) {
+      const text = response.responseText || '';
+      throw new Error(text.includes('trade.token.expire') ? TRADE_TOKEN_MESSAGE : 'Webull Canada rejected statement download (HTTP 403).');
+    }
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(`Webull Canada statement download failed (HTTP ${response.status}).`);
+    }
+    const isArrayBuffer = response.response instanceof ArrayBuffer
+      || Object.prototype.toString.call(response.response) === '[object ArrayBuffer]';
+    if (!isArrayBuffer) {
+      throw new Error(`Webull Canada statement ${recordId} did not return binary PDF data.`);
+    }
+    return response.response as ArrayBuffer;
+  }
+
   return {
     checkConnection,
     getAccountsSummary,
@@ -404,6 +471,8 @@ export function createApi(
     getOrders,
     getFundingTransfers,
     getStatementDates,
+    listStatements,
+    downloadStatementPdf,
   };
 }
 

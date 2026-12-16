@@ -868,6 +868,34 @@ describe('syncAccount', () => {
       'acc-1', 'transactions', 'success', expect.any(String),
     );
   });
+
+  it('forwards fetchTransactions onProgress to the transactions step when pending is disabled', async () => {
+    const progressDialog = createMockProgressDialog();
+    const hooks = createMockHooks();
+    hooks.getPendingIdFields = undefined;
+    hooks.fetchTransactions = vi.fn(async (_api, _id, _from, { onProgress }) => {
+      onProgress('Parsing statement 1 of 3...');
+      return { settled: [], pending: [], metadata: {} };
+    });
+    const api = createMockApi();
+
+    const result = await syncAccount({
+      integrationId: 'test',
+      manifest: defaultManifest,
+      hooks,
+      api,
+      account: { accountId: 'acc-1' },
+      accountDisplayName: 'Test Account',
+      monarchAccount: { id: 'monarch-1' },
+      fromDate: '2024-01-01',
+      progressDialog,
+    });
+
+    expect(result.success).toBe(true);
+    expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
+      'acc-1', 'transactions', 'processing', 'Parsing statement 1 of 3...',
+    );
+  });
 });
 
 describe('prepareAndSyncAccount', () => {
