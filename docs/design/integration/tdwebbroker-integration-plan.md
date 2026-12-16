@@ -139,7 +139,7 @@ All stages built in one pass; live verification pending (§9).
 | Q3 | Value fields in `balanceTrendChart` | Open — periods known; value field appears only with history |
 | Q4 | What a signed-out session returns | Open |
 | Q6 | Does TD expose an account opening date? | Resolved 2026-12-12 — no. `accountsV2`, `mobile-accounts`, `details` and `rrsp-contributions` have no opening or creation date (only `balanceDate`). The performance chart's `startDate` is the first funded day (same day as the first activity row), so it is the suggested start; the balance before that is zero |
-| Q5 | How a filled order appears in activity (same day vs. next day, settlement T+1) and whether anything links the order to its activity row | Open — one open order to watch |
+| Q5 | How a filled order appears in activity (same day vs. next day, settlement T+1) and whether anything links the order to its activity row | Resolved 2026-12-16 — `END_OF_DAY` (dated) posts one consolidated trade row whose `description` ends with `order.orderNumber` (e.g. `AB-123456`). `REAL_TIME` (undated) overlaps through T+1 and may split multi-price fills into a `$0` leg and a full-amount leg; `END_OF_DAY` takes precedence on covered dates, and `$0` split legs collapse into their non-zero sibling. Same-day `FILLED` orders stay pending until activity posts, linked by `orderNumber`. In-kind security transfers emit two offsetting rows per account (cash/value leg + opposite-sign security leg), collapsed into one transfer row. |
 
 ## 10. Decisions log
 | # | Decision | Status |
@@ -157,6 +157,7 @@ All stages built in one pass; live verification pending (§9).
 | Date | Change |
 |---|---|
 | 2026-12-11 | Skeleton created at kickoff |
+| 2026-12-16 | Pending orders keyed by `orderNumber` and kept pending when `FILLED` until settled activity posts; EOD rows supersede REAL_TIME on covered dates and `$0` split-fill legs collapse; paired offsetting security-transfer legs collapse into one row with `Transfer In/Out: SYMBOL (CUR ←/→ CUR)` merchant for matched journals |
 | 2026-12-12 | Account page syncs only the selected currency side |
 | 2026-12-12 | Account page uploader moved to the totals row as a compact card after live review |
 | 2026-12-12 | Account page uploader moved to the page header after live review (selector row too tight) |
