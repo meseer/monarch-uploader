@@ -5,10 +5,11 @@ import type { TdApiClient } from '../../source/api';
 import { earliestActivityDate, tdDate } from '../../source/dates';
 import type { TdAccount, TdActivityRecord, TdBalanceTrendPoint } from '../../source/types';
 import {
-  buildActivityRows, processActivityRow, type ProcessedTdActivity, type TdActivityRow,
+  buildActivityRows, enrichSecuritySymbols, isSecurityTransfer, matchSiblingTransfers, processActivityRow,
+  type ProcessedTdActivity, type TdActivityRow,
 } from './activity';
 import { buildTrendSeries } from './balanceHistory';
-import { fetchTdPositions, holdingsHooks } from './holdings';
+import { fetchTdPositions, holdingsHooks, normalizePosition } from './holdings';
 import {
   enrichActivityFromOrders, normalizeOpenOrders, pendingIdFields, processPendingOrder, type TdPendingOrder,
 } from './pendingOrders';
@@ -46,6 +47,59 @@ async function fetchActivity(client: TdApiClient, accountId: string, fromDate: s
   return [dated, recent];
 }
 
+/** Build a `securityNumber → tickerSymbol` map from raw position records. */
+function buildPositionSymbolMap(records: Record<string, unknown>[], currency: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const record of records) {
+    const pos = normalizePosition(record, currency);
+    if (pos?.key && pos.symbol) map.set(pos.key.toUpperCase(), pos.symbol);
+  }
+  return map;
+}
+
+/**
+ * Enrich security transfers (and any rows still missing a ticker symbol) with
+ * ticker symbols from positions and opposing currencies from sibling accounts
+ * in the same account group. Non-fatal on API failure.
+ */
+async function enrichTransferRows(
+  client: TdApiClient,
+  account: TdAccount,
+  rows: TdActivityRow[],
+  today: string,
+): Promise<TdActivityRow[]> {
+  let enriched = rows;
+  const needsSymbols = enriched.some((row) => !row.symbol && Boolean(row.securityNumber));
+  if (needsSymbols && client.getPositions) {
+    try {
+      const snapshot = await client.getPositions(account.accountId);
+      enriched = enrichSecuritySymbols(enriched, buildPositionSymbolMap(snapshot.records, account.currency));
+    } catch (error) {
+      debugLog('[TD WebBroker] Positions unavailable for symbol lookup:', (error as Error).message);
+    }
+  }
+
+  const transfers = enriched.filter(isSecurityTransfer);
+  if (transfers.length === 0 || !account.groupNumber || !client.getAccountsSummary) return enriched;
+  try {
+    const accounts = await client.getAccountsSummary();
+    const siblings = accounts.filter(
+      (other) => other.groupNumber === account.groupNumber && other.accountId !== account.accountId && other.currency !== account.currency,
+    );
+    const earliest = transfers.map((row) => row.date).sort()[0];
+    for (const sibling of siblings) {
+      const siblingSources = await fetchActivity(client, sibling.accountId, earliest, today);
+      const { rows: siblingRows } = await buildActivityRows(
+        sibling.accountId, sibling.currency, siblingSources, { authoritativeFirst: true },
+      );
+      enriched = matchSiblingTransfers(enriched, siblingRows, sibling.currency);
+    }
+  } catch (error) {
+    debugLog('[TD WebBroker] Sibling transfer lookup unavailable:', (error as Error).message);
+  }
+  return enriched;
+}
+
 const syncHooks: SyncHooks = {
   async fetchTransactions(api: unknown, accountId: string, fromDate: string, { onProgress }: SyncCallbacks) {
     const client = api as TdApiClient;
@@ -54,7 +108,7 @@ const syncHooks: SyncHooks = {
 
     onProgress('Fetching activity...');
     const sources = await fetchActivity(client, accountId, fromDate, today);
-    const { rows, invalid } = await buildActivityRows(accountId, account.currency, sources);
+    const { rows, invalid } = await buildActivityRows(accountId, account.currency, sources, { authoritativeFirst: true });
     const settled = rows.filter((row) => row.date >= fromDate);
     if (invalid.length > 0) {
       debugLog(`[TD WebBroker] ${invalid.length} activity row(s) skipped:`, invalid.map((item) => item.reasons.join(' ')));
@@ -83,6 +137,7 @@ const syncHooks: SyncHooks = {
         debugLog('[TD WebBroker] Historical orders unavailable:', (error as Error).message);
       }
     }
+    enrichedSettled = await enrichTransferRows(client, account, enrichedSettled, today);
 
     onProgress('Fetching balance history...');
     const metadata = await fetchTrend(client, accountId);

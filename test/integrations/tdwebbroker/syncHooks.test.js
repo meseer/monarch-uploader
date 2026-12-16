@@ -88,6 +88,43 @@ describe('fetchTransactions', () => {
     expect(fallback.settled[0].symbol).toBeUndefined();
   });
 
+  it('enriches security transfers with position symbols and sibling currency journals', async () => {
+    const cadPair = [
+      activity({ tradeDate: '2026-03-10T00:00:00-0400', action: 'TFROUT', description: 'SAMPLE ETF', securityNumber: '', quantity: 0, netAmount: -1500 }),
+      activity({ tradeDate: '2026-03-10T00:00:00-0400', action: 'TFROUT', description: 'SAMPLE ETF', securityNumber: '12345A', quantity: -100, netAmount: 1500 }),
+    ];
+    const usdPair = [
+      activity({ tradeDate: '2026-03-10T00:00:00-0400', action: 'TFR-IN', description: 'SAMPLE ETF', securityNumber: '', quantity: 0, netAmount: 1100 }),
+      activity({ tradeDate: '2026-03-10T00:00:00-0400', action: 'TFR-IN', description: 'SAMPLE ETF', securityNumber: '12345A', quantity: 100, netAmount: -1100 }),
+    ];
+    const api = makeApi({
+      getAccountsSummary: vi.fn(async () => [account('CAD'), account('USD')]),
+      getPositions: vi.fn(async () => ({
+        currency: 'CAD',
+        records: [{ securityId: '12345A', quantity: 100, symbol: { tickerSymbol: 'AAA' } }],
+        cashBalance: 0,
+      })),
+      searchActivity: vi.fn(async (id, range) => {
+        if (range) return [];
+        return id === CAD_NO ? cadPair : usdPair;
+      }),
+      getOpenOrders: vi.fn(async () => []),
+    });
+    const result = await syncHooks.fetchTransactions(api, CAD_NO, '2026-03-01', { onProgress });
+    expect(result.settled).toHaveLength(1);
+    expect(result.settled[0]).toMatchObject({
+      actionCode: 'TFROUT', symbol: 'AAA', quantity: -100, amount: -1500, counterpartyCurrency: 'USD',
+    });
+
+    // Positions and sibling lookup failures are non-fatal
+    api.getPositions.mockRejectedValueOnce(new Error('pos down'));
+    api.getAccountsSummary.mockRejectedValueOnce(new Error('accts down'));
+    const fallback = await syncHooks.fetchTransactions(api, CAD_NO, '2026-03-01', { onProgress });
+    expect(fallback.settled).toHaveLength(1);
+    expect(fallback.settled[0].symbol).toBeUndefined();
+    expect(fallback.settled[0].counterpartyCurrency).toBeUndefined();
+  });
+
   it('keeps syncing without balance history when the trend fails', async () => {
     const api = makeApi({ getBalanceTrend: vi.fn(async () => { throw new Error('nope'); }) });
     const result = await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
