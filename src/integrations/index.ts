@@ -15,6 +15,7 @@ import * as neo from './neo';
 import * as pcfinancial from './pcfinancial';
 import * as rogersbank from './rogersbank';
 import * as tdwebbroker from './tdwebbroker';
+import * as webull from './webull';
 
 /* eslint-disable no-underscore-dangle */
 declare const __ENABLED_INTEGRATIONS__: string[] | undefined;
@@ -32,6 +33,7 @@ const ALL: Record<string, IntegrationModule> = {
   pcfinancial: pcfinancial as unknown as IntegrationModule,
   rogersbank: rogersbank as unknown as IntegrationModule,
   tdwebbroker: tdwebbroker as unknown as IntegrationModule,
+  webull: webull as unknown as IntegrationModule,
   // Future: wealthsimple, questrade, canadalife
 };
 

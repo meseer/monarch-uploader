@@ -3,7 +3,7 @@
 <!-- Badge section -->
 [![CI](https://github.com/meseer/monarch-uploader/actions/workflows/ci.yml/badge.svg)](https://github.com/meseer/monarch-uploader/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/meseer/monarch-uploader/branch/main/graph/badge.svg)](https://codecov.io/gh/meseer/monarch-uploader)
-[![Version](https://img.shields.io/badge/version-11.4.2-blue)](https://github.com/meseer/monarch-uploader)
+[![Version](https://img.shields.io/badge/version-12.0.0-blue)](https://github.com/meseer/monarch-uploader)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 A userscript that automatically syncs balance history, transactions, holdings, and more from Canadian financial institutions to [Monarch Money](https://www.monarchmoney.com/).
@@ -29,6 +29,7 @@ A userscript that automatically syncs balance history, transactions, holdings, a
 | Rogers Bank | ✅ | ✅ | ❌ | ✅ | ✅ | ? | Credit cards |
 | TD Direct Investing | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | WebBroker self-directed accounts: CAD and USD sides sync as separate Monarch accounts (USD balances converted at TD's rate); open orders upload as pending; activity reaches back 2 years |
 | Wealthsimple | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Investment, Cash, and Credit Card accounts |
+| Webull Canada | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | Self-directed brokerage accounts (Cash, Margin, TFSA, RRSP): total balance synced in CAD (balance history reconstructed from cash flows and trade fees); holdings + CAD/USD cash; filled trades and EFT/wire transfers in native currency (dividends/interest/bonuses not exposed by the web portal) |
 
 ## Installation
 
@@ -67,7 +68,7 @@ The script will auto-update whenever a new version is published.
 ### Usage
 
 1. Log in to [Monarch Money](https://app.monarch.com/) in your browser so the session is active.
-2. Navigate to any of the supported institution websites (Questrade, Wealthsimple, Canada Life, Rogers Bank, MBNA, Neo Financial, PC Financial, or iA Financial Group).
+2. Navigate to any of the supported institution websites (Questrade, Wealthsimple, Canada Life, Rogers Bank, MBNA, Neo Financial, PC Financial, iA Financial Group, TD Direct Investing, or Webull Canada).
 3. The script will inject an **Upload to Monarch** button into the page.
 4. Click the button to sync your data. Use the ⚙️ settings gear to configure account mappings, sync preferences, and category mappings.
 

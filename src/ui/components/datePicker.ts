@@ -350,6 +350,11 @@ function showDatePickerWithOptions(
     reconstructCheckbox.style.cssText = `
       margin-top: 3px;
       cursor: pointer;
+      appearance: auto;
+      -webkit-appearance: checkbox;
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
     `;
 
     const checkboxLabel = document.createElement('label');

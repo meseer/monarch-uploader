@@ -27,6 +27,7 @@ Architecture reference documents. These explain *how* the system works and *why*
 | [MBNA Integration Plan](design/integration/mbna-integration-plan.md) | Implemented | Planning document for the MBNA reference implementation |
 | [iA Financial Group Integration Plan](design/integration/ia-integration-plan.md) | Draft | Discovery findings, account/balance/transaction mapping and injection points for the iA group retirement portal |
 | [TD Direct Investing (WebBroker) Integration Plan](design/integration/tdwebbroker-integration-plan.md) | Draft | Discovery findings, account/currency model, holdings, activity and order sync for TD WebBroker |
+| [Webull Canada Integration Plan](design/integration/webull-integration-plan.md) | Implemented | Discovery findings, account/currency model, balances, transactions and balance history for Webull Canada |
 | **Mobile App** | | |
 | [Mobile App Architecture](design/mobile-app/architecture.md) | Draft | High-level design: on-device API calls, WebView auth, background sync, backend, phased roadmap |
 | [Mobile App — WebView Auth](design/mobile-app/webview-auth.md) | Draft | Token/cookie capture mechanics, per-integration strategy, silent re-login, network allowlist |
