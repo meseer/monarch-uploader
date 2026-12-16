@@ -201,6 +201,7 @@ export function processPendingOrder(order: TdPendingOrder): Record<string, unkno
   const price = order.limitPrice !== null ? ` @ ${order.limitPrice}` : '';
   const head = `${order.side} ${order.quantity} ${order.symbol} (${order.orderType || 'order'}${price}, ${order.status || 'open'})`;
   const summary = order.orderNumber ? `${head}, order ${order.orderNumber}` : head;
+  const currency = String(order.currency || '').trim().toUpperCase();
   return {
     date: order.date,
     merchant: order.symbol,
@@ -211,5 +212,6 @@ export function processPendingOrder(order: TdPendingOrder): Record<string, unkno
     pendingId: order.generatedId || null,
     autoCategory: order.side === 'BUY' ? 'Buy' : 'Sell',
     notes: summary,
+    tags: currency && currency !== 'CAD' ? [currency] : [],
   };
 }

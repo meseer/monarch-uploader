@@ -81,6 +81,7 @@ export interface ProcessedTdActivity extends Record<string, unknown> {
   autoCategory: string;
   notes: string;
   details: string;
+  tags: string[];
 }
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
@@ -450,9 +451,11 @@ function tradeNotes(row: TdActivityRow): string {
  * @returns Normalized transaction
  */
 export function processActivityRow(row: TdActivityRow): ProcessedTdActivity {
+  const currency = String(row.currency || '').trim().toUpperCase();
+  const isForeign = Boolean(currency) && currency !== 'CAD';
   const notes = [
     tradeNotes(row),
-    row.currency && row.currency !== 'CAD' ? `Amount in ${row.currency}` : '',
+    isForeign ? `Amount in ${currency}` : '',
   ].filter(Boolean).join('\n');
   return {
     date: row.date,
@@ -465,5 +468,6 @@ export function processActivityRow(row: TdActivityRow): ProcessedTdActivity {
     autoCategory: row.category,
     notes,
     details: `${row.actionCode}${row.settlementDate ? `, settles ${tdDate(row.settlementDate)}` : ''}`,
+    tags: isForeign ? [currency] : [],
   };
 }

@@ -145,7 +145,7 @@ All stages built in one pass; live verification pending (§9).
 | # | Decision | Status |
 |---|---|---|
 | D1 | Integration ID `tdwebbroker` | Accepted by user |
-| D3 | USD side: **balance only** converted to CAD at TD's current `/v1/fx/rates` USD→CAD rate on each sync; USD transactions uploaded in their USD amounts, labelled USD in notes | Accepted by user |
+| D3 | USD side: **balance only** converted to CAD at TD's current `/v1/fx/rates` USD→CAD rate on each sync; USD transactions uploaded in their USD amounts, labelled USD in notes and tagged `USD` (non-CAD currency tag) | Accepted by user |
 | D4 | Holdings: positions as their real securities (quantity, cost basis); cash as `CUR:CAD` / `CUR:USD` holdings per side, like Wealthsimple. How Monarch values US-currency holdings beside the converted balance is to be checked live | Accepted by user |
 | D5 | Open orders: Pending transactions keyed by the stable order ID; on fill, matched to the activity row (trade date + action + security + quantity) and updated in place; cancelled or expired removed. Built on assumptions, polished once a fill and settlement are observed | Accepted by user (refine during testing) |
 | D6 | Balance history from the Performance chart `balanceTrendChart.DOLLAR_PORTFOLIO` with `period=SINCE_INCEPTION`; value field read defensively, skipped and reported if missing | Accepted by user |
@@ -157,7 +157,7 @@ All stages built in one pass; live verification pending (§9).
 | Date | Change |
 |---|---|
 | 2026-12-11 | Skeleton created at kickoff |
-| 2026-12-16 | Pending orders keyed by `orderNumber` and kept pending when `FILLED` until settled activity posts; EOD rows supersede REAL_TIME on covered dates and `$0` split-fill legs collapse; paired offsetting security-transfer legs collapse into one row with `Transfer In/Out: SYMBOL (CUR ←/→ CUR)` merchant for matched journals |
+| 2026-12-16 | Pending orders keyed by `orderNumber` and kept pending when `FILLED` until settled activity posts; EOD rows supersede REAL_TIME on covered dates and `$0` split-fill legs collapse; paired offsetting security-transfer legs collapse into one row with `Transfer In/Out: SYMBOL (CUR ←/→ CUR)` merchant for matched journals; non-CAD transactions and pending orders tagged with their currency code (e.g. `USD`) via shared `syncOrchestrator` `tx.tags` support |
 | 2026-12-12 | Account page syncs only the selected currency side |
 | 2026-12-12 | Account page uploader moved to the totals row as a compact card after live review |
 | 2026-12-12 | Account page uploader moved to the page header after live review (selector row too tight) |

@@ -109,10 +109,11 @@ vi.mock('../../../src/services/common/pendingReconciliation', () => ({
 vi.mock('../../../src/utils/csv', () => ({
   convertToCSV: vi.fn(() => 'Date,Merchant\n2024-01-15,Amazon'),
   MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Category', 'Account', 'Original Statement', 'Notes', 'Amount', 'Tags', 'Owner'],
-  buildMonarchTags: vi.fn(({ isPending, cardholderTag, ownerSyncPending } = {}) => [
+  buildMonarchTags: vi.fn(({ isPending, cardholderTag, ownerSyncPending, extraTags = [] } = {}) => [
     isPending ? 'Pending' : null,
     ownerSyncPending ? 'pendingOwnerUpdate' : null,
     cardholderTag || null,
+    ...extraTags,
   ].filter(Boolean).join(',')),
   resolveNotesTransactionId: vi.fn(({ isPending, pendingId, txHashId, ownerSyncPending } = {}) => {
     if (isPending) return pendingId || txHashId || '';
@@ -1197,5 +1198,41 @@ describe('prepareAccountForSync', () => {
     const result = await prepareAccountForSync(params(createMockHooks()));
     expect(showDatePickerWithOptionsPromise).not.toHaveBeenCalled();
     expect(result.prepared.firstSync).toBe(false);
+  });
+
+  it('forwards transaction tags to buildMonarchTags when generating CSV', async () => {
+    const hooks = {
+      ...createMockHooks(),
+      processTransactions: vi.fn(() => ({
+        settled: [{
+          date: '2024-01-15',
+          merchant: 'Sample ETF',
+          amount: -100,
+          referenceNumber: 'ref-usd-1',
+          isPending: false,
+          tags: ['USD'],
+        }],
+        pending: [],
+      })),
+    };
+    const { buildMonarchTags } = await import('../../../src/utils/csv');
+    buildMonarchTags.mockClear();
+
+    await syncAccount({
+      integrationId: 'test',
+      manifest: defaultManifest,
+      hooks,
+      api: createMockApi(),
+      account: { accountId: 'acc-1' },
+      accountDisplayName: 'Test Card',
+      monarchAccount: { id: 'monarch-1' },
+      fromDate: '2024-01-01',
+      progressDialog: createMockProgressDialog(),
+    });
+
+    expect(buildMonarchTags).toHaveBeenCalledWith(expect.objectContaining({
+      isPending: false,
+      extraTags: ['USD'],
+    }));
   });
 });

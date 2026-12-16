@@ -243,7 +243,7 @@ describe('processActivityRow', () => {
     const row = await build({ action: 'BUY', symbol: 'AAA', quantity: 10, price: 12.5, commission: -9.99, netAmount: -134.99 });
     expect(processActivityRow(row)).toMatchObject({
       date: '2026-01-15', merchant: 'AAA', originalStatement: 'SAMPLE ROW', amount: -134.99, isPending: false, pendingId: null,
-      autoCategory: 'Buy', notes: 'BUY 10 AAA @ 12.5, commission 9.99', details: 'BUY, settles 2026-01-16',
+      autoCategory: 'Buy', notes: 'BUY 10 AAA @ 12.5, commission 9.99', details: 'BUY, settles 2026-01-16', tags: [],
     });
 
     const enriched = {
@@ -287,6 +287,7 @@ describe('processActivityRow', () => {
       merchant: 'GLB X US DOLL CURR-A ETF',
       notes: 'SELL 5 GLB X US DOLL CURR-A ETF\nAmount in USD',
       details: 'SELL',
+      tags: ['USD'],
     });
 
     const noDesc = processActivityRow(await build({ action: 'SELL', securityNumber: '999', description: '', quantity: -5, netAmount: 50 }));

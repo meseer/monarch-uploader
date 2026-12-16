@@ -188,7 +188,12 @@ function convertTransactionsToMonarchCSV(transactions, accountName, buildTransac
       'Original Statement': tx.originalStatement || '',
       Notes: finalNotes,
       Amount: tx.amount || 0,
-      Tags: buildMonarchTags({ isPending: tx.isPending, cardholderTag: tx.cardholderTag, ownerSyncPending }),
+      Tags: buildMonarchTags({
+        isPending: tx.isPending,
+        cardholderTag: tx.cardholderTag,
+        ownerSyncPending,
+        extraTags: Array.isArray(tx.tags) ? tx.tags : [],
+      }),
       Owner: tx.cardholderOwner || '',
       // The same hash the notes carry, promoted to a column Monarch can match
       // on. Written unconditionally: the notes id stays gated (see

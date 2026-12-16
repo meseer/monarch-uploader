@@ -168,16 +168,17 @@ describe('processPendingOrder', () => {
     expect(processPendingOrder({ ...pending, generatedId: 'tdwebbroker-tx:abc' })).toEqual({
       date: '2026-01-15', merchant: 'AAA', originalStatement: 'Alpha ETF', amount: -109.99,
       referenceNumber: 'tdwebbroker-tx:abc', isPending: true, pendingId: 'tdwebbroker-tx:abc', autoCategory: 'Buy',
-      notes: 'BUY 10 AAA (LIMIT @ 10, OPEN), order AB-123456',
+      notes: 'BUY 10 AAA (LIMIT @ 10, OPEN), order AB-123456', tags: [],
     });
   });
 
-  it('describes a market sell without an id yet', () => {
+  it('describes a market sell without an id yet and tags non-CAD pending orders with currency', () => {
     const [pending] = normalizeOpenOrders([order({
       extendedTerms: { orderAction: 'SELL' }, orderEstimate: { principalValue: 50 }, orderStatus: '',
-    })], 'CAD');
+    })], 'USD');
     expect(processPendingOrder(pending)).toMatchObject({
-      originalStatement: 'AAA', notes: 'SELL 10 AAA (order, open)', referenceNumber: '', pendingId: null, autoCategory: 'Sell', amount: 50,
+      originalStatement: 'AAA', notes: 'SELL 10 AAA (order, open)', referenceNumber: '', pendingId: null,
+      autoCategory: 'Sell', amount: 50, tags: ['USD'],
     });
   });
 });
