@@ -1,5 +1,42 @@
 import { describe, it, expect, vi } from 'vitest';
+import { deflateSync } from 'node:zlib';
 import syncHooks from '../../../src/integrations/webull/sinks/monarch/syncHooks';
+
+/** Build a tiny synthetic redesigned statement PDF ArrayBuffer for syncHooks tests. */
+function makeSyntheticStatementPdf() {
+  const stream = [
+    'BT',
+    '1 0 0 1 406 750 Tm (Portfolio Statement) Tj',
+    '1 0 0 1 406 724 Tm (As of May 31, 2026) Tj',
+    '1 0 0 1 72 612 Tm (Portfolio Summary) Tj',
+    '1 0 0 1 47 559 Tm (Cash) Tj',
+    '1 0 0 1 151 559 Tm (CAD) Tj',
+    '1 0 0 1 256 559 Tm (1000001234) Tj',
+    '1 0 0 1 528 559 Tm (1,500.00) Tj',
+    '1 0 0 1 69 437 Tm (Asset Allocation) Tj',
+    '1 0 0 1 47 380 Tm (Cash Account CAD/USD Summary - 1000001234) Tj',
+    '1 0 0 1 68 350 Tm (Activities - CAD) Tj',
+    '1 0 0 1 47 320 Tm (01 May) Tj',
+    '1 0 0 1 98 320 Tm (01 May) Tj',
+    '1 0 0 1 149 320 Tm (Interest) Tj',
+    '1 0 0 1 211 320 Tm (Credit Interest 202604) Tj',
+    '1 0 0 1 549 320 Tm (3.25) Tj',
+    '1 0 0 1 47 305 Tm (10 May) Tj',
+    '1 0 0 1 98 305 Tm (10 May) Tj',
+    '1 0 0 1 149 305 Tm (Transfer In) Tj',
+    '1 0 0 1 211 305 Tm (Transfer In) Tj',
+    '1 0 0 1 533 305 Tm (500.00) Tj',
+    '1 0 0 1 211 290 Tm (Closing Cash Balance) Tj',
+    'ET',
+  ].join('\n');
+  const deflated = deflateSync(Buffer.from(stream, 'latin1'));
+  const buf = Buffer.concat([
+    Buffer.from('%PDF-1.4\n1 0 obj\n<< /Filter /FlateDecode >>\nstream\n', 'latin1'),
+    deflated,
+    Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+  ]);
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+}
 
 describe('webull syncHooks', () => {
   it('fetches and processes filled orders', async () => {
@@ -35,28 +72,39 @@ describe('webull syncHooks', () => {
           finishTime0: ts,
         },
       ]),
+      listStatements: vi.fn(async () => [
+        { id: 'stmt-may', date: '2026-05', showName: '2026-05(1)' },
+        { id: 'stmt-old', date: '2025-12', showName: '2025-12(1)' },
+      ]),
+      downloadStatementPdf: vi.fn(async () => makeSyntheticStatementPdf()),
     };
     const onProgress = vi.fn();
 
     const fetched = await syncHooks.fetchTransactions(api, '1000001234', '2026-05-01', { onProgress });
     expect(onProgress).toHaveBeenCalledWith('Fetching Webull orders & funding...');
-    expect(fetched.settled).toHaveLength(2);
+    expect(onProgress).toHaveBeenCalledWith('Checking Webull monthly statements...');
+    expect(onProgress).toHaveBeenCalledWith('Parsing Webull statement 1 of 1 (2026-05(1))...');
+    // 1 order + 1 funding transfer + 1 statement interest (duplicate 500.00 statement transfer deduped!)
+    expect(fetched.settled).toHaveLength(3);
+    expect(fetched.metadata.checkpoints).toEqual([{ date: '2026-05-31', amount: 1500 }]);
+    expect(api.downloadStatementPdf).toHaveBeenCalledTimes(1);
     expect(fetched.pending).toEqual([]);
     expect(fetched.invalid).toHaveLength(1);
 
     const processed = syncHooks.processTransactions(fetched.settled, [], { includePending: false });
-    expect(processed.settled).toHaveLength(2);
-    expect(syncHooks.getSettledRefId(processed.settled[0])).toBe('ord-1');
+    expect(processed.settled).toHaveLength(3);
+    const tradeTx = processed.settled.find((tx) => tx.referenceNumber === 'ord-1');
+    expect(syncHooks.getSettledRefId(tradeTx)).toBe('ord-1');
     expect(syncHooks.getSettledRefId({})).toBe('');
     expect(syncHooks.getPendingRefId({})).toBe('');
-    expect(syncHooks.getSettledAmount(processed.settled[0])).toBe(-100);
+    expect(syncHooks.getSettledAmount(tradeTx)).toBe(-100);
     expect(syncHooks.getSettledAmount({})).toBe(0);
     expect(await syncHooks.resolveCategories(processed.settled)).toBe(processed.settled);
 
-    expect(syncHooks.buildTransactionNotes(processed.settled[0])).toBe('BUY 5 FOO (LMT @ 20, Filled)');
-    expect(syncHooks.buildTransactionNotes(processed.settled[0], { storeTransactionDetailsInNotes: false }))
+    expect(syncHooks.buildTransactionNotes(tradeTx)).toBe('BUY 5 FOO (LMT @ 20, Filled)');
+    expect(syncHooks.buildTransactionNotes(tradeTx, { storeTransactionDetailsInNotes: false }))
       .toBe('BUY 5 FOO (LMT @ 20, Filled)');
-    expect(syncHooks.buildTransactionNotes(processed.settled[0], { storeTransactionDetailsInNotes: true }))
+    expect(syncHooks.buildTransactionNotes(tradeTx, { storeTransactionDetailsInNotes: true }))
       .toContain('order ord-1');
   });
 
@@ -120,6 +168,52 @@ describe('webull syncHooks', () => {
     // Returns null on API error
     const apiError = { getOrders: vi.fn(async () => { throw new Error('network'); }) };
     expect(await syncHooks.suggestStartDate(apiError, '1000001234')).toBeNull();
+  });
+
+  it('reports unrecognized PDF format and statement download errors without breaking the sync', async () => {
+    const unknownPdf = new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<< >>\nstream\nBT 1 0 0 1 10 10 Tm (Unknown Layout) Tj ET\nendstream\nendobj\n%%EOF').buffer;
+    const onProgress = vi.fn();
+
+    const apiMixed = {
+      getOrders: vi.fn(async () => []),
+      getFundingTransfers: vi.fn(async () => []),
+      listStatements: vi.fn(async () => [
+        { id: 's-unknown', date: '2026-06', showName: '2026-06(1)' },
+        { id: 's-fail', date: '2026-07', showName: '2026-07(1)' },
+      ]),
+      downloadStatementPdf: vi.fn(async (_acct, id) => {
+        if (id === 's-fail') throw new Error('HTTP 500');
+        return unknownPdf;
+      }),
+    };
+
+    const resMixed = await syncHooks.fetchTransactions(apiMixed, '1000001234', '2026-06-01', { onProgress });
+    expect(resMixed.settled).toEqual([]);
+    expect(resMixed.invalid).toHaveLength(2);
+    expect(resMixed.invalid[0].reasons[0]).toMatch(/Unrecognized Webull PDF statement format/i);
+    expect(resMixed.invalid[1].reasons[0]).toMatch(/Could not parse Webull PDF statement.*HTTP 500/i);
+
+    const apiListFail = {
+      getOrders: vi.fn(async () => []),
+      getFundingTransfers: vi.fn(async () => []),
+      listStatements: vi.fn(async () => { throw new Error('session expired'); }),
+      downloadStatementPdf: vi.fn(),
+    };
+    const resListFail = await syncHooks.fetchTransactions(apiListFail, '1000001234', '2026-06-01', { onProgress });
+    expect(resListFail.settled).toEqual([]);
+    expect(resListFail.invalid).toHaveLength(1);
+    expect(resListFail.invalid[0].reasons[0]).toMatch(/Could not fetch Webull monthly statements.*session expired/i);
+
+    // No statement API methods & empty statement list both return cleanly with 0 invalid items
+    const resNoApi = await syncHooks.fetchTransactions({ getOrders: vi.fn(async () => []) }, '1000001234', '2026-06-01', { onProgress });
+    expect(resNoApi.invalid).toEqual([]);
+    const resEmptyList = await syncHooks.fetchTransactions({
+      getOrders: vi.fn(async () => []),
+      getFundingTransfers: vi.fn(async () => []),
+      listStatements: vi.fn(async () => []),
+      downloadStatementPdf: vi.fn(),
+    }, '1000001234', '2026-06-01', { onProgress });
+    expect(resEmptyList.invalid).toEqual([]);
   });
 
   it('builds account entries', () => {

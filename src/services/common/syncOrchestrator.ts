@@ -299,14 +299,12 @@ async function executeCreditLimitStep({ integrationId, accountId, monarchAccount
  */
 async function fetchAndSeparateTransactions({
   integrationId, accountId, api, fromDate, txIdPrefix, hooks,
-  abortController,
+  abortController, onProgress,
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
 
-  // Fetch silently — no progress updates on "transactions" step here,
-  // because reconciliation runs between fetch and transaction upload.
   const fetchResult = await hooks.fetchTransactions(api, accountId, fromDate, {
-    onProgress: () => {},
+    onProgress: onProgress ?? (() => {}),
   });
 
   const { settled: rawSettled, pending: rawPending, metadata } = fetchResult;
@@ -814,8 +812,16 @@ export async function syncAccount({
 
     if (capabilities.hasTransactions) {
       fetchData = await fetchAndSeparateTransactions({
-        integrationId, accountId, api, fromDate: effectiveFromDate, txIdPrefix, hooks,
+        integrationId,
+        accountId,
+        api,
+        fromDate: effectiveFromDate,
+        txIdPrefix,
+        hooks,
         abortController,
+        onProgress: pendingEnabled
+          ? undefined
+          : (message) => progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message),
       });
     }
 

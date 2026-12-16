@@ -156,3 +156,59 @@ export interface WebullRawFundingTransfer {
   updateTime?: string | number;
   updateTime0?: number;
 }
+
+/** Raw statement list entry from `/api/trading/v1/statement/listStatement`. */
+export interface WebullRawStatementItem {
+  id?: string;
+  accountId?: string;
+  date?: string;
+  showName?: string;
+  fileType?: string;
+  byteSize?: number;
+}
+
+/** Response from `/api/trading/v1/statement/listStatement`. */
+export interface WebullStatementListResponse {
+  data?: WebullRawStatementItem[];
+  pagination?: {
+    pageNo?: number;
+    pageSize?: number;
+    totalPage?: number;
+    totalRecord?: number;
+  };
+}
+
+/** Response from `/api/trading/v1/statement/queryStatementFile`. */
+export interface WebullStatementFileResponse {
+  id?: string;
+  path?: string;
+}
+
+/** One activity row extracted from a Webull Canada monthly PDF statement. */
+export interface WebullStatementActivity {
+  tradeDate: string;
+  settlementDate: string;
+  activity: string;
+  description: string;
+  quantity: number;
+  price: number;
+  /** Signed amount in the native currency of the activity (negative = debit, positive = credit). */
+  amount: number;
+  currency: 'CAD' | 'USD';
+}
+
+/** Parsed summary and activities from one Webull Canada monthly PDF statement. */
+export interface WebullParsedStatement {
+  format: 'legacy' | 'redesigned';
+  /** Statement period end date (`YYYY-MM-DD`). */
+  periodEndDate: string;
+  /** Currency covered by this PDF (`MULTI` for redesigned unified statements). */
+  currency: 'CAD' | 'USD' | 'MULTI';
+  /** Consolidated account total in CAD when available directly on this PDF. */
+  totalValueCad: number | null;
+  /** Single-currency total in `currency` for legacy PDFs. */
+  totalValueNative: number | null;
+  /** Month-end exchange rate: 1 USD = X CAD. */
+  fxRateUsdToCad: number | null;
+  activities: WebullStatementActivity[];
+}

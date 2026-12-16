@@ -325,4 +325,113 @@ describe('webull api', () => {
     const dates = await api.getStatementDates('1000001234');
     expect(dates).toEqual(['2026-01', '2025-12']);
   });
+
+  it('lists statements with pagination and downloads binary PDFs via queryStatementFile + POST download', async () => {
+    const signer = makeSigner();
+    const pdfBytes = new TextEncoder().encode('%PDF-1.4\n%%EOF').buffer;
+    const http = makeHttp(async ({ url, method, data, responseType }) => {
+      if (url.includes('/global/tradetab/display')) {
+        return {
+          status: 200,
+          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+          responseHeaders: '',
+          response: null,
+        };
+      }
+      if (url.includes('/statement/listStatement')) {
+        const body = JSON.parse(data);
+        if (body.pageNo === 1) {
+          const items = Array.from({ length: 20 }, (_, i) => ({
+            id: `stmt-${i + 1}`, date: '2026-05', showName: `2026-05(${i + 1})`,
+          }));
+          return {
+            status: 200,
+            responseText: JSON.stringify({ data: items, pagination: { pageNo: 1, pageSize: 20, totalPage: 2 } }),
+            responseHeaders: '',
+            response: null,
+          };
+        }
+        return {
+          status: 200,
+          responseText: JSON.stringify({
+            data: [{ id: 'stmt-21', date: '2026-04', showName: '2026-04(1)' }],
+            pagination: { pageNo: 2, pageSize: 20, totalPage: 2 },
+          }),
+          responseHeaders: '',
+          response: null,
+        };
+      }
+      if (url.includes('/statement/queryStatementFile')) {
+        if (url.includes('recordId=missing-path')) {
+          return { status: 200, responseText: JSON.stringify({ id: 'missing-path' }), responseHeaders: '', response: null };
+        }
+        return { status: 200, responseText: JSON.stringify({ id: 'stmt-1', path: '/files/s1.pdf' }), responseHeaders: '', response: null };
+      }
+      if (url.includes('/statement/download')) {
+        expect(method).toBe('POST');
+        expect(responseType).toBe('arraybuffer');
+        return { status: 200, responseText: '', responseHeaders: '', response: pdfBytes };
+      }
+      return { status: 404, responseText: '', responseHeaders: '', response: null };
+    });
+
+    const api = createApi(http, makeAuth(), signer);
+    const list = await api.listStatements('1000001234');
+    expect(list).toHaveLength(21);
+    expect(list[20].id).toBe('stmt-21');
+
+    const downloaded = await api.downloadStatementPdf('1000001234', 'stmt-1');
+    expect(downloaded).toBe(pdfBytes);
+
+    await expect(api.downloadStatementPdf('1000001234', 'missing-path')).rejects.toThrow(/missing a download path/i);
+
+    // HTTP error branches on statement/download
+    const makeDownloadErrApi = (downloadResp) => createApi(makeHttp(async ({ url }) => {
+      if (url.includes('/global/tradetab/display')) {
+        return {
+          status: 200,
+          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+          responseHeaders: '',
+          response: null,
+        };
+      }
+      if (url.includes('/statement/queryStatementFile')) {
+        return { status: 200, responseText: '{"path":"/f.pdf"}', responseHeaders: '', response: null };
+      }
+      return downloadResp;
+    }), makeAuth(), signer);
+
+    await expect(makeDownloadErrApi({ status: 401, responseText: '', responseHeaders: '', response: null })
+      .downloadStatementPdf('1000001234', 's1')).rejects.toThrow(/Not signed in/i);
+    await expect(makeDownloadErrApi({ status: 403, responseText: '{"code":"trade.token.expire"}', responseHeaders: '', response: null })
+      .downloadStatementPdf('1000001234', 's1')).rejects.toThrow(/trading session expired/i);
+    await expect(makeDownloadErrApi({ status: 403, responseText: 'denied', responseHeaders: '', response: null })
+      .downloadStatementPdf('1000001234', 's1')).rejects.toThrow(/HTTP 403/i);
+    await expect(makeDownloadErrApi({ status: 500, responseText: 'err', responseHeaders: '', response: null })
+      .downloadStatementPdf('1000001234', 's1')).rejects.toThrow(/HTTP 500/i);
+    await expect(makeDownloadErrApi({ status: 200, responseText: '', responseHeaders: '', response: 'not-buffer' })
+      .downloadStatementPdf('1000001234', 's1')).rejects.toThrow(/binary PDF data/i);
+
+    // Signer disappearing between queryStatementFile and statement/download throws signer error
+    let callNum = 0;
+    const vanishSignerHttp = makeHttp(async ({ url }) => {
+      if (url.includes('/global/tradetab/display')) {
+        return {
+          status: 200,
+          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+          responseHeaders: '',
+          response: null,
+        };
+      }
+      callNum += 1;
+      if (callNum === 1) {
+        delete window.WebullCaptcha;
+        return { status: 200, responseText: '{"path":"/f.pdf"}', responseHeaders: '', response: null };
+      }
+      return { status: 200, responseText: '', responseHeaders: '', response: pdfBytes };
+    });
+    window.WebullCaptcha = makeSigner();
+    await expect(createApi(vanishSignerHttp, makeAuth()).downloadStatementPdf('1000001234', 's1'))
+      .rejects.toThrow(/signer is unavailable/i);
+  });
 });

@@ -13,17 +13,24 @@
  * @module integrations/webull/sinks/monarch/transactions
  */
 
+import { generatePendingTransactionId } from '../../../../services/common/pendingReconciliation';
 import type { InvalidSourceTransaction } from '../../../types';
-import type { WebullRawFundingTransfer, WebullRawOrderItem } from '../../source/types';
+import type {
+  WebullRawFundingTransfer,
+  WebullRawOrderItem,
+  WebullStatementActivity,
+} from '../../source/types';
 
 export type WebullTradeAction = 'BUY' | 'SELL';
+export type WebullRowKind = 'trade' | 'transfer' | 'interest' | 'dividend' | 'fee';
+export type WebullRowAction = WebullTradeAction | 'DEPOSIT' | 'WITHDRAWAL' | 'INTEREST' | 'DIVIDEND' | 'FEE';
 
-/** A validated Webull filled order or funding transfer row. */
+/** A validated Webull filled order, funding transfer, or statement cash activity row. */
 export interface WebullOrderRow {
-  kind: 'trade' | 'transfer';
+  kind: WebullRowKind;
   referenceNumber: string;
   date: string;
-  action: WebullTradeAction | 'DEPOSIT' | 'WITHDRAWAL';
+  action: WebullRowAction;
   symbol: string;
   name: string;
   currency: string;
@@ -253,6 +260,137 @@ export function buildFundingRows(
   return rows;
 }
 
+const TRADE_STATEMENT_ACTIVITIES = new Set(['BOUGHT', 'SOLD', 'BUY', 'SELL']);
+
+interface ClassifiedStatementActivity {
+  kind: Exclude<WebullRowKind, 'trade'>;
+  action: Exclude<WebullRowAction, WebullTradeAction>;
+  merchant: string;
+}
+
+/** Classify a non-trade PDF statement activity string into a Monarch row kind. */
+function classifyStatementActivity(
+  activity: string,
+  description: string,
+  amount: number,
+): ClassifiedStatementActivity | 'skip' | null {
+  const code = activity.trim().toUpperCase();
+  if (TRADE_STATEMENT_ACTIVITIES.has(code)) return 'skip';
+
+  if (code === 'INT' || code === 'INTEREST') {
+    return { kind: 'interest', action: 'INTEREST', merchant: 'Interest' };
+  }
+  if (code === 'DIV' || code === 'DIVIDEND') {
+    const cleaned = description.replace(/^DIV\s*-\s*/i, '').trim();
+    return { kind: 'dividend', action: 'DIVIDEND', merchant: cleaned || 'Dividend' };
+  }
+  if (code === 'FEE' || code === 'WHT' || code === 'WITHHOLDING TAX' || code === 'TAX') {
+    return { kind: 'fee', action: 'FEE', merchant: description.trim() || 'Webull Fee' };
+  }
+  if (
+    code === 'TFI' || code === 'TFR' || code === 'TFO' ||
+    code === 'TRANSFER IN' || code === 'TRANSFER OUT' ||
+    code === 'DEPOSIT' || code === 'WITHDRAWAL' ||
+    code === 'BONUS' || code === 'REWARD'
+  ) {
+    const isOut = amount < 0 || code === 'TFO' || code === 'TRANSFER OUT' || code === 'WITHDRAWAL';
+    return {
+      kind: 'transfer',
+      action: isOut ? 'WITHDRAWAL' : 'DEPOSIT',
+      merchant: isOut ? 'Transfer Out' : 'Transfer In',
+    };
+  }
+  return null;
+}
+
+/**
+ * Convert non-trade monthly PDF statement activities into settled rows with
+ * deterministic content-hashed reference IDs.
+ *
+ * Trades (`Bought`/`Sold`) are skipped because `/order/list` provides them with
+ * exact fill timestamps and symbols. Zero-amount rows (such as in-kind ATON
+ * share transfers) are skipped because they are not cash transactions.
+ *
+ * @param activities - Raw activity rows parsed from monthly PDF statements
+ * @param fromDate - Optional `YYYY-MM-DD` inclusive start date filter
+ * @returns Valid non-trade rows sorted oldest-first, plus any unknown activities
+ */
+export async function buildStatementActivityRows(
+  activities: WebullStatementActivity[],
+  fromDate?: string,
+): Promise<{ rows: WebullSettledRow[]; invalid: InvalidSourceTransaction[] }> {
+  const rows: WebullSettledRow[] = [];
+  const invalid: InvalidSourceTransaction[] = [];
+  const occurrenceCounts = new Map<string, number>();
+
+  for (const item of activities) {
+    if (!item || !item.tradeDate) continue;
+    const amount = round2(item.amount);
+    const classified = classifyStatementActivity(item.activity, item.description, amount);
+    if (classified === 'skip') continue;
+
+    // Include $0 in-kind share transfers (e.g. ATON) as $0 transfer markers with share count in notes.
+    const isInKindShareTransfer = amount === 0 && classified?.kind === 'transfer' && item.quantity !== 0;
+    if (amount === 0 && !isInKindShareTransfer) continue;
+
+    if (!classified) {
+      invalid.push({
+        date: item.tradeDate,
+        description: `${item.activity} ${item.description}`.trim(),
+        amount,
+        reasons: [`Unsupported Webull statement activity "${item.activity || 'unknown'}".`],
+      });
+      continue;
+    }
+
+    const baseKey = [
+      item.tradeDate,
+      item.currency,
+      classified.kind,
+      amount.toFixed(2),
+      item.quantity ? trimmed(item.quantity, 6) : '',
+      item.description.trim().toUpperCase(),
+    ].join('|');
+    const occ = occurrenceCounts.get(baseKey) ?? 0;
+    occurrenceCounts.set(baseKey, occ + 1);
+
+    if (fromDate && item.tradeDate < fromDate) continue;
+
+    const refId = await generatePendingTransactionId('webull-stmt', [
+      item.tradeDate,
+      item.currency,
+      classified.kind,
+      amount.toFixed(2),
+      item.description.trim().toUpperCase(),
+      String(occ),
+    ]);
+
+    const securityName = isInKindShareTransfer
+      ? item.description.replace(/^.*?\s+-\s+/, '').trim() || item.description.trim()
+      : '';
+
+    rows.push({
+      kind: classified.kind,
+      referenceNumber: refId,
+      date: item.tradeDate,
+      action: classified.action,
+      symbol: securityName || classified.merchant,
+      name: item.description.trim() || classified.merchant,
+      currency: item.currency,
+      quantity: item.quantity,
+      avgPrice: item.price || null,
+      filledAmount: Math.abs(amount),
+      fee: 0,
+      amount,
+      orderType: 'STATEMENT',
+      status: 'Settled',
+    });
+  }
+
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.referenceNumber.localeCompare(b.referenceNumber));
+  return { rows, invalid };
+}
+
 /** Build a human-readable trade summary note for Monarch. */
 function buildTradeSummary(row: WebullOrderRow): string {
   const qtyPart = row.quantity > 0 ? `${trimmed(row.quantity, 6)} ` : '';
@@ -274,14 +412,22 @@ function buildTradeSummary(row: WebullOrderRow): string {
  * @returns Processed transaction ready for Monarch CSV upload
  */
 export function processOrderRow(row: WebullOrderRow): ProcessedWebullTransaction {
+  const fxNote = row.currency && row.currency !== 'CAD' ? `Amount in ${row.currency}` : '';
+
   if (row.kind === 'transfer') {
+    const sharePart = row.quantity > 0 ? `${trimmed(row.quantity, 6)} shares` : '';
+    const defaultLabel = row.action === 'WITHDRAWAL' ? 'Transfer Out' : 'Transfer In';
+    const merchant = row.quantity > 0 && row.symbol ? row.symbol : defaultLabel;
+    const baseNote = row.quantity > 0
+      ? (row.name || merchant)
+      : (row.name && row.name !== row.symbol ? `${row.symbol} (${row.name})` : row.symbol);
     const notes = [
-      row.name && row.name !== row.symbol ? `${row.symbol} (${row.name})` : row.symbol,
-      row.currency && row.currency !== 'CAD' ? `Amount in ${row.currency}` : '',
+      sharePart ? `${baseNote} — ${sharePart}` : baseNote,
+      fxNote,
     ].filter(Boolean).join('\n');
     return {
       date: row.date,
-      merchant: row.amount >= 0 ? 'Transfer In' : 'Transfer Out',
+      merchant,
       originalStatement: `${row.action} ${row.name || row.symbol}`.trim(),
       amount: row.amount,
       referenceNumber: row.referenceNumber,
@@ -289,14 +435,32 @@ export function processOrderRow(row: WebullOrderRow): ProcessedWebullTransaction
       pendingId: null,
       autoCategory: 'Transfer',
       notes,
-      details: `${row.action} (${row.currency}), transfer ${row.referenceNumber}`,
+      details: `${row.action} (${row.currency}), ${row.orderType === 'STATEMENT' ? 'statement' : 'transfer'} ${row.referenceNumber}`,
     };
   }
 
-  const notes = [
-    buildTradeSummary(row),
-    row.currency && row.currency !== 'CAD' ? `Amount in ${row.currency}` : '',
-  ].filter(Boolean).join('\n');
+  if (row.kind === 'interest' || row.kind === 'dividend' || row.kind === 'fee') {
+    const categoryByKind: Record<'interest' | 'dividend' | 'fee', string> = {
+      interest: 'Interest',
+      dividend: 'Dividends & Capital Gains',
+      fee: 'Financial Fees',
+    };
+    const notes = [row.name, fxNote].filter(Boolean).join('\n');
+    return {
+      date: row.date,
+      merchant: row.symbol,
+      originalStatement: row.name || row.symbol,
+      amount: row.amount,
+      referenceNumber: row.referenceNumber,
+      isPending: false,
+      pendingId: null,
+      autoCategory: categoryByKind[row.kind],
+      notes,
+      details: `${row.action} (${row.currency}), statement ${row.referenceNumber}`,
+    };
+  }
+
+  const notes = [buildTradeSummary(row), fxNote].filter(Boolean).join('\n');
 
   return {
     date: row.date,

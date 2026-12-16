@@ -1,19 +1,16 @@
 /**
- * Balance reconstruction for Webull Canada from funding transfers and trade fees.
+ * Balance history builder for Webull Canada.
  *
  * Webull Canada's web portal does not expose a daily historical net liquidation
- * value endpoint. Instead, we reconstruct daily balances between `fromDate` and
- * `today` using external cash flows (deposits, withdrawals, and trade fees):
- *
- * - First sync (`baseline === null`): walks backward from today's real
- *   `currentBalance`, reversing each day's net cash flows so the history ends
- *   at the exact real balance today without inventing $0 days before funding.
- * - Later syncs (`baseline !== null`): starts the day after the previous sync's
- *   real balance and accumulates net cash flows forward, then ends with today's
- *   real balance (never overwriting previously uploaded real values).
- *
- * Buy/sell principal moves between cash and securities inside the account and
- * does not change net account value; only external transfers and fees do.
+ * value endpoint. Instead:
+ * - When real month-end closing CAD balances from monthly PDF statements
+ *   (`checkpoints`) fall inside `[start, today)`, we emit ONLY those real
+ *   month-end points plus today's real `currentBalance` — omitting intermediate
+ *   days rather than linearly extrapolating or inventing balances (Monarch
+ *   connects sparse balance points without treating omitted days as zero).
+ * - When no monthly checkpoints fall in the window (for example, a brand-new
+ *   account before its first monthly statement), we fall back to cash-flow
+ *   reconstruction ending at today's real `currentBalance`.
  *
  * @module integrations/webull/sinks/monarch/balanceHistory
  */
@@ -27,7 +24,7 @@ export interface CashFlow {
   amount: number;
 }
 
-/** A real balance uploaded by a previous sync, as of end of `date`. */
+/** A real balance as of end of `date` (previous sync baseline or monthly statement checkpoint). */
 export interface BalanceBaseline {
   date: string;
   amount: number;
@@ -39,6 +36,8 @@ export interface BuildSeriesParams {
   flows: CashFlow[];
   /** Balance of the previous sync, or null on first sync */
   baseline: BalanceBaseline | null;
+  /** Optional real month-end CAD balances parsed from monthly PDF statements */
+  checkpoints?: BalanceBaseline[];
   /** Start of the sync window */
   fromDate: string;
   today: string;
@@ -47,16 +46,16 @@ export interface BuildSeriesParams {
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 
 /**
- * Extract net external cash flows (funding transfers and trade fees) from
- * settled Webull rows.
+ * Extract net external cash flows (transfers, interest, dividends, fees, and
+ * trade commissions) from settled Webull rows.
  *
- * @param rows - Validated order and funding rows
+ * @param rows - Validated order, funding, and statement rows
  * @returns Signed cash flows
  */
 export function cashFlowsFromRows(rows: WebullSettledRow[]): CashFlow[] {
   const flows: CashFlow[] = [];
   for (const row of rows) {
-    if (row.kind === 'transfer') {
+    if (row.kind !== 'trade') {
       flows.push({ date: row.date, amount: round2(row.amount) });
     } else if (row.fee > 0) {
       flows.push({ date: row.date, amount: -round2(row.fee) });
@@ -65,20 +64,45 @@ export function cashFlowsFromRows(rows: WebullSettledRow[]): CashFlow[] {
   return flows;
 }
 
+/** Collect all calendar dates in `[from, to)` ascending. */
+function enumerateDays(from: string, to: string): string[] {
+  const days: string[] = [];
+  for (let day = from; day < to; day = formatDaysBeforeDate(day, -1)) {
+    days.push(day);
+  }
+  return days;
+}
+
 /**
- * Build a daily balance series ending with today's real balance.
+ * Build a balance series ending with today's real balance.
  *
- * @param params - Balance reconstruction parameters
- * @returns Daily `{ date, amount }` series (unsigned/asset convention)
+ * @param params - Balance history parameters
+ * @returns `{ date, amount }` series (unsigned/asset convention)
  */
 export function buildBalanceSeries({
-  currentBalance, flows, baseline, fromDate, today,
+  currentBalance, flows, baseline, checkpoints = [], fromDate, today,
 }: BuildSeriesParams): Array<{ date: string; amount: number }> {
   const todayEntry = { date: today, amount: round2(currentBalance) };
   const start = baseline ? formatDaysBeforeDate(baseline.date, -1) : fromDate;
 
   if (start >= today) return [todayEntry];
   if (baseline && fromDate > start) return [todayEntry];
+
+  // When real month-end statement checkpoints exist in the window, emit only
+  // those real checkpoints plus today's real balance (no synthetic daily points).
+  const activeCheckpoints = checkpoints
+    .filter((cp) => cp.date >= start && cp.date < today)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (activeCheckpoints.length > 0) {
+    const deduped = new Map<string, number>();
+    for (const cp of activeCheckpoints) {
+      deduped.set(cp.date, round2(cp.amount));
+    }
+    const series = Array.from(deduped.entries()).map(([date, amount]) => ({ date, amount }));
+    series.push(todayEntry);
+    return series;
+  }
 
   const flowsByDate = new Map<string, number>();
   for (const flow of flows) {
@@ -87,11 +111,10 @@ export function buildBalanceSeries({
     }
   }
 
-  const series: Array<{ date: string; amount: number }> = [];
-
   if (baseline) {
+    const series: Array<{ date: string; amount: number }> = [];
     let running = baseline.amount;
-    for (let day = start; day < today; day = formatDaysBeforeDate(day, -1)) {
+    for (const day of enumerateDays(start, today)) {
       running += flowsByDate.get(day) ?? 0;
       series.push({ date: day, amount: round2(running) });
     }
@@ -99,12 +122,7 @@ export function buildBalanceSeries({
     return series;
   }
 
-  // First sync: walk backward from today's real balance so prior days reflect
-  // the real balance minus subsequent net cash flows.
-  const days: string[] = [];
-  for (let day = start; day < today; day = formatDaysBeforeDate(day, -1)) {
-    days.push(day);
-  }
+  const days = enumerateDays(start, today);
   let running = currentBalance - (flowsByDate.get(today) ?? 0);
   const backward: Array<{ date: string; amount: number }> = [];
   for (let i = days.length - 1; i >= 0; i -= 1) {
