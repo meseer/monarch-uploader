@@ -2,7 +2,7 @@
  * Tests for skipping pending transactions that Monarch already holds
  *
  * The dedup store can silently miss entries: Violentmonkey drops the writes of a
- * tab loaded before its service worker restarted (see core/tabSuspension). A
+ * tab loaded before its service worker restarted. A
  * pending transaction whose ID is already on one of Monarch's pending rows must
  * not be uploaded again, and its ID is written back to the dedup store.
  *

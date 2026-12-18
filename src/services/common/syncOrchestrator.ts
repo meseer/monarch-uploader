@@ -31,7 +31,6 @@ import { resolveAccountMapping } from './accountMappingResolver';
 import { syncCreditLimit } from './creditLimitSync';
 import { applyBalanceSign, executeBalanceUploadStep } from './balanceUpload';
 import { acquireSyncLock, type SyncLock } from './syncLock';
-import { ensureSafeToSync } from '../../ui/components/suspendedTabWarning';
 import { executeHoldingsStep, HOLDINGS_STEP_KEY, isHoldingsStepEnabled } from './holdingsStep';
 import {
   uploadTransactionsAndSaveRefs, formatTransactionUploadMessage, formatMonarchProcessingMessage,
@@ -762,9 +761,6 @@ export async function syncAccount({
   try {
     // Held for the whole sync: an overlapping sync of this account would read
     // the same dedup store and upload the same transactions a second time.
-    // A page that slept while open may have its saves dropped by the userscript
-    // manager; warn before anything is uploaded (see core/tabSuspension).
-    await ensureSafeToSync();
     syncLock = acquireSyncLock(integrationId, accountId);
 
     // ── STEP 1: Credit Limit Sync ──────────────────────────
