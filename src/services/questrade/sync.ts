@@ -85,11 +85,7 @@ async function syncAccountToMonarch(accountId, accountName, fromDate, toDate, pr
     if (progressDialog) {
       const balanceChange = extractBalanceChange(accountId, balanceData);
       if (balanceChange) {
-        // Add accountType for collapsed summary display
-        progressDialog.updateBalanceChange(accountId, {
-          ...balanceChange,
-          accountType: 'investment',
-        });
+        progressDialog.updateBalanceChange(accountId, balanceChange);
       }
     }
 

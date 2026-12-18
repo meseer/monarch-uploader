@@ -520,7 +520,7 @@ export function extractBalanceChange(accountId, balanceData) {
   try {
     // Get today's balance (CAD)
     const currentBalance = balanceData.currentBalance?.totalEquity?.combined?.find((i) => i.currencyCode === 'CAD')?.amount;
-    if (!currentBalance) {
+    if (currentBalance === undefined || currentBalance === null) {
       debugLog(`No current CAD balance found for account ${accountId}`);
       return null;
     }
@@ -612,6 +612,7 @@ export function extractBalanceChange(accountId, balanceData) {
       newBalance: currentBalance,
       lastUploadDate: compareDate, // Use the actual date we're comparing from
       changePercent,
+      accountType: 'investment',
     };
   } catch (error) {
     debugLog(`Error extracting balance change for account ${accountId}:`, error);

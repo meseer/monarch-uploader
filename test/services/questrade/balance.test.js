@@ -13,6 +13,7 @@ import {
   bulkProcessAccounts,
   getAccountCreationDate,
   uploadFullBalanceHistoryForAccount,
+  extractBalanceChange,
 } from '../../../src/services/questrade/balance';
 import questradeApi from '../../../src/api/questrade';
 import monarchApi from '../../../src/api/monarch';
@@ -938,6 +939,42 @@ describe('Balance Service', () => {
         expect(error).toBe(originalError); // Should be the same instance
         expect(error.message).toBe('Original error');
       }
+    });
+  });
+
+  describe('extractBalanceChange', () => {
+    const balanceData = (current, history) => ({
+      currentBalance: { totalEquity: { combined: [{ currencyCode: 'CAD', amount: current }] } },
+      history: { data: history },
+    });
+
+    it('compares against the balance on the last upload date, as an investment', () => {
+      utils.getLastUpdateDate.mockReturnValue('2020-01-10');
+
+      const result = extractBalanceChange('acc-1', balanceData(1100, [{ date: '2020-01-10', totalEquity: 1000 }]));
+
+      expect(result).toEqual({
+        oldBalance: 1000,
+        newBalance: 1100,
+        lastUploadDate: '2020-01-10',
+        changePercent: expect.any(Number),
+        accountType: 'investment',
+      });
+      expect(result.changePercent).toBeCloseTo(10, 5);
+    });
+
+    it('treats a zero current balance as a balance, not a missing one', () => {
+      utils.getLastUpdateDate.mockReturnValue('2020-01-10');
+
+      const result = extractBalanceChange('acc-1', balanceData(0, [{ date: '2020-01-10', totalEquity: 1000 }]));
+
+      expect(result).toMatchObject({ oldBalance: 1000, newBalance: 0, changePercent: -100 });
+    });
+
+    it('returns null without a CAD balance', () => {
+      utils.getLastUpdateDate.mockReturnValue('2020-01-10');
+
+      expect(extractBalanceChange('acc-1', { currentBalance: {}, history: { data: [] } })).toBeNull();
     });
   });
 });

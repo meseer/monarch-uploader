@@ -522,7 +522,7 @@ describe('Canada Life Upload Service', () => {
       // Mock accountService to return stored lastSyncBalance from previous sync
       accountService.getAccountData.mockReturnValue({
         lastSyncBalance: 9000.00,
-        lastSyncDate: '2024-01-10',
+        lastSyncBalanceDate: '2024-01-10',
         uploadedTransactions: [],
       });
 
@@ -534,10 +534,40 @@ describe('Canada Life Upload Service', () => {
         newBalance: 10000.50,
         lastUploadDate: '2024-01-10',
         changePercent: expect.any(Number),
+        accountType: 'investment',
       }));
 
-      // Verify debug logs for balance change extraction
-      expect(utils.debugLog).toHaveBeenCalledWith(expect.stringContaining('Balance change for Canada Life account acc456'));
+      // The new baseline is dated with the day of the latest balance row
+      expect(accountService.updateAccountInList).toHaveBeenCalledWith('canadalife', 'acc456', {
+        lastSyncBalance: 10000.50,
+        lastSyncBalanceDate: '2024-01-15',
+      });
+    });
+
+    test('should not date a baseline with lastSyncDate when lastSyncBalanceDate is missing', async () => {
+      // Older versions stored lastSyncBalance without its own date. lastSyncDate is the
+      // transaction watermark and can be held back, so it must not label the old balance.
+      ensureMonarchAuthentication.mockResolvedValue(true);
+      canadalife.loadCanadaLifeAccounts.mockResolvedValue([{
+        agreementId: 'accLegacy', LongNameEnglish: 'Legacy Account', EnglishShortName: 'Legacy',
+      }]);
+      utils.calculateFromDateWithLookback.mockReturnValue('2024-01-01');
+      canadalife.loadAccountBalanceHistory.mockResolvedValue({
+        data: [['Date', 'Balance', 'Account Name'], ['2024-01-15', '700.00', 'Legacy Account']],
+      });
+      monarchApi.uploadBalance.mockResolvedValue(true);
+      accountService.getAccountData.mockReturnValue({
+        lastSyncBalance: 600.00,
+        lastSyncDate: '2024-01-02',
+        uploadedTransactions: [],
+      });
+
+      await uploadAllCanadaLifeAccountsToMonarch();
+
+      expect(mockProgressDialog.updateBalanceChange).toHaveBeenCalledWith('accLegacy', {
+        newBalance: 700.00,
+        accountType: 'investment',
+      });
     });
 
     test('should extract balance change BEFORE saving lastSyncBalance (regression test)', async () => {
@@ -574,7 +604,7 @@ describe('Canada Life Upload Service', () => {
       // Mock accountService to return stored lastSyncBalance from previous sync
       accountService.getAccountData.mockReturnValue({
         lastSyncBalance: 133929.57,
-        lastSyncDate: '2024-01-12',
+        lastSyncBalanceDate: '2024-01-12',
         uploadedTransactions: [],
       });
 
@@ -624,8 +654,8 @@ describe('Canada Life Upload Service', () => {
       expect(balanceChangeData.changePercent).toBeCloseTo(0.063, 2); // ~0.063% change
     });
 
-    test('should show no balance change on first sync (no stored lastSyncBalance)', async () => {
-      // First sync: no lastSyncBalance stored yet, so balance change should not be displayed
+    test('should show only the current balance on first sync (no stored lastSyncBalance)', async () => {
+      // First sync: no lastSyncBalance stored yet, so there is no change to display
       const mockAccount = {
         agreementId: 'accFirstSync',
         LongNameEnglish: 'First Sync Account',
@@ -656,8 +686,11 @@ describe('Canada Life Upload Service', () => {
 
       await uploadAllCanadaLifeAccountsToMonarch();
 
-      // Balance change should NOT be displayed (no previous balance to compare)
-      expect(mockProgressDialog.updateBalanceChange).not.toHaveBeenCalled();
+      // Only the current balance is shown (no previous balance to compare)
+      expect(mockProgressDialog.updateBalanceChange).toHaveBeenCalledWith('accFirstSync', {
+        newBalance: 50000.00,
+        accountType: 'investment',
+      });
 
       // But lastSyncBalance should still be persisted for next sync
       expect(accountService.updateAccountInList).toHaveBeenCalledWith(
@@ -693,7 +726,7 @@ describe('Canada Life Upload Service', () => {
       // Morning sync stored 50000, now balance is 51000
       accountService.getAccountData.mockReturnValue({
         lastSyncBalance: 50000.00,
-        lastSyncDate: '2024-01-15', // Same day!
+        lastSyncBalanceDate: '2024-01-15', // Same day!
         uploadedTransactions: [],
       });
 

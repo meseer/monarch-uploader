@@ -9,6 +9,7 @@ import {
 } from '../core/utils';
 import { LOGO_CLOUDINARY_IDS, TRANSACTION_RETENTION_DEFAULTS, ACCOUNT_STATUS } from '../core/config';
 import stateManager from '../core/state';
+import { buildBalanceChange, readStoredBalanceBaseline } from '../utils/balanceChange';
 import canadalife from '../api/canadalife';
 import monarchApi from '../api/monarch';
 import toast from '../ui/toast';
@@ -374,50 +375,6 @@ async function getOrCreateMonarchAccountMapping(canadalifeAccount) {
 }
 
 /**
- * Extract balance change information for a Canada Life account.
- * Compares the stored lastSyncBalance (from previous sync) against the current balance,
- * matching the pattern used by other integrations in balanceUpload.ts.
- * @param {string} accountId - Account ID
- * @param {number} newBalance - Current balance (most recent entry from historical data)
- * @returns {Object|null} Balance change data or null if not available
- */
-function extractCanadaLifeBalanceChange(accountId: string, newBalance: number) {
-  try {
-    if (isNaN(newBalance)) {
-      debugLog(`Invalid new balance for Canada Life account ${accountId}`);
-      return null;
-    }
-
-    // Read previously-stored balance from consolidated account data
-    const acctData = accountService.getAccountData(INTEGRATIONS.CANADALIFE, accountId);
-    const lastSyncBalance = acctData?.lastSyncBalance as number | undefined | null;
-    const lastSyncDate = acctData?.lastSyncDate as string | undefined | null;
-
-    if (lastSyncBalance === undefined || lastSyncBalance === null || !lastSyncDate) {
-      debugLog(`No previous sync balance found for Canada Life account ${accountId}`);
-      return null;
-    }
-
-    // Calculate percentage change
-    const changePercent = lastSyncBalance !== 0
-      ? ((newBalance - lastSyncBalance) / Math.abs(lastSyncBalance)) * 100
-      : 0;
-
-    debugLog(`Balance change for Canada Life account ${accountId}: ${lastSyncBalance} -> ${newBalance} (${changePercent.toFixed(2)}%)`);
-
-    return {
-      oldBalance: lastSyncBalance,
-      newBalance,
-      lastUploadDate: lastSyncDate,
-      changePercent,
-    };
-  } catch (error) {
-    debugLog(`Error extracting balance change for Canada Life account ${accountId}:`, error);
-    return null;
-  }
-}
-
-/**
  * Build the list of sync steps for a Canada Life account
  * @returns {Array} Array of step definitions [{key, name}]
  */
@@ -592,6 +549,9 @@ async function uploadSingleAccount(canadalifeAccount, startDate, endDate, progre
         progressDialog.updateStepStatus(accountId, 'uploadBalance', 'processing', 'Uploading balance');
       }
 
+      // Baseline for the change summary, read before this sync replaces it
+      const previousBalance = readStoredBalanceBaseline(accountService.getAccountData(INTEGRATIONS.CANADALIFE, accountId));
+
       // Upload to Monarch
       const monarchAccountObj2 = monarchAccount as Record<string, unknown>;
       const balanceSuccess = await monarchApi.uploadBalance(monarchAccountObj2.id as string, csvData, startDate, endDate);
@@ -603,28 +563,26 @@ async function uploadSingleAccount(canadalifeAccount, startDate, endDate, progre
         throw new CanadaLifeUploadError('Failed to upload balance to Monarch', accountId);
       }
 
-      // Extract the latest balance from historical data for change detection and persistence
+      // The latest row is the most recent business day's balance
       const dataRows = historicalData.data.slice(1); // Skip header row
-      const latestEntry = dataRows[dataRows.length - 1];
-      const latestBalance = parseFloat(String(latestEntry[1]));
+      const [latestDate, latestValue] = dataRows[dataRows.length - 1];
+      const latestBalance = parseFloat(String(latestValue));
 
-      // Mark upload step as complete and extract balance change BEFORE saving last upload date
-      // This ensures balance change calculation uses the previous sync balance, not the one we're about to save
       if (progressDialog) {
         const uploadMessage = daysCount > 1 ? `${daysCount} days uploaded` : 'Uploaded';
         progressDialog.updateStepStatus(accountId, 'uploadBalance', 'success', uploadMessage);
-
-        // Extract and display balance change information (must happen before saving lastSyncBalance)
-        const balanceChange = extractCanadaLifeBalanceChange(accountId, latestBalance);
-        if (balanceChange) {
-          progressDialog.updateBalanceChange(accountId, { ...balanceChange, accountType: 'investment' });
+        if (!isNaN(latestBalance)) {
+          progressDialog.updateBalanceChange(accountId, buildBalanceChange({
+            previous: previousBalance, newBalance: latestBalance, accountType: 'investment',
+          }));
         }
       }
 
-      // Persist current balance for next sync's diff display
+      // Persist this balance, dated with its own day, as the next sync's baseline
       if (!isNaN(latestBalance)) {
         accountService.updateAccountInList(INTEGRATIONS.CANADALIFE, accountId, {
           lastSyncBalance: latestBalance,
+          lastSyncBalanceDate: String(latestDate),
         });
       }
     } else {

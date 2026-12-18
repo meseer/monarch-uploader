@@ -212,7 +212,7 @@ function formatCollapsedBalanceSummary(balanceChangeData: BalanceChangeData): { 
         : '';
       return { text: `${txPrefix}${balanceText}`, color };
     }
-    return { text: 'Complete', color: null };
+    // Without a baseline (first sync) fall through to the balance-only summary
   }
 
   const parts: string[] = [];

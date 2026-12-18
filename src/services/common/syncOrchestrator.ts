@@ -50,6 +50,7 @@ import {
   type StoredTransaction,
 } from '../../utils/transactionStorage';
 import { convertToCSV, MONARCH_CSV_COLUMNS, buildMonarchTags } from '../../utils/csv';
+import { readStoredBalanceBaseline, summaryTypeForMonarchType, type BalanceSummaryType } from '../../utils/balanceChange';
 import { resolveNotesTransactionId } from '../../core/markerTags';
 import { resolveMonarchTransactionId } from '../../core/transactionIds';
 import { showProgressDialog } from '../../ui/components/progressDialog';
@@ -63,7 +64,7 @@ import { syncTransactionOwners, buildOwnerResolver, formatOwnerSyncMessage } fro
 import {
   formatInvalidTransactionsMessage, logInvalidTransactions, resolveLastSyncDate,
 } from './invalidTransactions';
-import type { InvalidSourceTransaction } from '../../integrations/types';
+import type { IntegrationManifest, InvalidSourceTransaction } from '../../integrations/types';
 
 /**
  * Build sync steps for the progress dialog based on capabilities and settings.
@@ -572,6 +573,8 @@ async function executeTransactionStep({
 
   return {
     success: transactionUploadSuccess,
+    // New transactions this step uploaded, shown in the balance summary.
+    uploadedCount: transactionUploadSuccess ? allNewTransactions.length : 0,
     // Notes id → Monarch user id across the whole fetch window, consumed by the
     // owner sync step. Empty when owner mapping is off.
     ownerAssignments,
@@ -587,12 +590,23 @@ function readPreviousBalance(
   accountData: Record<string, unknown> | null | undefined,
   invertBalance: boolean,
 ): { date: string; amount: number } | null {
-  const stored = accountData?.lastSyncBalance;
-  const date = accountData?.lastSyncBalanceDate;
-  if (typeof stored !== 'number' || !Number.isFinite(stored)) return null;
-  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const baseline = readStoredBalanceBaseline(accountData);
+  if (!baseline) return null;
   // The stored value is in Monarch's sign; the sign flip is its own inverse.
-  return { date, amount: applyBalanceSign(stored, invertBalance) as number };
+  return { date: baseline.date, amount: applyBalanceSign(baseline.amount, invertBalance) as number };
+}
+
+/**
+ * The progress dialog's summary type for an account, from the Monarch account
+ * type the manifest creates it as. Mixed-type integrations resolve it per account.
+ */
+function resolveSummaryAccountType(
+  manifest: Pick<IntegrationManifest, 'accountCreateDefaults' | 'accountDefaultsForAccount'>,
+  account: Record<string, unknown>,
+): BalanceSummaryType {
+  const defaults = manifest.accountDefaultsForAccount?.(account)?.accountCreateDefaults
+    ?? manifest.accountCreateDefaults;
+  return summaryTypeForMonarchType(defaults?.accountType);
 }
 
 /**
@@ -955,6 +969,8 @@ export async function syncAccount({
       reconstructBalance: shouldReconstruct,
       balanceHistory,
       fromDate,
+      summaryAccountType: resolveSummaryAccountType(manifest, account),
+      transactionCount: txStepResult ? txStepResult.uploadedCount : undefined,
       progressDialog,
     });
 

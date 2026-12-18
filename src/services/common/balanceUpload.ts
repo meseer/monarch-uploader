@@ -11,6 +11,9 @@
 import { debugLog, getTodayLocal, saveLastUploadDate } from '../../core/utils';
 import monarchApi from '../../api/monarch';
 import accountService from './accountService';
+import {
+  buildBalanceChange, readStoredBalanceBaseline, type BalanceSummaryType,
+} from '../../utils/balanceChange';
 
 /**
  * Generate CSV content for a single-day balance upload.
@@ -105,52 +108,6 @@ export async function uploadBalanceHistory({ monarchAccountId, balanceHistory, a
 }
 
 /**
- * Extract balance change data for progress dialog display.
- *
- * Reads the previously-stored balance from account data and computes
- * the diff (dollar change, percentage change) against the current balance.
- * Returns the full data object expected by progressDialog.updateBalanceChange().
- *
- * @param {string} integrationId - Integration identifier
- * @param {string} accountId - Source account ID
- * @param {number} monarchBalance - Current balance adjusted for Monarch sign convention
- * @returns {Object} Balance change data for progressDialog.updateBalanceChange()
- */
-interface BalanceChangeData {
-  oldBalance?: number;
-  newBalance: number;
-  lastUploadDate?: string;
-  changePercent?: number;
-  accountType?: string;
-  debtAsPositive?: boolean;
-}
-
-function extractBalanceChange(integrationId: string, accountId: string, monarchBalance: number): BalanceChangeData {
-  const acctData = accountService.getAccountData(integrationId, accountId);
-  const lastSyncBalance = acctData?.lastSyncBalance as number | undefined | null;
-  const lastSyncDate = acctData?.lastSyncDate as string | undefined | null;
-
-  // Full diff available: we have a previous balance to compare against
-  if (lastSyncBalance !== undefined && lastSyncBalance !== null && lastSyncDate) {
-    const changePercent = lastSyncBalance !== 0
-      ? ((monarchBalance - lastSyncBalance) / Math.abs(lastSyncBalance)) * 100
-      : 0;
-
-    return {
-      oldBalance: lastSyncBalance,
-      newBalance: monarchBalance,
-      lastUploadDate: lastSyncDate,
-      changePercent,
-      accountType: 'credit',
-      debtAsPositive: false,
-    };
-  }
-
-  // No previous data — fallback to just current balance
-  return { newBalance: monarchBalance };
-}
-
-/**
  * Execute the full balance upload step for a credit-card-style integration.
  *
  * Handles both first-sync (with optional balance reconstruction) and
@@ -167,6 +124,8 @@ function extractBalanceChange(integrationId: string, accountId: string, monarchB
  * @param {boolean} params.reconstructBalance - Whether to reconstruct balance history
  * @param {Array<{date: string, amount: number}>|null} params.balanceHistory - Pre-built history (if reconstructing)
  * @param {string} params.fromDate - Start date for reconstruction range
+ * @param {string} [params.summaryAccountType] - How the progress dialog summarizes the account
+ * @param {number} [params.transactionCount] - Transactions this sync uploaded, for the summary
  * @param {Object} [params.progressDialog] - Optional progress dialog
  * @returns {Promise<{success: boolean, message: string, monarchBalance: number|null}>} Upload result
  */
@@ -180,6 +139,8 @@ interface ExecuteBalanceUploadParams {
   reconstructBalance?: boolean;
   balanceHistory?: Array<{ date: string; amount: number }> | null;
   fromDate?: string;
+  summaryAccountType?: BalanceSummaryType;
+  transactionCount?: number;
   progressDialog?: { updateStepStatus: (...args: unknown[]) => void; updateBalanceChange: (...args: unknown[]) => void } | null;
 }
 
@@ -199,10 +160,17 @@ export async function executeBalanceUploadStep({
   reconstructBalance = false,
   balanceHistory = null,
   fromDate,
+  summaryAccountType,
+  transactionCount,
   progressDialog,
 }: ExecuteBalanceUploadParams): Promise<BalanceUploadResult> {
   const todayFormatted = getTodayLocal();
   const monarchBalance = applyBalanceSign(currentBalance, invertBalance);
+  // Read the baseline BEFORE this upload overwrites it with today's balance.
+  const previous = readStoredBalanceBaseline(accountService.getAccountData(integrationId, sourceAccountId));
+  const reportBalanceChange = () => progressDialog?.updateBalanceChange(sourceAccountId, buildBalanceChange({
+    previous, newBalance: monarchBalance as number, accountType: summaryAccountType, transactionCount,
+  }));
 
   if (currentBalance === null || currentBalance === undefined) {
     if (progressDialog) {
@@ -245,9 +213,8 @@ export async function executeBalanceUploadStep({
 
       if (progressDialog) {
         progressDialog.updateStepStatus(sourceAccountId, 'balance', 'success', dayLabel);
-        const balanceChangeData = extractBalanceChange(integrationId, sourceAccountId, monarchBalance);
-        progressDialog.updateBalanceChange(sourceAccountId, balanceChangeData);
       }
+      reportBalanceChange();
       return { success: true, message: dayLabel, monarchBalance };
     }
 
@@ -283,9 +250,8 @@ export async function executeBalanceUploadStep({
     });
     if (progressDialog) {
       progressDialog.updateStepStatus(sourceAccountId, 'balance', 'success', formatted);
-      const balanceChangeData = extractBalanceChange(integrationId, sourceAccountId, monarchBalance);
-      progressDialog.updateBalanceChange(sourceAccountId, balanceChangeData);
     }
+    reportBalanceChange();
     return { success: true, message: formatted, monarchBalance };
   }
 
@@ -301,6 +267,5 @@ export default {
   applyBalanceSign,
   uploadSingleDayBalance,
   uploadBalanceHistory,
-  extractBalanceChange,
   executeBalanceUploadStep,
 };

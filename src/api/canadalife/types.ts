@@ -42,6 +42,8 @@ export interface CanadaLifeConsolidatedAccount {
   syncEnabled: boolean;
   lastSyncDate: string | null;
   lastSyncBalance: number | null;
+  /** Day `lastSyncBalance` belongs to (YYYY-MM-DD) */
+  lastSyncBalanceDate?: string | null;
   uploadedTransactions: Array<{ id: string; date?: string }>;
   successfulSyncCount: number;
   status?: 'active' | 'closed';
