@@ -28,6 +28,13 @@ function createWindow() {
   };
 }
 
+/** Freeze the page for `ms`, then resume it, as the browser would */
+function freezeFor(doc, ms) {
+  doc.dispatchEvent(new Event('freeze'));
+  now += ms;
+  doc.dispatchEvent(new Event('resume'));
+}
+
 /** Advance the clock and run the heartbeat, as the timer would */
 function advance(ms) {
   now += ms;
@@ -76,14 +83,33 @@ describe('tab suspension monitor', () => {
     expect(getTabSuspension()).toEqual(expect.objectContaining({ reason: 'sleep' }));
   });
 
-  it('reports a tab the browser froze and resumed', () => {
+  it('reports a tab the browser froze for a long time', () => {
+    freezeFor(win.document, SUSPENSION_GAP_MS + 1);
+
+    expect(getTabSuspension()).toEqual({ detectedAt: now, reason: 'frozen', gapMs: SUSPENSION_GAP_MS + 1 });
+  });
+
+  it('ignores a short freeze, like a brief pause of a background tab', () => {
+    freezeFor(win.document, 30_000);
+
+    expect(getTabSuspension()).toBeNull();
+  });
+
+  it('ignores a resume with no freeze before it', () => {
     win.document.dispatchEvent(new Event('resume'));
 
-    expect(getTabSuspension()).toEqual({ detectedAt: now, reason: 'frozen', gapMs: null });
+    expect(getTabSuspension()).toBeNull();
+  });
+
+  it('labels a long timer gap during a freeze as frozen', () => {
+    win.document.dispatchEvent(new Event('freeze'));
+    now += SUSPENSION_GAP_MS + 1;
+
+    expect(getTabSuspension()).toEqual(expect.objectContaining({ reason: 'frozen' }));
   });
 
   it('keeps the first suspension it noticed', () => {
-    win.document.dispatchEvent(new Event('resume'));
+    freezeFor(win.document, SUSPENSION_GAP_MS + 1);
     advance(SUSPENSION_GAP_MS + 1);
 
     expect(getTabSuspension()).toEqual(expect.objectContaining({ reason: 'frozen' }));
@@ -95,7 +121,7 @@ describe('tab suspension monitor', () => {
 
     expect(getTabSuspension()).toBeNull();
 
-    win.document.dispatchEvent(new Event('resume'));
+    freezeFor(win.document, SUSPENSION_GAP_MS + 1);
     expect(getTabSuspension()).toEqual(expect.objectContaining({ reason: 'frozen' }));
   });
 
@@ -108,7 +134,7 @@ describe('tab suspension monitor', () => {
 
   it('stops listening when stopped', () => {
     stopTabSuspensionMonitor(win);
-    win.document.dispatchEvent(new Event('resume'));
+    freezeFor(win.document, SUSPENSION_GAP_MS + 1);
 
     expect(win.clearInterval).toHaveBeenCalledWith(7);
     expect(getTabSuspension()).toBeNull();
@@ -119,10 +145,12 @@ describe('tab suspension monitor', () => {
     const setIntervalSpy = vi.spyOn(window, 'setInterval');
 
     startTabSuspensionMonitor();
+    document.dispatchEvent(new Event('freeze'));
     document.dispatchEvent(new Event('resume'));
 
     expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), TICK_INTERVAL_MS);
-    expect(getTabSuspension()).toEqual(expect.objectContaining({ reason: 'frozen' }));
+    // An instant freeze on the real clock is short, so it is not reported
+    expect(getTabSuspension()).toBeNull();
     stopTabSuspensionMonitor();
     setIntervalSpy.mockRestore();
   });
