@@ -190,7 +190,8 @@ export function extractPendingIdFromNotes(txIdPrefix: string, notes: string): st
  * transactions (the Phase 1 result).
  *
  * The uploader's own record of what it uploaded can silently miss entries: a
- * userscript manager can drop writes (see `core/tabSuspension`). Monarch's
+ * userscript manager can drop writes (Violentmonkey under Manifest V3 drops a
+ * page's saves after its service worker restarts). Monarch's
  * pending rows are an independent record, so a pending transaction whose ID is
  * already among them must not be uploaded again.
  *
