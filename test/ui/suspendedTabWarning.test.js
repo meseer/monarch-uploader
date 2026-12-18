@@ -24,7 +24,7 @@ vi.mock('../../src/ui/components/confirmationDialog', () => ({
 }));
 
 const SLEEP = { detectedAt: 1, reason: 'sleep', gapMs: 9_000_000 };
-const FROZEN = { detectedAt: 1, reason: 'frozen', gapMs: null };
+const FROZEN = { detectedAt: 1, reason: 'frozen', gapMs: 600_000 };
 
 beforeEach(() => {
   vi.clearAllMocks();
