@@ -11,9 +11,6 @@ import {
   executeBalanceUploadStep,
 } from '../../../src/services/common/balanceUpload';
 
-import balanceUploadDefault from '../../../src/services/common/balanceUpload';
-const { extractBalanceChange } = balanceUploadDefault;
-
 // Mock dependencies
 vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),
@@ -265,31 +262,6 @@ describe('Balance Upload Service', () => {
       });
     });
 
-    it('should pass full balance change data when previous sync data exists', async () => {
-      accountService.getAccountData.mockReturnValue({
-        lastSyncBalance: -1400,
-        lastSyncDate: '2025-02-15',
-      });
-
-      await executeBalanceUploadStep({
-        integrationId: 'mbna',
-        sourceAccountId: 'acc-1',
-        monarchAccountId: 'monarch-1',
-        accountName: 'Card',
-        currentBalance: 1500,
-        progressDialog: mockProgressDialog,
-      });
-
-      expect(mockProgressDialog.updateBalanceChange).toHaveBeenCalledWith('acc-1', expect.objectContaining({
-        oldBalance: -1400,
-        newBalance: -1500,
-        lastUploadDate: '2025-02-15',
-        changePercent: expect.any(Number),
-        accountType: 'credit',
-        debtAsPositive: false,
-      }));
-    });
-
     it('should pass fallback balance change data when no previous sync data', async () => {
       accountService.getAccountData.mockReturnValue(null);
 
@@ -496,79 +468,100 @@ describe('Balance Upload Service', () => {
     });
   });
 
-  describe('extractBalanceChange', () => {
-    it('should return full diff when previous sync data exists', () => {
-      accountService.getAccountData.mockReturnValue({
-        lastSyncBalance: -1000,
-        lastSyncDate: '2025-02-10',
+  describe('executeBalanceUploadStep balance change summary', () => {
+    let mockProgressDialog;
+    let store;
+
+    // A stateful store: a baseline read after this sync's save would see the new balance.
+    beforeEach(() => {
+      store = {};
+      accountService.getAccountData.mockImplementation(() => ({ ...store }));
+      accountService.updateAccountInList.mockImplementation((_id, _acc, updates) => {
+        Object.assign(store, updates);
+        return true;
+      });
+      mockProgressDialog = { updateStepStatus: vi.fn(), updateBalanceChange: vi.fn() };
+      monarchApi.uploadBalance.mockResolvedValue(true);
+    });
+
+    afterEach(() => {
+      accountService.getAccountData.mockReset();
+      accountService.getAccountData.mockReturnValue(null);
+      accountService.updateAccountInList.mockReset();
+    });
+
+    const baseParams = () => ({
+      integrationId: 'mbna',
+      sourceAccountId: 'acc-1',
+      monarchAccountId: 'monarch-1',
+      accountName: 'Card',
+      progressDialog: mockProgressDialog,
+    });
+
+    it('compares a single-day upload against the balance stored before it', async () => {
+      store = { lastSyncBalance: -1000, lastSyncBalanceDate: '2025-02-10', lastSyncDate: '2025-02-10' };
+
+      await executeBalanceUploadStep({
+        ...baseParams(), currentBalance: 1100, summaryAccountType: 'credit', transactionCount: 3,
       });
 
-      const result = extractBalanceChange('mbna', 'acc-1', -1100);
-
-      expect(result).toEqual({
+      const data = mockProgressDialog.updateBalanceChange.mock.calls[0][1];
+      expect(data).toEqual({
         oldBalance: -1000,
         newBalance: -1100,
         lastUploadDate: '2025-02-10',
         changePercent: expect.any(Number),
         accountType: 'credit',
-        debtAsPositive: false,
+        transactionCount: 3,
       });
-      // -1100 - (-1000) = -100; -100 / |-1000| * 100 = -10%
-      expect(result.changePercent).toBeCloseTo(-10, 1);
+      expect(data.changePercent).toBeCloseTo(-10, 5);
+      expect(store.lastSyncBalance).toBe(-1100);
+      expect(store.lastSyncBalanceDate).toBe('2025-02-17');
     });
 
-    it('should return fallback when no previous data exists', () => {
-      accountService.getAccountData.mockReturnValue(null);
+    it('compares a history upload against the balance stored before it', async () => {
+      store = { lastSyncBalance: 9000, lastSyncBalanceDate: '2025-02-01' };
 
-      const result = extractBalanceChange('mbna', 'acc-1', -500);
-
-      expect(result).toEqual({ newBalance: -500 });
-    });
-
-    it('should return fallback when lastSyncBalance is null', () => {
-      accountService.getAccountData.mockReturnValue({
-        lastSyncBalance: null,
-        lastSyncDate: '2025-02-10',
+      await executeBalanceUploadStep({
+        ...baseParams(),
+        currentBalance: 9900,
+        invertBalance: true,
+        reconstructBalance: true,
+        balanceHistory: [{ date: '2025-02-01', amount: 9000 }, { date: '2025-02-17', amount: 9900 }],
+        fromDate: '2025-02-01',
+        summaryAccountType: 'investment',
       });
 
-      const result = extractBalanceChange('mbna', 'acc-1', -500);
-
-      expect(result).toEqual({ newBalance: -500 });
+      const data = mockProgressDialog.updateBalanceChange.mock.calls[0][1];
+      expect(data).toMatchObject({
+        oldBalance: 9000, newBalance: 9900, lastUploadDate: '2025-02-01', accountType: 'investment',
+      });
+      expect(data.changePercent).toBeCloseTo(10, 5);
     });
 
-    it('should return fallback when lastSyncDate is missing', () => {
-      accountService.getAccountData.mockReturnValue({
-        lastSyncBalance: -1000,
-        lastSyncDate: null,
-      });
+    it('does not use lastSyncDate to date a baseline saved without its own date', async () => {
+      store = { lastSyncBalance: -1000, lastSyncDate: '2025-02-10' };
 
-      const result = extractBalanceChange('mbna', 'acc-1', -500);
+      await executeBalanceUploadStep({ ...baseParams(), currentBalance: 1100 });
 
-      expect(result).toEqual({ newBalance: -500 });
+      expect(mockProgressDialog.updateBalanceChange).toHaveBeenCalledWith('acc-1', { newBalance: -1100 });
     });
 
-    it('should handle zero previous balance', () => {
-      accountService.getAccountData.mockReturnValue({
-        lastSyncBalance: 0,
-        lastSyncDate: '2025-02-10',
-      });
+    it('does not report a balance change when the upload fails', async () => {
+      store = { lastSyncBalance: -1000, lastSyncBalanceDate: '2025-02-10' };
+      monarchApi.uploadBalance.mockResolvedValue(false);
 
-      const result = extractBalanceChange('mbna', 'acc-1', -500);
+      await executeBalanceUploadStep({ ...baseParams(), currentBalance: 1100 });
 
-      expect(result.changePercent).toBe(0);
+      expect(mockProgressDialog.updateBalanceChange).not.toHaveBeenCalled();
+      expect(store.lastSyncBalance).toBe(-1000);
     });
 
-    it('should calculate positive change percentage correctly', () => {
-      accountService.getAccountData.mockReturnValue({
-        lastSyncBalance: -500,
-        lastSyncDate: '2025-02-10',
-      });
+    it('uploads without a progress dialog', async () => {
+      const result = await executeBalanceUploadStep({ ...baseParams(), progressDialog: null, currentBalance: 50 });
 
-      // Balance went from -500 to -400 (less debt = positive change)
-      const result = extractBalanceChange('mbna', 'acc-1', -400);
-
-      // (-400 - (-500)) / |-500| * 100 = 100/500 * 100 = 20%
-      expect(result.changePercent).toBeCloseTo(20, 1);
+      expect(result.success).toBe(true);
+      expect(store.lastSyncBalance).toBe(-50);
     });
   });
 });

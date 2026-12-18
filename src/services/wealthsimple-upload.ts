@@ -7,6 +7,9 @@ import { debugLog, getLookbackForInstitution, getTodayLocal, computeExtendedFrom
 import type { CurrentBalance } from '../types/monarch';
 import { WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES, WEALTHSIMPLE_PENDING_RECONCILIATION_TYPES, TRANSACTION_RETENTION_DEFAULTS } from '../core/config';
 import { INTEGRATIONS } from '../core/integrationCapabilities';
+import {
+  buildBalanceChange, readStoredBalanceBaseline, type BalanceBaseline, type BalanceChangeData,
+} from '../utils/balanceChange';
 import toast from '../ui/toast';
 import wealthsimpleApi from '../api/wealthsimple';
 import {
@@ -58,22 +61,12 @@ export interface SyncResult {
 export interface ProgressDialog {
   updateStepStatus: (accountId: string, step: string, status: string, message: string) => void;
   updateProgress: (accountId: string, status: string, message: string) => void;
-  updateBalanceChange: (accountId: string, data: Record<string, unknown>) => void;
+  updateBalanceChange: (accountId: string, data: BalanceChangeData) => void;
   initSteps: (accountId: string, steps: Array<{ key: string; name: string }>) => void;
   onCancel: (cb: () => void) => void;
   showSummary: (stats: { success: number; failed: number; skipped: number }) => void;
   hideCancel: () => void;
   close: () => void;
-}
-
-interface BalanceChangeResult {
-  oldBalance: number;
-  newBalance: number;
-  lastUploadDate: string;
-  changePercent: number;
-  accountType?: string;
-  transactionCount?: number;
-  daysUploaded?: number;
 }
 
 // ── Private helpers ───────────────────────────────────────────────────────────
@@ -212,48 +205,24 @@ function isFirstSyncNonInvestment(consolidatedAccount: ConsolidatedAccount): boo
 }
 
 /**
- * Extract balance change information for a Wealthsimple account
+ * The balance a Wealthsimple account's previous sync uploaded, for the progress
+ * dialog's change summary. Must be read before this sync saves its own balance.
+ *
+ * Versions that predate `lastSyncBalance` kept only `balanceCheckpoint`. For
+ * investment accounts that is the balance saved by the last sync. Accounts with
+ * balance reconstruction overwrite it with the balance at the start of the
+ * lookback window, which is not a previous sync's balance, so it is not used.
  */
-function extractWealthsimpleBalanceChange(
+function readWealthsimpleBalanceBaseline(
   consolidatedAccount: ConsolidatedAccount,
-  currentBalance: CurrentBalance | null,
-): BalanceChangeResult | null {
-  try {
-    if (!currentBalance || currentBalance.amount === undefined || currentBalance.amount === null) {
-      debugLog(`No current balance found for Wealthsimple account ${consolidatedAccount.wealthsimpleAccount?.id}`);
-      return null;
-    }
-
-    const checkpoint = consolidatedAccount.balanceCheckpoint;
-    if (!checkpoint || checkpoint.amount === undefined || checkpoint.amount === null) {
-      const lastSyncDate = consolidatedAccount.lastSyncDate;
-      if (!lastSyncDate) {
-        debugLog(`No balance checkpoint or lastSyncDate found for Wealthsimple account ${consolidatedAccount.wealthsimpleAccount?.id}`);
-        return null;
-      }
-      return null;
-    }
-
-    const oldBalance = checkpoint.amount;
-    const compareDate = checkpoint.date;
-    const newBalance = currentBalance.amount;
-
-    const changePercent = oldBalance !== 0
-      ? ((newBalance - oldBalance) / Math.abs(oldBalance)) * 100
-      : 0;
-
-    debugLog(`Balance change for Wealthsimple account ${consolidatedAccount.wealthsimpleAccount?.id}: ${oldBalance} (${compareDate}) -> ${newBalance} (${changePercent.toFixed(2)}%)`);
-
-    return {
-      oldBalance,
-      newBalance,
-      lastUploadDate: compareDate,
-      changePercent,
-    };
-  } catch (error: unknown) {
-    debugLog('Error extracting balance change for Wealthsimple account:', error);
-    return null;
-  }
+  accountType: string,
+): BalanceBaseline | null {
+  const stored = readStoredBalanceBaseline(consolidatedAccount);
+  if (stored) return stored;
+  if (accountNeedsBalanceReconstruction(accountType)) return null;
+  const checkpoint = consolidatedAccount.balanceCheckpoint;
+  if (typeof checkpoint?.amount !== 'number' || !checkpoint.date) return null;
+  return { date: checkpoint.date, amount: checkpoint.amount };
 }
 
 /**
@@ -636,6 +605,8 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
 ): Promise<SyncResult> {
   const account = consolidatedAccount.wealthsimpleAccount;
   const accountType = account?.type || '';
+  // Captured before any step below saves this sync's balance.
+  const balanceBaseline = readWealthsimpleBalanceBaseline(consolidatedAccount, accountType);
   let syncLock: SyncLock | null = null;
 
   try {
@@ -817,22 +788,13 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
       const isInvestment = isInvestmentAccount(accountType);
       const summaryAccountType = isInvestment ? 'investment' : (accountType === 'CREDIT_CARD' ? 'credit' : 'cash');
 
-      const transactionCount = transactionsSyncedCount;
-
-      const balanceChange = extractWealthsimpleBalanceChange(consolidatedAccount, currentBalance);
-      if (balanceChange) {
-        progressDialog.updateBalanceChange(account.id, {
-          ...balanceChange,
+      if (typeof currentBalance?.amount === 'number') {
+        progressDialog.updateBalanceChange(account.id, buildBalanceChange({
+          previous: balanceBaseline,
+          newBalance: currentBalance.amount,
           accountType: summaryAccountType,
-          transactionCount,
-        });
-      } else {
-        progressDialog.updateBalanceChange(account.id, {
-          newBalance: currentBalance?.amount,
-          daysUploaded,
-          accountType: summaryAccountType,
-          transactionCount,
-        });
+          transactionCount: transactionsSyncedCount,
+        }));
       }
     } else {
       progressDialog.updateStepStatus(account.id, 'balance', 'error', 'Upload failed');
@@ -915,6 +877,11 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
           date: todayDate,
           amount: currentBalance?.amount,
         },
+        // Baseline for the next sync's balance change summary. Unlike the
+        // checkpoint, reconstruction below never moves it.
+        ...(typeof currentBalance?.amount === 'number'
+          ? { lastSyncBalance: currentBalance.amount, lastSyncBalanceDate: todayDate }
+          : {}),
       });
       debugLog(`Updated lastSyncDate and balance checkpoint for account ${account.id} to ${toDate}`);
 

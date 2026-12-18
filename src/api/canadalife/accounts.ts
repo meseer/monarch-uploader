@@ -235,6 +235,7 @@ function mergeAccount(
     syncEnabled: existing?.syncEnabled ?? true,
     lastSyncDate: existing?.lastSyncDate || null,
     lastSyncBalance: existing?.lastSyncBalance ?? null,
+    lastSyncBalanceDate: existing?.lastSyncBalanceDate ?? null,
     uploadedTransactions: existing?.uploadedTransactions || [],
     successfulSyncCount: existing?.successfulSyncCount || 0,
     status: ACCOUNT_STATUS.ACTIVE,

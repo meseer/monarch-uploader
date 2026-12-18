@@ -1,7 +1,7 @@
 # Adding a New Integration — Step-by-Step Runbook
 
 > **Status:** Active  
-> **Updated:** 2026-12-12  
+> **Updated:** 2026-12-18  
 > **Author:** @meseer  
 
 > **AI agents:** run the `add-integration` skill (`.agents/skills/add-integration/`). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping, and follows this runbook for conventions and code. This runbook stays the source of truth: if the two disagree, fix the skill.
@@ -693,6 +693,7 @@ Optionally add `{ key: 'invertBalance', default: false }` to `manifest.settings`
 3. Progress dialog appears; "Balance upload" completes without error
 4. In Monarch, the account's balance updates to the current value
 5. The last-sync date in settings updates
+6. Sync again. The balance summary under the account shows the balance the previous sync uploaded, with that sync's date, then the current balance and the change (`$old (date) → $new (+$change / +%)`). The first sync shows only the current balance. The collapsed row summarizes the account by the Monarch type in `accountCreateDefaults.accountType`: change for `brokerage`, balance for the others
 
 ---
 

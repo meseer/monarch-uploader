@@ -298,6 +298,16 @@ describe('Progress Dialog Component', () => {
   });
 
   describe('collapsed summary display with balance change', () => {
+    // Render into a real DOM so the collapsed status text can be read back
+    const renderRealDialog = () => {
+      document.createElement.mockRestore();
+      document.body.appendChild.mockRestore();
+      document.getElementById.mockRestore();
+      document.body.innerHTML = '';
+      Element.prototype.scrollTo = Element.prototype.scrollTo || vi.fn();
+      return showProgressDialog([{ key: 'acc1', nickname: 'Account 1' }]);
+    };
+
     beforeEach(() => {
       dialog = showProgressDialog(mockAccounts);
     });
@@ -325,6 +335,30 @@ describe('Progress Dialog Component', () => {
 
       // The collapsed summary should now show the balance change
       expect(dialog).toBeDefined();
+    });
+
+    test('should show the dollar and percent change for an investment account with a baseline', () => {
+      dialog = renderRealDialog();
+      dialog.initSteps('acc1', [{ key: 'balance', name: 'Balance history' }]);
+      dialog.updateStepStatus('acc1', 'balance', 'success', 'Uploaded');
+
+      dialog.updateBalanceChange('acc1', {
+        oldBalance: 1000, newBalance: 1100, lastUploadDate: '2024-01-15', changePercent: 10, accountType: 'investment',
+      });
+
+      const status = document.getElementById('balance-uploader-account-status-acc1');
+      expect(status.textContent).toBe('+$100.00 / +10.00%');
+    });
+
+    test('should show the balance for an investment account without a baseline', () => {
+      dialog = renderRealDialog();
+      dialog.initSteps('acc1', [{ key: 'balance', name: 'Balance history' }]);
+      dialog.updateStepStatus('acc1', 'balance', 'success', 'Uploaded');
+
+      dialog.updateBalanceChange('acc1', { newBalance: 2500, accountType: 'investment', transactionCount: 2 });
+
+      const status = document.getElementById('balance-uploader-account-status-acc1');
+      expect(status.textContent).toBe('2 new • $2,500.00');
     });
 
     test('should show transaction count with balance change for investment account in collapsed summary', () => {
