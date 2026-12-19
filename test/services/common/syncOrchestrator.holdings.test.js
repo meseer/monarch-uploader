@@ -120,18 +120,18 @@ beforeEach(() => {
 });
 
 describe('orchestrator holdings step', () => {
-  it('runs between transactions and the balance upload when enabled', async () => {
+  it('runs after the balance upload and transactions when enabled', async () => {
     const hooks = { ...baseHooks(), fetchPositions: vi.fn(), holdingsHooks: {} };
     const { result, stepKeys } = await run({ hasHoldings: true, hooks });
 
     expect(result.success).toBe(true);
-    expect(stepKeys).toEqual(['transactions', 'holdings', 'balance']);
+    expect(stepKeys).toEqual(['balance', 'transactions', 'holdings']);
     expect(executeHoldingsStep).toHaveBeenCalledWith(expect.objectContaining({
       integrationId: 'test', accountId: 'acc-1', monarchAccountId: 'monarch-1', hooks,
       monarchAccount: expect.objectContaining({ id: 'monarch-1' }),
     }));
-    expect(executeHoldingsStep.mock.invocationCallOrder[0])
-      .toBeLessThan(executeBalanceUploadStep.mock.invocationCallOrder[0]);
+    expect(executeBalanceUploadStep.mock.invocationCallOrder[0])
+      .toBeLessThan(executeHoldingsStep.mock.invocationCallOrder[0]);
   });
 
   it('is left out without the capability', async () => {

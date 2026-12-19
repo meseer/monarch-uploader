@@ -542,7 +542,7 @@ describe('Wealthsimple Upload Service', () => {
       const steps = buildSyncStepsForAccount(consolidatedAccount);
       const stepKeys = steps.map((s) => s.key);
 
-      expect(stepKeys).toEqual(['unsupportedType', 'balance']);
+      expect(stepKeys).toEqual(['balance', 'unsupportedType']);
     });
 
     it('initSyncSteps marks an unsupported type\'s transaction step as skipped', () => {
@@ -552,8 +552,8 @@ describe('Wealthsimple Upload Service', () => {
       initSyncSteps(dialog, { wealthsimpleAccount: { id: 'unknown-1', type: 'UNKNOWN_TYPE' } });
 
       expect(dialog.initSteps).toHaveBeenCalledWith('unknown-1', [
-        { key: 'unsupportedType', name: 'Transaction sync' },
         { key: 'balance', name: 'Balance upload' },
+        { key: 'unsupportedType', name: 'Transaction sync' },
       ]);
       expect(dialog.updateStepStatus).toHaveBeenCalledWith(
         'unknown-1', 'unsupportedType', 'skipped', 'Unsupported account type: UNKNOWN_TYPE',
@@ -578,7 +578,7 @@ describe('Wealthsimple Upload Service', () => {
       };
       const stepKeys = buildSyncStepsForAccount(consolidatedAccount).map((s) => s.key);
 
-      expect(stepKeys).toEqual(['pendingReconciliation', 'transactions', 'balance']);
+      expect(stepKeys).toEqual(['pendingReconciliation', 'balance', 'transactions']);
     });
 
     it('includes creditLimit step only for CREDIT_CARD', () => {
@@ -590,7 +590,7 @@ describe('Wealthsimple Upload Service', () => {
       const steps = buildSyncStepsForAccount(consolidatedAccount);
       const stepKeys = steps.map((s) => s.key);
 
-      expect(stepKeys).toContain('creditLimit');
+      expect(stepKeys).toEqual(['creditLimit', 'pendingReconciliation', 'balance', 'transactions']);
       expect(stepKeys).not.toContain('positions');
       expect(stepKeys).not.toContain('cashSync');
     });
@@ -643,7 +643,7 @@ describe('Wealthsimple Upload Service', () => {
       };
       const stepKeys = buildSyncStepsForAccount(consolidatedAccount).map((s) => s.key);
 
-      expect(stepKeys).toEqual(['pendingReconciliation', 'transactions', 'balance']);
+      expect(stepKeys).toEqual(['pendingReconciliation', 'balance', 'transactions']);
       expect(stepKeys).not.toContain('positions');
       expect(stepKeys).not.toContain('cashSync');
       expect(stepKeys).not.toContain('creditLimit');
@@ -657,7 +657,7 @@ describe('Wealthsimple Upload Service', () => {
       };
       const stepKeys = buildSyncStepsForAccount(consolidatedAccount).map((s) => s.key);
 
-      expect(stepKeys).toEqual(['pendingReconciliation', 'transactions', 'balance']);
+      expect(stepKeys).toEqual(['pendingReconciliation', 'balance', 'transactions']);
     });
 
     it('builds cash-account steps for YOUTH_CASH', () => {
@@ -670,7 +670,7 @@ describe('Wealthsimple Upload Service', () => {
       };
       const stepKeys = buildSyncStepsForAccount(consolidatedAccount).map((s) => s.key);
 
-      expect(stepKeys).toEqual(['pendingReconciliation', 'transactions', 'balance']);
+      expect(stepKeys).toEqual(['pendingReconciliation', 'balance', 'transactions']);
       expect(stepKeys).not.toContain('positions');
       expect(stepKeys).not.toContain('cashSync');
       expect(stepKeys).not.toContain('creditLimit');
@@ -686,7 +686,7 @@ describe('Wealthsimple Upload Service', () => {
         };
         const stepKeys = buildSyncStepsForAccount(consolidatedAccount).map((s) => s.key);
 
-        expect(stepKeys).toEqual(['pendingReconciliation', 'transactions', 'balance', 'positions', 'cashSync']);
+        expect(stepKeys).toEqual(['pendingReconciliation', 'balance', 'transactions', 'positions', 'cashSync']);
       },
     );
 
@@ -705,7 +705,7 @@ describe('Wealthsimple Upload Service', () => {
         };
         const stepKeys = buildSyncStepsForAccount(consolidatedAccount).map((s) => s.key);
 
-        expect(stepKeys).toEqual(['pendingReconciliation', 'transactions', 'balance', 'positions', 'cashSync']);
+        expect(stepKeys).toEqual(['pendingReconciliation', 'balance', 'transactions', 'positions', 'cashSync']);
       },
     );
   });

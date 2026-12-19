@@ -60,7 +60,7 @@ const ACCOUNT = {
   lastSyncDate: '2025-12-20',
 };
 
-async function sync({ fetchTransactions, uploadResult }) {
+async function sync({ fetchTransactions = async () => [], uploadResult = { success: true, synced: 1, skipped: 0 }, balanceSuccess = true } = {}) {
   accountService.syncAccountListWithAPI.mockResolvedValue([ACCOUNT]);
   wealthsimpleApi.fetchAccountBalances.mockResolvedValue({
     success: true,
@@ -68,7 +68,7 @@ async function sync({ fetchTransactions, uploadResult }) {
   });
   wealthsimpleApi.fetchTransactions.mockImplementation(fetchTransactions);
   accountService.resolveWealthsimpleAccountMapping.mockResolvedValue({ id: 'monarch-1', displayName: 'Mapped' });
-  accountService.uploadWealthsimpleBalance.mockResolvedValue(true);
+  accountService.uploadWealthsimpleBalance.mockResolvedValue(balanceSuccess);
   accountService.uploadWealthsimpleTransactions.mockResolvedValue(uploadResult);
   accountService.getAccountData.mockReturnValue(ACCOUNT);
 
@@ -115,5 +115,44 @@ describe('Wealthsimple lastSyncDate watermark', () => {
     expect(accountService.uploadWealthsimpleTransactions).not.toHaveBeenCalled();
     expect(mockProgressDialog.updateStepStatus).toHaveBeenCalledWith('acc-1', 'transactions', 'error', 'Network down');
     expect(update).not.toHaveProperty('lastSyncDate');
+  });
+});
+
+describe('Wealthsimple step order', () => {
+  it('uploads the balance before any transaction', async () => {
+    await sync();
+
+    expect(accountService.uploadWealthsimpleBalance.mock.invocationCallOrder[0])
+      .toBeLessThan(accountService.uploadWealthsimpleTransactions.mock.invocationCallOrder[0]);
+  });
+
+  it('puts the transactions step back to waiting while the balance uploads', async () => {
+    await sync();
+
+    const calls = mockProgressDialog.updateStepStatus.mock.calls;
+    const waiting = calls.findIndex(([, key, status]) => key === 'transactions' && status === 'pending');
+    const balanceStarts = calls.findIndex(([, key, status]) => key === 'balance' && status === 'processing');
+    expect(waiting).toBeGreaterThanOrEqual(0);
+    expect(waiting).toBeLessThan(balanceStarts);
+  });
+
+  it('still uploads transactions when the balance upload fails, and reports the failure', async () => {
+    await sync({ balanceSuccess: false });
+
+    expect(accountService.uploadWealthsimpleTransactions).toHaveBeenCalled();
+    expect(mockProgressDialog.updateStepStatus).toHaveBeenCalledWith('acc-1', 'balance', 'error', 'Upload failed');
+    expect(mockProgressDialog.showSummary).toHaveBeenCalledWith(expect.objectContaining({ success: 0, failed: 1 }));
+    // lastSyncDate holds: the post-sync update runs only after a balance upload
+    expect(accountService.updateAccountInList.mock.calls
+      .some(([, fields]) => 'lastSyncDate' in fields)).toBe(false);
+  });
+
+  it('reports the balance change again with the transaction count', async () => {
+    await sync({ uploadResult: { success: true, synced: 3, skipped: 0 } });
+
+    const reports = mockProgressDialog.updateBalanceChange.mock.calls.map(([, data]) => data);
+    expect(reports).toHaveLength(2);
+    expect(reports[0]).not.toHaveProperty('transactionCount');
+    expect(reports[1]).toMatchObject({ newBalance: 1100, transactionCount: 3 });
   });
 });

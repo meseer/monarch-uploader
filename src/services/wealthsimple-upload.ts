@@ -226,6 +226,49 @@ function readWealthsimpleBalanceBaseline(
 }
 
 /**
+ * Upload the account's balance and report the change to the progress dialog.
+ * The change goes out without a transaction count; the caller adds it once the
+ * transactions are uploaded.
+ */
+async function executeWealthsimpleBalanceStep({
+  accountId, monarchAccountId, accountType, fromDate, toDate, currentBalance,
+  reconstructBalance, balanceBaseline, progressDialog,
+}: {
+  accountId: string;
+  monarchAccountId: string;
+  accountType: string;
+  fromDate: string;
+  toDate: string;
+  currentBalance: CurrentBalance | null;
+  reconstructBalance: boolean;
+  balanceBaseline: BalanceBaseline | null;
+  progressDialog: ProgressDialog;
+}): Promise<{ success: boolean; balanceChange: BalanceChangeData | null }> {
+  progressDialog.updateStepStatus(accountId, 'balance', 'processing', 'Uploading balance');
+
+  const success = await uploadWealthsimpleBalance(
+    accountId, monarchAccountId, fromDate, toDate, currentBalance, reconstructBalance,
+  );
+  if (!success) {
+    progressDialog.updateStepStatus(accountId, 'balance', 'error', 'Upload failed');
+    return { success: false, balanceChange: null };
+  }
+
+  const daysUploaded = calculateDaysBetween(fromDate, toDate);
+  progressDialog.updateStepStatus(accountId, 'balance', 'success', formatBalanceMessage(currentBalance?.amount, daysUploaded));
+  if (typeof currentBalance?.amount !== 'number') return { success: true, balanceChange: null };
+
+  const summaryAccountType = isInvestmentAccount(accountType)
+    ? 'investment'
+    : (accountType === 'CREDIT_CARD' ? 'credit' : 'cash');
+  const balanceChange = buildBalanceChange({
+    previous: balanceBaseline, newBalance: currentBalance.amount, accountType: summaryAccountType,
+  });
+  progressDialog.updateBalanceChange(accountId, balanceChange);
+  return { success: true, balanceChange };
+}
+
+/**
  * Calculate number of days between two dates
  */
 function calculateDaysBetween(fromDate: string, toDate: string): number {
@@ -313,11 +356,18 @@ export function buildSyncStepsForAccount(consolidatedAccount: ConsolidatedAccoun
   const steps: Array<{ key: string; name: string }> = [];
   const accountType = consolidatedAccount.wealthsimpleAccount?.type || '';
 
+  if (accountType === 'CREDIT_CARD') {
+    steps.push({ key: 'creditLimit', name: 'Credit limit sync' });
+  }
+
   // Pending reconciliation runs BEFORE transaction upload so settled transaction
   // IDs land in the dedup store and the settled version is not re-uploaded.
   if (WEALTHSIMPLE_PENDING_RECONCILIATION_TYPES.has(accountType)) {
     steps.push({ key: 'pendingReconciliation', name: 'Pending reconciliation' });
   }
+
+  // Balance goes before transactions, as in every integration
+  steps.push({ key: 'balance', name: 'Balance upload' });
 
   if (WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES.has(accountType)) {
     steps.push({ key: 'transactions', name: 'Transaction sync' });
@@ -325,12 +375,6 @@ export function buildSyncStepsForAccount(consolidatedAccount: ConsolidatedAccoun
     // Shown as skipped so the dialog says why only the balance was uploaded
     steps.push({ key: 'unsupportedType', name: 'Transaction sync' });
   }
-
-  if (accountType === 'CREDIT_CARD') {
-    steps.push({ key: 'creditLimit', name: 'Credit limit sync' });
-  }
-
-  steps.push({ key: 'balance', name: 'Balance upload' });
 
   if (isInvestmentAccount(accountType)) {
     steps.push({ key: 'positions', name: 'Position sync' });
@@ -678,6 +722,26 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
       reconstructBalance = datePickerResult.reconstructBalance;
     }
 
+    // Step 0: Credit limit sync, first as in every integration
+    if (accountType === 'CREDIT_CARD') {
+      progressDialog.updateStepStatus(account.id, 'creditLimit', 'processing', 'Syncing credit limit');
+
+      const updatedConsolidatedAccount = getAccountData(account.id);
+      if (updatedConsolidatedAccount) {
+        const creditLimitSuccess = await syncCreditLimit(updatedConsolidatedAccount, monarchAccount.id);
+        if (creditLimitSuccess) {
+          const refreshedAccount = getAccountData(account.id);
+          const creditLimit = refreshedAccount?.lastSyncedCreditLimit;
+          const message = creditLimit ? `$${(creditLimit as number).toLocaleString()}` : 'Synced';
+          progressDialog.updateStepStatus(account.id, 'creditLimit', 'success', message);
+        } else {
+          progressDialog.updateStepStatus(account.id, 'creditLimit', 'error', 'Sync failed');
+        }
+      } else {
+        progressDialog.updateStepStatus(account.id, 'creditLimit', 'skipped', 'Account data unavailable');
+      }
+    }
+
     // Phase 1: Fetch Monarch pending transactions BEFORE source fetch
     // This allows us to extend the source fetch window to cover old pending transactions
     const needsReconciliation = WEALTHSIMPLE_PENDING_RECONCILIATION_TYPES.has(accountType);
@@ -705,6 +769,8 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
       rawWealthsimpleTransactions = rawFetch.transactions;
       sourceFetchFailed = rawFetch.fetchFailed;
       sourceFetchError = rawFetch.fetchFailed ? (rawFetch.error || 'Failed to fetch transactions') : null;
+      // The upload waits for the balance step, so the step is not running meanwhile
+      progressDialog.updateStepStatus(account.id, 'transactions', 'pending', '');
     }
 
     // Step 2: Pending reconciliation (Phase 2) — MUST run BEFORE the transaction upload
@@ -735,7 +801,22 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
       }
     }
 
-    // Step 3: Transaction sync (skips IDs recorded by reconciliation above)
+    // Step 3: Balance upload, before any transaction is uploaded. A failure
+    // does not stop the rest: transactions still sync, and lastSyncDate holds.
+    const balanceStep = await executeWealthsimpleBalanceStep({
+      accountId: account.id,
+      monarchAccountId: monarchAccount.id,
+      accountType,
+      fromDate: actualFromDate,
+      toDate,
+      currentBalance,
+      reconstructBalance,
+      balanceBaseline,
+      progressDialog,
+    });
+    const balanceSuccess = balanceStep.success;
+
+    // Step 4: Transaction sync (skips IDs recorded by reconciliation above)
     let transactionsSyncedCount = 0;
     let transactionsFailed = false;
 
@@ -753,60 +834,15 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
       transactionsFailed = txStepResult.failed;
     }
 
-    // Step 4: Credit limit sync
-    if (accountType === 'CREDIT_CARD') {
-      progressDialog.updateStepStatus(account.id, 'creditLimit', 'processing', 'Syncing credit limit');
-
-      const updatedConsolidatedAccount = getAccountData(account.id);
-      if (updatedConsolidatedAccount) {
-        const creditLimitSuccess = await syncCreditLimit(updatedConsolidatedAccount, monarchAccount.id);
-        if (creditLimitSuccess) {
-          const refreshedAccount = getAccountData(account.id);
-          const creditLimit = refreshedAccount?.lastSyncedCreditLimit;
-          const message = creditLimit ? `$${(creditLimit as number).toLocaleString()}` : 'Synced';
-          progressDialog.updateStepStatus(account.id, 'creditLimit', 'success', message);
-        } else {
-          progressDialog.updateStepStatus(account.id, 'creditLimit', 'error', 'Sync failed');
-        }
-      } else {
-        progressDialog.updateStepStatus(account.id, 'creditLimit', 'skipped', 'Account data unavailable');
-      }
+    // The count is known only now; the dialog shows the change once the
+    // account's steps are done, so this replaces it before then.
+    if (balanceStep.balanceChange) {
+      progressDialog.updateBalanceChange(account.id, {
+        ...balanceStep.balanceChange, transactionCount: transactionsSyncedCount,
+      });
     }
 
-    // Step 5: Balance upload
-    progressDialog.updateStepStatus(account.id, 'balance', 'processing', 'Uploading balance');
-
-    const balanceSuccess = await uploadWealthsimpleBalance(
-      account.id,
-      monarchAccount.id,
-      actualFromDate,
-      toDate,
-      currentBalance,
-      reconstructBalance,
-    );
-
-    if (balanceSuccess) {
-      const daysUploaded = calculateDaysBetween(actualFromDate, toDate);
-      const balanceMessage = formatBalanceMessage(currentBalance?.amount, daysUploaded);
-      progressDialog.updateStepStatus(account.id, 'balance', 'success', balanceMessage);
-
-      const isInvestment = isInvestmentAccount(accountType);
-      const summaryAccountType = isInvestment ? 'investment' : (accountType === 'CREDIT_CARD' ? 'credit' : 'cash');
-
-      if (typeof currentBalance?.amount === 'number') {
-        progressDialog.updateBalanceChange(account.id, buildBalanceChange({
-          previous: balanceBaseline,
-          newBalance: currentBalance.amount,
-          accountType: summaryAccountType,
-          transactionCount: transactionsSyncedCount,
-        }));
-      }
-    } else {
-      progressDialog.updateStepStatus(account.id, 'balance', 'error', 'Upload failed');
-      return { success: false };
-    }
-
-    // Step 6: Position sync (for investment accounts only)
+    // Step 5: Position sync (for investment accounts only)
     if (isInvestmentAccount(accountType)) {
       if (monarchAccount.isManual && monarchAccount.manualInvestmentsTrackingMethod !== 'holdings') {
         progressDialog.updateStepStatus(account.id, 'positions', 'skipped', 'Manual accounts without holdings tracking');
@@ -839,7 +875,7 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
       }
     }
 
-    // Step 7: Cash sync (for investment accounts only)
+    // Step 6: Cash sync (for investment accounts only)
     if (isInvestmentAccount(accountType)) {
       if (monarchAccount.isManual && monarchAccount.manualInvestmentsTrackingMethod !== 'holdings') {
         progressDialog.updateStepStatus(account.id, 'cashSync', 'skipped', 'Manual accounts without holdings tracking');
@@ -903,7 +939,7 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
       applyTransactionRetentionEviction(account.id);
     }
 
-    return { success: true };
+    return { success: balanceSuccess };
   } catch (error: unknown) {
     debugLog(`Error uploading Wealthsimple account ${account.id}:`, error);
     // Mirror the step ordering used above: transaction-capable accounts report

@@ -622,8 +622,8 @@ describe('syncAccount', () => {
 
     expect(progressDialog.initSteps).toHaveBeenCalledWith('acc-1', [
       { key: 'creditLimit', name: 'Credit limit sync' },
-      { key: 'transactions', name: 'Transaction sync' },
       { key: 'balance', name: 'Balance upload' },
+      { key: 'transactions', name: 'Transaction sync' },
     ]);
   });
 

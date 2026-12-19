@@ -91,6 +91,10 @@ function buildSyncSteps({
     steps.push({ key: 'pending', name: 'Pending reconciliation' });
   }
 
+  // Balance goes before transactions in every integration: Monarch gets
+  // today's balance even when a later step fails.
+  steps.push({ key: 'balance', name: 'Balance upload' });
+
   if (includeTransactions) {
     steps.push({ key: 'transactions', name: 'Transaction sync' });
   }
@@ -105,7 +109,6 @@ function buildSyncSteps({
     steps.push({ key: HOLDINGS_STEP_KEY, name: 'Holdings sync' });
   }
 
-  steps.push({ key: 'balance', name: 'Balance upload' });
   return steps;
 }
 
@@ -610,6 +613,67 @@ function resolveSummaryAccountType(
 }
 
 /**
+ * Upload the account's balance: fetch it from the source, rebuild the history
+ * from the fetched transactions where the integration can, and upload it.
+ * Runs before transactions are reconciled and uploaded. It reads only the
+ * fetch, so its result does not depend on them.
+ */
+async function executeBalanceStep({
+  integrationId, manifest, hooks, api, account, accountDisplayName, monarchAccountId,
+  fromDate, firstSync, reconstructBalance, fetchData, progressDialog, abortController,
+}) {
+  if (abortController.signal.aborted) throw new Error('Cancelled');
+  const { accountId } = account;
+
+  progressDialog.updateStepStatus(accountId, 'balance', 'processing', 'Preparing...');
+
+  const balanceAccountData = accountService.getAccountData(integrationId, accountId);
+  const invertBalance = balanceAccountData?.invertBalance === true;
+
+  let currentBalance = null;
+  try {
+    const balanceData = await api.getBalance(accountId);
+    currentBalance = balanceData.currentBalance;
+  } catch (error) {
+    debugLog('[orchestrator] Error fetching balance:', error);
+  }
+
+  // Build balance history if reconstruction is possible.
+  // On first sync: only if user opted in (reconstructBalance flag from date picker).
+  // On subsequent syncs: always reconstruct when the hook and metadata are available,
+  // so Monarch gets multi-day balance coverage instead of just today's snapshot.
+  let balanceHistory = null;
+  const shouldReconstruct = !!(hooks.buildBalanceHistory && fetchData?.metadata
+    && (firstSync ? reconstructBalance : true));
+
+  if (shouldReconstruct) {
+    progressDialog.updateStepStatus(accountId, 'balance', 'processing', 'Reconstructing...');
+    balanceHistory = hooks.buildBalanceHistory({
+      currentBalance,
+      metadata: fetchData.metadata,
+      fromDate,
+      invertBalance,
+      firstSync,
+      previousBalance: firstSync ? null : readPreviousBalance(balanceAccountData, invertBalance),
+    });
+  }
+
+  return executeBalanceUploadStep({
+    integrationId,
+    sourceAccountId: accountId,
+    monarchAccountId,
+    accountName: accountDisplayName,
+    currentBalance,
+    invertBalance,
+    reconstructBalance: shouldReconstruct,
+    balanceHistory,
+    fromDate,
+    summaryAccountType: resolveSummaryAccountType(manifest, account),
+    progressDialog,
+  });
+}
+
+/**
  * Save `lastSyncDate` after a successful sync. It is held back to the earliest
  * invalid (skipped) transaction so the next sync fetches that transaction again.
  *
@@ -838,6 +902,8 @@ export async function syncAccount({
           ? undefined
           : (message) => progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message),
       });
+      // The upload waits for the balance step, so the step is not running meanwhile
+      if (!pendingEnabled) progressDialog.updateStepStatus(accountId, 'transactions', 'pending', '');
     }
 
     // ── STEP 4: Phase 2 — Pending Reconciliation ───────────
@@ -862,6 +928,14 @@ export async function syncAccount({
         });
       }
     }
+
+    // ── STEP 4.2: Balance Upload ───────────────────────────
+    // After the fetch (reconstruction reads it) and reconciliation, before any
+    // transaction is uploaded, so the steps run in the order the dialog lists.
+    const balanceResult = await executeBalanceStep({
+      integrationId, manifest, hooks, api, account, accountDisplayName, monarchAccountId,
+      fromDate, firstSync, reconstructBalance, fetchData, progressDialog, abortController,
+    });
 
     // ── STEP 4.5: Cardholder discovery & owner/tag resolution ─
     // Discovery reads ALL fetched transactions (not just new ones) so a second
@@ -897,6 +971,14 @@ export async function syncAccount({
       });
     }
 
+    // The summary's "N new" is known only now; the dialog shows the change
+    // when the account's steps are done, so this replaces it before then.
+    if (balanceResult.balanceChange && txStepResult) {
+      progressDialog.updateBalanceChange(accountId, {
+        ...balanceResult.balanceChange, transactionCount: txStepResult.uploadedCount,
+      });
+    }
+
     // ── STEP 4.9: Post-Upload Owner Sync ───────────────────
     // Runs AFTER the upload in the SAME sync so a cardholder's transactions are
     // attributed on the sync that uploads them, with no one-sync lag. Anything
@@ -919,60 +1001,6 @@ export async function syncAccount({
         integrationId, accountId, monarchAccountId, api, hooks, progressDialog, monarchAccount,
       });
     }
-
-    // ── STEP 5: Balance Upload ─────────────────────────────
-    if (abortController.signal.aborted) throw new Error('Cancelled');
-
-    progressDialog.updateStepStatus(accountId, 'balance', 'processing', 'Preparing...');
-
-    // Read invertBalance setting
-    const balanceAccountData = accountService.getAccountData(integrationId, accountId);
-    const invertBalance = balanceAccountData?.invertBalance === true;
-
-    // Get current balance
-    let currentBalance = null;
-    try {
-      const balanceData = await api.getBalance(accountId);
-      currentBalance = balanceData.currentBalance;
-    } catch (error) {
-      debugLog('[orchestrator] Error fetching balance:', error);
-    }
-
-    // Build balance history if reconstruction is possible.
-    // On first sync: only if user opted in (reconstructBalance flag from date picker).
-    // On subsequent syncs: always reconstruct when the hook and metadata are available,
-    // so Monarch gets multi-day balance coverage instead of just today's snapshot.
-    let balanceHistory = null;
-    const shouldReconstruct = !!(hooks.buildBalanceHistory && fetchData?.metadata
-      && (firstSync ? reconstructBalance : true));
-
-    if (shouldReconstruct) {
-      progressDialog.updateStepStatus(accountId, 'balance', 'processing', 'Reconstructing...');
-      balanceHistory = hooks.buildBalanceHistory({
-        currentBalance,
-        metadata: fetchData.metadata,
-        fromDate,
-        invertBalance,
-        firstSync,
-        previousBalance: firstSync ? null : readPreviousBalance(balanceAccountData, invertBalance),
-      });
-    }
-
-    // Use common balance upload service
-    await executeBalanceUploadStep({
-      integrationId,
-      sourceAccountId: accountId,
-      monarchAccountId,
-      accountName: accountDisplayName,
-      currentBalance,
-      invertBalance,
-      reconstructBalance: shouldReconstruct,
-      balanceHistory,
-      fromDate,
-      summaryAccountType: resolveSummaryAccountType(manifest, account),
-      transactionCount: txStepResult ? txStepResult.uploadedCount : undefined,
-      progressDialog,
-    });
 
     // ── Update sync metadata ───────────────────────────────
     const invalidTransactions = fetchData?.invalid ?? [];

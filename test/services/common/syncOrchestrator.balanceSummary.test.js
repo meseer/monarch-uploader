@@ -93,7 +93,10 @@ const createHooks = (settled) => ({
   buildTransactionNotes: vi.fn(() => ''),
 });
 
-async function run({ manifest, settled = [], account = { accountId: 'acc-1' } }) {
+async function run({
+  manifest, settled = [], account = { accountId: 'acc-1' }, progressDialog = createProgressDialog(),
+  api = { getBalance: vi.fn(() => Promise.resolve({ currentBalance: 100 })) },
+}) {
   await syncAccount({
     integrationId: 'test',
     manifest: {
@@ -103,12 +106,12 @@ async function run({ manifest, settled = [], account = { accountId: 'acc-1' } })
       capabilities: { hasTransactions: true, hasCreditLimit: false, ...manifest.capabilities },
     },
     hooks: createHooks(settled),
-    api: { getBalance: vi.fn(() => Promise.resolve({ currentBalance: 100 })) },
+    api,
     account,
     accountDisplayName: 'Test Account',
     monarchAccount: { id: 'monarch-1' },
     fromDate: '2024-01-01',
-    progressDialog: createProgressDialog(),
+    progressDialog,
   });
   return executeBalanceUploadStep.mock.calls[0][0];
 }
@@ -158,21 +161,83 @@ describe('orchestrator balance change summary', () => {
     expect(params.summaryAccountType).toBe('cash');
   });
 
-  it('passes the number of transactions this sync uploaded', async () => {
-    const params = await run({ manifest: {}, settled: [tx('R-1'), tx('R-2')] });
+  describe('transaction count', () => {
+    const balanceChange = { newBalance: -100, accountType: 'cash' };
+    const runWithCount = async (options) => {
+      executeBalanceUploadStep.mockResolvedValueOnce({ success: true, balanceChange });
+      const progressDialog = createProgressDialog();
+      await run({ manifest: {}, progressDialog, ...options });
+      return progressDialog;
+    };
 
-    expect(params.transactionCount).toBe(2);
+    it('reports the change again with the number of transactions uploaded', async () => {
+      const progressDialog = await runWithCount({ settled: [tx('R-1'), tx('R-2')] });
+
+      expect(progressDialog.updateBalanceChange).toHaveBeenCalledWith('acc-1', { ...balanceChange, transactionCount: 2 });
+    });
+
+    it('reports zero when there were no new transactions', async () => {
+      const progressDialog = await runWithCount({ settled: [] });
+
+      expect(progressDialog.updateBalanceChange).toHaveBeenCalledWith('acc-1', { ...balanceChange, transactionCount: 0 });
+    });
+
+    it('adds no count for an integration without transactions', async () => {
+      const progressDialog = await runWithCount({ manifest: { capabilities: { hasTransactions: false } } });
+
+      expect(progressDialog.updateBalanceChange).not.toHaveBeenCalled();
+    });
+
+    it('adds no count when the balance upload reported no change', async () => {
+      const progressDialog = createProgressDialog();
+      await run({ manifest: {}, settled: [tx('R-1')], progressDialog });
+
+      expect(progressDialog.updateBalanceChange).not.toHaveBeenCalled();
+    });
   });
 
-  it('passes zero when there were no new transactions', async () => {
-    const params = await run({ manifest: {}, settled: [] });
+  it('puts the transactions step back to waiting while the balance uploads', async () => {
+    const progressDialog = createProgressDialog();
+    await run({ manifest: {}, settled: [tx('R-1')], progressDialog });
 
-    expect(params.transactionCount).toBe(0);
+    const calls = progressDialog.updateStepStatus.mock.calls;
+    const waiting = calls.findIndex(([, key, status]) => key === 'transactions' && status === 'pending');
+    const balanceStarts = calls.findIndex(([, key, status]) => key === 'balance' && status === 'processing');
+    expect(waiting).toBeGreaterThanOrEqual(0);
+    expect(waiting).toBeLessThan(balanceStarts);
   });
 
-  it('passes no count for an integration without transactions', async () => {
-    const params = await run({ manifest: { capabilities: { hasTransactions: false } } });
+  it('uploads no balance when the source balance cannot be fetched', async () => {
+    const params = await run({
+      manifest: {}, api: { getBalance: vi.fn(() => Promise.reject(new Error('Network down'))) },
+    });
 
-    expect(params.transactionCount).toBeUndefined();
+    expect(params.currentBalance).toBeNull();
+  });
+
+  it('stops before the balance upload when the sync was cancelled', async () => {
+    const progressDialog = { ...createProgressDialog(), onCancel: vi.fn((cancel) => cancel()) };
+    await syncAccount({
+      integrationId: 'test',
+      manifest: { id: 'test', displayName: 'Test', capabilities: { hasTransactions: false } },
+      hooks: createHooks([]),
+      api: { getBalance: vi.fn() },
+      account: { accountId: 'acc-1' },
+      accountDisplayName: 'Test Account',
+      monarchAccount: { id: 'monarch-1' },
+      fromDate: '2024-01-01',
+      progressDialog,
+    });
+
+    expect(executeBalanceUploadStep).not.toHaveBeenCalled();
+    expect(progressDialog.updateProgress).toHaveBeenCalledWith('acc-1', 'error', 'Cancelled');
+  });
+
+  it('uploads the balance before any transaction', async () => {
+    const { uploadTransactionsAndSaveRefs } = await import('../../../src/services/common/transactionUpload');
+    await run({ manifest: {}, settled: [tx('R-1')] });
+
+    expect(executeBalanceUploadStep.mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(uploadTransactionsAndSaveRefs).mock.invocationCallOrder[0]);
   });
 });

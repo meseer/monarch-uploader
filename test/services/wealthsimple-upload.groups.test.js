@@ -167,8 +167,8 @@ describe('uploadAllWealthsimpleAccountsToMonarch with an account group', () => {
     await uploadAllWealthsimpleAccountsToMonarch();
 
     expect(mockProgressDialog.initSteps).toHaveBeenCalledWith('mystery', [
-      { key: 'unsupportedType', name: 'Transaction sync' },
       { key: 'balance', name: 'Balance upload' },
+      { key: 'unsupportedType', name: 'Transaction sync' },
     ]);
     expect(mockProgressDialog.updateStepStatus).toHaveBeenCalledWith(
       'mystery', 'unsupportedType', 'skipped', 'Unsupported account type: SOMETHING_NEW',

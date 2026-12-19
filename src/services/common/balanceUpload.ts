@@ -8,11 +8,11 @@
  * @module services/common/balanceUpload
  */
 
-import { debugLog, getTodayLocal, saveLastUploadDate } from '../../core/utils';
+import { debugLog, getTodayLocal } from '../../core/utils';
 import monarchApi from '../../api/monarch';
 import accountService from './accountService';
 import {
-  buildBalanceChange, readStoredBalanceBaseline, type BalanceSummaryType,
+  buildBalanceChange, readStoredBalanceBaseline, type BalanceChangeData, type BalanceSummaryType,
 } from '../../utils/balanceChange';
 
 /**
@@ -125,9 +125,11 @@ export async function uploadBalanceHistory({ monarchAccountId, balanceHistory, a
  * @param {Array<{date: string, amount: number}>|null} params.balanceHistory - Pre-built history (if reconstructing)
  * @param {string} params.fromDate - Start date for reconstruction range
  * @param {string} [params.summaryAccountType] - How the progress dialog summarizes the account
- * @param {number} [params.transactionCount] - Transactions this sync uploaded, for the summary
  * @param {Object} [params.progressDialog] - Optional progress dialog
- * @returns {Promise<{success: boolean, message: string, monarchBalance: number|null}>} Upload result
+ * @returns {Promise<{success: boolean, message: string, monarchBalance: number|null}>} Upload result,
+ *   with the reported balance change after a successful upload. The step never
+ *   moves `lastSyncDate`: it runs before transactions, so only the caller knows
+ *   whether the whole sync succeeded.
  */
 interface ExecuteBalanceUploadParams {
   integrationId: string;
@@ -140,7 +142,6 @@ interface ExecuteBalanceUploadParams {
   balanceHistory?: Array<{ date: string; amount: number }> | null;
   fromDate?: string;
   summaryAccountType?: BalanceSummaryType;
-  transactionCount?: number;
   progressDialog?: { updateStepStatus: (...args: unknown[]) => void; updateBalanceChange: (...args: unknown[]) => void } | null;
 }
 
@@ -148,6 +149,8 @@ interface BalanceUploadResult {
   success: boolean;
   message: string;
   monarchBalance: number | null;
+  /** The change reported to the progress dialog, set after a successful upload */
+  balanceChange?: BalanceChangeData;
 }
 
 export async function executeBalanceUploadStep({
@@ -161,16 +164,19 @@ export async function executeBalanceUploadStep({
   balanceHistory = null,
   fromDate,
   summaryAccountType,
-  transactionCount,
   progressDialog,
 }: ExecuteBalanceUploadParams): Promise<BalanceUploadResult> {
   const todayFormatted = getTodayLocal();
   const monarchBalance = applyBalanceSign(currentBalance, invertBalance);
   // Read the baseline BEFORE this upload overwrites it with today's balance.
   const previous = readStoredBalanceBaseline(accountService.getAccountData(integrationId, sourceAccountId));
-  const reportBalanceChange = () => progressDialog?.updateBalanceChange(sourceAccountId, buildBalanceChange({
-    previous, newBalance: monarchBalance as number, accountType: summaryAccountType, transactionCount,
-  }));
+  const reportBalanceChange = (): BalanceChangeData => {
+    const balanceChange = buildBalanceChange({
+      previous, newBalance: monarchBalance as number, accountType: summaryAccountType,
+    });
+    progressDialog?.updateBalanceChange(sourceAccountId, balanceChange);
+    return balanceChange;
+  };
 
   if (currentBalance === null || currentBalance === undefined) {
     if (progressDialog) {
@@ -198,7 +204,6 @@ export async function executeBalanceUploadStep({
     });
 
     if (success) {
-      saveLastUploadDate(sourceAccountId, todayFormatted, integrationId);
       // Persist current balance for next sync's diff display
       accountService.updateAccountInList(integrationId, sourceAccountId, {
         lastSyncBalance: monarchBalance,
@@ -214,8 +219,9 @@ export async function executeBalanceUploadStep({
       if (progressDialog) {
         progressDialog.updateStepStatus(sourceAccountId, 'balance', 'success', dayLabel);
       }
-      reportBalanceChange();
-      return { success: true, message: dayLabel, monarchBalance };
+      return {
+        success: true, message: dayLabel, monarchBalance, balanceChange: reportBalanceChange(),
+      };
     }
 
     if (progressDialog) {
@@ -242,7 +248,6 @@ export async function executeBalanceUploadStep({
 
   if (success) {
     const formatted = `$${Math.abs(currentBalance).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
-    saveLastUploadDate(sourceAccountId, todayFormatted, integrationId);
     // Persist current balance for next sync's diff display
     accountService.updateAccountInList(integrationId, sourceAccountId, {
       lastSyncBalance: monarchBalance,
@@ -251,8 +256,9 @@ export async function executeBalanceUploadStep({
     if (progressDialog) {
       progressDialog.updateStepStatus(sourceAccountId, 'balance', 'success', formatted);
     }
-    reportBalanceChange();
-    return { success: true, message: formatted, monarchBalance };
+    return {
+      success: true, message: formatted, monarchBalance, balanceChange: reportBalanceChange(),
+    };
   }
 
   if (progressDialog) {
