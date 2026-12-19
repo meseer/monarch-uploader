@@ -1,7 +1,7 @@
 # Modular Integration Architecture
 
 > **Status:** Active  
-> **Updated:** 2026-12-12  
+> **Updated:** 2026-12-18  
 > **Author:** @meseer  
 
 ## Overview
@@ -456,23 +456,25 @@ Reasons should be plain language. Never put credentials or account IDs in them.
 syncAccount(integrationId, manifest, hooks, api, account, monarchAccount, ...)
   │
   ├── 1. Credit limit sync  (if hasCreditLimit)
-  ├── 2. Transaction sync   (if hasTransactions)
-  │       ├── hooks.fetchTransactions()
-  │       ├── separateAndDeduplicateTransactions()
+  ├── 2. Fetch transactions  (if hasTransactions)
+  │       ├── fetchMonarchPendingTransactions()  (pending enabled: may widen the window)
+  │       └── hooks.fetchTransactions() → separateAndDeduplicateTransactions()
+  ├── 3. Pending reconciliation  (if txIdPrefix + pending enabled)
+  │       └── reconcilePendingTransactions()
+  │             ├── hooks.getPendingIdFields()
+  │             └── hooks.getSettledAmount()
+  ├── 4. Balance upload  (before any transaction, so a later failure still leaves today's balance)
+  │       ├── hooks.buildBalanceHistory()  (from the fetched metadata)
+  │       └── executeBalanceUploadStep()  (never moves lastSyncDate)
+  ├── 5. Transaction upload  (if hasTransactions)
   │       ├── hooks.processTransactions()
   │       ├── filterDuplicate{Settled,Pending}()
   │       ├── hooks.resolveCategories()
   │       ├── convertTransactionsToMonarchCSV()
   │       │     └── hooks.buildTransactionNotes()
   │       └── uploadTransactionsAndSaveRefs()
-  ├── 3. Pending reconciliation  (if txIdPrefix + pending enabled)
-  │       └── reconcilePendingTransactions()
-  │             ├── hooks.getPendingIdFields()
-  │             └── hooks.getSettledAmount()
-  ├── 4. Balance upload
-  │       ├── hooks.buildBalanceHistory()  (first sync)
-  │       └── executeBalanceUploadStep()
-  └── 5. Update sync metadata
+  ├── 6. Owner sync, holdings  (if enabled)
+  └── 7. Update sync metadata  (sets the final lastSyncDate, reached only when no step threw)
           └── accountService.updateAccountInList()
 ```
 

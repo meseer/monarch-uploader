@@ -219,7 +219,24 @@ describe('Balance Upload Service', () => {
       expect(result.success).toBe(true);
       expect(result.monarchBalance).toBe(-1500);
       expect(monarchApi.uploadBalance).toHaveBeenCalled();
-      expect(saveLastUploadDate).toHaveBeenCalledWith('acc-1', '2025-02-17', 'mbna');
+    });
+
+    it('never moves lastSyncDate, which only the caller can judge', async () => {
+      // The step runs before transactions; moving the date here would skip
+      // their window on the next sync if a later step failed.
+      await executeBalanceUploadStep({
+        integrationId: 'mbna',
+        sourceAccountId: 'acc-1',
+        monarchAccountId: 'monarch-1',
+        accountName: 'Card',
+        currentBalance: 1500,
+        progressDialog: mockProgressDialog,
+      });
+
+      expect(saveLastUploadDate).not.toHaveBeenCalled();
+      expect(accountService.updateAccountInList).not.toHaveBeenCalledWith(
+        'mbna', 'acc-1', expect.objectContaining({ lastSyncDate: expect.anything() }),
+      );
     });
 
     it('should persist lastSyncBalance after successful single-day upload', async () => {
@@ -501,8 +518,8 @@ describe('Balance Upload Service', () => {
     it('compares a single-day upload against the balance stored before it', async () => {
       store = { lastSyncBalance: -1000, lastSyncBalanceDate: '2025-02-10', lastSyncDate: '2025-02-10' };
 
-      await executeBalanceUploadStep({
-        ...baseParams(), currentBalance: 1100, summaryAccountType: 'credit', transactionCount: 3,
+      const result = await executeBalanceUploadStep({
+        ...baseParams(), currentBalance: 1100, summaryAccountType: 'credit',
       });
 
       const data = mockProgressDialog.updateBalanceChange.mock.calls[0][1];
@@ -512,8 +529,8 @@ describe('Balance Upload Service', () => {
         lastUploadDate: '2025-02-10',
         changePercent: expect.any(Number),
         accountType: 'credit',
-        transactionCount: 3,
       });
+      expect(result.balanceChange).toEqual(data);
       expect(data.changePercent).toBeCloseTo(-10, 5);
       expect(store.lastSyncBalance).toBe(-1100);
       expect(store.lastSyncBalanceDate).toBe('2025-02-17');

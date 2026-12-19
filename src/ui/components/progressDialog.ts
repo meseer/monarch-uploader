@@ -57,6 +57,8 @@ interface AccountElement {
   balanceChange: HTMLDivElement;
   steps: Step[];
   balanceChangeData: BalanceChangeData | null;
+  /** Set when the sync ends the account early (an error outside its steps) */
+  finished: boolean;
   isExpanded: () => boolean;
   setExpanded: (expanded: boolean) => void;
 }
@@ -178,6 +180,26 @@ function calculateStepSummary(steps: Step[], balanceChangeData: BalanceChangeDat
   }
 
   return { complete, total, hasError, currentStep, text, color };
+}
+
+/**
+ * Colours of the balance change banner: green for a change in the account's
+ * favour, red against it, grey for none, blue when there is nothing to compare.
+ */
+function balanceChangeColors(
+  changePercent: number | undefined | null,
+  debtAsPositive: boolean | undefined,
+): { backgroundColor: string; textColor: string } {
+  if (changePercent === undefined || changePercent === null) {
+    return { backgroundColor: 'var(--mu-balance-info-bg, #e3f2fd)', textColor: 'var(--mu-balance-info-text, #1565c0)' };
+  }
+  if (changePercent === 0) {
+    return { backgroundColor: 'var(--mu-balance-neutral-bg, #f5f5f5)', textColor: 'var(--mu-balance-neutral-text, #666)' };
+  }
+  const isPositiveChange = debtAsPositive ? changePercent < 0 : changePercent > 0;
+  return isPositiveChange
+    ? { backgroundColor: 'var(--mu-status-success-bg, #e8f5e9)', textColor: 'var(--mu-status-success-text, #2e7d32)' }
+    : { backgroundColor: 'var(--mu-status-error-bg, #ffebee)', textColor: 'var(--mu-status-error-text, #c62828)' };
 }
 
 /**
@@ -503,6 +525,7 @@ export function showProgressDialog(
       balanceChange: balanceChangeDiv,
       steps: [],
       balanceChangeData: null,
+      finished: false,
       isExpanded: () => isExpanded,
       setExpanded: (expanded: boolean) => {
         isExpanded = expanded;
@@ -610,6 +633,76 @@ export function showProgressDialog(
     }
   }
 
+  /**
+   * Whether the account's sync is over: every step has finished, or the sync
+   * ended it early. The balance change waits for this, so the summary appears
+   * once with the final figures instead of while later steps still run.
+   */
+  function isAccountFinished(el: AccountElement): boolean {
+    return el.finished || el.steps.every((s) =>
+      s.status === 'success' || s.status === 'error' || s.status === 'skipped');
+  }
+
+  function revealBalanceChangeIfFinished(accountId: string): void {
+    const el = accountElements[accountId];
+    if (!el || !el.balanceChangeData || !isAccountFinished(el)) return;
+    renderBalanceChange(accountId, el, el.balanceChangeData);
+  }
+
+  function renderBalanceChange(accountId: string, el: AccountElement, balanceChangeData: BalanceChangeData): void {
+    try {
+      const {
+        oldBalance, newBalance, lastUploadDate, changePercent, debtAsPositive,
+      } = balanceChangeData;
+
+      let displayText = '';
+      let effectiveChangePercent = changePercent;
+
+      if (oldBalance !== undefined && oldBalance !== null
+          && newBalance !== undefined && newBalance !== null
+          && lastUploadDate) {
+        const dollarChange = newBalance - oldBalance;
+
+        if (effectiveChangePercent === undefined || effectiveChangePercent === null) {
+          effectiveChangePercent = oldBalance !== 0
+            ? ((newBalance - oldBalance) / Math.abs(oldBalance)) * 100
+            : 0;
+        }
+
+        // For debtAsPositive accounts, invert the display values
+        const displayDollarChange = debtAsPositive ? -dollarChange : dollarChange;
+        const displayChangePercent = debtAsPositive ? -effectiveChangePercent : effectiveChangePercent;
+
+        const formattedOldBalance = formatCurrency(oldBalance);
+        const formattedDate = formatShortDate(lastUploadDate);
+        const formattedNewBalance = formatCurrency(newBalance);
+        const formattedDollarChange = formatCurrency(displayDollarChange, true);
+        const changeSymbol = displayChangePercent > 0 ? '+' : '';
+        const formattedPercent = `${changeSymbol}${displayChangePercent.toFixed(2)}%`;
+
+        displayText = `${formattedOldBalance} (${formattedDate}) → ${formattedNewBalance} (${formattedDollarChange} / ${formattedPercent})`;
+      } else if (newBalance !== undefined && newBalance !== null) {
+        displayText = formatCurrency(newBalance);
+      } else {
+        debugLog(`No balance data available for ${accountId}`);
+        return;
+      }
+
+      el.balanceChange.textContent = displayText;
+
+      const { backgroundColor, textColor } = balanceChangeColors(effectiveChangePercent, debtAsPositive);
+      el.balanceChange.style.backgroundColor = backgroundColor;
+      el.balanceChange.style.color = textColor;
+      el.balanceChange.style.display = 'block';
+
+      updateStepSummaryDisplay(accountId);
+
+      debugLog(`Updated balance change for ${accountId}: ${displayText}`);
+    } catch (error) {
+      debugLog(`Error updating balance change for ${accountId}:`, error);
+    }
+  }
+
   const dialog: ProgressDialogApi = {
     initSteps: (accountId: string, steps: StepDefinition[]) => {
       const el = accountElements[accountId];
@@ -653,6 +746,7 @@ export function showProgressDialog(
       step.message = message;
       updateStepElement(accountId, step);
       updateStepSummaryDisplay(accountId);
+      revealBalanceChangeIfFinished(accountId);
 
       const allSuccess = el.steps.every((s) => s.status === 'success' || s.status === 'skipped');
       const hasError = el.steps.some((s) => s.status === 'error');
@@ -731,6 +825,10 @@ export function showProgressDialog(
         uploadState = 'active';
       }
 
+      if (status === 'success' || status === 'error') {
+        el.finished = true;
+      }
+
       if (el.steps && el.steps.length > 0) {
         if (status === 'success' || status === 'error') {
           el.icon.textContent = getStepIcon(status);
@@ -769,6 +867,7 @@ export function showProgressDialog(
       }
 
       el.icon.style.color = el.status.style.color;
+      revealBalanceChangeIfFinished(accountId);
     },
 
     updateBalanceChange: (accountId: string, balanceChangeData: BalanceChangeData) => {
@@ -777,85 +876,10 @@ export function showProgressDialog(
         debugLog(`Warning: Balance change element not found for ID: ${accountId}`);
         return;
       }
-
-      try {
-        // Store balance change data for collapsed summary display
-        el.balanceChangeData = balanceChangeData;
-
-        const {
-          oldBalance, newBalance, lastUploadDate, changePercent, debtAsPositive,
-        } = balanceChangeData;
-
-        let displayText = '';
-        let effectiveChangePercent = changePercent;
-
-        if (oldBalance !== undefined && oldBalance !== null
-            && newBalance !== undefined && newBalance !== null
-            && lastUploadDate) {
-          const dollarChange = newBalance - oldBalance;
-
-          if (effectiveChangePercent === undefined || effectiveChangePercent === null) {
-            effectiveChangePercent = oldBalance !== 0
-              ? ((newBalance - oldBalance) / Math.abs(oldBalance)) * 100
-              : 0;
-          }
-
-          // For debtAsPositive accounts, invert the display values
-          const displayDollarChange = debtAsPositive ? -dollarChange : dollarChange;
-          const displayChangePercent = debtAsPositive ? -effectiveChangePercent : effectiveChangePercent;
-
-          const formattedOldBalance = formatCurrency(oldBalance);
-          const formattedDate = formatShortDate(lastUploadDate);
-          const formattedNewBalance = formatCurrency(newBalance);
-          const formattedDollarChange = formatCurrency(displayDollarChange, true);
-          const changeSymbol = displayChangePercent > 0 ? '+' : '';
-          const formattedPercent = `${changeSymbol}${displayChangePercent.toFixed(2)}%`;
-
-          displayText = `${formattedOldBalance} (${formattedDate}) → ${formattedNewBalance} (${formattedDollarChange} / ${formattedPercent})`;
-        } else if (newBalance !== undefined && newBalance !== null) {
-          displayText = formatCurrency(newBalance);
-        } else {
-          debugLog(`No balance data available for ${accountId}`);
-          return;
-        }
-
-        el.balanceChange.textContent = displayText;
-
-        let backgroundColor: string;
-        let textColor: string;
-        if (effectiveChangePercent !== undefined && effectiveChangePercent !== null) {
-          let isPositiveChange: boolean;
-          if (debtAsPositive) {
-            isPositiveChange = effectiveChangePercent < 0;
-          } else {
-            isPositiveChange = effectiveChangePercent > 0;
-          }
-
-          if (effectiveChangePercent === 0) {
-            backgroundColor = 'var(--mu-balance-neutral-bg, #f5f5f5)';
-            textColor = 'var(--mu-balance-neutral-text, #666)';
-          } else if (isPositiveChange) {
-            backgroundColor = 'var(--mu-status-success-bg, #e8f5e9)';
-            textColor = 'var(--mu-status-success-text, #2e7d32)';
-          } else {
-            backgroundColor = 'var(--mu-status-error-bg, #ffebee)';
-            textColor = 'var(--mu-status-error-text, #c62828)';
-          }
-        } else {
-          backgroundColor = 'var(--mu-balance-info-bg, #e3f2fd)';
-          textColor = 'var(--mu-balance-info-text, #1565c0)';
-        }
-
-        el.balanceChange.style.backgroundColor = backgroundColor;
-        el.balanceChange.style.color = textColor;
-        el.balanceChange.style.display = 'block';
-
-        updateStepSummaryDisplay(accountId);
-
-        debugLog(`Updated balance change for ${accountId}: ${displayText}`);
-      } catch (error) {
-        debugLog(`Error updating balance change for ${accountId}:`, error);
-      }
+      // Kept until the account finishes; a later call replaces it (for
+      // example with the transaction count once the upload is done).
+      el.balanceChangeData = balanceChangeData;
+      revealBalanceChangeIfFinished(accountId);
     },
 
     showError: (accountId: string, error: Error) => {
@@ -932,6 +956,11 @@ export function showProgressDialog(
         summaryText += `, ${skipped} skipped`;
       }
       summary.textContent = summaryText;
+      // The whole sync is over, so every account's balance change is final
+      Object.entries(accountElements).forEach(([accountId, el]) => {
+        el.finished = true;
+        revealBalanceChangeIfFinished(accountId);
+      });
       return dialog;
     },
 

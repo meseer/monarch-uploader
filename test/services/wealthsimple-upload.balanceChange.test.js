@@ -70,8 +70,9 @@ async function sync(account, { balance = 1100, synced = 0 } = {}) {
 
   await uploadAllWealthsimpleAccountsToMonarch();
 
+  // The last report is the one the dialog shows: it carries the transaction count
   const calls = mockProgressDialog.updateBalanceChange.mock.calls;
-  return calls.length > 0 ? calls[0][1] : undefined;
+  return calls.length > 0 ? calls[calls.length - 1][1] : undefined;
 }
 
 beforeEach(() => {

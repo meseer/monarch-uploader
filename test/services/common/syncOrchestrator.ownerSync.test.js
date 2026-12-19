@@ -167,7 +167,7 @@ describe('step list when owner mapping is off (the default)', () => {
 
     await run(progressDialog);
 
-    expect(stepKeys(progressDialog)).toEqual(['transactions', 'balance']);
+    expect(stepKeys(progressDialog)).toEqual(['balance', 'transactions']);
   });
 
   it('does not run the owner sync pass at all', async () => {
@@ -190,14 +190,14 @@ describe('step list when owner mapping is on', () => {
     expect(stepKeys(progressDialog)).toContain('ownerSync');
   });
 
-  it('places ownerSync between transactions and balance', async () => {
+  it('places ownerSync right after transactions', async () => {
     const progressDialog = createProgressDialog();
 
     await run(progressDialog);
 
     const keys = stepKeys(progressDialog);
-    expect(keys.indexOf('ownerSync')).toBeGreaterThan(keys.indexOf('transactions'));
-    expect(keys.indexOf('ownerSync')).toBeLessThan(keys.indexOf('balance'));
+    expect(keys.indexOf('ownerSync')).toBe(keys.indexOf('transactions') + 1);
+    expect(keys.indexOf('balance')).toBeLessThan(keys.indexOf('transactions'));
   });
 
   it('runs the owner sync pass', async () => {
