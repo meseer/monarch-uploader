@@ -90,9 +90,9 @@ describe('resolveAccountMapping', () => {
     expect(showMonarchAccountSelectorWithCreate).not.toHaveBeenCalled();
   });
 
-  it('should update the balance sign default on an existing account mapping', async () => {
+  it('should fill in the balance sign default when an existing mapping has none stored', async () => {
     accountService.getMonarchAccountMapping.mockReturnValue({ id: 'monarch-1', displayName: 'Neo Savings' });
-    accountService.getAccountData.mockReturnValue({ invertBalance: false });
+    accountService.getAccountData.mockReturnValue({ syncEnabled: true });
     accountService.updateAccountInList.mockReturnValue(true);
     const account = { ...SAMPLE_ACCOUNT, accountType: 'depository', category: 'HISA' };
     const manifest = {
@@ -111,9 +111,29 @@ describe('resolveAccountMapping', () => {
     expect(accountService.updateAccountInList).toHaveBeenCalledWith('neo', 'acc-123', { invertBalance: true });
   });
 
+  it.each([true, false])('should keep a stored balance sign of %s that differs from the default', async (stored) => {
+    accountService.getMonarchAccountMapping.mockReturnValue({ id: 'monarch-1', displayName: 'TD Margin' });
+    accountService.getAccountData.mockReturnValue({ invertBalance: stored });
+    const manifest = {
+      ...SAMPLE_MANIFEST,
+      accountDefaultsForAccount: () => ({ settings: { invertBalance: !stored } }),
+    };
+
+    const result = await resolveAccountMapping({
+      integrationId: 'tdwebbroker',
+      manifest,
+      account: SAMPLE_ACCOUNT,
+      accountDisplayName: 'TD Margin',
+      buildAccountEntry,
+    });
+
+    expect(result).toEqual({ monarchAccount: { id: 'monarch-1', displayName: 'TD Margin' } });
+    expect(accountService.updateAccountInList).not.toHaveBeenCalled();
+  });
+
   it('should stop syncing when an existing account balance direction cannot be updated', async () => {
     accountService.getMonarchAccountMapping.mockReturnValue({ id: 'monarch-1', displayName: 'Neo Savings' });
-    accountService.getAccountData.mockReturnValue({ invertBalance: false });
+    accountService.getAccountData.mockReturnValue({ syncEnabled: true });
     accountService.updateAccountInList.mockReturnValue(false);
     const manifest = {
       ...SAMPLE_MANIFEST,

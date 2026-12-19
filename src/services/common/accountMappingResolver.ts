@@ -98,11 +98,14 @@ export async function resolveAccountMapping({
   // 1. Check existing mapping
   const existing = accountService.getMonarchAccountMapping(integrationId, accountId);
   if (existing) {
+    // Fill in the account's balance direction only when none is stored (an
+    // account mapped outside the selector). A stored value may be the user's
+    // own choice from the settings toggle, so it is never overwritten.
     const accountDefaults = manifest.accountDefaultsForAccount?.(account);
     const defaultInvertBalance = accountDefaults?.settings?.invertBalance;
     const accountData = accountService.getAccountData(integrationId, accountId);
     if (typeof defaultInvertBalance === 'boolean' && accountData
-      && accountData.invertBalance !== defaultInvertBalance) {
+      && typeof accountData.invertBalance !== 'boolean') {
       const updated = accountService.updateAccountInList(integrationId, accountId, { invertBalance: defaultInvertBalance });
       if (!updated) throw new Error(`Failed to update balance direction for ${integrationId} account ${accountId}`);
     }

@@ -220,7 +220,7 @@ export function renderAccountSettingsSection(
     const setting = createBooleanSetting(
       `setting-invert-balance-${accountId}`,
       'Invert balance values',
-      'Negate balance values before uploading. Enable for manually created accounts where the bank reports negative balances.',
+      'Flip the sign of the balance sent to Monarch. Change this if the balance shows as negative in Monarch when it should be positive, or the other way round.',
       accountEntry.invertBalance ?? Boolean(getSettingDefault(integrationId, ACCOUNT_SETTINGS.INVERT_BALANCE)),
       (isEnabled: boolean) => {
         const success = accountService.updateAccountInList(integrationId, accountId, { invertBalance: isEnabled });
