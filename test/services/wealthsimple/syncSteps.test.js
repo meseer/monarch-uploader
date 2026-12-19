@@ -289,7 +289,7 @@ describe('executeTransactionSyncStep', () => {
 
     const result = await executeTransactionSyncStep({ ...baseParams, progressDialog });
 
-    expect(result.synced).toBe(3);
+    expect(result).toEqual({ synced: 3, failed: false });
     expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
       'acct-1',
       'transactions',
@@ -319,7 +319,7 @@ describe('executeTransactionSyncStep', () => {
 
     const result = await executeTransactionSyncStep({ ...baseParams, progressDialog });
 
-    expect(result.synced).toBe(0);
+    expect(result).toEqual({ synced: 0, failed: false });
     expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
       'acct-1',
       'transactions',
@@ -334,13 +334,25 @@ describe('executeTransactionSyncStep', () => {
 
     const result = await executeTransactionSyncStep({ ...baseParams, progressDialog });
 
-    expect(result.synced).toBe(0);
+    expect(result).toEqual({ synced: 0, failed: true });
     expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
       'acct-1',
       'transactions',
       'error',
       'CSV upload failed',
     );
+  });
+
+  it('reports a fetch error as failed without uploading the empty list', async () => {
+    const progressDialog = makeProgressDialog();
+
+    const result = await executeTransactionSyncStep({
+      ...baseParams, rawTransactions: [], fetchError: 'Network down', progressDialog,
+    });
+
+    expect(result).toEqual({ synced: 0, failed: true });
+    expect(uploadWealthsimpleTransactions).not.toHaveBeenCalled();
+    expect(progressDialog.updateStepStatus).toHaveBeenCalledWith('acct-1', 'transactions', 'error', 'Network down');
   });
 
   it('passes the pre-fetched raw transactions to the upload service', async () => {

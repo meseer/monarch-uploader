@@ -697,12 +697,14 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
     // A failed fetch also yields an empty list, so reconciliation must be told
     // which of the two happened before it deletes anything.
     let sourceFetchFailed = false;
+    let sourceFetchError: string | null = null;
     const supportsTransactions = WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES.has(accountType);
 
     if (supportsTransactions) {
       const rawFetch = await fetchRawTransactions(account.id, actualFromDate, progressDialog);
       rawWealthsimpleTransactions = rawFetch.transactions;
       sourceFetchFailed = rawFetch.fetchFailed;
+      sourceFetchError = rawFetch.fetchFailed ? (rawFetch.error || 'Failed to fetch transactions') : null;
     }
 
     // Step 2: Pending reconciliation (Phase 2) — MUST run BEFORE the transaction upload
@@ -735,6 +737,7 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
 
     // Step 3: Transaction sync (skips IDs recorded by reconciliation above)
     let transactionsSyncedCount = 0;
+    let transactionsFailed = false;
 
     if (supportsTransactions) {
       const txStepResult = await executeTransactionSyncStep({
@@ -743,9 +746,11 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
         fromDate: actualFromDate,
         toDate,
         rawTransactions: rawWealthsimpleTransactions,
+        fetchError: sourceFetchError,
         progressDialog,
       });
       transactionsSyncedCount = txStepResult.synced;
+      transactionsFailed = txStepResult.failed;
     }
 
     // Step 4: Credit limit sync
@@ -867,12 +872,14 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
       }
     }
 
-    // Update lastSyncDate after successful sync
+    // Update lastSyncDate after successful sync. When transactions failed it
+    // stays put: the next sync starts from it, so the missed window is retried
+    // instead of falling outside the lookback.
     if (balanceSuccess) {
       const todayDate = getTodayLocal() as string;
 
       updateAccountInList(account.id, {
-        lastSyncDate: toDate,
+        ...(transactionsFailed ? {} : { lastSyncDate: toDate }),
         balanceCheckpoint: {
           date: todayDate,
           amount: currentBalance?.amount,
@@ -883,7 +890,9 @@ export async function uploadWealthsimpleAccountToMonarchWithSteps(
           ? { lastSyncBalance: currentBalance.amount, lastSyncBalanceDate: todayDate }
           : {}),
       });
-      debugLog(`Updated lastSyncDate and balance checkpoint for account ${account.id} to ${toDate}`);
+      debugLog(transactionsFailed
+        ? `Kept lastSyncDate for account ${account.id}: transactions failed`
+        : `Updated lastSyncDate and balance checkpoint for account ${account.id} to ${toDate}`);
 
       if (accountNeedsBalanceReconstruction(accountType) && reconstructBalance) {
         await createBalanceCheckpoint(account.id, actualFromDate, toDate);
