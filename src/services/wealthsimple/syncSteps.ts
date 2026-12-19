@@ -29,6 +29,11 @@ interface StepProgressDialog {
 export interface TransactionStepResult {
   /** Number of transactions uploaded to Monarch */
   synced: number;
+  /**
+   * True when transactions could not be fetched or uploaded. The caller must
+   * then keep `lastSyncDate` where it is, so the next sync retries the window.
+   */
+  failed: boolean;
 }
 
 /**
@@ -199,6 +204,7 @@ export async function executeTransactionSyncStep({
   fromDate,
   toDate,
   rawTransactions,
+  fetchError = null,
   progressDialog,
 }: {
   accountId: string;
@@ -206,8 +212,15 @@ export async function executeTransactionSyncStep({
   fromDate: string;
   toDate: string;
   rawTransactions: unknown[];
+  /** Error from fetching `rawTransactions`; the list is then empty, not real */
+  fetchError?: string | null;
   progressDialog: StepProgressDialog;
 }): Promise<TransactionStepResult> {
+  if (fetchError) {
+    progressDialog.updateStepStatus(accountId, 'transactions', 'error', fetchError);
+    return { synced: 0, failed: true };
+  }
+
   const onProgress = (stage: string) => {
     progressDialog.updateStepStatus(accountId, 'transactions', 'processing', stage);
   };
@@ -223,15 +236,15 @@ export async function executeTransactionSyncStep({
   if (transactionsResult && transactionsResult.success) {
     const message = formatTransactionCountMessage(transactionsResult.synced, transactionsResult.skipped);
     progressDialog.updateStepStatus(accountId, 'transactions', 'success', message);
-    return { synced: transactionsResult.synced || 0 };
+    return { synced: transactionsResult.synced || 0, failed: false };
   }
 
   if (transactionsResult && transactionsResult.unsupported) {
     progressDialog.updateStepStatus(accountId, 'transactions', 'skipped', 'Not supported');
-    return { synced: 0 };
+    return { synced: 0, failed: false };
   }
 
   const errorMsg = transactionsResult?.error || 'Sync failed';
   progressDialog.updateStepStatus(accountId, 'transactions', 'error', errorMsg);
-  return { synced: 0 };
+  return { synced: 0, failed: true };
 }
