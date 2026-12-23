@@ -13,6 +13,7 @@
  * @module integrations/webull/sinks/monarch/transactions
  */
 
+import { getForeignCurrencyTag } from '../../../../core/currency';
 import { generatePendingTransactionId } from '../../../../services/common/pendingReconciliation';
 import type { InvalidSourceTransaction } from '../../../types';
 import type {
@@ -57,6 +58,8 @@ export interface ProcessedWebullTransaction extends Record<string, unknown> {
   autoCategory: string;
   notes: string;
   details: string;
+  /** Extra Monarch tags: the currency code when the amount is not in CAD */
+  tags: string[];
 }
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
@@ -412,7 +415,9 @@ function buildTradeSummary(row: WebullOrderRow): string {
  * @returns Processed transaction ready for Monarch CSV upload
  */
 export function processOrderRow(row: WebullOrderRow): ProcessedWebullTransaction {
-  const fxNote = row.currency && row.currency !== 'CAD' ? `Amount in ${row.currency}` : '';
+  const currencyTag = getForeignCurrencyTag(row.currency);
+  const fxNote = currencyTag ? `Amount in ${currencyTag}` : '';
+  const tags = currencyTag ? [currencyTag] : [];
 
   if (row.kind === 'transfer') {
     const sharePart = row.quantity > 0 ? `${trimmed(row.quantity, 6)} shares` : '';
@@ -436,6 +441,7 @@ export function processOrderRow(row: WebullOrderRow): ProcessedWebullTransaction
       autoCategory: 'Transfer',
       notes,
       details: `${row.action} (${row.currency}), ${row.orderType === 'STATEMENT' ? 'statement' : 'transfer'} ${row.referenceNumber}`,
+      tags,
     };
   }
 
@@ -457,6 +463,7 @@ export function processOrderRow(row: WebullOrderRow): ProcessedWebullTransaction
       autoCategory: categoryByKind[row.kind],
       notes,
       details: `${row.action} (${row.currency}), statement ${row.referenceNumber}`,
+      tags,
     };
   }
 
@@ -473,5 +480,6 @@ export function processOrderRow(row: WebullOrderRow): ProcessedWebullTransaction
     autoCategory: row.action === 'BUY' ? 'Buy' : 'Sell',
     notes,
     details: `${row.action} ${row.symbol} (${row.currency}), order ${row.referenceNumber}`,
+    tags,
   };
 }

@@ -11,6 +11,7 @@
  */
 
 import { debugLog } from '../../core/utils';
+import { getForeignCurrencyTag } from '../../core/currency';
 import { WEALTHSIMPLE_CASH_LIKE_TYPES } from '../../core/config';
 import wealthsimpleApi from '../../api/wealthsimple';
 import { showManualTransactionCategorization } from '../../ui/components/categorySelector';
@@ -334,7 +335,9 @@ function processCashTransaction(
     technicalDetails: ruleResult.technicalDetails || '',
     needsCategoryMapping: ruleResult.needsCategoryMapping || false,
     categoryKey: ruleResult.categoryKey || ruleResult.merchant,
-    foreignCurrency: ruleResult.foreignCurrency || null,
+    // A foreign card purchase is tagged with the purchase currency; anything
+    // else with the currency of the account side it moved (USD cash accounts)
+    foreignCurrency: ruleResult.foreignCurrency || getForeignCurrencyTag(transaction.currency),
     aftDetails: ruleResult.aftDetails || null,
   };
 }
@@ -678,6 +681,7 @@ export async function fetchAndProcessCashTransactions(
             technicalDetails: '',
             needsCategoryMapping: false,
             categoryKey: '',
+            foreignCurrency: getForeignCurrencyTag(rawTransaction.currency),
           };
 
           processedTransactions.push(skippedTransaction);
@@ -728,6 +732,7 @@ export async function fetchAndProcessCashTransactions(
             technicalDetails: '',
             needsCategoryMapping: false,
             categoryKey: manualResult.merchant,
+            foreignCurrency: getForeignCurrencyTag(rawTransaction.currency),
           };
 
           processedTransactions.push(manuallyProcessed);

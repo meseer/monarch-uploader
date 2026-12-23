@@ -4,6 +4,7 @@
  */
 
 import { debugLog } from '../../core/utils';
+import { getForeignCurrencyTag } from '../../core/currency';
 import wealthsimpleApi from '../../api/wealthsimple';
 import { showManualTransactionCategorization } from '../../ui/components/categorySelector';
 import toast from '../../ui/toast';
@@ -369,6 +370,7 @@ function processInvestmentTransaction(
         categoryKey: ruleResult.merchant,
         // Include asset symbol for investment context
         assetSymbol: transaction.assetSymbol || null,
+        foreignCurrency: getForeignCurrencyTag(transaction.currency),
       };
     }
   }
@@ -712,6 +714,7 @@ export async function fetchAndProcessInvestmentTransactions(
             needsCategoryMapping: false,
             categoryKey: '',
             assetSymbol: rawTransaction.assetSymbol || null,
+            foreignCurrency: getForeignCurrencyTag(rawTransaction.currency),
           };
 
           processedTransactions.push(skippedTransaction);
@@ -780,6 +783,7 @@ export async function fetchAndProcessInvestmentTransactions(
             categoryKey: manualResult.merchant,
             // Include asset symbol for investment context
             assetSymbol: rawTransaction.assetSymbol || null,
+            foreignCurrency: getForeignCurrencyTag(rawTransaction.currency),
           };
 
           processedTransactions.push(manuallyProcessed);

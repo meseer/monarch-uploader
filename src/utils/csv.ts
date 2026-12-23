@@ -4,6 +4,7 @@
  */
 
 import { debugLog } from '../core/utils';
+import { getForeignCurrencyTag } from '../core/currency';
 import {
   STORAGE,
   MARKER_TAGS,
@@ -666,7 +667,7 @@ export function convertQuestradeOrdersToMonarchCSV(orders: QuestradeOrder[], acc
       'Original Statement': merchant,
       Notes: notes,
       Amount: order.action === 'Sell' ? -Math.abs(amount) : Math.abs(amount),
-      Tags: '', // Empty for now
+      Tags: buildMonarchTags({ extraTags: [getForeignCurrencyTag(currency)] }),
       Owner: '',
     };
   });

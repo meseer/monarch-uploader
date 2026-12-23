@@ -108,10 +108,19 @@ describe('processRogersTransactions', () => {
       activityType: 'TRANS',
       activityClassification: 'PURCHASE',
       foreign: null,
+      tags: [],
       cardholderOwner: 'Owner',
       cardholderTag: 'Tag',
       cardholderOwnerUserId: 'user-1',
     }]);
+  });
+
+  test('tags settled and pending foreign purchases with their currency', () => {
+    const foreign = { originalAmount: { value: '30.00', currency: 'USD' } };
+    const { settled, pending } = processRogersTransactions([{ ...purchase, foreign }], [{ ...purchase, foreign }]);
+
+    expect(settled[0].tags).toEqual(['USD']);
+    expect(pending[0].tags).toEqual(['USD']);
   });
 
   test('marks pending activities with their generated ID', () => {

@@ -123,6 +123,7 @@ describe('webull transactions', () => {
       isPending: false,
       pendingId: null,
       notes: 'BUY 20 FOO (LMT @ 10, Filled)',
+      tags: [],
     });
 
     const usdTx = processOrderRow({
@@ -141,6 +142,7 @@ describe('webull transactions', () => {
       status: 'Filled',
     });
     expect(usdTx.autoCategory).toBe('Sell');
+    expect(usdTx.tags).toEqual(['USD']);
     expect(usdTx.notes).toBe('SELL 10 ACME (LMT @ 25, Filled), fee 1.25\nAmount in USD');
 
     // Minimal order without orderType, avgPrice, quantity, or name
@@ -299,6 +301,7 @@ describe('webull transactions', () => {
       autoCategory: 'Transfer',
       amount: -500,
       notes: 'Withdrawal (WIRE)\nAmount in USD',
+      tags: ['USD'],
     });
   });
 
@@ -325,6 +328,8 @@ describe('webull transactions', () => {
     expect(invalid[0].reasons[0]).toMatch(/Unsupported Webull statement activity/i);
 
     const processed = rows.map((r) => processOrderRow(r));
+    expect(processed.find((p) => p.autoCategory === 'Dividends & Capital Gains').tags).toEqual(['USD']);
+    expect(processed.find((p) => p.autoCategory === 'Interest').tags).toEqual([]);
     expect(processed.find((p) => p.autoCategory === 'Interest')).toMatchObject({
       merchant: 'Interest',
       amount: 2.34,
