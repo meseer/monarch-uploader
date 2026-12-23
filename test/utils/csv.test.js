@@ -286,6 +286,17 @@ describe('CSV Conversion Utilities', () => {
       expect(result).toContain('Stock B');
     });
 
+    test('should tag orders with the security currency unless it is CAD', () => {
+      const buildOrder = (currency) => ({ action: 'Buy', security: { displayName: 'Stock', currency } });
+      // The notes span several lines, so read the row's last columns: Tags,Owner
+      const getTags = (currency) => convertQuestradeOrdersToMonarchCSV([buildOrder(currency)], 'Test Account')
+        .split(',').at(-2);
+
+      expect(getTags('USD')).toBe('USD');
+      expect(getTags('CAD')).toBe('');
+      expect(getTags(undefined)).toBe('');
+    });
+
     test('should handle orders with missing fields', () => {
       const orders = [
         {

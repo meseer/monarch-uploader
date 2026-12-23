@@ -9,6 +9,7 @@
  */
 
 import { debugLog } from '../../../../core/utils';
+import { getForeignCurrencyTag } from '../../../../core/currency';
 import { applyMerchantMapping } from '../../../../mappers/merchant';
 import type { RogersRawTransaction } from '../../source/transactions';
 
@@ -29,6 +30,8 @@ export interface ProcessedRogersTransaction extends Record<string, unknown> {
   activityType: string;
   activityClassification: string;
   foreign: RogersRawTransaction['foreign'] | null;
+  /** Extra Monarch tags: the currency code of a foreign purchase */
+  tags: string[];
   resolvedMonarchCategory?: string;
   cardholderOwner?: string | null;
   cardholderTag?: string | null;
@@ -62,6 +65,7 @@ export function getBankCategory(tx: RogersRawTransaction): string {
 /** Normalize one activity. Rogers amounts are positive for charges, so they are negated. */
 function processTransaction(tx: RogersRawTransaction, isPending: boolean): ProcessedRogersTransaction {
   const merchantName = tx.merchant?.name || '';
+  const currencyTag = getForeignCurrencyTag(tx.foreign?.originalAmount?.currency);
   return {
     date: tx.date || '',
     merchant: applyMerchantMapping(merchantName),
@@ -76,6 +80,7 @@ function processTransaction(tx: RogersRawTransaction, isPending: boolean): Proce
     activityType: tx.activityType || '',
     activityClassification: tx.activityClassification || '',
     foreign: tx.foreign || null,
+    tags: currencyTag ? [currencyTag] : [],
     // Cardholder annotations the orchestrator applied to the raw activity
     cardholderOwner: tx.cardholderOwner as string | undefined,
     cardholderTag: tx.cardholderTag as string | undefined,

@@ -4,6 +4,7 @@
  */
 
 import { debugLog } from '../../core/utils';
+import { getForeignCurrencyTag } from '../../core/currency';
 import { WEALTHSIMPLE_CASH_LIKE_TYPES } from '../../core/config';
 import monarchApi from '../../api/monarch';
 import wealthsimpleApi from '../../api/wealthsimple';
@@ -765,7 +766,7 @@ async function settleMonarchTransaction({
     monarchTxId,
     existingTags: monarchTx.tags as Array<{ id: string }> | undefined,
     pendingTagId,
-    foreignCurrency: cardDetails.foreignCurrency,
+    foreignCurrency: cardDetails.foreignCurrency || getForeignCurrencyTag(wsTx.currency as string | null | undefined),
   });
 }
 

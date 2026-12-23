@@ -312,4 +312,31 @@ describe('reconcileWealthsimpleFetchedPending — FX data captured while pending
     const notes = getUpdatedNotes('mtx-late-fx');
     expect(notes).toContain(SETTLED_FX_NOTE);
   });
+
+  it('adds the currency tag at settle for a USD investment transaction uploaded without one', async () => {
+    mockMonarchApi.getTagByName.mockResolvedValue({ id: 'tag-usd', name: 'USD' });
+    const monarchTx = buildPendingUploadedMonarchTx('mtx-usd-dividend', {
+      notes: 'ws-tx:dividend-1',
+      tags: [{ id: 'tag-pending', name: 'Pending' }],
+    });
+
+    await reconcileWealthsimpleFetchedPending(
+      pendingTag,
+      [monarchTx],
+      [{
+        externalCanonicalId: 'dividend-1',
+        type: 'DIVIDEND',
+        subType: 'DIY_DIVIDEND',
+        unifiedStatus: 'COMPLETED',
+        amount: 47.16,
+        amountSign: 'positive',
+        currency: 'USD',
+        occurredAt: '2026-01-10T12:00:00Z',
+      }],
+      'SELF_DIRECTED_TFSA',
+    );
+
+    expect(mockMonarchApi.getTagByName).toHaveBeenCalledWith('USD');
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-usd-dividend', ['tag-usd']);
+  });
 });
