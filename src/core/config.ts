@@ -20,12 +20,14 @@ export const API = {
   MONARCH_TRANSACTIONS_UPLOAD_URL: `https://api.${monarchDomain}/statements/upload-async/`,
   MONARCH_BALANCE_UPLOAD_URL: `https://api.${monarchDomain}/account-balance-history/upload/`,
   MONARCH_APP_URL: `https://app.${monarchDomain}`,
+  FISTFUL_URL: 'https://fistful.app',
 } as const;
 
 // Storage keys
 export const STORAGE = {
   // Global settings
   DEVELOPMENT_MODE: 'development_mode', // Global development mode toggle
+  FISTFUL_ENABLED: 'fistful_enabled', // Optional Fistful connection, off by default (ADR-011)
   // Experimental: override the columnMapping key used for the Owner CSV column.
   // Set to '' to omit the Owner column from the mapping entirely.
   MONARCH_CSV_OWNER_KEY: 'monarch_csv_owner_key',

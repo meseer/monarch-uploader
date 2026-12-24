@@ -1,7 +1,7 @@
 # Architecture Decision Records
 
 > **Status:** Active  
-> **Updated:** 2026-10-16  
+> **Updated:** 2026-12-24  
 > **Author:** @meseer  
 
 This directory contains Architecture Decision Records (ADRs) — short documents that capture significant architectural decisions made during development.
@@ -29,6 +29,7 @@ ADRs are **immutable once accepted**. If a decision changes, a new ADR is writte
 | [008](008-monarch-csv-transaction-id-matching-does-not-work.md) | Monarch's CSV Transaction-ID Matching Does Not Work; Keep Notes-Based Tracking | Accepted | 2026-09-09 |
 | [009](009-monarch-pending-field-is-read-only.md) | Monarch's `pending` Field Is Read-Only; Keep the `Pending` Tag | Accepted | 2026-09-18 |
 | [010](010-credentials-are-never-stored.md) | Credentials Are Never Stored | Accepted | 2026-10-16 |
+| [011](011-fistful-upload-only-cookie.md) | Connect to Fistful with an Upload-Only Cookie | Draft | 2026-12-24 |
 
 ## Template
 
