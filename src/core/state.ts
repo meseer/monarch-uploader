@@ -19,10 +19,6 @@ interface MonarchAuth {
   sessionExpiresAt: string | null;
 }
 
-interface CanadaLifeAuth {
-  token: string | null;
-}
-
 interface WealthsimpleAuth {
   authenticated: boolean;
   identityId: string | null;
@@ -31,7 +27,6 @@ interface WealthsimpleAuth {
 
 interface AuthState {
   monarch: MonarchAuth;
-  canadalife: CanadaLifeAuth;
   wealthsimple: WealthsimpleAuth;
 }
 
@@ -66,9 +61,6 @@ class StateManager {
         monarch: {
           csrfToken: null,
           sessionExpiresAt: null,
-        },
-        canadalife: {
-          token: null,
         },
         wealthsimple: {
           authenticated: false,
@@ -125,13 +117,6 @@ class StateManager {
    */
   setMonarchAuth(credentials: { csrfToken: string | null; sessionExpiresAt: string | null } | null): void {
     this.updateAuth('monarch', credentials || { csrfToken: null, sessionExpiresAt: null });
-  }
-
-  /**
-   * Update CanadaLife authentication token
-   */
-  setCanadaLifeAuth(token: string | null): void {
-    this.updateAuth('canadalife', { token });
   }
 
   /**

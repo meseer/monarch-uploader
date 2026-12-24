@@ -259,7 +259,7 @@ describe('guard: credentials are never stored (ADR-010)', () => {
       ['the sync lock owner token', 'GM_setValue(key, JSON.stringify({ token, acquiredAt: now }));'],
       ['an accounts list', 'GM_setValue(STORAGE.WEALTHSIMPLE_ACCOUNTS_LIST, JSON.stringify(accounts));'],
       ['a session expiry time', 'GM_setValue(STORAGE.MONARCH_SESSION_EXPIRES_AT, sessionExpiresAt);'],
-      ['reading page storage', 'localStorage.getItem(STORAGE.CANADALIFE_TOKEN_KEY);'],
+      ['reading page storage', 'localStorage.getItem(TOKEN_KEY);'],
       ['reading cookies', "const cookies = document.cookie.split(';');"],
       ['a Map keyed by "token"', "tokens.set('token', value);"],
       ['in-memory state', 'stateManager.setRogersBankAuth({ authToken });'],

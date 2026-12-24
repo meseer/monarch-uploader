@@ -232,6 +232,8 @@ export default manifest;
 
 **Closed accounts (`finalSyncForMissingAccounts`):** Set it when the institution stops listing an account once it is closed. A mapped account missing from the list is synced one last time and marked closed. `getAccountsSummary()` must then return every open account or throw; a partial list would close accounts.
 
+When a missing account may also be open (another sponsor is selected, a plan was transferred), implement the `describeMissingAccounts` hook instead: before every upload the user is asked which missing accounts are closed. See Canada Life.
+
 **Multi-account-type institutions (`accountDefaultsForAccount`):** If an institution supports only one account type (e.g., credit cards only), `accountCreateDefaults` alone is sufficient. If it supports both depository and credit card accounts (like PC Financial or Neo Financial), implement `accountDefaultsForAccount(account)` so new Monarch accounts get the right type/subtype and per-account `invertBalance` default automatically.
 
 **Setting `logoCloudinaryId` and `brandColor`:**

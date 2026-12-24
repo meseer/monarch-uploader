@@ -25,7 +25,6 @@ export const API = {
 // Storage keys
 export const STORAGE = {
   // Global settings
-  DEVELOPMENT_MODE: 'development_mode', // Global development mode toggle
   // Experimental: override the columnMapping key used for the Owner CSV column.
   // Set to '' to omit the Owner column from the mapping entirely.
   MONARCH_CSV_OWNER_KEY: 'monarch_csv_owner_key',
@@ -38,14 +37,10 @@ export const STORAGE = {
   // Account lists with enhanced properties (skip flags, etc.)
   WEALTHSIMPLE_ACCOUNTS_LIST: 'wealthsimple_accounts_list',
   ROGERSBANK_ACCOUNTS_LIST: 'rogersbank_accounts_list',
-  CANADALIFE_ACCOUNTS_LIST: 'canadalife_accounts_list',
   // Consolidated per-integration config (settings, category mappings, holdings mappings).
   // Never credentials: an `auth` section left by older versions is deleted at startup (ADR-010).
   WEALTHSIMPLE_CONFIG: 'wealthsimple_config',
-  CANADALIFE_CONFIG: 'canadalife_config',
   ROGERSBANK_CONFIG: 'rogersbank_config',
-  // CanadaLife specific storage keys
-  CANADALIFE_TOKEN_KEY: '$AuraClientService.token$siteforce:communityApp',
   // Rogers Bank specific storage keys
   // Legacy credential keys: never written any more (credentials are held in
   // memory only). Kept so legacyMigration can delete values left by old versions.
@@ -305,14 +300,11 @@ export const ACCOUNT_STATUS = {
 
 // Brand colors
 export const COLORS = {
-  CANADALIFE_BRAND: '#A20A29',
   WEALTHSIMPLE_BRAND: 'rgb(50, 48, 47)', // Wealthsimple dark gray
 } as const;
 
 // Brand typography
 export const FONTS = {
-  CANADALIFE_BASE: 'var(--n-theme-font-family-base, "Source Sans Pro", sans-serif)',
-  CANADALIFE_DISPLAY: 'var(--n-theme-font-family-display, "NEST Foco Patch", Foco, "Source Sans Pro", sans-serif)',
   WEALTHSIMPLE: '"Wealthsimple Sans", sans-serif',
 } as const;
 
@@ -320,7 +312,6 @@ export const FONTS = {
 // These are used to set logos for manually created accounts
 export const LOGO_CLOUDINARY_IDS = {
   WEALTHSIMPLE: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/qpy5muxbdwcuzpq2krap',
-  CANADALIFE: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/pvkztvf863k4btje6tal',
 } as const;
 
 // UI settings

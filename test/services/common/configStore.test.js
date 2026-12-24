@@ -28,6 +28,7 @@ import {
 } from '../../../src/services/common/configStore';
 import { registerIntegration, clearRegistry } from '../../../src/core/integrationRegistry';
 import { getLookbackForInstitution } from '../../../src/core/utils';
+import canadalifeManifest from '../../../src/integrations/canadalife/manifest';
 import mbnaManifest from '../../../src/integrations/mbna/manifest';
 import * as configStoreModule2 from '../../../src/services/common/configStore';
 
@@ -48,7 +49,12 @@ describe('configStore', () => {
       delete gmStore[key];
     });
     GM_listValues.mockImplementation(() => Object.keys(gmStore));
+    registerIntegration({
+      manifest: canadalifeManifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
+    });
   });
+
+  afterEach(() => clearRegistry());
 
   // ============================================
   // CORE CONFIG OPERATIONS
@@ -57,10 +63,6 @@ describe('configStore', () => {
   describe('getConfigStorageKey', () => {
     it('returns storage key for wealthsimple', () => {
       expect(getConfigStorageKey('wealthsimple')).toBe('wealthsimple_config');
-    });
-
-    it('returns storage key for canadalife', () => {
-      expect(getConfigStorageKey('canadalife')).toBe('canadalife_config');
     });
 
     it('returns storage key for canadalife', () => {

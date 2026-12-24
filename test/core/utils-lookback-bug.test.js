@@ -10,6 +10,8 @@ import {
   getDefaultLookbackDays,
 } from '../../src/core/utils';
 import * as accountServiceModule from '../../src/services/common/accountService';
+import { registerIntegration } from '../../src/core/integrationRegistry';
+import canadalifeManifest from '../../src/integrations/canadalife/manifest';
 import * as configStoreModule from '../../src/services/common/configStore';
 
 // Mock GM functions
@@ -34,6 +36,13 @@ vi.mock('../../src/services/common/configStore', () => ({
   getSetting: vi.fn(() => undefined),
   setSetting: vi.fn(),
 }));
+
+// src/index.ts registers the modular integrations at startup
+beforeAll(() => {
+  registerIntegration({
+    manifest: canadalifeManifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
+  });
+});
 
 describe('Canada Life Lookback Bug', () => {
   let accountService;

@@ -225,7 +225,7 @@ describe('built userscript encoding', () => {
     it.each([
       ['Monarch', 'https://app.monarch.com/accounts', 'Running on Monarch site'],
       ['Questrade', 'https://myportal.questrade.com/investing/summary', 'Running on modular integration site: Questrade'],
-      ['Canada Life', 'https://my.canadalife.com/accounts', 'Running on CanadaLife site'],
+      ['Canada Life', 'https://my.canadalife.com/accounts', 'Running on modular integration site: Canada Life'],
       ['Wealthsimple', 'https://my.wealthsimple.com/app/home', 'Running on Wealthsimple site'],
       ['MBNA', 'https://service.mbna.ca/waw/mbna/account', 'Running on modular integration site: MBNA'],
       ['Neo Financial', 'https://member.neofinancial.com/accounts', 'Running on modular integration site: Neo Financial'],

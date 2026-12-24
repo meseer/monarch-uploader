@@ -1,7 +1,7 @@
 # Native Monarch Transaction IDs
 
 > **Status:** Draft  
-> **Updated:** 2026-09-09  
+> **Updated:** 2026-12-24  
 > **Author:** @meseer  
 > **Note:** Phase 1 (write ids) is implemented. **Phases 2–3 are BLOCKED upstream** — see [ADR-008](../decisions/008-monarch-csv-transaction-id-matching-does-not-work.md). Supersedes the *"Use Monarch's transaction-ID matching instead of scraping notes"* follow-up item in [cardholder-mapping.md](cardholder-mapping.md).
 
@@ -199,8 +199,8 @@ column is the conservative choice; their CSV output is byte-identical to before.
 `buildMonarchColumnMapping` maps Monarch field names to **column indices**. It
 used to derive them from the `MONARCH_CSV_COLUMNS` constant — but formatters
 maintain their own column lists, and two of them were shorter: 8 columns, no
-`Owner` (`services/canadalife/csvFormatter` still is; MBNA's has since been
-brought in line).
+`Owner` (MBNA's has since been brought in line, and Canada Life's was removed
+when it moved to the shared upload).
 
 That was safe only by accident: `Owner` is unmapped, so the highest mapped index
 was 7 and stayed within every column list. Appending `Id` would have mapped

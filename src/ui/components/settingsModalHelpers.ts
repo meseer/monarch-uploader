@@ -4,7 +4,6 @@
  */
 
 import { debugLog, getDefaultLookbackDays, validateLookbackVsRetention, getMinRetentionForInstitution, getLookbackForInstitution } from '../../core/utils';
-import { STORAGE } from '../../core/config';
 import stateManager from '../../core/state';
 import { getCategoryMappingsConfig, getDisplayName } from '../../core/integrationCapabilities';
 import { getIntegration } from '../../core/integrationRegistry';
@@ -33,13 +32,6 @@ interface LookbackValidation {
  */
 export function checkInstitutionConnection(institutionId: string): boolean {
   switch (institutionId) {
-  case 'canadalife':
-    try {
-      const token = localStorage.getItem(STORAGE.CANADALIFE_TOKEN_KEY);
-      return Boolean(token);
-    } catch {
-      return false;
-    }
   case 'wealthsimple':
     // The Wealthsimple token is read from the page's cookie and never stored,
     // so this is true only on a Wealthsimple page with a valid token.

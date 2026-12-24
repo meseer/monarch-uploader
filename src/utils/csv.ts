@@ -258,9 +258,8 @@ export function extractCSVHeaderColumns(csvData: string | null | undefined): str
  * it must describe the columns of the CSV actually being uploaded.
  *
  * That is why `columns` is a parameter. Not every CSV uses
- * `MONARCH_CSV_COLUMNS`: `services/canadalife/csvFormatter` and
- * `integrations/mbna/.../csvFormatter` emit their own shorter column lists, so a
- * mapping derived from the canonical list would point at indices those files do
+ * `MONARCH_CSV_COLUMNS`: `integrations/mbna/.../csvFormatter` emits its own shorter column list, so a
+ * mapping derived from the canonical list would point at indices that file does
  * not have. Passing the uploaded CSV's own header row makes that class of drift
  * impossible instead of merely unlikely.
  *

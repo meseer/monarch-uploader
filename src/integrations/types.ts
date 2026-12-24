@@ -180,6 +180,8 @@ export interface IntegrationUIExtensions {
   showTokenExpiry?: boolean;
   /** Show dev-mode testing section */
   showTestingSection?: boolean;
+  /** Offer a second button that syncs every account again from a chosen date */
+  uploadFromDate?: boolean;
 }
 
 // ============================================================
@@ -419,6 +421,8 @@ export interface IntegrationModule {
 /** Progress callbacks passed to sync hooks. */
 export interface SyncCallbacks {
   onProgress: (message: string) => void;
+  /** Aborted when the user cancels the sync; long fetches should then throw `Error('Cancelled')` */
+  signal?: AbortSignal;
 }
 
 /**
@@ -456,6 +460,13 @@ export interface SyncHooks {
   buildSettledNotes?: BuildSettledNotesHook;
   /** Build balance history for first-sync reconstruction */
   buildBalanceHistory?: BuildBalanceHistoryHook;
+  /** Load balance history the institution has to be asked for separately */
+  fetchBalanceHistory?: FetchBalanceHistoryHook;
+  /**
+   * Set it when an account missing from the list may or may not be closed. The
+   * user is then asked before every upload (see services/common/missingAccounts.ts).
+   */
+  describeMissingAccounts?: DescribeMissingAccountsHook;
   /** Suggest a default start date for first sync */
   suggestStartDate?: SuggestStartDateHook;
   /** Build the institution-specific account storage shape */
@@ -633,6 +644,38 @@ export type BuildBalanceHistoryHook = (params: {
   /** Today as `YYYY-MM-DD`; defaults to the local date. Injectable for tests. */
   today?: string;
 }) => Array<{ date: string; amount: number }> | null;
+
+/**
+ * Load the balances from `fromDate` until today, oldest first, in the source's
+ * own sign. The last one is taken as the current balance.
+ *
+ * Runs in the balance step, so its progress is shown there. Use it instead of
+ * `buildBalanceHistory` when the history takes requests of its own. It is not
+ * called on a first sync without balance history. A failure fails the
+ * account's sync, so the next one covers the same days again.
+ */
+export type FetchBalanceHistoryHook = (
+  api: IntegrationApi,
+  accountId: string,
+  fromDate: string,
+  callbacks: SyncCallbacks,
+) => Promise<Array<{ date: string; amount: number }>>;
+
+/** What the dialog about missing accounts says */
+export interface MissingAccountsPrompt {
+  title: string;
+  description: string;
+  note?: string;
+  /** Closure date to start from, `YYYY-MM-DD` */
+  defaultClosedDate: string;
+  closedDateHint?: string;
+}
+
+/** Explain to the user why accounts may be missing. Receives the accounts listed now. */
+export type DescribeMissingAccountsHook = (
+  api: IntegrationApi,
+  listed: Record<string, unknown>[],
+) => Promise<MissingAccountsPrompt>;
 
 /** Suggest a start date for the first sync of an account. */
 export type SuggestStartDateHook = (
