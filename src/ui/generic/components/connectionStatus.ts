@@ -80,6 +80,7 @@ export function updateInstitutionStatus(container: HTMLElement, institutionName:
   const indicator = container.querySelector('.institution-status') as HTMLElement | null;
   if (!indicator) return;
 
+  indicator.dataset.connected = String(authenticated);
   if (authenticated) {
     indicator.textContent = `${institutionName}: Connected`;
     indicator.style.color = '#28a745';
@@ -102,6 +103,7 @@ export function updateMonarchStatus(container: HTMLElement, connected: boolean, 
   const indicator = container.querySelector('.monarch-status') as HTMLElement | null;
   if (!indicator) return;
 
+  indicator.dataset.connected = String(connected);
   indicator.innerHTML = '';
 
   const icon = document.createElement('span');

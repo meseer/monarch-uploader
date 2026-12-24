@@ -1,5 +1,6 @@
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
 import { prepareAccountForSync, syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { markAccountClosed } from '../../../src/services/common/accountClosure';
 import { showProgressDialog } from '../../../src/ui/components/progressDialog';
 
 vi.mock('../../../src/services/common/syncOrchestrator', () => ({
@@ -7,6 +8,7 @@ vi.mock('../../../src/services/common/syncOrchestrator', () => ({
   syncAccount: vi.fn(),
 }));
 vi.mock('../../../src/ui/components/progressDialog', () => ({ showProgressDialog: vi.fn() }));
+vi.mock('../../../src/services/common/accountClosure', () => ({ markAccountClosed: vi.fn() }));
 
 const manifest = { displayName: 'Test Bank' };
 const accountsToSync = (...ids) => ids.map((id) => ({ account: { accountId: id }, accountDisplayName: `Name ${id}` }));
@@ -56,6 +58,15 @@ describe('syncAccountsTogether', () => {
       expect(params.progressDialog).toBe(dialog);
       expect(params.finalize).toBe(false);
     });
+  });
+
+  it('marks an account closed only after its final sync succeeds', async () => {
+    const closing = ['a', 'b'].map((id) => ({ account: { accountId: id, pendingClose: true }, accountDisplayName: id }));
+    syncAccount.mockImplementation(async ({ account }) => ({ success: account.accountId === 'a' }));
+    prepareAccountForSync.mockImplementation(async ({ account }) => ({ prepared: { ...prepared(account.accountId).prepared, account } }));
+
+    await run([...closing, ...accountsToSync('c')]);
+    expect(markAccountClosed.mock.calls).toEqual([['test', 'a']]);
   });
 
   it('writes a single aggregated summary at the end', async () => {

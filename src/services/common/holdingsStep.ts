@@ -4,7 +4,7 @@
  * Runs the shared holdings orchestrator (`holdingsSync`) for modular
  * integrations that opt in: `capabilities.hasHoldings` plus the
  * `fetchPositions` and `holdingsHooks` sync hooks. Legacy integrations
- * (Questrade, Wealthsimple) call `holdingsSync` from their own services.
+ * (Wealthsimple) call `holdingsSync` from their own services.
  *
  * The step never fails the sync: an error is reported on the step and the
  * balance upload still runs.

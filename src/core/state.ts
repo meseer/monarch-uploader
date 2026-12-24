@@ -1,5 +1,5 @@
 /**
- * State management for the Questrade to Monarch balance uploader
+ * State management for the Monarch uploader
  * This will eventually replace global variables in the original script
  */
 
@@ -12,23 +12,6 @@ import { debugLog } from './utils';
 interface AccountState {
   id: string | null;
   nickname: string;
-}
-
-interface UIIndicators {
-  questrade: HTMLElement | null;
-  questradeExpiry: HTMLElement | null;
-  monarch: HTMLElement | null;
-  lastDownloadedNote: HTMLElement | null;
-}
-
-interface UIState {
-  buttonContainer: HTMLElement | null;
-  indicators: UIIndicators;
-}
-
-interface QuestradeAuth {
-  token: string | null;
-  expiresAt: number;
 }
 
 interface MonarchAuth {
@@ -47,7 +30,6 @@ interface WealthsimpleAuth {
 }
 
 interface AuthState {
-  questrade: QuestradeAuth;
   monarch: MonarchAuth;
   canadalife: CanadaLifeAuth;
   wealthsimple: WealthsimpleAuth;
@@ -55,7 +37,6 @@ interface AuthState {
 
 interface AppState {
   currentAccount: AccountState;
-  ui: UIState;
   auth: AuthState;
 }
 
@@ -80,23 +61,8 @@ class StateManager {
         nickname: 'unknown',
       },
 
-      // UI elements
-      ui: {
-        buttonContainer: null,
-        indicators: {
-          questrade: null,
-          questradeExpiry: null,
-          monarch: null,
-          lastDownloadedNote: null,
-        },
-      },
-
       // Auth state
       auth: {
-        questrade: {
-          token: null,
-          expiresAt: 0,
-        },
         monarch: {
           csrfToken: null,
           sessionExpiresAt: null,
@@ -141,23 +107,6 @@ class StateManager {
   }
 
   /**
-   * Update UI elements references
-   */
-  setUiElement(elementName: string, element: HTMLElement): void {
-    const prevState = { ...this.state };
-
-    if (elementName === 'buttonContainer') {
-      this.state.ui.buttonContainer = element;
-    } else if (Object.keys(this.state.ui.indicators).includes(elementName)) {
-      (this.state.ui.indicators as unknown as Record<string, HTMLElement | null>)[elementName] = element;
-    } else {
-      debugLog(`Warning: Unknown UI element "${elementName}"`);
-    }
-
-    this.notifyListeners('ui', prevState, this.state);
-  }
-
-  /**
    * Store one integration's auth state, notifying 'auth' listeners only when it
    * changed. Callers such as checkMonarchAuth() write the same values before
    * every API request, and the listeners rebuild UI on each notification.
@@ -169,16 +118,6 @@ class StateManager {
     this.state.auth = { ...this.state.auth, [key]: value };
 
     this.notifyListeners('auth', prevState, this.state);
-  }
-
-  /**
-   * Update Questrade authentication token
-   */
-  setQuestradeAuth(tokenInfo: { token: string; expires_at: number } | null): void {
-    this.updateAuth('questrade', {
-      token: tokenInfo ? tokenInfo.token : null,
-      expiresAt: tokenInfo ? tokenInfo.expires_at * 1000 : 0,
-    });
   }
 
   /**

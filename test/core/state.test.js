@@ -30,21 +30,7 @@ describe('StateManager', () => {
         nickname: 'unknown',
       });
 
-      expect(state.ui).toEqual({
-        buttonContainer: null,
-        indicators: {
-          questrade: null,
-          questradeExpiry: null,
-          monarch: null,
-          lastDownloadedNote: null,
-        },
-      });
-
       expect(state.auth).toEqual({
-        questrade: {
-          token: null,
-          expiresAt: 0,
-        },
         monarch: {
           csrfToken: null,
           sessionExpiresAt: null,
@@ -113,93 +99,6 @@ describe('StateManager', () => {
       const [newState, prevState] = listener.mock.calls[0];
       expect(newState.currentAccount.id).toBe('account789');
       expect(prevState.currentAccount.id).toBeNull();
-    });
-  });
-
-  describe('setUiElement', () => {
-    it('should set button container element', () => {
-      const mockElement = document.createElement('div');
-      testStateManager.setUiElement('buttonContainer', mockElement);
-
-      const state = testStateManager.getState();
-      expect(state.ui.buttonContainer).toBe(mockElement);
-    });
-
-    it('should set indicator elements', () => {
-      const mockElement = document.createElement('span');
-      testStateManager.setUiElement('questrade', mockElement);
-
-      const state = testStateManager.getState();
-      expect(state.ui.indicators.questrade).toBe(mockElement);
-    });
-
-    it('should handle all indicator types', () => {
-      const indicators = ['questrade', 'questradeExpiry', 'monarch', 'lastDownloadedNote'];
-
-      indicators.forEach((indicator, index) => {
-        const mockElement = document.createElement('div');
-        mockElement.id = `test-${index}`;
-        testStateManager.setUiElement(indicator, mockElement);
-
-        const state = testStateManager.getState();
-        expect(state.ui.indicators[indicator]).toBe(mockElement);
-      });
-    });
-
-    it('should warn about unknown UI elements', () => {
-      const mockElement = document.createElement('div');
-      const mockDebugLog = utilsModule.debugLog;
-
-      testStateManager.setUiElement('unknownElement', mockElement);
-
-      expect(mockDebugLog).toHaveBeenCalledWith('Warning: Unknown UI element "unknownElement"');
-    });
-
-    it('should notify UI listeners', () => {
-      const listener = vi.fn();
-      testStateManager.addListener('ui', listener);
-
-      const mockElement = document.createElement('div');
-      testStateManager.setUiElement('buttonContainer', mockElement);
-
-      expect(listener).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('setQuestradeAuth', () => {
-    it('should update Questrade auth token', () => {
-      const tokenInfo = {
-        token: 'test-token-123',
-        expires_at: 1640995200, // Unix timestamp
-      };
-
-      testStateManager.setQuestradeAuth(tokenInfo);
-
-      const state = testStateManager.getState();
-      expect(state.auth.questrade).toEqual({
-        token: 'test-token-123',
-        expiresAt: 1640995200000, // Should be converted to milliseconds
-      });
-    });
-
-    it('should handle null token info', () => {
-      testStateManager.setQuestradeAuth(null);
-
-      const state = testStateManager.getState();
-      expect(state.auth.questrade).toEqual({
-        token: null,
-        expiresAt: 0,
-      });
-    });
-
-    it('should notify auth listeners', () => {
-      const listener = vi.fn();
-      testStateManager.addListener('auth', listener);
-
-      const tokenInfo = { token: 'test-token', expires_at: 1640995200 };
-      testStateManager.setQuestradeAuth(tokenInfo);
-
-      expect(listener).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -336,7 +235,6 @@ describe('StateManager', () => {
   describe('auth notifications only on change', () => {
     // Each setter, a value for it, and a different value
     const setters = [
-      ['setQuestradeAuth', { token: 't1', expires_at: 100 }, { token: 't2', expires_at: 100 }],
       ['setMonarchAuth', { csrfToken: 'c1', sessionExpiresAt: null }, { csrfToken: 'c2', sessionExpiresAt: null }],
       ['setCanadaLifeAuth', 'token-1', 'token-2'],
       ['setWealthsimpleAuth',
@@ -491,7 +389,7 @@ describe('StateManager', () => {
 
       // Perform various state changes
       testStateManager.setAccount('account1', 'Account 1');
-      testStateManager.setQuestradeAuth({ token: 'token1', expires_at: 1640995200 });
+      testStateManager.setCanadaLifeAuth('token1');
       testStateManager.setMonarchAuth({ csrfToken: 'monarch-csrf', sessionExpiresAt: null });
 
       expect(accountListener).toHaveBeenCalledTimes(1);
@@ -502,14 +400,12 @@ describe('StateManager', () => {
     it('should maintain state consistency across multiple changes', () => {
       // Make multiple changes
       testStateManager.setAccount('final-account', 'Final Account');
-      testStateManager.setQuestradeAuth({ token: 'final-token', expires_at: 1640995200 });
       testStateManager.setMonarchAuth({ csrfToken: 'final-monarch-csrf', sessionExpiresAt: null });
       testStateManager.setCanadaLifeAuth('final-canadalife-token');
 
       const state = testStateManager.getState();
 
       expect(state.currentAccount.id).toBe('final-account');
-      expect(state.auth.questrade.token).toBe('final-token');
       expect(state.auth.monarch.csrfToken).toBe('final-monarch-csrf');
       expect(state.auth.canadalife.token).toBe('final-canadalife-token');
     });

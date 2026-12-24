@@ -1,7 +1,7 @@
 # Adding a New Integration — Step-by-Step Runbook
 
 > **Status:** Active  
-> **Updated:** 2026-12-18  
+> **Updated:** 2026-12-24  
 > **Author:** @meseer  
 
 > **AI agents:** run the `add-integration` skill (`.agents/skills/add-integration/`). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping, and follows this runbook for conventions and code. This runbook stays the source of truth: if the two disagree, fix the skill.
@@ -230,6 +230,8 @@ const manifest: IntegrationManifest = {
 export default manifest;
 ```
 
+**Closed accounts (`finalSyncForMissingAccounts`):** Set it when the institution stops listing an account once it is closed. A mapped account missing from the list is synced one last time and marked closed. `getAccountsSummary()` must then return every open account or throw; a partial list would close accounts.
+
 **Multi-account-type institutions (`accountDefaultsForAccount`):** If an institution supports only one account type (e.g., credit cards only), `accountCreateDefaults` alone is sufficient. If it supports both depository and credit card accounts (like PC Financial or Neo Financial), implement `accountDefaultsForAccount(account)` so new Monarch accounts get the right type/subtype and per-account `invertBalance` default automatically.
 
 **Setting `logoCloudinaryId` and `brandColor`:**
@@ -305,6 +307,10 @@ export default injectionPoint;
 ```
 
 **Finding the right selectors:** Open browser DevTools on the institution's site while logged in. Prefer `data-testid` attributes or semantic elements over framework-generated attributes (such as Angular's `[_ngcontent-...]`). List multiple fallback selectors in priority order — the UI manager tries them top-to-bottom.
+
+**Restyling the card's contents (`customCss`):** `containerStyle` covers the card and the button colour. For the rest (title, status box, button shape), add a stylesheet with `customCss`: start every selector with the container ID and use `!important` to beat the inline styles. A connected status line carries `data-connected="true"`. See `src/integrations/questrade/`.
+
+**Sites that render in shadow roots (`shadowDom`):** If the page's content sits inside open shadow roots (`document.querySelector` finds nothing, DevTools shows `#shadow-root (open)`), set `shadowDom: true`. Selectors then match inside them, and the card is put back when the site re-renders and drops it. See `src/integrations/questrade/`.
 
 **Matching native card styling (`containerStyle`):** Use `containerStyle` to override the default white box (`borderRadius`, `border`, `background`, `boxShadow`, `padding`) so the injected card matches adjacent widgets on the page.
 

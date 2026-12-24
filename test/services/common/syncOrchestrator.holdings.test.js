@@ -66,6 +66,7 @@ vi.mock('../../../src/services/common/pendingReconciliation', () => ({
 vi.mock('../../../src/utils/csv', () => ({
   convertToCSV: vi.fn(() => 'Date,Merchant\n2024-01-14,Store'),
   MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Category', 'Account', 'Original Statement', 'Notes', 'Amount', 'Tags', 'Owner'],
+  MONARCH_CSV_COLUMNS_WITHOUT_ID: ['Date', 'Merchant'],
   buildMonarchTags: vi.fn(() => ''),
 }));
 vi.mock('../../../src/ui/components/progressDialog', () => ({ showProgressDialog: vi.fn() }));

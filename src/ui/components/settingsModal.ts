@@ -156,15 +156,10 @@ export function createSettingsModal(): HTMLElement {
 
   // IDs of legacy (hardcoded) integration tabs — these will be removed
   // as each integration is migrated to the modular architecture
-  const legacyIntegrationIds = new Set(['questrade', 'canadalife', 'wealthsimple']);
+  const legacyIntegrationIds = new Set(['canadalife', 'wealthsimple']);
 
   // Hardcoded legacy tabs (kept until each integration is migrated to module architecture)
   const legacyTabs: TabDefinition[] = [
-    {
-      id: 'questrade',
-      label: 'Questrade',
-      faviconDomain: 'questrade.com',
-    },
     {
       id: 'canadalife',
       label: 'CanadaLife',
@@ -352,9 +347,6 @@ function renderTabContent(container: HTMLElement, tabId: string): void {
   case 'general':
     renderGeneralTab(container);
     break;
-  case 'questrade':
-    renderQuestradeTab(container);
-    break;
   case 'canadalife':
     renderCanadaLifeTab(container);
     break;
@@ -471,26 +463,6 @@ function renderGeneralTab(container: HTMLElement): void {
   devModeSection.appendChild(devModeContainer);
 
   container.appendChild(devModeSection);
-}
-
-function renderQuestradeTab(container: HTMLElement): void {
-  // Lookback Period Section
-  const lookbackSection = createLookbackPeriodSection('questrade');
-  container.appendChild(lookbackSection);
-
-  // Account Mappings Section using generic account cards
-  const mappingsSection = createSection('Account Mappings', '🔗', 'Questrade to Monarch account mappings');
-
-  // Get accounts from unified account service (handles migration from legacy storage)
-  const accounts = accountService.getAccounts(INTEGRATIONS.QUESTRADE);
-
-  const accountCards = createGenericAccountCards(INTEGRATIONS.QUESTRADE, accounts, () => {
-    // Refresh callback
-    renderTabContent(container, 'questrade');
-  });
-  mappingsSection.appendChild(accountCards);
-
-  container.appendChild(mappingsSection);
 }
 
 function renderCanadaLifeTab(container: HTMLElement): void {
@@ -690,7 +662,7 @@ function renderMonarchTab(container: HTMLElement): void {
  * determine which sections to render (lookback, account mappings, category mappings).
  *
  * As legacy integrations are migrated to the modular architecture, their hardcoded
- * render functions (renderQuestradeTab, etc.) will be removed and they'll use
+ * render functions (renderCanadaLifeTab, etc.) will be removed and they'll use
  * this generic function instead.
  */
 function renderModularIntegrationTab(container: HTMLElement, integrationId: string): void {

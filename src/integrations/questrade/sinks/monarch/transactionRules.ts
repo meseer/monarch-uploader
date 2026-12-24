@@ -16,7 +16,7 @@
  * 4. Rules process normalized data and generate formatted output
  */
 
-import { debugLog } from '../../core/utils';
+import { debugLog } from '../../../../core/utils';
 
 /**
  * Clean a string value - trim whitespace and replace null/undefined with empty string
@@ -385,21 +385,6 @@ function formatFxConversionNotes(normalized, action) {
   }
 
   return lines.join('\n');
-}
-
-/**
- * Format FX conversion notes with exchange rate details (legacy function for backwards compatibility)
- * Settlement date is only included if it differs from transaction date
- *
- * @param {Object} normalized - Normalized transaction data
- * @returns {string} Formatted FX notes
- * @deprecated Use formatFxConversionNotes instead with explicit action
- */
-export function formatFxNotes(normalized) {
-  // Determine action based on net amount
-  const netAmount = parseFloat(normalized?.net?.amount) || 0;
-  const action = netAmount > 0 ? 'Bought' : 'Sold';
-  return formatFxConversionNotes(normalized, action);
 }
 
 /**
@@ -856,19 +841,6 @@ export function applyTransactionRule(transaction, details = null) {
 }
 
 /**
- * Check if a transaction should be filtered out
- * Previously filtered trades (handled by orders API), but now trades are kept
- * and deduplicated against orders instead.
- * @param {Object} transaction - Transaction object
- * @returns {boolean} True if transaction should be excluded
- */
-export function shouldFilterTransaction(transaction) {
-  // Trades are no longer filtered — they are deduplicated against orders
-  // in the transaction processing pipeline instead
-  return !transaction && false; // always returns false; uses parameter to avoid unused warning
-}
-
-/**
  * Get the amount from transaction details
  * Uses .net.amount from the details object
  * @param {Object} details - Transaction details from transactionUrl
@@ -880,21 +852,6 @@ export function getTransactionAmount(details) {
   }
 
   return parseFloat(details.net.amount) || 0;
-}
-
-/**
- * Get the currency tag for transaction (if not CAD)
- * Uses .net.currencyCode from the API
- * @param {Object} details - Transaction details from transactionUrl
- * @returns {string} Currency code as tag if not CAD, empty string otherwise
- */
-export function getCurrencyTag(details) {
-  if (!details || !details.net || !details.net.currencyCode) {
-    return '';
-  }
-
-  const currency = cleanString(details.net.currencyCode);
-  return currency && currency !== 'CAD' ? currency : '';
 }
 
 /**

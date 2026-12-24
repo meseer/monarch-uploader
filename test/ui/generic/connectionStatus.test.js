@@ -71,6 +71,17 @@ describe('Generic Connection Status Component', () => {
     });
   });
 
+  it('marks connected status lines, so stylesheets can tell them apart', () => {
+    const container = createConnectionStatus('MBNA');
+    const states = () => ['.institution-status', '.monarch-status'].map((sel) => container.querySelector(sel).dataset.connected);
+    updateInstitutionStatus(container, 'MBNA', true);
+    updateMonarchStatus(container, false);
+    expect(states()).toEqual(['true', 'false']);
+    updateInstitutionStatus(container, 'MBNA', false);
+    updateMonarchStatus(container, true);
+    expect(states()).toEqual(['false', 'true']);
+  });
+
   describe('updateMonarchStatus', () => {
     let container;
 

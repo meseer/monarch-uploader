@@ -25,6 +25,8 @@ import { createVersionBadge } from '../components/versionBadge';
 import { syncAccountsTogether } from '../../services/common/multiAccountSync';
 import authService from '../../services/auth';
 import { insertElement } from './injection';
+import { queryAllDeep } from './shadowDom';
+import { findAccountsToClose, reopenListedAccounts } from '../../services/common/accountClosure';
 import type { InjectionContainerStyle, InjectionInsertMethod } from '../../integrations/types';
 
 // ──────────────────────────────────────────────────────────────
@@ -56,6 +58,8 @@ interface InjectionPoint {
   pageModes?: PageMode[];
   skipPatterns?: RegExp[];
   containerStyle?: InjectionContainerStyle;
+  customCss?: string;
+  shadowDom?: boolean;
 }
 
 interface Manifest {
@@ -63,6 +67,8 @@ interface Manifest {
   displayName: string;
   shortName?: string;
   brandColor: string;
+  accountKeyName?: string;
+  finalSyncForMissingAccounts?: boolean;
 }
 
 interface AccountSummary {
@@ -108,6 +114,8 @@ interface UIState {
   uploadButtonWidth: number | null;
   /** Whether the UI listens to the auth handler's status changes */
   authListenerAttached: boolean;
+  /** The injected container; `document.getElementById` cannot reach it inside a shadow root */
+  container: HTMLElement | null;
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -135,9 +143,21 @@ function getUIState(integrationId: string): UIState {
       uploadBusyLabel: null,
       uploadButtonWidth: null,
       authListenerAttached: false,
+      container: null,
     });
   }
   return uiStateMap.get(integrationId) as UIState;
+}
+
+/** The injected container while it is in the page, inside a shadow root or not */
+function getUIContainer(state: UIState, containerId: string): HTMLElement | null {
+  return state.container?.isConnected ? state.container : document.getElementById(containerId);
+}
+
+/** An element of the injected UI by ID, inside a shadow root or not */
+function getUIElement(state: UIState, id: string): HTMLElement | null {
+  const inContainer = state.container?.isConnected ? state.container.querySelector<HTMLElement>(`#${id}`) : null;
+  return inContainer ?? document.getElementById(id);
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -191,10 +211,20 @@ class GenericNavigationManager {
       if (newUrl !== this.currentUrl) {
         this.currentUrl = newUrl;
         this.handleNavigation();
+      } else if (this.injectionPoint.shadowDom) {
+        this.restoreMissingUI();
       }
     }, 500);
 
     this.isInitialized = true;
+  }
+
+  /** Inject the UI when its target is in the page but the UI is not (first render, or a re-render) */
+  restoreMissingUI(): void {
+    if (this.reinitializingPromise || this.hasUIContainer() || !this.shouldShowUI()) return;
+    if (!findInjectionTarget(this.injectionPoint)) return;
+    debugLog(`${this.logPrefix} UI missing from the page, injecting it`);
+    this.reinitializeUI();
   }
 
   /** Stop monitoring */
@@ -282,12 +312,12 @@ class GenericNavigationManager {
   }
 
   hasUIContainer(): boolean {
-    return document.getElementById(this.containerId) !== null;
+    return getUIContainer(getUIState(this.registryEntry.manifest.id), this.containerId) !== null;
   }
 
   /** Remove UI container */
   cleanupUI(): void {
-    const container = document.getElementById(this.containerId);
+    const container = getUIContainer(getUIState(this.registryEntry.manifest.id), this.containerId);
     if (container) {
       container.remove();
       this.uiInitialized = false;
@@ -354,15 +384,28 @@ function resolveContainerStyle(injectionPoint: InjectionPoint): InjectionContain
 }
 
 /**
- * Inject the stylesheet for the `bar` and `compact` layouts. It lives in <head>
- * (once per container id) because the container's dynamic children are rebuilt
- * on every initialization. Both layouts hide the "X → Monarch Money" subtitle
+ * Add a stylesheet once, where it reaches `target`: in <head>, or in the shadow
+ * root that holds it (page styles do not reach into shadow roots).
+ */
+function addStylesheet(styleId: string, css: string, target: HTMLElement): void {
+  const targetRoot = target.getRootNode();
+  const parent = targetRoot instanceof ShadowRoot ? targetRoot : document.head;
+  if (parent.querySelector(`#${styleId}`)) return;
+  const style = document.createElement('style');
+  style.id = styleId;
+  style.textContent = css;
+  parent.appendChild(style);
+}
+
+/**
+ * Add the stylesheet for the `bar`, `compact` and `inline` layouts. It is a
+ * stylesheet, not inline styles, because the container's children are rebuilt
+ * on every initialization. All layouts hide the "X → Monarch Money" subtitle
  * (the status line already names the institution) to keep the element short.
  */
-function ensureLayoutStyles(containerId: string, integrationId: string, layout: 'bar' | 'compact' | 'inline'): void {
-  const styleId = `${containerId}-layout-style`;
-  if (document.getElementById(styleId)) return;
-
+function ensureLayoutStyles(
+  containerId: string, integrationId: string, layout: 'bar' | 'compact' | 'inline', target: HTMLElement,
+): void {
   const root = `#${containerId}`;
   const status = `${root} > #generic-connection-status`;
   const shared = `
@@ -431,10 +474,7 @@ function ensureLayoutStyles(containerId: string, integrationId: string, layout: 
   `;
 
   const layoutCss = { bar: barCss, compact: compactCss, inline: inlineCss };
-  const style = document.createElement('style');
-  style.id = styleId;
-  style.textContent = shared + layoutCss[layout];
-  document.head.appendChild(style);
+  addStylesheet(`${containerId}-layout-style`, shared + layoutCss[layout], target);
 }
 
 function isElementVisible(el: HTMLElement): boolean {
@@ -450,7 +490,7 @@ function findInjectionTarget(injectionPoint: InjectionPoint): InjectionTarget | 
   const selectors = pageMode?.selectors?.length ? pageMode.selectors : injectionPoint.selectors;
 
   for (const { selector, insertMethod } of selectors) {
-    const elements = document.querySelectorAll(selector);
+    const elements = injectionPoint.shadowDom ? queryAllDeep(selector) : document.querySelectorAll(selector);
     if (elements.length === 0) continue;
 
     // Prefer the first visible element
@@ -485,7 +525,8 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
   }
 
   // Don't create twice
-  let container = document.getElementById(containerId);
+  const state = getUIState(manifest.id);
+  let container = getUIContainer(state, containerId);
   if (container) return container;
 
   const style = resolveContainerStyle(injectionPoint);
@@ -511,7 +552,11 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
   const layout = getActivePageMode(injectionPoint)?.layout;
   if (layout === 'bar' || layout === 'compact' || layout === 'inline') {
     container.dataset.layout = layout;
-    ensureLayoutStyles(containerId, manifest.id, layout);
+    ensureLayoutStyles(containerId, manifest.id, layout, injectionTarget.element);
+  }
+
+  if (injectionPoint.customCss) {
+    addStylesheet(`${containerId}-custom-style`, injectionPoint.customCss, injectionTarget.element);
   }
 
   // ── Header ──
@@ -578,6 +623,7 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
 
   // Insert after the target element
   insertElement(container, injectionTarget.element, injectionTarget.insertMethod);
+  state.container = container;
 
   const pageMode = getActivePageMode(injectionPoint);
   debugLog(`${logPrefix} UI container created at target on page mode:`, pageMode?.id || 'unknown');
@@ -594,7 +640,7 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
  * was rebuilt.
  */
 function setUploadBusy(state: UIState, label: string | null): void {
-  const button = document.getElementById('generic-upload-button') as HTMLButtonElement | null;
+  const button = getUIElement(state, 'generic-upload-button') as HTMLButtonElement | null;
 
   // Remember the idle width the first time we go busy, so the shorter busy
   // labels can't shrink the button (and shift a right-aligned layout).
@@ -622,6 +668,21 @@ function selectPageAccounts(injectionPoint: InjectionPoint, accounts: AccountSum
   if (!pageMode?.selectAccounts) return accounts;
   const selected = pageMode.selectAccounts(accounts, window.location.hash || window.location.pathname);
   return selected.length > 0 ? selected : null;
+}
+
+/**
+ * Handle closed accounts on a page that syncs everything: accounts the
+ * institution no longer lists are added for a final sync. A single-account page
+ * only syncs what it shows.
+ */
+function withClosingAccounts(
+  { manifest, injectionPoint }: RegistryEntry,
+  listed: AccountSummary[],
+  selected: AccountSummary[],
+): AccountSummary[] {
+  const source = { integrationId: manifest.id, accountKeyName: manifest.accountKeyName as string, listed };
+  reopenListedAccounts(source);
+  return getActivePageMode(injectionPoint)?.selectAccounts ? selected : [...selected, ...findAccountsToClose(source)];
 }
 
 /**
@@ -671,6 +732,10 @@ async function handleUploadClick(_button: HTMLButtonElement, registryEntry: Regi
       throw new Error(`Could not tell which ${manifest.displayName} account this page shows. Please refresh the page.`);
     }
 
+    if (manifest.finalSyncForMissingAccounts && manifest.accountKeyName) {
+      accounts = withClosingAccounts(registryEntry, state.cachedAccounts, accounts);
+    }
+
     debugLog(`${logPrefix} Processing`, accounts.length, 'of', state.cachedAccounts.length, 'account(s)');
 
     setUploadBusy(state, 'Syncing...');
@@ -687,6 +752,10 @@ async function handleUploadClick(_button: HTMLButtonElement, registryEntry: Regi
         })),
     });
     debugLog(`${logPrefix} Upload finished:`, result);
+    // No dialog opens when nothing is left to sync, so say why nothing happened
+    if (result.skipped > 0 && result.success + result.failed === 0 && !result.cancelled) {
+      toast.show('Nothing to sync: sync is turned off in settings', 'info');
+    }
   } catch (error) {
     debugLog(`${logPrefix} Upload error:`, error);
     toast.show((error as Error).message || 'Failed to start upload', 'error');
@@ -825,7 +894,7 @@ function updateConnectionStatusDisplay(connectionStatus: HTMLElement, registryEn
     });
 
     // Refresh upload button with current connection state
-    const existingUpload = document.getElementById('generic-upload-button-container');
+    const existingUpload = getUIElement(state, 'generic-upload-button-container');
     if (existingUpload) {
       const newUploadButton = createUploadButton({
         isAuthenticated: state.institutionConnected,
@@ -856,7 +925,7 @@ function listenForAuthChanges(registryEntry: RegistryEntry): void {
   if (state.authListenerAttached || typeof auth?.onStatusChange !== 'function') return;
 
   auth.onStatusChange(() => {
-    const container = document.getElementById(injectionPoint.containerId);
+    const container = getUIContainer(state, injectionPoint.containerId);
     const connectionStatus = container?.querySelector('#generic-connection-status') as HTMLElement | null;
     if (!container || !connectionStatus) return;
     debugLog(`[${manifest.displayName}] Auth status changed, re-checking the connection`);
@@ -989,6 +1058,8 @@ export async function initGenericUI(registryEntry: RegistryEntry): Promise<void>
     if (container) {
       await initializeUIComponents(container, registryEntry);
       state.navigationManager.uiInitialized = true;
+    } else if (registryEntry.injectionPoint.shadowDom) {
+      debugLog(`${logPrefix} Injection target not found yet, the navigation monitor injects the UI once it renders`);
     } else {
       debugLog(`${logPrefix} Injection target not found yet, setting up MutationObserver...`);
       waitForTargetElement(registryEntry);

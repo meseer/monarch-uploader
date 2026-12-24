@@ -1,5 +1,5 @@
 /**
- * Main entry point for the Questrade to Monarch balance uploader userscript
+ * Main entry point for the Monarch uploader userscript
  * This file is the entry point for the Vite build process
  * It imports all modules and initializes the application
  */
@@ -20,7 +20,6 @@ import { isHostnameMatch } from './core/domainMatch';
 import { clearSavedCategoryMappings } from './mappers/category';
 import { migrateAllLegacyStorage } from './services/common/legacyMigration';
 import stateManager from './core/state';
-import navigationManager from './core/navigation';
 import { registerIntegration, getIntegration, getIntegrationForHostname } from './core/integrationRegistry';
 import { createGMHttpClient } from './core/httpClient';
 import { createGMStorageAdapter } from './core/storageAdapter';
@@ -28,19 +27,15 @@ import { AVAILABLE_INTEGRATIONS } from './integrations';
 import type { IntegrationAuth, IntegrationModule } from './integrations/types';
 
 // Import API clients
-import { checkTokenStatus } from './api/questrade';
 import monarchApi from './api/monarch';
 import { setupTokenMonitoring, checkTokenStatus as checkCanadaLifeTokenStatus, loadCanadaLifeAccounts } from './api/canadalife';
 import { setupTokenMonitoring as setupWealthsimpleTokenMonitoring, checkAuth as checkWealthsimpleAuth } from './api/wealthsimple';
 
 // Import UI components
 import { initTheme } from './ui/theme';
-import toast from './ui/toast';
-import { initUI, updateStatusIndicators } from './ui/questrade/uiManager';
 import { initCanadaLifeUI } from './ui/canadalife/uiManager';
 import { initWealthsimpleUI } from './ui/wealthsimple/uiManager';
 import { initGenericUI } from './ui/generic/uiManager';
-import { loadCurrentAccountInfo } from './services/questrade/account';
 
 // Main IIFE - application entry point
 (function initMonarchUploader() {
@@ -98,7 +93,7 @@ import { loadCurrentAccountInfo } from './services/questrade/account';
    * run-at document-idle.
    */
   function startMonarchUploader(): void {
-    debugLog('Initializing Questrade to Monarch balance uploader...');
+    debugLog('Initializing Monarch uploader...');
 
     // Register Tampermonkey menu commands
     GM_registerMenuCommand('Clear All Cached Data', clearAllGmStorage);
@@ -133,7 +128,7 @@ import { loadCurrentAccountInfo } from './services/questrade/account';
         initApp();
       });
     } else {
-      // Small delay to ensure Questrade has initialized
+      // Small delay to let the page initialize
       setTimeout(() => {
         initApp();
       }, 1000);
@@ -156,19 +151,6 @@ import { loadCurrentAccountInfo } from './services/questrade/account';
       // Set up token capture on Monarch's site
       monarchApi.setupTokenCapture();
       return; // Exit early - nothing else to do on Monarch's site
-    }
-
-    // When running on Questrade, initialize the full application
-    if (isHostnameMatch(window.location.hostname, 'questrade.com')) {
-      debugLog('Running on Questrade site');
-
-      // Initialize components
-      initializeApp();
-
-      // Fast initial polling for auth token detection after login
-      // Check every 500ms for the first 5 seconds, then fall back to 10s interval
-      startQuestradeAuthPolling();
-      return;
     }
 
     // When running on CanadaLife, initialize CanadaLife application
@@ -205,42 +187,6 @@ import { loadCurrentAccountInfo } from './services/questrade/account';
     }
 
     debugLog('Running on unsupported site:', window.location.hostname);
-  }
-
-  /**
-   * Initialize the application components
-   */
-  function initializeApp(): void {
-    try {
-      debugLog('Initializing application components...');
-
-      // Start navigation monitoring for account switching
-      navigationManager.startMonitoring();
-
-      // Check auth status immediately
-      checkStatus();
-
-      // Initialize UI
-      initUI()
-        .then(() => debugLog('UI initialized successfully'))
-        .catch((err) => debugLog('Error initializing UI:', err));
-
-      // Load current account info if on an account page
-      if (window.location.pathname.match(/\/accounts\/([^/]+)/)) {
-        loadCurrentAccountInfo()
-          .then((account: Record<string, unknown> | null) => {
-            if (account) {
-              debugLog('Current account loaded:', (account.nickname || account.name) as string);
-            }
-          })
-          .catch((err: unknown) => debugLog('Error loading account info:', err));
-      }
-
-      // Show initialization toast
-      toast.show('Balance Uploader initialized', 'debug', 2000);
-    } catch (error) {
-      debugLog('Error initializing application:', error);
-    }
   }
 
   /**
@@ -352,65 +298,6 @@ import { loadCurrentAccountInfo } from './services/questrade/account';
         debugLog('Timeout waiting for Canada Life app page navigation (5 min)');
       }
     }, 300000);
-  }
-
-  /**
-   * Start fast initial polling for Questrade auth, then fall back to slow interval.
-   * Checks every 500ms for the first 5 seconds (10 fast checks), stopping early
-   * once the token is found. Then switches to a 10-second interval for ongoing monitoring.
-   */
-  function startQuestradeAuthPolling(): void {
-    let tokenFound = false;
-    let fastCheckCount = 0;
-    const MAX_FAST_CHECKS = 10;
-    const FAST_INTERVAL_MS = 500;
-    const SLOW_INTERVAL_MS = 10000;
-
-    // Immediate first check
-    checkStatus();
-    tokenFound = !!stateManager.getState().auth.questrade.token;
-
-    if (!tokenFound) {
-      const fastInterval = setInterval(() => {
-        fastCheckCount += 1;
-        checkStatus();
-        tokenFound = !!stateManager.getState().auth.questrade.token;
-
-        if (tokenFound || fastCheckCount >= MAX_FAST_CHECKS) {
-          clearInterval(fastInterval);
-          if (tokenFound) {
-            debugLog(`Questrade token detected after ${fastCheckCount} fast checks (${fastCheckCount * FAST_INTERVAL_MS}ms)`);
-          } else {
-            debugLog('Questrade token not found during fast polling, switching to slow interval');
-          }
-          // Start the slow interval for ongoing monitoring
-          setInterval(checkStatus, SLOW_INTERVAL_MS);
-        }
-      }, FAST_INTERVAL_MS);
-    } else {
-      debugLog('Questrade token found immediately');
-      // Start the slow interval for ongoing monitoring
-      setInterval(checkStatus, SLOW_INTERVAL_MS);
-    }
-  }
-
-  /**
-   * Check auth status and update UI (Questrade)
-   */
-  function checkStatus(): void {
-    try {
-      // Check Questrade token status
-      checkTokenStatus();
-
-      // Check Monarch session credentials
-      loadMonarchCredentials();
-
-      // Update UI with status
-      const { indicators } = stateManager.getState().ui;
-      updateStatusIndicators(indicators as unknown as Parameters<typeof updateStatusIndicators>[0]);
-    } catch (error) {
-      debugLog('Error checking status:', error);
-    }
   }
 
   /**

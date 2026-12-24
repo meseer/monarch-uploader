@@ -72,8 +72,8 @@ describe('Account Service', () => {
       expect(getStorageKey(INTEGRATIONS.WEALTHSIMPLE)).toBe(STORAGE.WEALTHSIMPLE_ACCOUNTS_LIST);
     });
 
-    test('should return correct storage key for Questrade', () => {
-      expect(getStorageKey(INTEGRATIONS.QUESTRADE)).toBe(STORAGE.ACCOUNTS_LIST);
+    test('should return correct storage key for Canada Life', () => {
+      expect(getStorageKey(INTEGRATIONS.CANADALIFE)).toBe(STORAGE.CANADALIFE_ACCOUNTS_LIST);
     });
 
     test('should return correct storage key for CanadaLife', () => {
@@ -216,14 +216,14 @@ describe('Account Service', () => {
 
   describe('upsertAccount', () => {
     test('should add new account with defaults', () => {
-      const result = upsertAccount(INTEGRATIONS.QUESTRADE, {
-        questradeAccount: { id: 'qt-1', nickname: 'TFSA' },
+      const result = upsertAccount(INTEGRATIONS.CANADALIFE, {
+        canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
         monarchAccount: { id: 'monarch-1' },
       });
 
       expect(result).toBe(true);
 
-      const accounts = getAccounts(INTEGRATIONS.QUESTRADE);
+      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
       expect(accounts).toHaveLength(1);
       expect(accounts[0].syncEnabled).toBe(true);
       expect(accounts[0].transactionRetentionDays).toBe(TRANSACTION_RETENTION_DEFAULTS.DAYS);
@@ -231,29 +231,29 @@ describe('Account Service', () => {
 
     test('should update existing account', () => {
       // First add
-      upsertAccount(INTEGRATIONS.QUESTRADE, {
-        questradeAccount: { id: 'qt-1', nickname: 'TFSA' },
+      upsertAccount(INTEGRATIONS.CANADALIFE, {
+        canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
         monarchAccount: { id: 'monarch-1' },
       });
 
       // Then update
-      const result = upsertAccount(INTEGRATIONS.QUESTRADE, {
-        questradeAccount: { id: 'qt-1', nickname: 'Updated TFSA' },
+      const result = upsertAccount(INTEGRATIONS.CANADALIFE, {
+        canadalifeAccount: { id: 'qt-1', nickname: 'Updated TFSA' },
         monarchAccount: { id: 'monarch-2' },
         lastSyncDate: '2024-01-20',
       });
 
       expect(result).toBe(true);
 
-      const accounts = getAccounts(INTEGRATIONS.QUESTRADE);
+      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
       expect(accounts).toHaveLength(1);
-      expect(accounts[0].questradeAccount.nickname).toBe('Updated TFSA');
+      expect(accounts[0].canadalifeAccount.nickname).toBe('Updated TFSA');
       expect(accounts[0].monarchAccount.id).toBe('monarch-2');
     });
 
     test('should return false for missing account ID', () => {
-      const result = upsertAccount(INTEGRATIONS.QUESTRADE, {
-        questradeAccount: {},
+      const result = upsertAccount(INTEGRATIONS.CANADALIFE, {
+        canadalifeAccount: {},
         monarchAccount: { id: 'monarch-1' },
       });
       expect(result).toBe(false);
@@ -322,18 +322,18 @@ describe('Account Service', () => {
     beforeEach(() => {
       const testAccounts = [
         {
-          questradeAccount: { id: 'qt-1' },
+          canadalifeAccount: { id: 'qt-1' },
           monarchAccount: { id: 'monarch-1' },
           syncEnabled: true,
           storeTransactionDetailsInNotes: true,
         },
       ];
-      GM_setValue(STORAGE.ACCOUNTS_LIST, JSON.stringify(testAccounts));
+      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(testAccounts));
     });
 
     test('should get explicitly set setting', () => {
       const value = getAccountSetting(
-        INTEGRATIONS.QUESTRADE,
+        INTEGRATIONS.CANADALIFE,
         'qt-1',
         ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES,
       );
@@ -342,7 +342,7 @@ describe('Account Service', () => {
 
     test('should return default for unset setting', () => {
       const value = getAccountSetting(
-        INTEGRATIONS.QUESTRADE,
+        INTEGRATIONS.CANADALIFE,
         'qt-1',
         ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
       );
@@ -351,7 +351,7 @@ describe('Account Service', () => {
 
     test('should return undefined for non-existent account', () => {
       const value = getAccountSetting(
-        INTEGRATIONS.QUESTRADE,
+        INTEGRATIONS.CANADALIFE,
         'non-existent',
         ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES,
       );
@@ -360,14 +360,14 @@ describe('Account Service', () => {
 
     test('should set setting value', () => {
       setAccountSetting(
-        INTEGRATIONS.QUESTRADE,
+        INTEGRATIONS.CANADALIFE,
         'qt-1',
         ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
         180,
       );
 
       const value = getAccountSetting(
-        INTEGRATIONS.QUESTRADE,
+        INTEGRATIONS.CANADALIFE,
         'qt-1',
         ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
       );
@@ -390,9 +390,9 @@ describe('Account Service', () => {
       expect(hasLegacyData(INTEGRATIONS.WEALTHSIMPLE)).toBe(false);
     });
 
-    test('should return false for Questrade (migration disabled)', () => {
-      // Migration is disabled for Questrade — legacy prefix keys were removed in v5.85.0
-      expect(hasLegacyData(INTEGRATIONS.QUESTRADE)).toBe(false);
+    test('should return false for Canada Life (migration disabled)', () => {
+      // Migration is disabled for Canada Life — legacy prefix keys were removed in v5.85.0
+      expect(hasLegacyData(INTEGRATIONS.CANADALIFE)).toBe(false);
     });
 
     test('should return false for CanadaLife (migration disabled)', () => {
@@ -429,9 +429,9 @@ describe('Account Service', () => {
       expect(migrated).toEqual([]);
     });
 
-    test('should return empty array for Questrade (migration disabled)', () => {
-      // Migration is disabled for Questrade — legacy prefix keys were removed in v5.85.0
-      const migrated = migrateFromLegacyStorage(INTEGRATIONS.QUESTRADE);
+    test('should return empty array for Canada Life (migration disabled)', () => {
+      // Migration is disabled for Canada Life — legacy prefix keys were removed in v5.85.0
+      const migrated = migrateFromLegacyStorage(INTEGRATIONS.CANADALIFE);
       expect(migrated).toEqual([]);
     });
 
@@ -490,7 +490,7 @@ describe('Account Service', () => {
 
   describe('clearAllAccounts', () => {
     // Note: Tests use Rogers Bank since it still has legacy migration enabled
-    // Questrade and CanadaLife have migration disabled
+    // Canada Life and CanadaLife have migration disabled
 
     beforeEach(() => {
       // Set up both consolidated and legacy data for Rogers Bank
@@ -533,13 +533,13 @@ describe('Account Service', () => {
     test('should return mapping from consolidated storage when available', () => {
       // Set up consolidated storage with mapping
       const consolidatedData = [{
-        questradeAccount: { id: 'qt-1', nickname: 'TFSA' },
+        canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
         monarchAccount: { id: 'monarch-1', displayName: 'My TFSA' },
         syncEnabled: true,
       }];
-      GM_setValue(STORAGE.ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.QUESTRADE, 'qt-1');
+      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'qt-1');
 
       expect(mapping).not.toBeNull();
       expect(mapping.id).toBe('monarch-1');
@@ -569,17 +569,17 @@ describe('Account Service', () => {
       expect(mapping.displayName).toBe('Legacy Account');
     });
 
-    test('should NOT fall back to legacy storage for Questrade (migration disabled)', () => {
+    test('should NOT fall back to legacy storage for Canada Life (migration disabled)', () => {
       // Consolidated storage exists but without monarchAccount
       const consolidatedData = [{
-        questradeAccount: { id: 'qt-1', nickname: 'TFSA' },
+        canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
         syncEnabled: true,
         // No monarchAccount
       }];
-      GM_setValue(STORAGE.ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
       // Legacy prefix keys were removed in v5.85.0 — no legacy fallback possible
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.QUESTRADE, 'qt-1');
+      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'qt-1');
 
       // Should return null since migration is disabled and consolidated has no monarchAccount
       expect(mapping).toBeNull();
@@ -604,24 +604,24 @@ describe('Account Service', () => {
 
     test('should return null when no mapping exists in either storage', () => {
       // Empty consolidated storage
-      GM_setValue(STORAGE.ACCOUNTS_LIST, JSON.stringify([]));
+      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify([]));
       // No legacy storage
 
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.QUESTRADE, 'non-existent');
+      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'non-existent');
 
       expect(mapping).toBeNull();
     });
 
-    test('should use consolidated storage for Questrade', () => {
+    test('should use consolidated storage for Canada Life', () => {
       // Consolidated storage with mapping
       const consolidatedData = [{
-        questradeAccount: { id: 'qt-1', nickname: 'TFSA' },
+        canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
         monarchAccount: { id: 'consolidated-monarch', displayName: 'Consolidated Account' },
         syncEnabled: true,
       }];
-      GM_setValue(STORAGE.ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.QUESTRADE, 'qt-1');
+      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'qt-1');
 
       expect(mapping.id).toBe('consolidated-monarch');
       expect(mapping.displayName).toBe('Consolidated Account');
@@ -672,9 +672,9 @@ describe('Account Service', () => {
 
     test('should return null for non-existent account with no legacy fallback', () => {
       // No consolidated storage
-      GM_setValue(STORAGE.ACCOUNTS_LIST, JSON.stringify([]));
+      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify([]));
 
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.QUESTRADE, 'qt-bad');
+      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'qt-bad');
 
       // Should return null — no legacy fallback since migration is disabled
       expect(mapping).toBeNull();
@@ -707,27 +707,27 @@ describe('Account Service', () => {
     });
   });
 
-  describe('legacy holdings migration (disabled for Questrade)', () => {
-    // Note: Legacy holdings migration is now disabled for Questrade (LEGACY_HOLDINGS_PREFIXES[QUESTRADE] = null)
+  describe('legacy holdings migration (disabled for Canada Life)', () => {
+    // Note: Legacy holdings migration is now disabled for Canada Life (LEGACY_HOLDINGS_PREFIXES[CANADALIFE] = null)
     // These tests verify that legacy holdings are NOT migrated from prefix-based storage
 
-    test('should NOT migrate legacy holdings for Questrade (migration disabled)', () => {
+    test('should NOT migrate legacy holdings for Canada Life (migration disabled)', () => {
       // Set up consolidated data without holdingsMappings
       const consolidatedData = [
         {
-          questradeAccount: { id: 'qt-1', nickname: 'TFSA' },
+          canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
           monarchAccount: { id: 'monarch-1' },
           syncEnabled: true,
         },
       ];
-      GM_setValue(STORAGE.ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
       // Legacy holdings prefix key was removed in v5.85.0
       // Call getAccounts - should NOT trigger holdings migration
-      const accounts = getAccounts(INTEGRATIONS.QUESTRADE);
+      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
 
       expect(accounts).toHaveLength(1);
-      // Holdings should NOT be migrated since LEGACY_HOLDINGS_PREFIXES[QUESTRADE] is null
+      // Holdings should NOT be migrated since LEGACY_HOLDINGS_PREFIXES[CANADALIFE] is null
       expect(accounts[0].holdingsMappings).toBeUndefined();
     });
 
@@ -735,7 +735,7 @@ describe('Account Service', () => {
       // Set up consolidated data WITH holdingsMappings already populated
       const consolidatedData = [
         {
-          questradeAccount: { id: 'qt-1', nickname: 'TFSA' },
+          canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
           monarchAccount: { id: 'monarch-1' },
           syncEnabled: true,
           holdingsMappings: {
@@ -743,10 +743,10 @@ describe('Account Service', () => {
           },
         },
       ];
-      GM_setValue(STORAGE.ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
       // Call getAccounts
-      const accounts = getAccounts(INTEGRATIONS.QUESTRADE);
+      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
 
       // Existing holdings should be preserved
       expect(accounts[0].holdingsMappings).toBeDefined();
@@ -813,10 +813,10 @@ describe('Account Service', () => {
       expect(accounts[0].rogersbankAccount.id).toBe('rb-existing');
     });
 
-    test('should NOT auto-migrate for Questrade (migration disabled)', () => {
+    test('should NOT auto-migrate for Canada Life (migration disabled)', () => {
       // Legacy prefix keys were removed in v5.85.0 — no legacy data to migrate
       // Call getAccounts - should return empty with no migration attempt
-      const accounts = getAccounts(INTEGRATIONS.QUESTRADE);
+      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
 
       expect(accounts).toHaveLength(0);
     });
@@ -831,7 +831,7 @@ describe('Account Service', () => {
   });
 
   describe('legacy uploaded transactions migration', () => {
-    // Note: Questrade transaction migration is now disabled (LEGACY_UPLOADED_TRANSACTIONS_PREFIXES[QUESTRADE] = null)
+    // Note: Canada Life transaction migration is now disabled (LEGACY_UPLOADED_TRANSACTIONS_PREFIXES[CANADALIFE] = null)
     // Tests use Rogers Bank which still has migration enabled
 
     test('should migrate legacy uploaded refs for Rogers Bank during full migration', () => {
@@ -856,12 +856,12 @@ describe('Account Service', () => {
       expect(accounts[0].uploadedTransactions[2]).toEqual({ id: 'ref-3', date: null });
     });
 
-    test('should NOT migrate legacy transactions for Questrade (migration disabled)', () => {
+    test('should NOT migrate legacy transactions for Canada Life (migration disabled)', () => {
       // Legacy prefix keys were removed in v5.85.0 — no legacy data to migrate
       // Call getAccounts - should NOT trigger migration
-      const accounts = getAccounts(INTEGRATIONS.QUESTRADE);
+      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
 
-      // Should return empty because migration is disabled for Questrade
+      // Should return empty because migration is disabled for Canada Life
       expect(accounts).toHaveLength(0);
     });
 
@@ -891,21 +891,21 @@ describe('Account Service', () => {
       expect(accounts[0].uploadedTransactions[0].id).toBe('ref-a');
     });
 
-    test('should NOT merge legacy transactions for Questrade (migration disabled)', () => {
+    test('should NOT merge legacy transactions for Canada Life (migration disabled)', () => {
       // Set up already-migrated consolidated data WITHOUT uploadedTransactions
       const consolidatedData = [
         {
-          questradeAccount: { id: 'qt-uuid-1', nickname: 'TFSA' },
+          canadalifeAccount: { id: 'qt-uuid-1', nickname: 'TFSA' },
           monarchAccount: { id: 'monarch-1' },
           syncEnabled: true,
           // Note: no uploadedTransactions field
         },
       ];
-      GM_setValue(STORAGE.ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
       // Legacy uploaded orders prefix was removed in v5.85.0 — nothing to merge
       // Call getAccounts - should NOT merge legacy transactions
-      const accounts = getAccounts(INTEGRATIONS.QUESTRADE);
+      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
 
       expect(accounts).toHaveLength(1);
       // uploadedTransactions should be undefined since migration is disabled

@@ -103,6 +103,7 @@ vi.mock('../../../src/utils/csv', () => ({
   // Capture the row objects so the assertions can inspect what reaches the CSV
   convertToCSV: vi.fn((rows) => JSON.stringify(rows)),
   MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Amount', 'Notes', 'Id'],
+  MONARCH_CSV_COLUMNS_WITHOUT_ID: ['Date', 'Merchant'],
   buildMonarchTags: vi.fn(() => ''),
 }));
 
@@ -198,13 +199,13 @@ const manifest = {
   },
 };
 
-async function runSync(rawSettled) {
+async function runSync(rawSettled, { txIdPrefix } = manifest) {
   const hooks = createMockHooks(rawSettled);
   const progressDialog = createMockProgressDialog();
 
   const result = await syncAccount({
     integrationId: 'test',
-    manifest,
+    manifest: { ...manifest, txIdPrefix },
     hooks,
     api: { getBalance: vi.fn(() => Promise.resolve({ currentBalance: 100 })) },
     account: { accountId: 'acc-1' },
@@ -266,5 +267,15 @@ describe('syncAccount with real separation — hash-colliding settled transactio
     expect(settledPassedToProcess.map((tx) => tx.referenceNumber)).toEqual([
       'REF-AAA', 'REF-LUNCH', 'REF-BBB',
     ]);
+  });
+});
+
+describe('syncAccount CSV columns', () => {
+  it('sends the Id column only when transactions have IDs', async () => {
+    await runSync([coffeeA]);
+    expect(convertToCSV.mock.calls[0][1]).toContain('Id');
+
+    await runSync([coffeeA], {});
+    expect(convertToCSV.mock.calls[1][1]).not.toContain('Id');
   });
 });

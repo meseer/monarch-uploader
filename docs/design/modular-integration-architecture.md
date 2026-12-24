@@ -1,12 +1,12 @@
 # Modular Integration Architecture
 
 > **Status:** Active  
-> **Updated:** 2026-12-18  
+> **Updated:** 2026-12-24  
 > **Author:** @meseer  
 
 ## Overview
 
-This document describes the modular integration architecture for monarch-uploader. The architecture was designed incrementally alongside existing legacy integrations (Questrade, CanadaLife, Wealthsimple; Rogers Bank has since been migrated) and has been proven with **MBNA as the reference implementation**.
+This document describes the modular integration architecture for monarch-uploader. The architecture was designed incrementally alongside existing legacy integrations (CanadaLife, Wealthsimple; Rogers Bank and Questrade have since been migrated) and has been proven with **MBNA as the reference implementation**.
 
 The MBNA integration is fully operational under this architecture. All patterns documented here are derived from its implementation — not aspirational designs.
 
@@ -294,14 +294,13 @@ When a new data sink is added (e.g., Actual Budget), a parallel `sinks/actualbud
 
 ```
 INTEGRATION_CAPABILITIES = {
-  questrade:    { ... },
   canadalife:   { ... },
   wealthsimple: { ... },
   // MBNA intentionally absent — served from manifest
 }
 
 FAVICON_DOMAINS = {
-  questrade, canadalife, wealthsimple
+  canadalife, wealthsimple
   // MBNA intentionally absent — served from manifest.faviconDomain
 }
 ```
@@ -394,10 +393,9 @@ The settings modal uses a hybrid approach during the migration period:
 
 ```
 ┌────────────────────────────────────────────────┐
-│  Questrade     ← hardcoded legacy tab          │
 │  CanadaLife    ← hardcoded legacy tab          │
 │  Wealthsimple  ← hardcoded legacy tab          │
-│  MBNA, Rogers Bank, ... ← dynamic modular tabs │
+│  MBNA, Questrade, ...   ← dynamic modular tabs │
 │  [future]      ← dynamic modular tab (auto)    │
 └────────────────────────────────────────────────┘
 ```
@@ -566,7 +564,7 @@ That document covers all stages from initial wiring (manifest + stubs) through a
 
 ## Migration Path for Legacy Integrations
 
-Questrade, CanadaLife and Wealthsimple continue to work unchanged. Rogers Bank was migrated in 11.1.0 (see below). The modular architecture is purely additive during the migration period.
+CanadaLife and Wealthsimple continue to work unchanged. Rogers Bank was migrated in 11.1.0 and Questrade in 12.2.0 (see below). The modular architecture is purely additive during the migration period.
 
 When migrating a legacy integration:
 
@@ -593,7 +591,7 @@ When migrating a legacy integration:
 | 4 | Generic `syncOrchestrator` + `pendingReconciliation` | ✅ Complete |
 | 5 | Generic `institutionUI.js` / `initGenericUI` | ✅ Complete |
 | 6 | Data sink abstraction (`src/sinks/`) | 🔲 Future |
-| 7 | Extract remaining integrations to modular (Rogers Bank ✅; Wealthsimple, Questrade, CanadaLife remain) | ⏳ In progress |
+| 7 | Extract remaining integrations to modular (Rogers Bank ✅, Questrade ✅; Wealthsimple, CanadaLife remain) | ⏳ In progress |
 | 8 | Remove all legacy static maps once all integrations are modular | 🔲 Future |
 
 ---
@@ -606,9 +604,26 @@ When migrating a legacy integration:
 |---|:---:|:---:|:---:|:---:|
 | **MBNA** | ✅ None | ✅ Absent (manifest-driven) | ✅ None | ✅ Modular |
 | **Wealthsimple** | ✅ Consolidated | ✅ Static | ✅ Static | Legacy |
-| **Questrade** | ✅ Consolidated | ✅ Static | ✅ Static | Legacy |
+| **Questrade** | ✅ None | ✅ Absent (manifest-driven) | ✅ None | ✅ Modular |
 | **Canada Life** | ✅ Consolidated | ✅ Static | ✅ Static | Legacy |
 | **Rogers Bank** | ⏳ 14 legacy keys remain | ✅ Absent (manifest-driven) | ⏳ Static (startup migration) | ✅ Modular |
+
+### Questrade
+
+Questrade (`src/integrations/questrade/`) keeps the storage keys, account IDs
+and transaction IDs of the legacy integration, so mappings and dedup history
+carry over. What is specific to it:
+
+- **Two sources for a trade.** An order appears at once, its activity row
+  later, with no shared ID. An activity trade is left out when an executed
+  order in the window has the same symbol, day and action.
+- **Balance sign.** `invertBalance` did not exist for Questrade accounts. The
+  account mapping resolver fills it in (`true`) on an account's next sync.
+- **Shadow DOM.** The site renders inside nested open shadow roots, hence
+  `injectionPoint.shadowDom`.
+- **Closed accounts.** The API stops listing them, hence
+  `manifest.finalSyncForMissingAccounts`: one last sync, then
+  `status: 'closed'`.
 
 ### Rogers Bank — Remaining Legacy Work
 

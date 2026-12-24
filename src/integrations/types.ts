@@ -86,6 +86,14 @@ export interface IntegrationManifest {
 
   /** Optional UI extension flags */
   uiExtensions: IntegrationUIExtensions;
+
+  /**
+   * Set it when the institution stops listing an account once it is closed. A
+   * mapped account missing from the discovered list is then synced one last
+   * time and marked closed (see services/common/accountClosure.ts). Requires
+   * `getAccountsSummary()` to return every open account or throw.
+   */
+  finalSyncForMissingAccounts?: boolean;
 }
 
 export interface IntegrationStorageKeys {
@@ -197,6 +205,18 @@ export interface IntegrationInjectionPoint {
   containerId: string;
   /** Optional custom CSS overrides for the injected UI container */
   containerStyle?: InjectionContainerStyle;
+  /**
+   * Extra stylesheet, for a look `containerStyle` cannot express. Start every
+   * selector with the container ID, and use `!important` to win over the
+   * inline styles of the generic components.
+   */
+  customCss?: string;
+  /**
+   * Set it when the site renders inside open shadow roots. Selectors then also
+   * match inside them, and the UI is put back whenever the site re-renders and
+   * drops it (document-level MutationObservers do not see shadow roots).
+   */
+  shadowDom?: boolean;
 }
 
 /** Look of the injected uploader container; every field is optional. */

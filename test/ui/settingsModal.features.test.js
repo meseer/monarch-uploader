@@ -8,7 +8,6 @@ import { registerIntegration, clearRegistry } from '../../src/core/integrationRe
 import rogersbankManifest from '../../src/integrations/rogersbank/manifest';
 import * as toastModule from '../../src/ui/toast';
 import * as authModule from '../../src/services/auth';
-import * as authModule2 from '../../src/services/questrade/auth';
 import * as monarchLoginLinkModule from '../../src/ui/components/monarchLoginLink';
 import * as accountServiceModule from '../../src/services/common/accountService';
 import * as configStoreModule from '../../src/services/common/configStore';
@@ -36,7 +35,6 @@ vi.mock('../../src/core/config', () => ({
     MONARCH_CSRF_TOKEN: 'monarch_csrf_token', MONARCH_SESSION_EXPIRES_AT: 'monarch_session_expires_at',
     WEALTHSIMPLE_ACCOUNTS_LIST: 'wealthsimple_accounts_list',
     WEALTHSIMPLE_CONFIG: 'wealthsimple_config',
-    QUESTRADE_CONFIG: 'questrade_config',
     CANADALIFE_CONFIG: 'canadalife_config',
     ROGERSBANK_CONFIG: 'rogersbank_config',
   },
@@ -54,7 +52,6 @@ vi.mock('../../src/core/utils', async () => ({
   escapeHtml: (await import('../helpers/escapeHtmlMock')).realEscapeHtml(),
   getDefaultLookbackDays: vi.fn((institutionType) => {
     switch (institutionType) {
-    case 'questrade': return 3;
     case 'canadalife': return 5;
     case 'rogersbank': return 7;
     default: return 3;
@@ -68,10 +65,6 @@ vi.mock('../../src/core/utils', async () => ({
 
 vi.mock('../../src/services/auth', () => ({
   checkMonarchAuth: vi.fn(() => ({ authenticated: false })),
-}));
-
-vi.mock('../../src/services/questrade/auth', () => ({
-  checkQuestradeAuth: vi.fn(() => ({ authenticated: false })),
 }));
 
 vi.mock('../../src/ui/toast', () => ({
@@ -133,7 +126,6 @@ vi.mock('../../src/services/common/configStore', () => ({
 vi.mock('../../src/core/integrationCapabilities', () => ({
   INTEGRATIONS: {
     WEALTHSIMPLE: 'wealthsimple',
-    QUESTRADE: 'questrade',
     CANADALIFE: 'canadalife',
     ROGERSBANK: 'rogersbank',
   },
@@ -150,7 +142,7 @@ vi.mock('../../src/core/integrationCapabilities', () => ({
     accountKeyName: `${integrationId}Account`,
     hasTransactions: true,
     hasDeduplication: true,
-    hasHoldings: integrationId === 'questrade' || integrationId === 'wealthsimple',
+    hasHoldings: integrationId === 'canadalife' || integrationId === 'wealthsimple',
     hasCategorization: integrationId === 'rogersbank' || integrationId === 'wealthsimple',
     categoryMappingsStorageKey: integrationId === 'rogersbank' ? 'rogersbank_config' : (integrationId === 'wealthsimple' ? 'wealthsimple_config' : null),
     categorySourceLabel: integrationId === 'rogersbank' ? 'Bank Category' : (integrationId === 'wealthsimple' ? 'Merchant Name' : null),
@@ -164,7 +156,7 @@ vi.mock('../../src/core/integrationCapabilities', () => ({
   getSettingDefault: vi.fn(() => null),
   hasCapability: vi.fn((integrationId, capability) => {
     if (capability === 'hasHoldings') {
-      return integrationId === 'questrade' || integrationId === 'wealthsimple';
+      return integrationId === 'canadalife' || integrationId === 'wealthsimple';
     }
     if (capability === 'hasCategorization') {
       return integrationId === 'rogersbank' || integrationId === 'wealthsimple';
@@ -217,7 +209,6 @@ describe('Settings Modal Component', () => {
   let modal;
   let toast;
   let checkMonarchAuth;
-  let checkQuestradeAuth;
   let createMonarchLoginLink;
   let rogersAuth;
 
@@ -234,7 +225,6 @@ describe('Settings Modal Component', () => {
 
     toast = toastModule.default;
     checkMonarchAuth = authModule.checkMonarchAuth;
-    checkQuestradeAuth = authModule2.checkQuestradeAuth;
     createMonarchLoginLink = monarchLoginLinkModule.createMonarchLoginLink;
 
     // Setup default mock values
@@ -242,7 +232,6 @@ describe('Settings Modal Component', () => {
     globalThis.GM_getValue.mockReturnValue(null);
     globalThis.GM_listValues.mockReturnValue([]);
     checkMonarchAuth.mockReturnValue({ authenticated: false });
-    checkQuestradeAuth.mockReturnValue({ authenticated: false });
 
     // Setup createMonarchLoginLink mock to return a real DOM element
     createMonarchLoginLink.mockImplementation((text, callback) => {
@@ -751,7 +740,7 @@ describe('Settings Modal Component', () => {
       // Mock accountService to return accounts with lastSyncDate
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockReturnValue([{
-        questradeAccount: {
+        canadalifeAccount: {
           id: '12345',
           nickname: 'Test Account',
         },
@@ -765,9 +754,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
       expect(tabContent.textContent).toContain('Dec');
@@ -779,7 +768,7 @@ describe('Settings Modal Component', () => {
       // Mock accountService to return accounts with monarch mapping
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockReturnValue([{
-        questradeAccount: {
+        canadalifeAccount: {
           id: '12345',
           nickname: 'Test Account',
         },
@@ -792,9 +781,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
       expect(tabContent.textContent).toContain('Mapped to');
@@ -804,7 +793,7 @@ describe('Settings Modal Component', () => {
       // Mock accountService to return accounts without optional properties
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockReturnValue([{
-        questradeAccount: {
+        canadalifeAccount: {
           id: '12345',
           // Missing nickname - should show "Unknown Account"
         },
@@ -813,9 +802,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
       expect(tabContent.textContent).toContain('Unknown Account');

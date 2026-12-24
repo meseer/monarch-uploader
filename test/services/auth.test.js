@@ -1,8 +1,7 @@
 /**
  * Auth Service Tests
  *
- * Tests for Monarch session-based authentication (csrf token + session cookies)
- * and Questrade token-based authentication.
+ * Tests for Monarch session-based authentication (csrf token + session cookies).
  */
 
 import authService, {
@@ -12,17 +11,12 @@ import authService, {
   isSessionExpired,
   clearMonarchCredentials,
 } from '../../src/services/auth';
-import {
-  getQuestradeToken,
-  checkQuestradeAuth,
-} from '../../src/services/questrade/auth';
 import stateManager from '../../src/core/state';
 import { STORAGE } from '../../src/core/config';
 
 // Mock dependencies
 vi.mock('../../src/core/state', () => {
   const mock = {
-    setQuestradeAuth: vi.fn(),
     setMonarchAuth: vi.fn(),
     getState: vi.fn().mockReturnValue({}),
   };
@@ -40,7 +34,6 @@ describe('Auth Service', () => {
     // Clear mocks except sessionStorage (which is fresh from setup.js)
     global.GM_getValue.mockClear();
     global.GM_setValue.mockClear();
-    stateManager.setQuestradeAuth.mockClear();
     stateManager.setMonarchAuth.mockClear();
 
     // Set up console mocks for debugLog
@@ -55,112 +48,6 @@ describe('Auth Service', () => {
   afterEach(() => {
     // Restore Date.now mock after each test
     vi.restoreAllMocks();
-  });
-
-  describe('Questrade Authentication', () => {
-    test('getQuestradeToken should return null when no token exists', () => {
-      // Mock empty sessionStorage
-      global.sessionStorage.length = 0;
-
-      const result = getQuestradeToken();
-      expect(result).toBeNull();
-      expect(stateManager.setQuestradeAuth).toHaveBeenCalledWith(null);
-    });
-
-    test('getQuestradeToken should find and format a valid token', () => {
-      // Use a specific time for this test
-      const mockNow = 1640995200000; // 2022-01-01 00:00:00
-      vi.spyOn(Date, 'now').mockReturnValue(mockNow);
-
-      // Mock sessionStorage with valid token data
-      const mockTokenData = {
-        access_token: 'test_access_token_123',
-        expires_at: Math.floor(mockNow / 1000) + 3600, // Expires in 1 hour
-        scope: 'brokerage.balances.all brokerage.account-transactions.read brokerage.accounts.read',
-      };
-
-      // Setup sessionStorage mock
-      const mockSessionStorage = {
-        length: 1,
-        key: vi.fn((index) => {
-          if (index === 0) {
-            return 'oidc.user:https://login.questrade.com/user123';
-          }
-          return null;
-        }),
-        getItem: vi.fn((key) => {
-          if (key === 'oidc.user:https://login.questrade.com/user123') {
-            return JSON.stringify(mockTokenData);
-          }
-          return null;
-        }),
-      };
-
-      Object.defineProperty(global, 'sessionStorage', {
-        value: mockSessionStorage,
-        writable: true,
-      });
-
-      const result = getQuestradeToken();
-
-      expect(result).not.toBeNull();
-      expect(result.token).toBe('Bearer test_access_token_123');
-      expect(result.expires_at).toBe(mockTokenData.expires_at);
-      expect(stateManager.setQuestradeAuth).toHaveBeenCalledWith(result);
-    });
-
-    test('checkQuestradeAuth should return status when authenticated', () => {
-      // Use a different time for this test to invalidate any previous cache
-      const mockNow = 1641081600000; // 2022-01-02 00:00:00 (24 hours later)
-      vi.spyOn(Date, 'now').mockReturnValue(mockNow);
-
-      // Mock sessionStorage with valid token data
-      const mockTokenData = {
-        access_token: 'Bearer valid_token_456',
-        expires_at: Math.floor(mockNow / 1000) + 1800, // Expires in 30 minutes
-        scope: 'brokerage.balances.all brokerage.account-transactions.read brokerage.accounts.read',
-      };
-
-      // Setup sessionStorage mock
-      const mockSessionStorage = {
-        length: 1,
-        key: vi.fn((index) => {
-          if (index === 0) {
-            return 'oidc.user:https://login.questrade.com/active123';
-          }
-          return null;
-        }),
-        getItem: vi.fn((key) => {
-          if (key === 'oidc.user:https://login.questrade.com/active123') {
-            return JSON.stringify(mockTokenData);
-          }
-          return null;
-        }),
-      };
-
-      Object.defineProperty(global, 'sessionStorage', {
-        value: mockSessionStorage,
-        writable: true,
-      });
-
-      const result = checkQuestradeAuth();
-
-      expect(result.authenticated).toBe(true);
-      expect(result.message).toBe('Authenticated with Questrade');
-      expect(result.token).toBe('Bearer valid_token_456');
-      expect(result.expiresIn).toBe(1800); // 30 minutes in seconds
-      expect(result.expiryTime).toBe(mockTokenData.expires_at * 1000);
-    });
-
-    test('checkQuestradeAuth should return not authenticated when no token', () => {
-      // Mock empty sessionStorage
-      global.sessionStorage.length = 0;
-
-      const result = checkQuestradeAuth();
-
-      expect(result.authenticated).toBe(false);
-      expect(result.message).toBe('Not authenticated with Questrade');
-    });
   });
 
   describe('Monarch Authentication (Session-based)', () => {

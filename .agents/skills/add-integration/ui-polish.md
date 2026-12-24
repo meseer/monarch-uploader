@@ -48,6 +48,8 @@ For judgement calls (which placement, how much information to show), run the
   sized to its content.
 - `containerStyle.width: 'auto'` plus `margin: '0 0 0 auto'`: a card that sits
   at the right end of a page's flex row (TD WebBroker's account page).
+- `injectionPoint.customCss`: a stylesheet for what `containerStyle` can't
+  reach (title, status box, button shape), as on Questrade.
 - `selectAccounts(accounts, url)`: limit an upload to the account(s) a page
   shows.
 - `manifest.shortName`: keeps status lines short ("iA: Connected").

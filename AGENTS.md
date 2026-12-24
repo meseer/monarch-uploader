@@ -154,7 +154,7 @@ src/
 ├── ui/             # User interface components
 │   ├── components/ # Reusable UI components
 │   ├── generic/    # Generic integration UI components
-│   └── [institution]/ # Institution-specific UI (questrade, wealthsimple, etc.)
+│   └── [institution]/ # Institution-specific UI (canadalife, wealthsimple)
 └── utils/          # General utility functions
 ```
 
@@ -592,7 +592,7 @@ Storage key examples: `wealthsimple_accounts_list`, `questrade_accounts_list`.
 ### Integration Capabilities Configuration
 
 - **Modular integrations (`src/integrations/{name}/`)**: Declare `capabilities`, `storageKeys`, `accountKeyName`, `faviconDomain`, `settings`, and `categoryConfig` in `src/integrations/{name}/manifest.ts`. **Do NOT** add new integrations to `src/core/integrationCapabilities.ts`, `src/core/config.ts`, or `src/ui/components/settingsModal.ts` — the integration registry and generic UI discover them automatically from `src/integrations/index.ts`.
-- **Legacy integrations (`questrade`, `wealthsimple`, `canadalife`)**: Registered in `src/core/integrationCapabilities.ts` until migrated to `src/integrations/`.
+- **Legacy integrations (`wealthsimple`, `canadalife`)**: Registered in `src/core/integrationCapabilities.ts` until migrated to `src/integrations/`.
 
 ### Account Service Usage
 

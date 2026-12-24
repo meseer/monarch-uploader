@@ -10,7 +10,6 @@ import { getCategoryMappingsConfig, getDisplayName } from '../../core/integratio
 import { getIntegration } from '../../core/integrationRegistry';
 import { setSetting, getCategoryMappings, saveCategoryMappings } from '../../services/common/configStore';
 import { checkMonarchAuth } from '../../services/auth';
-import { checkQuestradeAuth } from '../../services/questrade/auth';
 import toast from '../toast';
 import accountService from '../../services/common/accountService';
 import { getMonarchAccountTypeMapping } from '../../mappers/wealthsimple-account-types';
@@ -34,8 +33,6 @@ interface LookbackValidation {
  */
 export function checkInstitutionConnection(institutionId: string): boolean {
   switch (institutionId) {
-  case 'questrade':
-    return checkQuestradeAuth().authenticated;
   case 'canadalife':
     try {
       const token = localStorage.getItem(STORAGE.CANADALIFE_TOKEN_KEY);

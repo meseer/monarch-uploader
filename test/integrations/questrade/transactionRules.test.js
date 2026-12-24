@@ -10,14 +10,11 @@ import {
   formatOriginalStatement,
   formatTransactionNotes,
   formatTradeNotes,
-  formatFxNotes,
   applyTransactionRule,
-  shouldFilterTransaction,
   getTransactionAmount,
-  getCurrencyTag,
   getTransactionDate,
   QUESTRADE_TRANSACTION_RULES,
-} from '../../../src/services/questrade/transactionRules';
+} from '../../../src/integrations/questrade/sinks/monarch/transactionRules';
 
 describe('Questrade Transaction Rules', () => {
   describe('cleanString', () => {
@@ -175,82 +172,6 @@ describe('Questrade Transaction Rules', () => {
     });
   });
 
-  describe('formatFxNotes', () => {
-    test('formats FX notes with new API structure (Bought - positive amount)', () => {
-      const normalized = {
-        description: 'Currency conversion',
-        net: {
-          currencyCode: 'USD',
-          amount: 100.00,
-        },
-        fx: {
-          baseCurrency: {
-            currencyCode: 'CAD',
-            amount: 135.00,
-          },
-          averageRate: 0.7407407407,
-        },
-        transactionDate: '2025-01-15',
-        settlementDate: '2025-01-17',
-      };
-      const notes = formatFxNotes(normalized);
-      expect(notes).toContain('Currency conversion');
-      expect(notes).toContain('Bought 100 USD @');
-      expect(notes).not.toContain('Transaction Date');
-      expect(notes).toContain('Settlement Date: 2025-01-17');
-    });
-
-    test('formats FX notes with Sold when negative amount', () => {
-      const normalized = {
-        description: 'Currency conversion',
-        net: {
-          currencyCode: 'USD',
-          amount: -100.00,
-        },
-        fx: {
-          baseCurrency: {
-            currencyCode: 'CAD',
-            amount: -135.00,
-          },
-          averageRate: 0.7407407407,
-        },
-        transactionDate: '2025-01-15',
-      };
-      const notes = formatFxNotes(normalized);
-      expect(notes).toContain('Currency conversion');
-      expect(notes).toContain('Sold 100 USD @');
-    });
-
-    test('handles missing fx data (normalized data)', () => {
-      const normalized = {
-        description: 'Test',
-        transactionDate: '2025-01-15',
-      };
-      const notes = formatFxNotes(normalized);
-      expect(notes).toContain('Test');
-      expect(notes).not.toContain('Bought');
-      expect(notes).not.toContain('Sold');
-      expect(notes).not.toContain('Transaction Date');
-    });
-  });
-
-  describe('shouldFilterTransaction', () => {
-    test('does not filter trades (they are deduplicated instead)', () => {
-      const tx = { transactionType: 'Trades' };
-      expect(shouldFilterTransaction(tx)).toBe(false);
-    });
-
-    test('does not filter non-trade transactions', () => {
-      const tx = { transactionType: 'Dividends' };
-      expect(shouldFilterTransaction(tx)).toBe(false);
-    });
-
-    test('does not filter deposits', () => {
-      const tx = { transactionType: 'Deposits' };
-      expect(shouldFilterTransaction(tx)).toBe(false);
-    });
-  });
-
   describe('getTransactionAmount', () => {
     test('returns amount from details', () => {
       const details = { net: { amount: 100.50 } };
@@ -272,26 +193,6 @@ describe('Questrade Transaction Rules', () => {
     test('handles negative amounts', () => {
       const details = { net: { amount: -50.25 } };
       expect(getTransactionAmount(details)).toBe(-50.25);
-    });
-  });
-
-  describe('getCurrencyTag', () => {
-    test('returns empty string for CAD', () => {
-      const details = { net: { currencyCode: 'CAD' } };
-      expect(getCurrencyTag(details)).toBe('');
-    });
-
-    test('returns USD for USD transactions', () => {
-      const details = { net: { currencyCode: 'USD' } };
-      expect(getCurrencyTag(details)).toBe('USD');
-    });
-
-    test('returns empty string for null details', () => {
-      expect(getCurrencyTag(null)).toBe('');
-    });
-
-    test('returns empty string for missing currencyCode', () => {
-      expect(getCurrencyTag({ net: {} })).toBe('');
     });
   });
 

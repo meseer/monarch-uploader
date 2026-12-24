@@ -11,6 +11,7 @@
 
 import { debugLog } from '../../core/utils';
 import { showProgressDialog } from '../../ui/components/progressDialog';
+import { markAccountClosed } from './accountClosure';
 import { prepareAccountForSync, syncAccount, type PreparedAccount } from './syncOrchestrator';
 
 export interface AccountToSync {
@@ -115,6 +116,7 @@ export async function syncAccountsTogether({
 
     if (outcome.success) {
       result.success += 1;
+      if (item.account.pendingClose === true) markAccountClosed(integrationId, item.account.accountId);
     } else if (progressDialog.isCancelled()) {
       result.cancelled = true;
       break;
