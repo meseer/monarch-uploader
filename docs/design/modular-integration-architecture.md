@@ -426,7 +426,7 @@ When a legacy integration is migrated to the modular architecture:
 | `getPendingIdFields` | ⬡ | Stable fields for pending transaction hash (required if pending support) |
 | `getSettledAmount` | ⬡ | Amount normalizer for reconciliation |
 | `buildBalanceHistory` | ⬡ | Reconstruct balance history for first sync |
-| `fetchBalanceHistory` | ⬡ | Load balance history that takes requests of its own, during the balance step |
+| `fetchBalanceHistory` | ⬡ | Load balance history that does not come from transactions, during the balance step |
 | `describeMissingAccounts` | ⬡ | Text of the dialog that asks which accounts missing from the list are closed |
 | `suggestStartDate` | ⬡ | Suggest default start date for first sync |
 | `buildAccountEntry` | ⬡ | Shape the account storage entry |
@@ -461,7 +461,8 @@ syncAccount(integrationId, manifest, hooks, api, account, monarchAccount, ...)
   │       └── reconcilePendingTransactions()
   │             ├── hooks.getPendingIdFields()
   │             └── hooks.getSettledAmount()
-  ├── 4. Balance upload  (before any transaction, so a later failure still leaves today's balance)
+  ├── 4. Balance upload  (before any transaction, also when the fetch failed)
+  │       ├── hooks.fetchBalanceHistory(), or api.getBalance()
   │       ├── hooks.buildBalanceHistory()  (from the fetched metadata)
   │       └── executeBalanceUploadStep()  (never moves lastSyncDate)
   ├── 5. Transaction upload  (if hasTransactions)
@@ -472,9 +473,25 @@ syncAccount(integrationId, manifest, hooks, api, account, monarchAccount, ...)
   │       │     └── hooks.buildTransactionNotes()
   │       └── uploadTransactionsAndSaveRefs()
   ├── 6. Owner sync, holdings  (if enabled)
-  └── 7. Update sync metadata  (sets the final lastSyncDate, reached only when no step threw)
+  └── 7. Update sync metadata  (sets the final lastSyncDate, reached only when balance and transactions succeeded)
           └── accountService.updateAccountInList()
 ```
+
+#### When a step fails
+
+Balance, transactions and holdings do not depend on each other. A failure in
+one is shown on its step and the others still run. At the end the account
+counts as failed and `lastSyncDate` stays put, so the next sync covers the same
+days again; the dedup store keeps uploaded transactions from being repeated.
+
+- **Transactions cannot be fetched:** pending reconciliation is skipped, so
+  nothing in Monarch is settled or deleted. An integration that rebuilds its
+  history from transactions (`buildBalanceHistory`) uploads today's balance
+  only, and `lastSyncBalance`/`lastSyncBalanceDate` keep their values: the next
+  sync needs that baseline to fill in the days between.
+- **History that does not come from transactions** belongs in
+  `fetchBalanceHistory`, so a transaction failure does not cost any history.
+- **Cancelling** stops everything.
 
 ### Pending Transaction ID Generation
 
@@ -634,7 +651,7 @@ and `cl-tx:` transaction IDs of the legacy integration. What is specific to it:
   never change. The hash of a contribution changes once it is invested, so the
   pending transaction is deleted and the settled one uploaded as new.
 - **Balance history** is one activity report per other business day
-  (`hooks.fetchBalanceHistory`). It fails the sync only when the newest day is
+  (`hooks.fetchBalanceHistory`). It fails only when the newest day is
   missing; older gaps carry the day before over.
 - **One-year limit.** Activity reports are requested a year at a time. A year
   that fails is reported as `invalid` and loaded again by the next sync.

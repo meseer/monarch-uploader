@@ -651,8 +651,8 @@ export type BuildBalanceHistoryHook = (params: {
  *
  * Runs in the balance step, so its progress is shown there. Use it instead of
  * `buildBalanceHistory` when the history takes requests of its own. It is not
- * called on a first sync without balance history. A failure fails the
- * account's sync, so the next one covers the same days again.
+ * called on a first sync without balance history. A failure does not stop
+ * transactions, but the next sync covers the same days again.
  */
 export type FetchBalanceHistoryHook = (
   api: IntegrationApi,

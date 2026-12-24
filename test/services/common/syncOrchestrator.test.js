@@ -647,7 +647,7 @@ describe('syncAccount', () => {
     });
 
     expect(result.success).toBe(false);
-    expect(result.message).toBe('API Error');
+    expect(result.message).toBe('Transactions: API Error');
     expect(progressDialog.showSummary).toHaveBeenCalledWith({ success: 0, failed: 1, total: 1 });
   });
 

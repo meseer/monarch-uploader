@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 
 describe('fetchTransactions', () => {
-  it('merges orders and activity oldest first, with the equity history', async () => {
+  it('merges orders and activity oldest first', async () => {
     const api = makeApi({
       getActivity: vi.fn(async () => [
         activity({ transactionUuid: 'late', transactionDate: '2026-03-08' }),
@@ -40,8 +40,7 @@ describe('fetchTransactions', () => {
     });
     const result = await fetch(api);
     expect(result.settled.map((tx) => tx.referenceNumber)).toEqual(['first', 'second', 'order-1', 'late']);
-    expect(result).toMatchObject({ pending: [], invalid: [], metadata: { equityHistory: [{ date: '2026-03-09', totalEquity: 90 }] } });
-    expect(api.getEquityHistory).toHaveBeenCalledWith('a', '2026-03-01', '2026-03-10');
+    expect(result).toMatchObject({ pending: [], invalid: [] });
   });
 
   it('leaves out the trade of an order that was uploaded before', async () => {
@@ -74,9 +73,9 @@ describe('fetchTransactions', () => {
 
   it.each([
     ['session', { getActivityDetails: vi.fn(async () => { throw new QuestradeAuthError('expired'); }) }],
-    ['balance', { getBalance: vi.fn(async () => { throw new Error('expired'); }) }],
+    ['activity', { getActivity: vi.fn(async () => { throw new Error('expired'); }) }],
     ['orders', { getOrders: vi.fn(async () => { throw new Error('expired'); }) }],
-  ])('fails the sync when the %s is unavailable', async (_name, overrides) => {
+  ])('fails as a whole when the %s is unavailable', async (_name, overrides) => {
     await expect(fetch(makeApi(overrides))).rejects.toThrow('expired');
   });
 });
@@ -100,22 +99,26 @@ describe('transaction hooks', () => {
   });
 });
 
-describe('buildBalanceHistory', () => {
-  const equityHistory = [
-    { date: '2026-03-08', totalEquity: 80 }, { date: '2026-03-09', totalEquity: null }, { totalEquity: 1 }, { date: '2026-03-10', totalEquity: 95 },
-  ];
-  const build = (overrides) => syncHooks.buildBalanceHistory({ currentBalance: 100, metadata: { equityHistory }, invertBalance: true, ...overrides });
+describe('fetchBalanceHistory', () => {
+  const load = (api) => syncHooks.fetchBalanceHistory(api, 'a', '2026-03-01', { onProgress });
+  const down = vi.fn(async () => { throw new Error('down'); });
 
-  it('uploads past equity as is and ends with today\'s balance', () => {
-    expect(build()).toEqual([{ date: '2026-03-08', amount: 80 }, { date: '2026-03-10', amount: 100 }]);
+  it('returns past equity and ends with today\'s balance', async () => {
+    const api = makeApi({
+      getEquityHistory: vi.fn(async () => [
+        { date: '2026-03-08', totalEquity: 80 }, { date: '2026-03-09', totalEquity: null }, { totalEquity: 1 }, { date: '2026-03-10', totalEquity: 95 },
+      ]),
+    });
+    await expect(load(api)).resolves.toEqual([{ date: '2026-03-08', amount: 80 }, { date: '2026-03-10', amount: 100 }]);
+    expect(api.getEquityHistory).toHaveBeenCalledWith('a', '2026-03-01', '2026-03-10');
   });
 
-  it('follows the account\'s sign setting', () => {
-    expect(build({ invertBalance: false })[0].amount).toBe(-80);
+  it('does not need orders or activity', async () => {
+    await expect(load(makeApi({ getOrders: down, getActivity: down }))).resolves.toHaveLength(2);
   });
 
-  it('returns nothing without a current balance', () => {
-    expect(build({ currentBalance: null })).toBeNull();
+  it.each(['getBalance', 'getEquityHistory'])('fails when %s does', async (method) => {
+    await expect(load(makeApi({ [method]: down }))).rejects.toThrow('down');
   });
 });
 

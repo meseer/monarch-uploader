@@ -5,11 +5,10 @@
  */
 
 import { debugLog, getTodayLocal } from '../../../../core/utils';
-import { applyBalanceSign } from '../../../../services/common/balanceUpload';
 import { getUploadedTransactionIds } from '../../../../services/common/deduplication';
 import type { InvalidSourceTransaction, SyncCallbacks, SyncHooks } from '../../../types';
 import { QuestradeAuthError, type QuestradeApi } from '../../source/api';
-import type { QuestradeActivity, QuestradeEquityPoint } from '../../source/types';
+import type { QuestradeActivity } from '../../source/types';
 import { holdingsHooks } from './holdings';
 import { resolveQuestradeCategories } from './orderCategories';
 import { getTransactionId } from './transactionRules';
@@ -17,11 +16,6 @@ import {
   processQuestradeTransaction, toActivityTransaction, toOrderTransactions, withoutOrderedTrades,
   type ProcessedQuestradeTransaction, type QuestradeSourceTransaction,
 } from './transactions';
-
-/** What balance history needs from the fetch */
-interface QuestradeFetchMetadata extends Record<string, unknown> {
-  equityHistory: QuestradeEquityPoint[];
-}
 
 /** Details of an activity row, or null when they could not be loaded. */
 async function fetchDetails(client: QuestradeApi, row: QuestradeActivity): Promise<QuestradeActivity | null> {
@@ -76,20 +70,14 @@ async function addDetails(
 
 const syncHooks: SyncHooks = {
   /**
-   * Executed orders and activity since `fromDate`, oldest first, plus the
-   * daily equity for balance history.
+   * Executed orders and activity since `fromDate`, oldest first.
    *
-   * Anything missing here fails the account's sync, so `lastSyncDate` stays
-   * put and the next sync covers the same days again. That is also why the
-   * balance is read here already: the orchestrator only skips the balance step
-   * when it cannot read one, which would leave a gap in the history.
+   * It needs both: activity lists the trades of executed orders again, so
+   * without the orders they could not be told apart. If either fails, no
+   * transaction is uploaded and the next sync covers the same days again.
    */
   async fetchTransactions(api: unknown, accountId: string, fromDate: string, callbacks: SyncCallbacks) {
     const client = api as QuestradeApi;
-    callbacks.onProgress('Fetching balance history...');
-    await client.getBalance(accountId);
-    const equityHistory = await client.getEquityHistory(accountId, fromDate, getTodayLocal());
-
     callbacks.onProgress('Fetching orders and transactions...');
     const orders = await client.getOrders(accountId, fromDate);
     const activity = withoutOrderedTrades(await client.getActivity(accountId, fromDate), orders);
@@ -99,8 +87,7 @@ const syncHooks: SyncHooks = {
     const oldestFirst = [...toOrderTransactions(orders), ...settled]
       .reverse()
       .sort((a, b) => a.date.localeCompare(b.date));
-    const metadata: QuestradeFetchMetadata = { equityHistory };
-    return { settled: oldestFirst, pending: [], metadata, invalid };
+    return { settled: oldestFirst, pending: [], metadata: {}, invalid };
   },
 
   processTransactions(settled: unknown[]) {
@@ -119,18 +106,16 @@ const syncHooks: SyncHooks = {
 
   buildTransactionNotes: (tx) => String(tx.notes || ''),
 
-  /** Daily equity up to yesterday, then today's balance. */
-  buildBalanceHistory({
-    currentBalance, metadata, invertBalance, today = getTodayLocal(),
-  }) {
-    if (currentBalance === null || currentBalance === undefined) return null;
-    const { equityHistory } = metadata as QuestradeFetchMetadata;
+  /** Daily equity up to yesterday, then today's balance, which the history lacks. */
+  async fetchBalanceHistory(api: unknown, accountId: string, fromDate: string) {
+    const client = api as QuestradeApi;
+    const today = getTodayLocal();
+    const { currentBalance } = await client.getBalance(accountId);
+    const equityHistory = await client.getEquityHistory(accountId, fromDate, today);
     const series = equityHistory
       .filter((point) => point.date && point.date < today && Number.isFinite(point.totalEquity))
       .map((point) => ({ date: point.date as string, amount: point.totalEquity as number }));
-    return [...series, { date: today, amount: currentBalance }].map(({ date, amount }) => ({
-      date, amount: applyBalanceSign(amount, invertBalance) as number,
-    }));
+    return [...series, { date: today, amount: currentBalance }];
   },
 
   /** First-sync start date: the day the account was opened. */

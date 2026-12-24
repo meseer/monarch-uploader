@@ -29,7 +29,8 @@ import stateManager from '../../core/state';
 import accountService from './accountService';
 import { resolveAccountMapping } from './accountMappingResolver';
 import { syncCreditLimit } from './creditLimitSync';
-import { applyBalanceSign, executeBalanceUploadStep } from './balanceUpload';
+import { executeBalanceStep } from './balanceStep';
+import type { BalanceUploadResult } from './balanceUpload';
 import { acquireSyncLock, type SyncLock } from './syncLock';
 import { executeHoldingsStep, HOLDINGS_STEP_KEY, isHoldingsStepEnabled } from './holdingsStep';
 import {
@@ -50,7 +51,6 @@ import {
   type StoredTransaction,
 } from '../../utils/transactionStorage';
 import { convertToCSV, MONARCH_CSV_COLUMNS, MONARCH_CSV_COLUMNS_WITHOUT_ID, buildMonarchTags } from '../../utils/csv';
-import { readStoredBalanceBaseline, summaryTypeForMonarchType, type BalanceSummaryType } from '../../utils/balanceChange';
 import { resolveNotesTransactionId } from '../../core/markerTags';
 import { resolveMonarchTransactionId } from '../../core/transactionIds';
 import { showProgressDialog } from '../../ui/components/progressDialog';
@@ -64,7 +64,7 @@ import { syncTransactionOwners, buildOwnerResolver, formatOwnerSyncMessage } fro
 import {
   formatInvalidTransactionsMessage, logInvalidTransactions, resolveLastSyncDate,
 } from './invalidTransactions';
-import type { IntegrationManifest, InvalidSourceTransaction } from '../../integrations/types';
+import type { InvalidSourceTransaction } from '../../integrations/types';
 
 /**
  * Build sync steps for the progress dialog based on capabilities and settings.
@@ -589,107 +589,6 @@ async function executeTransactionStep({
 }
 
 /**
- * Read the balance the previous sync uploaded, converted back to the source's
- * own sign. Both fields are written together after a successful balance upload;
- * an account synced by an older version has no date, so it has no baseline.
- */
-function readPreviousBalance(
-  accountData: Record<string, unknown> | null | undefined,
-  invertBalance: boolean,
-): { date: string; amount: number } | null {
-  const baseline = readStoredBalanceBaseline(accountData);
-  if (!baseline) return null;
-  // The stored value is in Monarch's sign; the sign flip is its own inverse.
-  return { date: baseline.date, amount: applyBalanceSign(baseline.amount, invertBalance) as number };
-}
-
-/**
- * The progress dialog's summary type for an account, from the Monarch account
- * type the manifest creates it as. Mixed-type integrations resolve it per account.
- */
-function resolveSummaryAccountType(
-  manifest: Pick<IntegrationManifest, 'accountCreateDefaults' | 'accountDefaultsForAccount'>,
-  account: Record<string, unknown>,
-): BalanceSummaryType {
-  const defaults = manifest.accountDefaultsForAccount?.(account)?.accountCreateDefaults
-    ?? manifest.accountCreateDefaults;
-  return summaryTypeForMonarchType(defaults?.accountType);
-}
-
-/**
- * Upload the account's balance: fetch it from the source, rebuild the history
- * from the fetched transactions where the integration can, and upload it.
- * Runs before transactions are reconciled and uploaded. It reads only the
- * fetch, so its result does not depend on them.
- */
-async function executeBalanceStep({
-  integrationId, manifest, hooks, api, account, accountDisplayName, monarchAccountId,
-  fromDate, firstSync, reconstructBalance, fetchData, progressDialog, abortController,
-}) {
-  if (abortController.signal.aborted) throw new Error('Cancelled');
-  const { accountId } = account;
-
-  progressDialog.updateStepStatus(accountId, 'balance', 'processing', 'Preparing...');
-
-  const balanceAccountData = accountService.getAccountData(integrationId, accountId);
-  const invertBalance = balanceAccountData?.invertBalance === true;
-
-  let currentBalance = null;
-  let balanceHistory = null;
-  const fetchesHistory = Boolean(hooks.fetchBalanceHistory) && (!firstSync || reconstructBalance);
-
-  if (fetchesHistory) {
-    const history = await hooks.fetchBalanceHistory(api, accountId, fromDate, {
-      onProgress: (message: string) => progressDialog.updateStepStatus(accountId, 'balance', 'processing', message),
-      signal: abortController.signal,
-    });
-    if (abortController.signal.aborted) throw new Error('Cancelled');
-    currentBalance = history[history.length - 1]?.amount ?? null;
-    balanceHistory = history.map(({ date, amount }) => ({ date, amount: applyBalanceSign(amount, invertBalance) }));
-  } else {
-    try {
-      const balanceData = await api.getBalance(accountId);
-      currentBalance = balanceData.currentBalance;
-    } catch (error) {
-      debugLog('[orchestrator] Error fetching balance:', error);
-    }
-  }
-
-  // Build balance history if reconstruction is possible.
-  // On first sync: only if user opted in (reconstructBalance flag from date picker).
-  // On subsequent syncs: always reconstruct when the hook and metadata are available,
-  // so Monarch gets multi-day balance coverage instead of just today's snapshot.
-  const shouldReconstruct = !!(hooks.buildBalanceHistory && fetchData?.metadata
-    && (firstSync ? reconstructBalance : true));
-
-  if (shouldReconstruct) {
-    progressDialog.updateStepStatus(accountId, 'balance', 'processing', 'Reconstructing...');
-    balanceHistory = hooks.buildBalanceHistory({
-      currentBalance,
-      metadata: fetchData.metadata,
-      fromDate,
-      invertBalance,
-      firstSync,
-      previousBalance: firstSync ? null : readPreviousBalance(balanceAccountData, invertBalance),
-    });
-  }
-
-  return executeBalanceUploadStep({
-    integrationId,
-    sourceAccountId: accountId,
-    monarchAccountId,
-    accountName: accountDisplayName,
-    currentBalance,
-    invertBalance,
-    reconstructBalance: shouldReconstruct || fetchesHistory,
-    balanceHistory,
-    fromDate,
-    summaryAccountType: resolveSummaryAccountType(manifest, account),
-    progressDialog,
-  });
-}
-
-/**
  * Save `lastSyncDate` after a successful sync. It is held back to the earliest
  * invalid (skipped) transaction so the next sync fetches that transaction again.
  *
@@ -782,8 +681,9 @@ async function executePhase2Reconciliation({
  * 1. Credit limit sync (if capable)
  * 2. Transaction fetch & separation
  * 3. Pending reconciliation (if enabled) — saves settled ref IDs to dedup store
- * 4. Transaction process → dedup → categorize → CSV → upload
- * 5. Balance upload (single-day or reconstructed history)
+ * 4. Balance upload (single-day or history), also when transactions failed
+ * 5. Transaction process → dedup → categorize → CSV → upload
+ * 6. Holdings (if capable), also when an earlier step failed
  *
  * @param {Object} params - Sync parameters
  * @param {string} params.integrationId - Integration identifier
@@ -852,6 +752,17 @@ export async function syncAccount({
   progressDialog.onCancel(() => abortController.abort());
   let syncLock: SyncLock | null = null;
 
+  // Balance, transactions and holdings do not depend on each other: a failure in
+  // one is recorded, the others still run, and the account counts as failed at
+  // the end without moving `lastSyncDate`, so the next sync covers it again.
+  const failures: string[] = [];
+  const recordFailure = (step: 'balance' | 'transactions', error: Error) => {
+    if (abortController.signal.aborted || error.message === 'Cancelled') throw error;
+    debugLog(`[orchestrator] ${step} step failed for ${integrationId}/${accountId}:`, error);
+    failures.push(`${step === 'balance' ? 'Balance' : 'Transactions'}: ${error.message}`);
+    progressDialog.updateStepStatus(accountId, step, 'error', `${error.message}\nWill retry on the next sync`);
+  };
+
   try {
     // Held for the whole sync: an overlapping sync of this account would read
     // the same dedup store and upload the same transactions a second time.
@@ -906,20 +817,28 @@ export async function syncAccount({
     let txStepResult = null;
 
     if (capabilities.hasTransactions) {
-      fetchData = await fetchAndSeparateTransactions({
-        integrationId,
-        accountId,
-        api,
-        fromDate: effectiveFromDate,
-        txIdPrefix,
-        hooks,
-        abortController,
-        onProgress: pendingEnabled
-          ? undefined
-          : (message) => progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message),
-      });
-      // The upload waits for the balance step, so the step is not running meanwhile
-      if (!pendingEnabled) progressDialog.updateStepStatus(accountId, 'transactions', 'pending', '');
+      try {
+        fetchData = await fetchAndSeparateTransactions({
+          integrationId,
+          accountId,
+          api,
+          fromDate: effectiveFromDate,
+          txIdPrefix,
+          hooks,
+          abortController,
+          onProgress: pendingEnabled
+            ? undefined
+            : (message) => progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message),
+        });
+        // The upload waits for the balance step, so the step is not running meanwhile
+        if (!pendingEnabled) progressDialog.updateStepStatus(accountId, 'transactions', 'pending', '');
+      } catch (error) {
+        recordFailure('transactions', error);
+        // Without the source's list, nothing in Monarch may be settled or deleted
+        if (pendingEnabled && phase1Result) {
+          progressDialog.updateStepStatus(accountId, 'pending', 'skipped', 'Transactions not loaded');
+        }
+      }
     }
 
     // ── STEP 4: Phase 2 — Pending Reconciliation ───────────
@@ -948,10 +867,16 @@ export async function syncAccount({
     // ── STEP 4.2: Balance Upload ───────────────────────────
     // After the fetch (reconstruction reads it) and reconciliation, before any
     // transaction is uploaded, so the steps run in the order the dialog lists.
-    const balanceResult = await executeBalanceStep({
-      integrationId, manifest, hooks, api, account, accountDisplayName, monarchAccountId,
-      fromDate, firstSync, reconstructBalance, fetchData, progressDialog, abortController,
-    });
+    let balanceResult: BalanceUploadResult | null = null;
+    try {
+      balanceResult = await executeBalanceStep({
+        integrationId, manifest, hooks, api, account, accountDisplayName, monarchAccountId,
+        fromDate, firstSync, reconstructBalance, fetchData, progressDialog, abortController,
+      });
+      if (!balanceResult.success) throw new Error(balanceResult.message);
+    } catch (error) {
+      recordFailure('balance', error);
+    }
 
     // ── STEP 4.5: Cardholder discovery & owner/tag resolution ─
     // Discovery reads ALL fetched transactions (not just new ones) so a second
@@ -976,20 +901,24 @@ export async function syncAccount({
 
     // ── STEP 4: Process, Dedup & Upload Transactions ───────
     if (fetchData) {
-      txStepResult = await executeTransactionStep({
-        integrationId, accountId, accountDisplayName, monarchAccountId, fromDate,
-        includePendingTransactions, storeTransactionDetailsInNotes,
-        dedupSettled: fetchData.dedupSettled,
-        dedupPending: fetchData.dedupPending,
-        cardholderResolution,
-        monarchPendingIds: collectMonarchPendingIds(txIdPrefix, phase1Result?.monarchPendingTransactions),
-        hooks, invalid: fetchData.invalid, progressDialog, abortController,
-      });
+      try {
+        txStepResult = await executeTransactionStep({
+          integrationId, accountId, accountDisplayName, monarchAccountId, fromDate,
+          includePendingTransactions, storeTransactionDetailsInNotes,
+          dedupSettled: fetchData.dedupSettled,
+          dedupPending: fetchData.dedupPending,
+          cardholderResolution,
+          monarchPendingIds: collectMonarchPendingIds(txIdPrefix, phase1Result?.monarchPendingTransactions),
+          hooks, invalid: fetchData.invalid, progressDialog, abortController,
+        });
+      } catch (error) {
+        recordFailure('transactions', error);
+      }
     }
 
     // The summary's "N new" is known only now; the dialog shows the change
     // when the account's steps are done, so this replaces it before then.
-    if (balanceResult.balanceChange && txStepResult) {
+    if (balanceResult?.balanceChange && txStepResult) {
       progressDialog.updateBalanceChange(accountId, {
         ...balanceResult.balanceChange, transactionCount: txStepResult.uploadedCount,
       });
@@ -999,7 +928,9 @@ export async function syncAccount({
     // Runs AFTER the upload in the SAME sync so a cardholder's transactions are
     // attributed on the sync that uploads them, with no one-sync lag. Anything
     // it cannot finish keeps its marker tag and is retried next sync.
-    if (ownerSyncEnabled && capabilities.hasTransactions) {
+    if (ownerSyncEnabled && capabilities.hasTransactions && !txStepResult) {
+      progressDialog.updateStepStatus(accountId, 'ownerSync', 'skipped', 'Transactions not synced');
+    } else if (ownerSyncEnabled && capabilities.hasTransactions) {
       await executeOwnerSyncStep({
         accountId,
         monarchAccountId,
@@ -1017,6 +948,8 @@ export async function syncAccount({
         integrationId, accountId, monarchAccountId, api, hooks, progressDialog, monarchAccount,
       });
     }
+
+    if (failures.length > 0) throw new Error(failures.join('; '));
 
     // ── Update sync metadata ───────────────────────────────
     const invalidTransactions = fetchData?.invalid ?? [];
