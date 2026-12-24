@@ -11,7 +11,10 @@
 
 import { debugLog } from '../../core/utils';
 import { showProgressDialog } from '../../ui/components/progressDialog';
-import { markAccountClosed } from './accountClosure';
+import { ACCOUNT_STATUS } from '../../core/config';
+import {
+  CLOSE_STEP, closeAccountWithProgress, reportClosures, type CloseOutcome, type ClosingAccount, type ClosurePlan,
+} from './accountClosure';
 import { prepareAccountForSync, syncAccount, type PreparedAccount } from './syncOrchestrator';
 
 export interface AccountToSync {
@@ -27,6 +30,8 @@ export interface MultiAccountSyncResult {
   failed: number;
   /** Accounts the user chose to skip */
   skipped: number;
+  /** Closed accounts, not counted as synced */
+  closed: number;
   /** True when the user cancelled while mapping or syncing */
   cancelled: boolean;
 }
@@ -40,25 +45,31 @@ interface MultiAccountSyncParams {
   accounts: AccountToSync[];
   /** Sync every account again from this day (`YYYY-MM-DD`) instead of from its last sync */
   startDate?: string;
+  /** Accounts to close, and unlisted ones to leave alone */
+  closures?: ClosurePlan;
+}
+
+/** One row of the progress dialog: an account to sync, to close, or both (a final sync) */
+interface Task {
+  accountId: string;
+  accountDisplayName: string;
+  prepared?: PreparedAccount;
+  closing?: ClosingAccount;
 }
 
 /**
- * Map every account first, then sync them all in one progress dialog.
- *
- * Cancelling while mapping stops everything before any upload starts.
- * Cancelling during the sync stops after the current account. A failure in one
- * account never stops the others.
+ * Phase 1: mappings and start dates, one dialog at a time. Counts skipped
+ * accounts in `result`, and returns nothing to do when the user cancels.
  */
-export async function syncAccountsTogether({
-  integrationId, manifest, hooks, api, accounts, startDate,
-}: MultiAccountSyncParams): Promise<MultiAccountSyncResult> {
-  const result: MultiAccountSyncResult = {
-    success: 0, failed: 0, skipped: 0, cancelled: false,
-  };
-
-  // Phase 1: mappings and start dates, one dialog at a time
-  const prepared: PreparedAccount[] = [];
-  for (const { account, accountDisplayName } of accounts) {
+async function prepareTasks({
+  integrationId, manifest, hooks, api, accounts, startDate, closures,
+}: MultiAccountSyncParams & { closures: ClosurePlan }, result: MultiAccountSyncResult): Promise<Task[]> {
+  const tasks: Task[] = [];
+  const finalSyncs = closures.closing
+    .filter(({ closure }) => closure.finalSync)
+    .map((closing) => ({ account: closing, accountDisplayName: closing.displayName, closing }));
+  const toPrepare: Array<AccountToSync & { closing?: ClosingAccount }> = [...accounts, ...finalSyncs];
+  for (const { account, accountDisplayName, closing } of toPrepare) {
     if (!account.accountId) {
       debugLog(`[${integrationId}] Skipping account with no accountId:`, account);
       continue;
@@ -71,60 +82,105 @@ export async function syncAccountsTogether({
     if ('cancelled' in outcome) {
       debugLog(`[${integrationId}] Preparation cancelled at "${accountDisplayName}": ${outcome.message}`);
       result.cancelled = true;
-      return result;
+      return [];
     }
     if ('skipped' in outcome) {
       result.skipped += 1;
       continue;
     }
-    prepared.push(outcome.prepared);
+    tasks.push({ accountId: account.accountId, accountDisplayName, prepared: outcome.prepared, closing });
   }
 
-  if (prepared.length === 0) return result;
+  tasks.push(...closures.closing
+    .filter(({ closure }) => !closure.finalSync)
+    .map((closing) => ({ accountId: closing.accountId, accountDisplayName: closing.displayName, closing })));
+  return tasks;
+}
+
+/**
+ * Map every account first, then sync them all in one progress dialog.
+ *
+ * Cancelling while mapping stops everything before any upload starts.
+ * Cancelling during the sync stops after the current account. A failure in one
+ * account never stops the others. Accounts to close come last, each after its
+ * final sync if it gets one; when that fails the account stays open.
+ */
+export async function syncAccountsTogether({
+  integrationId, manifest, hooks, api, accounts, startDate, closures = { closing: [], keptOpen: [] },
+}: MultiAccountSyncParams): Promise<MultiAccountSyncResult> {
+  const result: MultiAccountSyncResult = {
+    success: 0, failed: 0, skipped: 0, closed: 0, cancelled: false,
+  };
+
+  const tasks = await prepareTasks({
+    integrationId, manifest, hooks, api, accounts, startDate, closures,
+  }, result);
+  if (tasks.length === 0) return result;
 
   // Phase 2: one progress dialog for all accounts
+  const rows = [...tasks, ...closures.keptOpen.map((account) => ({ accountId: account.accountId, accountDisplayName: account.displayName }))];
   const progressDialog = showProgressDialog(
-    prepared.map((item) => ({
-      key: item.account.accountId,
-      nickname: item.accountDisplayName,
+    rows.map((row) => ({
+      key: row.accountId,
+      nickname: row.accountDisplayName,
       name: `${manifest.displayName} Upload`,
+      ...('closing' in row && row.closing ? { status: ACCOUNT_STATUS.CLOSED } : {}),
     })),
-    prepared.length === 1
+    rows.length === 1
       ? `Syncing ${manifest.displayName} Data to Monarch Money`
       : `Syncing ${manifest.displayName} Accounts to Monarch Money`,
   );
+  closures.keptOpen.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'));
 
-  for (const item of prepared) {
+  const closeOutcomes: CloseOutcome[] = [];
+  for (const { accountId, accountDisplayName, prepared, closing } of tasks) {
     if (progressDialog.isCancelled()) {
       result.cancelled = true;
       break;
     }
 
-    const outcome = await syncAccount({
-      integrationId,
-      manifest,
-      hooks,
-      api,
-      account: item.account,
-      accountDisplayName: item.accountDisplayName,
-      monarchAccount: item.monarchAccount,
-      fromDate: item.fromDate,
-      reconstructBalance: item.reconstructBalance,
-      firstSync: item.firstSync,
-      progressDialog,
-      finalize: false,
-    } as Parameters<typeof syncAccount>[0]);
-    debugLog(`[${integrationId}] Sync result for ${item.accountDisplayName}:`, outcome);
+    if (prepared) {
+      const outcome = await syncAccount({
+        integrationId,
+        manifest,
+        hooks,
+        api,
+        account: prepared.account,
+        accountDisplayName,
+        monarchAccount: prepared.monarchAccount,
+        fromDate: prepared.fromDate,
+        reconstructBalance: prepared.reconstructBalance,
+        firstSync: prepared.firstSync,
+        finalSync: closing !== undefined,
+        progressDialog,
+        finalize: false,
+      } as Parameters<typeof syncAccount>[0]);
+      debugLog(`[${integrationId}] Sync result for ${accountDisplayName}:`, outcome);
 
-    if (outcome.success) {
+      if (!outcome.success) {
+        if (progressDialog.isCancelled()) {
+          result.cancelled = true;
+          break;
+        }
+        result.failed += 1;
+        if (closing) progressDialog.updateStepStatus(accountId, CLOSE_STEP.key, 'skipped', 'Left open: the final sync failed');
+        continue;
+      }
+    }
+
+    if (!closing) {
       result.success += 1;
-      if (item.account.pendingClose === true) markAccountClosed(integrationId, item.account.accountId);
-    } else if (progressDialog.isCancelled()) {
+      continue;
+    }
+    if (progressDialog.isCancelled()) {
       result.cancelled = true;
       break;
-    } else {
-      result.failed += 1;
     }
+    if (!prepared) progressDialog.initSteps(accountId, [CLOSE_STEP]);
+    const outcome = await closeAccountWithProgress(integrationId, closing, progressDialog.updateStepStatus);
+    closeOutcomes.push(outcome);
+    if (outcome.status === 'failed') result.failed += 1;
+    else result.closed += 1;
   }
 
   progressDialog.hideCancel();
@@ -132,7 +188,9 @@ export async function syncAccountsTogether({
     success: result.success,
     failed: result.failed,
     skipped: result.skipped,
+    ...(result.closed > 0 ? { closed: result.closed } : {}),
   });
+  reportClosures(closeOutcomes);
 
   return result;
 }

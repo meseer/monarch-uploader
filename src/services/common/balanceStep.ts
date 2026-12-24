@@ -49,7 +49,7 @@ function resolveSummaryAccountType(
  */
 export async function executeBalanceStep({
   integrationId, manifest, hooks, api, account, accountDisplayName, monarchAccountId,
-  fromDate, firstSync, reconstructBalance, fetchData, progressDialog, abortController,
+  fromDate, firstSync, reconstructBalance, fetchData, finalSync = false, progressDialog, abortController,
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
   const { accountId } = account;
@@ -67,6 +67,7 @@ export async function executeBalanceStep({
     const history = await hooks.fetchBalanceHistory(api, accountId, fromDate, {
       onProgress: (message: string) => progressDialog.updateStepStatus(accountId, 'balance', 'processing', message),
       signal: abortController.signal,
+      finalSync,
     });
     if (abortController.signal.aborted) throw new Error('Cancelled');
     currentBalance = history[history.length - 1]?.amount ?? null;

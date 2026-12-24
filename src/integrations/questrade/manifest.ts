@@ -50,7 +50,7 @@ const manifest: IntegrationManifest = {
   },
   // Also fills in the sign for accounts mapped before the setting existed
   accountDefaultsForAccount: () => ({ settings: { invertBalance: true } }),
-  finalSyncForMissingAccounts: true,
+  accountClosure: { finalSync: true, confirm: true, closeInMonarch: 'offer' },
   brandColor: QUESTRADE_GREEN,
   logoCloudinaryId: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/dyk2dqsh5q8txe76duml',
   uiExtensions: {

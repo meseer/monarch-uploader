@@ -88,12 +88,25 @@ export interface IntegrationManifest {
   uiExtensions: IntegrationUIExtensions;
 
   /**
-   * Set it when the institution stops listing an account once it is closed. A
-   * mapped account missing from the discovered list is then synced one last
-   * time and marked closed (see services/common/accountClosure.ts). Requires
-   * `getAccountsSummary()` to return every open account or throw.
+   * What to do with mapped accounts the institution no longer lists as open
+   * (see services/common/accountClosure.ts). Without it they are left alone.
+   * Requires `getAccountsSummary()` to return every open account or throw.
    */
-  finalSyncForMissingAccounts?: boolean;
+  accountClosure?: AccountClosurePolicy;
+}
+
+export interface AccountClosurePolicy {
+  /**
+   * Sync the account once more, so Monarch gets its last transactions, and close
+   * it only when that works. Set it when the institution still answers for a
+   * closed account; its hooks get `finalSync` and throw `SourceNoDataError`
+   * when there is nothing left.
+   */
+  finalSync: boolean;
+  /** Ask which of them are closed. Without it "not listed" must always mean "closed". */
+  confirm: boolean;
+  /** `offer`: when asking, offer to close the account in Monarch too, with a zero balance */
+  closeInMonarch: 'offer' | 'never';
 }
 
 export interface IntegrationStorageKeys {
@@ -423,6 +436,11 @@ export interface SyncCallbacks {
   onProgress: (message: string) => void;
   /** Aborted when the user cancels the sync; long fetches should then throw `Error('Cancelled')` */
   signal?: AbortSignal;
+  /**
+   * The account is closed and this is its last sync. Return what is left, or
+   * throw `SourceNoDataError` when the institution has nothing for it.
+   */
+  finalSync?: boolean;
 }
 
 /**
@@ -467,6 +485,7 @@ export interface SyncHooks {
    * user is then asked before every upload (see services/common/missingAccounts.ts).
    */
   describeMissingAccounts?: DescribeMissingAccountsHook;
+  isAccountClosed?: IsAccountClosedHook;
   /** Suggest a default start date for first sync */
   suggestStartDate?: SuggestStartDateHook;
   /** Build the institution-specific account storage shape */
@@ -676,6 +695,9 @@ export type DescribeMissingAccountsHook = (
   api: IntegrationApi,
   listed: Record<string, unknown>[],
 ) => Promise<MissingAccountsPrompt>;
+
+/** Whether a listed account is closed, for institutions that keep listing closed accounts. */
+export type IsAccountClosedHook = (account: Record<string, unknown>) => boolean;
 
 /** Suggest a start date for the first sync of an account. */
 export type SuggestStartDateHook = (

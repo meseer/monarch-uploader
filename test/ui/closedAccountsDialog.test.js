@@ -221,4 +221,13 @@ describe('Closed Accounts Dialog', () => {
       closedDate: '',
     });
   });
+
+  test('leaves out the Monarch option when it is not offered', async () => {
+    const promise = showClosedAccountsDialog({
+      title: 'T', description: 'D', accounts: SAMPLE_ACCOUNTS, defaultClosedDate: '2026-11-24', offerCloseInMonarch: false,
+    });
+    expect(document.getElementById('closed-accounts-monarch-option')).toBeNull();
+    document.getElementById('closed-accounts-dialog-confirm-button').click();
+    expect((await promise).closeInMonarch).toBe(false);
+  });
 });

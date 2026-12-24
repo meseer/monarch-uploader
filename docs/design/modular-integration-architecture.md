@@ -427,7 +427,8 @@ When a legacy integration is migrated to the modular architecture:
 | `getSettledAmount` | ⬡ | Amount normalizer for reconciliation |
 | `buildBalanceHistory` | ⬡ | Reconstruct balance history for first sync |
 | `fetchBalanceHistory` | ⬡ | Load balance history that does not come from transactions, during the balance step |
-| `describeMissingAccounts` | ⬡ | Text of the dialog that asks which accounts missing from the list are closed |
+| `describeMissingAccounts` | ⬡ | Wording and closing date for the dialog that asks which accounts are closed |
+| `isAccountClosed` | ⬡ | Tell a closed account from an open one where closed accounts stay listed |
 | `suggestStartDate` | ⬡ | Suggest default start date for first sync |
 | `buildAccountEntry` | ⬡ | Shape the account storage entry |
 
@@ -492,6 +493,31 @@ days again; the dedup store keeps uploaded transactions from being repeated.
 - **History that does not come from transactions** belongs in
   `fetchBalanceHistory`, so a transaction failure does not cost any history.
 - **Cancelling** stops everything.
+
+### Account Closure
+
+`manifest.accountClosure` says what happens to a mapped, enabled account that is
+no longer listed as open. Without it the account is left alone.
+
+| Field | Meaning |
+|---|---|
+| `finalSync` | Sync it once more, and close it only when that works |
+| `confirm` | Ask which accounts are closed; without it all of them are |
+| `closeInMonarch` | `offer` to close it in Monarch too, when asking, or `never` |
+
+1. `planClosures()` runs on every upload that covers all accounts, always with a
+   freshly loaded list. Accounts that are listed again are resumed. When nothing
+   at all is listed the user is asked, whatever `confirm` says.
+2. `syncAccountsTogether()` syncs the open accounts, then handles each closing
+   one: its final sync, then the **Close account** step.
+3. `closeAccount()` sets the Monarch balance to zero and closes the account there
+   if chosen, then marks it `status: 'closed'` with sync turned off. When Monarch
+   refuses, the account stays open and the user is asked again next time.
+
+During a final sync the hooks get `finalSync: true`. A hook or API call throws
+`SourceNoDataError` when the institution answered but has nothing for the
+account; that step is then skipped instead of failed. A failed request is never
+"no data": the account stays open and the next upload tries again.
 
 ### Pending Transaction ID Generation
 
@@ -638,9 +664,9 @@ carry over. What is specific to it:
   account mapping resolver fills it in (`true`) on an account's next sync.
 - **Shadow DOM.** The site renders inside nested open shadow roots, hence
   `injectionPoint.shadowDom`.
-- **Closed accounts.** The API stops listing them, hence
-  `manifest.finalSyncForMissingAccounts`: one last sync, then
-  `status: 'closed'`.
+- **Closed accounts.** The API stops listing them. The user is asked which are
+  closed and whether to close them in Monarch too; each gets a final sync first.
+  Orders and activity must both load for it, or trades could be uploaded twice.
 
 ### Canada Life
 

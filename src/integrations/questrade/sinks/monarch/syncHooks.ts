@@ -4,6 +4,7 @@
  * @module integrations/questrade/sinks/monarch/syncHooks
  */
 
+import { SourceNoDataError } from '../../../../core/sourceErrors';
 import { debugLog, getTodayLocal } from '../../../../core/utils';
 import { getUploadedTransactionIds } from '../../../../services/common/deduplication';
 import type { InvalidSourceTransaction, SyncCallbacks, SyncHooks } from '../../../types';
@@ -68,6 +69,16 @@ async function addDetails(
   return { settled, invalid };
 }
 
+/** Load a part of the account; null when Questrade has nothing for a closed account on its final sync. */
+async function loadUnlessClosed<T>(load: () => Promise<T>, finalSync: boolean | undefined): Promise<T | null> {
+  try {
+    return await load();
+  } catch (error) {
+    if (finalSync && error instanceof SourceNoDataError) return null;
+    throw error;
+  }
+}
+
 const syncHooks: SyncHooks = {
   /**
    * Executed orders and activity since `fromDate`, oldest first.
@@ -79,8 +90,13 @@ const syncHooks: SyncHooks = {
   async fetchTransactions(api: unknown, accountId: string, fromDate: string, callbacks: SyncCallbacks) {
     const client = api as QuestradeApi;
     callbacks.onProgress('Fetching orders and transactions...');
-    const orders = await client.getOrders(accountId, fromDate);
-    const activity = withoutOrderedTrades(await client.getActivity(accountId, fromDate), orders);
+    const orders = await loadUnlessClosed(() => client.getOrders(accountId, fromDate), callbacks.finalSync);
+    const rows = await loadUnlessClosed(() => client.getActivity(accountId, fromDate), callbacks.finalSync) ?? [];
+    if (!orders) {
+      if (rows.length === 0) throw new SourceNoDataError('Questrade has no transactions for the account');
+      throw new Error('Questrade returned transactions without orders, so trades could be uploaded twice');
+    }
+    const activity = withoutOrderedTrades(rows, orders);
     const { settled, invalid } = await addDetails(client, accountId, activity, callbacks);
 
     // Both sources are newest first; the sort keeps the order within a day
@@ -107,15 +123,17 @@ const syncHooks: SyncHooks = {
   buildTransactionNotes: (tx) => String(tx.notes || ''),
 
   /** Daily equity up to yesterday, then today's balance, which the history lacks. */
-  async fetchBalanceHistory(api: unknown, accountId: string, fromDate: string) {
+  async fetchBalanceHistory(api: unknown, accountId: string, fromDate: string, { finalSync }: SyncCallbacks) {
     const client = api as QuestradeApi;
     const today = getTodayLocal();
-    const { currentBalance } = await client.getBalance(accountId);
-    const equityHistory = await client.getEquityHistory(accountId, fromDate, today);
-    const series = equityHistory
+    const balance = await loadUnlessClosed(() => client.getBalance(accountId), finalSync);
+    const equityHistory = await loadUnlessClosed(() => client.getEquityHistory(accountId, fromDate, today), finalSync);
+    const series = (equityHistory ?? [])
       .filter((point) => point.date && point.date < today && Number.isFinite(point.totalEquity))
       .map((point) => ({ date: point.date as string, amount: point.totalEquity as number }));
-    return [...series, { date: today, amount: currentBalance }];
+    if (balance) series.push({ date: today, amount: balance.currentBalance });
+    if (series.length === 0) throw new SourceNoDataError('Questrade has no balance for the account');
+    return series;
   },
 
   /** First-sync start date: the day the account was opened. */

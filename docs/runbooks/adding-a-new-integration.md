@@ -230,9 +230,17 @@ const manifest: IntegrationManifest = {
 export default manifest;
 ```
 
-**Closed accounts (`finalSyncForMissingAccounts`):** Set it when the institution stops listing an account once it is closed. A mapped account missing from the list is synced one last time and marked closed. `getAccountsSummary()` must then return every open account or throw; a partial list would close accounts.
+**Closed accounts (`accountClosure`):** Set it when closed accounts disappear from the list, or stay listed with a status (then also implement the `isAccountClosed` hook). `getAccountsSummary()` must return every open account or throw; a partial list would make open accounts look closed.
 
-When a missing account may also be open (another sponsor is selected, a plan was transferred), implement the `describeMissingAccounts` hook instead: before every upload the user is asked which missing accounts are closed. See Canada Life.
+```typescript
+accountClosure: { finalSync: true, confirm: true, closeInMonarch: 'offer' },
+```
+
+- `finalSync`: use it when the institution still answers for a closed account. Throw `SourceNoDataError` (`src/core/sourceErrors.ts`) when it answered with nothing, never for a failed request.
+- `confirm`: turn it off only when "not listed" always means "closed".
+- `describeMissingAccounts` (optional hook): your own wording and closing date for the question.
+
+See Questrade (final sync) and Canada Life (own wording, no final sync), and [Account Closure](../design/modular-integration-architecture.md#account-closure).
 
 **Multi-account-type institutions (`accountDefaultsForAccount`):** If an institution supports only one account type (e.g., credit cards only), `accountCreateDefaults` alone is sufficient. If it supports both depository and credit card accounts (like PC Financial or Neo Financial), implement `accountDefaultsForAccount(account)` so new Monarch accounts get the right type/subtype and per-account `invertBalance` default automatically.
 

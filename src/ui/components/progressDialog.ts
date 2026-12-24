@@ -76,6 +76,7 @@ interface UploadStats {
   success: number;
   failed: number;
   skipped?: number;
+  closed?: number;
 }
 
 interface ProgressDialogApi {
@@ -955,6 +956,7 @@ export function showProgressDialog(
       if (skipped > 0) {
         summaryText += `, ${skipped} skipped`;
       }
+      if (stats.closed) summaryText += `, ${stats.closed} closed`;
       summary.textContent = summaryText;
       // The whole sync is over, so every account's balance change is final
       Object.entries(accountElements).forEach(([accountId, el]) => {

@@ -51,6 +51,8 @@ const manifest: IntegrationManifest = {
   },
   // Also fills in the sign for accounts mapped before the setting existed
   accountDefaultsForAccount: () => ({ settings: { invertBalance: true } }),
+  // Canada Life has no data for a plan it no longer lists, so there is no final sync
+  accountClosure: { finalSync: false, confirm: true, closeInMonarch: 'offer' },
   brandColor: CANADA_LIFE_RED,
   logoCloudinaryId: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/pvkztvf863k4btje6tal',
   uiExtensions: {
