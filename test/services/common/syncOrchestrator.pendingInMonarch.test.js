@@ -91,6 +91,7 @@ vi.mock('../../../src/services/common/pendingReconciliation', async () => {
 vi.mock('../../../src/utils/csv', () => ({
   convertToCSV: vi.fn(() => 'Date,Merchant\n2024-01-15,Amazon'),
   MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Category', 'Account', 'Original Statement', 'Notes', 'Amount', 'Tags', 'Owner'],
+  MONARCH_CSV_COLUMNS_WITHOUT_ID: ['Date', 'Merchant'],
   buildMonarchTags: vi.fn(() => ''),
   resolveNotesTransactionId: vi.fn(() => ''),
 }));

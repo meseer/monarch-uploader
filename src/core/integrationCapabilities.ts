@@ -14,7 +14,6 @@ import type { IntegrationManifest } from '../integrations/types';
  */
 export const INTEGRATIONS = {
   WEALTHSIMPLE: 'wealthsimple',
-  QUESTRADE: 'questrade',
   CANADALIFE: 'canadalife',
   ROGERSBANK: 'rogersbank',
   MBNA: 'mbna',
@@ -26,7 +25,6 @@ export const INTEGRATIONS = {
  */
 const FAVICON_DOMAINS: Record<string, string> = {
   [INTEGRATIONS.WEALTHSIMPLE]: 'wealthsimple.com',
-  [INTEGRATIONS.QUESTRADE]: 'questrade.com',
   [INTEGRATIONS.CANADALIFE]: 'canadalife.com',
 };
 
@@ -102,35 +100,6 @@ export const INTEGRATION_CAPABILITIES: Record<string, LegacyIntegrationCapabilit
       [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT]: TRANSACTION_RETENTION_DEFAULTS.COUNT,
       [ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS]: true,
       [ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS]: true,
-      [ACCOUNT_SETTINGS.SKIP_CATEGORIZATION]: false,
-    },
-  },
-
-  [INTEGRATIONS.QUESTRADE]: {
-    id: INTEGRATIONS.QUESTRADE,
-    displayName: 'Questrade',
-    accountKeyName: 'questradeAccount',
-    configStorageKey: STORAGE.QUESTRADE_CONFIG,
-    hasTransactions: true, // Order transactions
-    hasDeduplication: true,
-    hasBalanceHistory: true,
-    hasCreditLimit: false,
-    hasHoldings: true,
-    hasBalanceReconstruction: false,
-    hasCategorization: false,
-    hasCardholders: false,
-    categoryMappingsStorageKey: null,
-    categorySourceLabel: null,
-    settings: [
-      ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES,
-      ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
-      ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT,
-      ACCOUNT_SETTINGS.SKIP_CATEGORIZATION,
-    ],
-    settingDefaults: {
-      [ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES]: false,
-      [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS]: TRANSACTION_RETENTION_DEFAULTS.DAYS,
-      [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT]: TRANSACTION_RETENTION_DEFAULTS.COUNT,
       [ACCOUNT_SETTINGS.SKIP_CATEGORIZATION]: false,
     },
   },

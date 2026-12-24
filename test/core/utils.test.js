@@ -22,8 +22,6 @@ import {
   getLastUpdateDate,
   calculateFromDateWithLookback,
   saveLastUploadDate,
-  getAccountIdFromUrl,
-  isQuestradeAllAccountsPage,
   clearAllGmStorage,
   getCurrentInstitution,
   clearTransactionUploadHistory,
@@ -427,7 +425,6 @@ describe('Utility Functions', () => {
 
   describe('getDefaultLookbackDays', () => {
     it('should return correct defaults for different institutions', () => {
-      expect(getDefaultLookbackDays('questrade')).toBe(0);
       expect(getDefaultLookbackDays('canadalife')).toBe(1);
       expect(getDefaultLookbackDays('rogersbank')).toBe(7);
       expect(getDefaultLookbackDays('wealthsimple')).toBe(7);
@@ -436,19 +433,11 @@ describe('Utility Functions', () => {
   });
 
   describe('getLastUpdateDate', () => {
-    it('should return null for questrade when no consolidated data (no legacy fallback)', () => {
-      // accountService.getAccountData returns null by default (from mock)
-      const result = getLastUpdateDate('account123', 'questrade');
-      expect(result).toBeNull();
-      // Should NOT read from legacy key for questrade
-      expect(global.GM_getValue).not.toHaveBeenCalledWith('questrade_last_upload_date_account123', null);
-    });
-
-    it('should return consolidated date for questrade when available', () => {
+    it('should return consolidated date for canadalife when available', () => {
       const accountService = accountServiceModule.default;
       accountService.getAccountData.mockReturnValueOnce({ lastSyncDate: '2024-01-15' });
 
-      const result = getLastUpdateDate('account123', 'questrade');
+      const result = getLastUpdateDate('account123', 'canadalife');
       expect(result).toBe('2024-01-15');
     });
 
@@ -480,28 +469,28 @@ describe('Utility Functions', () => {
   describe('calculateFromDateWithLookback', () => {
     it('should return null when no last upload date exists', () => {
       global.GM_getValue.mockReturnValue(null);
-      const result = calculateFromDateWithLookback('questrade', 'account123');
+      const result = calculateFromDateWithLookback('canadalife', 'account123');
       expect(result).toBeNull();
     });
 
     it('should calculate correct from date with lookback', () => {
-      // Mock consolidated storage to return the last sync date for questrade
+      // Mock consolidated storage to return the last sync date for canadalife
       const accountService = accountServiceModule.default;
       accountService.getAccountData.mockReturnValueOnce({ lastSyncDate: '2024-01-15' });
 
       // Mock lookback via configStore (getLookbackForInstitution reads from configStore)
       const { getSetting } = configStoreModule;
       getSetting.mockImplementation((id, setting, defaultVal) => {
-        if (id === 'questrade' && setting === 'lookbackDays') return 3;
+        if (id === 'canadalife' && setting === 'lookbackDays') return 3;
         return defaultVal;
       });
 
-      const result = calculateFromDateWithLookback('questrade', 'account123');
+      const result = calculateFromDateWithLookback('canadalife', 'account123');
       expect(result).toBe('2024-01-12');
     });
 
     it('should use default lookback when not configured', () => {
-      // Mock consolidated storage to return the last sync date for questrade
+      // Mock consolidated storage to return the last sync date for canadalife
       const accountService = accountServiceModule.default;
       accountService.getAccountData.mockReturnValueOnce({ lastSyncDate: '2024-01-15' });
 
@@ -510,16 +499,16 @@ describe('Utility Functions', () => {
       getSetting2.mockImplementation(() => undefined);
       global.GM_getValue.mockImplementation((key, defaultValue) => defaultValue);
 
-      const result = calculateFromDateWithLookback('questrade', 'account123');
-      expect(result).toBe('2024-01-15'); // questrade default is 0 days
+      const result = calculateFromDateWithLookback('canadalife', 'account123');
+      expect(result).toBe('2024-01-14'); // canadalife default is 1 day
     });
   });
 
   describe('saveLastUploadDate', () => {
-    it('should NOT save to legacy storage for questrade (uses consolidated storage only)', () => {
+    it('should NOT save to legacy storage for canadalife (uses consolidated storage only)', () => {
       global.GM_setValue.mockClear();
-      saveLastUploadDate('account123', '2024-01-15', 'questrade');
-      // Questrade has completed migration - no legacy key should be written
+      saveLastUploadDate('account123', '2024-01-15', 'canadalife');
+      // Canada Life has completed migration - no legacy key should be written
       expect(global.GM_setValue).not.toHaveBeenCalled();
     });
 
@@ -544,85 +533,7 @@ describe('Utility Functions', () => {
     });
   });
 
-  describe('getAccountIdFromUrl', () => {
-    it('should extract account ID from URL', () => {
-      const mockLoc = {
-        pathname: '/accounts/123456/details',
-      };
-
-      const result = getAccountIdFromUrl(mockLoc);
-      expect(result).toBe('123456');
-    });
-
-    it('should return null when no account ID in URL', () => {
-      const mockLoc = {
-        pathname: '/dashboard',
-      };
-
-      const result = getAccountIdFromUrl(mockLoc);
-      expect(result).toBeNull();
-    });
-  });
-
-  describe('isQuestradeAllAccountsPage', () => {
-    it('should return true for Questrade all accounts page', () => {
-      const mockLoc = {
-        hostname: 'myportal.questrade.com',
-        pathname: '/investing/summary/',
-      };
-
-      const result = isQuestradeAllAccountsPage(mockLoc);
-      expect(result).toBe(true);
-    });
-
-    it('should handle summary page without trailing slash', () => {
-      const mockLoc = {
-        hostname: 'myportal.questrade.com',
-        pathname: '/investing/summary',
-      };
-
-      const result = isQuestradeAllAccountsPage(mockLoc);
-      expect(result).toBe(true);
-    });
-
-    it('should return false for other Questrade pages', () => {
-      const mockLoc = {
-        hostname: 'myportal.questrade.com',
-        pathname: '/investing/accounts/123456',
-      };
-
-      const result = isQuestradeAllAccountsPage(mockLoc);
-      expect(result).toBe(false);
-    });
-
-    it('should return false for non-Questrade domains', () => {
-      const mockLoc = {
-        hostname: 'app.monarch.com',
-        pathname: '/investing/summary/',
-      };
-
-      const result = isQuestradeAllAccountsPage(mockLoc);
-      expect(result).toBe(false);
-    });
-
-    it('should return false for lookalike Questrade domains', () => {
-      expect(isQuestradeAllAccountsPage({
-        hostname: 'evilquestrade.com',
-        pathname: '/investing/summary/',
-      })).toBe(false);
-      expect(isQuestradeAllAccountsPage({
-        hostname: 'questrade.com.evil.com',
-        pathname: '/investing/summary/',
-      })).toBe(false);
-    });
-  });
-
   describe('getCurrentInstitution', () => {
-    it('should detect questrade', () => {
-      const mockLoc = { hostname: 'myportal.questrade.com' };
-      expect(getCurrentInstitution(mockLoc)).toBe('questrade');
-    });
-
     it('should detect canadalife', () => {
       const mockLoc = { hostname: 'my.canadalife.com' };
       expect(getCurrentInstitution(mockLoc)).toBe('canadalife');
@@ -644,8 +555,8 @@ describe('Utility Functions', () => {
     });
 
     it('should return unknown for spoofed or lookalike domains', () => {
-      expect(getCurrentInstitution({ hostname: 'evilquestrade.com' })).toBe('unknown');
-      expect(getCurrentInstitution({ hostname: 'questrade.com.evil.com' })).toBe('unknown');
+      expect(getCurrentInstitution({ hostname: 'evilcanadalife.com' })).toBe('unknown');
+      expect(getCurrentInstitution({ hostname: 'canadalife.com.evil.com' })).toBe('unknown');
       expect(getCurrentInstitution({ hostname: 'monarch.com.attacker.ca' })).toBe('unknown');
       expect(getCurrentInstitution({ hostname: 'notrogersbank.com' })).toBe('unknown');
     });
@@ -695,7 +606,7 @@ describe('Utility Functions', () => {
     });
 
     it('should do nothing for other institutions', async () => {
-      const mockLoc = { hostname: 'myportal.questrade.com' };
+      const mockLoc = { hostname: 'my.canadalife.com' };
       await clearTransactionUploadHistory(mockLoc);
       expect(global.GM_deleteValue).not.toHaveBeenCalled();
     });
@@ -719,7 +630,7 @@ describe('Utility Functions', () => {
     });
 
     it('should do nothing for other institutions', async () => {
-      const mockLoc = { hostname: 'myportal.questrade.com' };
+      const mockLoc = { hostname: 'my.canadalife.com' };
       await clearCategoryMappings(mockLoc);
       expect(global.GM_deleteValue).not.toHaveBeenCalled();
     });
@@ -785,8 +696,8 @@ describe('Utility Functions', () => {
       global.GM_listValues.mockClear();
     });
 
-    it('should not delete legacy keys for questrade (migration complete)', async () => {
-      const mockLoc = { hostname: 'myportal.questrade.com' };
+    it('should not delete legacy keys for canadalife (migration complete)', async () => {
+      const mockLoc = { hostname: 'my.canadalife.com' };
       await clearLastUploadedDate(mockLoc);
       expect(global.GM_deleteValue).not.toHaveBeenCalled();
     });

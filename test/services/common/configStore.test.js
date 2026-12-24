@@ -59,8 +59,8 @@ describe('configStore', () => {
       expect(getConfigStorageKey('wealthsimple')).toBe('wealthsimple_config');
     });
 
-    it('returns storage key for questrade', () => {
-      expect(getConfigStorageKey('questrade')).toBe('questrade_config');
+    it('returns storage key for canadalife', () => {
+      expect(getConfigStorageKey('canadalife')).toBe('canadalife_config');
     });
 
     it('returns storage key for canadalife', () => {
@@ -173,32 +173,32 @@ describe('configStore', () => {
 
   describe('settings operations', () => {
     it('getSettings returns empty object when no settings exist', () => {
-      expect(getSettings('questrade')).toEqual({});
+      expect(getSettings('canadalife')).toEqual({});
     });
 
     it('getSetting returns default when key is not set', () => {
-      expect(getSetting('questrade', 'lookbackDays', 7)).toBe(7);
+      expect(getSetting('canadalife', 'lookbackDays', 7)).toBe(7);
     });
 
     it('getSetting returns stored value over default', () => {
-      setSetting('questrade', 'lookbackDays', 14);
-      expect(getSetting('questrade', 'lookbackDays', 7)).toBe(14);
+      setSetting('canadalife', 'lookbackDays', 14);
+      expect(getSetting('canadalife', 'lookbackDays', 7)).toBe(14);
     });
 
     it('getSetting handles value of 0 correctly', () => {
-      setSetting('questrade', 'lookbackDays', 0);
-      expect(getSetting('questrade', 'lookbackDays', 7)).toBe(0);
+      setSetting('canadalife', 'lookbackDays', 0);
+      expect(getSetting('canadalife', 'lookbackDays', 7)).toBe(0);
     });
 
     it('getSetting handles value of false correctly', () => {
-      setSetting('questrade', 'someFlag', false);
-      expect(getSetting('questrade', 'someFlag', true)).toBe(false);
+      setSetting('canadalife', 'someFlag', false);
+      expect(getSetting('canadalife', 'someFlag', true)).toBe(false);
     });
 
     it('setSetting preserves other settings', () => {
-      setSetting('questrade', 'lookbackDays', 7);
-      setSetting('questrade', 'retentionDays', 91);
-      const settings = getSettings('questrade');
+      setSetting('canadalife', 'lookbackDays', 7);
+      setSetting('canadalife', 'retentionDays', 91);
+      const settings = getSettings('canadalife');
       expect(settings.lookbackDays).toBe(7);
       expect(settings.retentionDays).toBe(91);
     });
@@ -291,12 +291,12 @@ describe('configStore', () => {
     });
 
     it('getHoldingMapping returns specific mapping', () => {
-      saveHoldingsMappings('questrade', { 'sec-1': sampleMapping });
-      expect(getHoldingMapping('questrade', 'sec-1')).toEqual(sampleMapping);
+      saveHoldingsMappings('canadalife', { 'sec-1': sampleMapping });
+      expect(getHoldingMapping('canadalife', 'sec-1')).toEqual(sampleMapping);
     });
 
     it('getHoldingMapping returns null for missing key', () => {
-      expect(getHoldingMapping('questrade', 'nonexistent')).toBeNull();
+      expect(getHoldingMapping('canadalife', 'nonexistent')).toBeNull();
     });
 
     it('saveHoldingMapping adds a new mapping with normalized structure', () => {
@@ -330,16 +330,16 @@ describe('configStore', () => {
     });
 
     it('deleteHoldingMapping removes a mapping', () => {
-      saveHoldingMapping('questrade', 'sec-1', sampleMapping);
-      saveHoldingMapping('questrade', 'sec-2', { securityId: 's2', holdingId: 'h2', symbol: 'XEQT' });
-      const result = deleteHoldingMapping('questrade', 'sec-1');
+      saveHoldingMapping('canadalife', 'sec-1', sampleMapping);
+      saveHoldingMapping('canadalife', 'sec-2', { securityId: 's2', holdingId: 'h2', symbol: 'XEQT' });
+      const result = deleteHoldingMapping('canadalife', 'sec-1');
       expect(result).toBe(true);
-      expect(getHoldingMapping('questrade', 'sec-1')).toBeNull();
-      expect(getHoldingMapping('questrade', 'sec-2')).toBeTruthy();
+      expect(getHoldingMapping('canadalife', 'sec-1')).toBeNull();
+      expect(getHoldingMapping('canadalife', 'sec-2')).toBeTruthy();
     });
 
     it('deleteHoldingMapping returns false for nonexistent key', () => {
-      expect(deleteHoldingMapping('questrade', 'nonexistent')).toBe(false);
+      expect(deleteHoldingMapping('canadalife', 'nonexistent')).toBe(false);
     });
 
     it('clearHoldingsMappings removes all mappings', () => {
@@ -411,9 +411,9 @@ describe('configStore', () => {
 
     it('clearing one integration config does not affect another', () => {
       setSetting('wealthsimple', 'lookbackDays', 7);
-      setSetting('questrade', 'lookbackDays', 3);
+      setSetting('canadalife', 'lookbackDays', 3);
       saveConfig('wealthsimple', {});
-      expect(getSetting('questrade', 'lookbackDays', 0)).toBe(3);
+      expect(getSetting('canadalife', 'lookbackDays', 0)).toBe(3);
     });
   });
 

@@ -25,7 +25,6 @@ describe('Integration Capabilities', () => {
   describe('INTEGRATIONS constants', () => {
     test('should define all integration identifiers', () => {
       expect(INTEGRATIONS.WEALTHSIMPLE).toBe('wealthsimple');
-      expect(INTEGRATIONS.QUESTRADE).toBe('questrade');
       expect(INTEGRATIONS.CANADALIFE).toBe('canadalife');
       expect(INTEGRATIONS.ROGERSBANK).toBe('rogersbank');
     });
@@ -51,7 +50,6 @@ describe('Integration Capabilities', () => {
   describe('INTEGRATION_CAPABILITIES', () => {
     test('should define capabilities for all integrations', () => {
       expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.WEALTHSIMPLE]).toBeDefined();
-      expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.QUESTRADE]).toBeDefined();
       expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.CANADALIFE]).toBeDefined();
     });
 
@@ -96,40 +94,6 @@ describe('Integration Capabilities', () => {
       });
     });
 
-    describe('Questrade capabilities', () => {
-      const qt = INTEGRATION_CAPABILITIES[INTEGRATIONS.QUESTRADE];
-
-      test('should have correct display name and account key', () => {
-        expect(qt.displayName).toBe('Questrade');
-        expect(qt.accountKeyName).toBe('questradeAccount');
-      });
-
-      test('should support investment features', () => {
-        expect(qt.hasTransactions).toBe(true);
-        expect(qt.hasDeduplication).toBe(true);
-        expect(qt.hasBalanceHistory).toBe(true);
-        expect(qt.hasHoldings).toBe(true);
-      });
-
-      test('should not support credit card features', () => {
-        expect(qt.hasCreditLimit).toBe(false);
-        expect(qt.hasBalanceReconstruction).toBe(false);
-      });
-
-      test('should have transaction settings but not Wealthsimple-specific ones', () => {
-        expect(qt.settings).toContain(ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES);
-        expect(qt.settings).toContain(ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS);
-        expect(qt.settings).toContain(ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT);
-        expect(qt.settings).toContain(ACCOUNT_SETTINGS.SKIP_CATEGORIZATION);
-        expect(qt.settings).not.toContain(ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS);
-        expect(qt.settings).not.toContain(ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS);
-      });
-
-      test('should have correct default for skipCategorization', () => {
-        expect(qt.settingDefaults[ACCOUNT_SETTINGS.SKIP_CATEGORIZATION]).toBe(false);
-      });
-    });
-
     describe('CanadaLife capabilities', () => {
       const cl = INTEGRATION_CAPABILITIES[INTEGRATIONS.CANADALIFE];
 
@@ -163,12 +127,11 @@ describe('Integration Capabilities', () => {
   describe('hasCardholders across integrations', () => {
     test('should be disabled for legacy integrations, which have no cardholder concept', () => {
       expect(hasCapability(INTEGRATIONS.WEALTHSIMPLE, 'hasCardholders')).toBe(false);
-      expect(hasCapability(INTEGRATIONS.QUESTRADE, 'hasCardholders')).toBe(false);
       expect(hasCapability(INTEGRATIONS.CANADALIFE, 'hasCardholders')).toBe(false);
     });
 
     test('should not expose cardholder settings on integrations without the capability', () => {
-      [INTEGRATIONS.WEALTHSIMPLE, INTEGRATIONS.QUESTRADE, INTEGRATIONS.CANADALIFE].forEach((id) => {
+      [INTEGRATIONS.WEALTHSIMPLE, INTEGRATIONS.CANADALIFE].forEach((id) => {
         const caps = getCapabilities(id);
         expect(caps.settings).not.toContain(ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE);
         expect(caps.settings).not.toContain(ACCOUNT_SETTINGS.CARDHOLDER_TAG_MODE);
@@ -200,7 +163,6 @@ describe('Integration Capabilities', () => {
 
     test('should return false for unsupported capabilities', () => {
       expect(hasCapability(INTEGRATIONS.CANADALIFE, 'hasCreditLimit')).toBe(false);
-      expect(hasCapability(INTEGRATIONS.QUESTRADE, 'hasCreditLimit')).toBe(false);
     });
 
     test('should return false for invalid integration', () => {
@@ -216,12 +178,12 @@ describe('Integration Capabilities', () => {
     test('should return true for supported settings', () => {
       expect(hasSetting(INTEGRATIONS.WEALTHSIMPLE, ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES)).toBe(true);
       expect(hasSetting(INTEGRATIONS.WEALTHSIMPLE, ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS)).toBe(true);
-      expect(hasSetting(INTEGRATIONS.QUESTRADE, ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS)).toBe(true);
+      expect(hasSetting(INTEGRATIONS.CANADALIFE, ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS)).toBe(true);
     });
 
     test('should return false for unsupported settings', () => {
       expect(hasSetting(INTEGRATIONS.CANADALIFE, ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES)).toBe(false);
-      expect(hasSetting(INTEGRATIONS.QUESTRADE, ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS)).toBe(false);
+      expect(hasSetting(INTEGRATIONS.CANADALIFE, ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS)).toBe(false);
     });
 
     test('should return false for invalid integration', () => {
@@ -234,12 +196,12 @@ describe('Integration Capabilities', () => {
       expect(getSettingDefault(INTEGRATIONS.WEALTHSIMPLE, ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES)).toBe(false);
       expect(getSettingDefault(INTEGRATIONS.WEALTHSIMPLE, ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS)).toBe(true);
       expect(getSettingDefault(INTEGRATIONS.WEALTHSIMPLE, ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS)).toBe(true);
-      expect(getSettingDefault(INTEGRATIONS.QUESTRADE, ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS)).toBe(TRANSACTION_RETENTION_DEFAULTS.DAYS);
+      expect(getSettingDefault(INTEGRATIONS.CANADALIFE, ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS)).toBe(TRANSACTION_RETENTION_DEFAULTS.DAYS);
     });
 
     test('should return undefined for unsupported settings', () => {
       expect(getSettingDefault(INTEGRATIONS.CANADALIFE, ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES)).toBeUndefined();
-      expect(getSettingDefault(INTEGRATIONS.QUESTRADE, ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS)).toBeUndefined();
+      expect(getSettingDefault(INTEGRATIONS.CANADALIFE, ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS)).toBeUndefined();
     });
 
     test('should return undefined for invalid integration', () => {
@@ -272,7 +234,6 @@ describe('Integration Capabilities', () => {
   describe('getAccountKeyName', () => {
     test('should return correct key names', () => {
       expect(getAccountKeyName(INTEGRATIONS.WEALTHSIMPLE)).toBe('wealthsimpleAccount');
-      expect(getAccountKeyName(INTEGRATIONS.QUESTRADE)).toBe('questradeAccount');
       expect(getAccountKeyName(INTEGRATIONS.CANADALIFE)).toBe('canadalifeAccount');
     });
 
@@ -285,22 +246,19 @@ describe('Integration Capabilities', () => {
     test('should return integrations with transactions', () => {
       const result = getIntegrationsWithCapability('hasTransactions');
       expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
-      expect(result).toContain(INTEGRATIONS.QUESTRADE);
       expect(result).toContain(INTEGRATIONS.CANADALIFE);
     });
 
     test('should return integrations with credit limit', () => {
       const result = getIntegrationsWithCapability('hasCreditLimit');
       expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
-      expect(result).not.toContain(INTEGRATIONS.QUESTRADE);
       expect(result).not.toContain(INTEGRATIONS.CANADALIFE);
     });
 
     test('should return integrations with balance history', () => {
       const result = getIntegrationsWithCapability('hasBalanceHistory');
-      expect(result).toHaveLength(3);
+      expect(result).toHaveLength(2);
       expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
-      expect(result).toContain(INTEGRATIONS.QUESTRADE);
       expect(result).toContain(INTEGRATIONS.CANADALIFE);
     });
 
@@ -313,7 +271,6 @@ describe('Integration Capabilities', () => {
     test('should return integrations with transaction retention settings', () => {
       const result = getIntegrationsWithSetting(ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS);
       expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
-      expect(result).toContain(INTEGRATIONS.QUESTRADE);
       expect(result).toContain(INTEGRATIONS.CANADALIFE);
     });
 
@@ -330,7 +287,6 @@ describe('Integration Capabilities', () => {
   describe('getDisplayName', () => {
     test('should return correct display names', () => {
       expect(getDisplayName(INTEGRATIONS.WEALTHSIMPLE)).toBe('Wealthsimple');
-      expect(getDisplayName(INTEGRATIONS.QUESTRADE)).toBe('Questrade');
       expect(getDisplayName(INTEGRATIONS.CANADALIFE)).toBe('Canada Life');
     });
 
@@ -360,7 +316,7 @@ describe('getFaviconUrl', () => {
   });
 
   test('falls back to the Google favicon service otherwise', () => {
-    expect(getFaviconUrl('questrade', 64)).toBe('https://www.google.com/s2/favicons?domain=questrade.com&sz=64');
+    expect(getFaviconUrl('canadalife', 64)).toBe('https://www.google.com/s2/favicons?domain=canadalife.com&sz=64');
   });
 
   test('returns null for an unknown integration', () => {

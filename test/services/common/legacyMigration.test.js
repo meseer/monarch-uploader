@@ -42,7 +42,6 @@ vi.mock('../../../src/core/config', () => ({
 vi.mock('../../../src/core/integrationCapabilities', () => ({
   INTEGRATIONS: {
     WEALTHSIMPLE: 'wealthsimple',
-    QUESTRADE: 'questrade',
     CANADALIFE: 'canadalife',
     ROGERSBANK: 'rogersbank',
   },

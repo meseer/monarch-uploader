@@ -75,8 +75,9 @@ interface ResolveAccountMappingResult {
  * Resolve the Monarch account mapping for a source account.
  *
  * Flow:
- * 1. Check existing mapping and apply account-type balance defaults
- * 2. Check if account was previously skipped → return skipped
+ * 1. Check if sync is turned off for the account (skipped before, or disabled
+ *    in settings) → return skipped, mapped or not
+ * 2. Check existing mapping and apply account-type balance defaults
  * 3. Show account selector dialog with manifest-driven defaults
  * 4. Handle cancel/skip/selection
  * 5. Save mapping to consolidated storage
@@ -95,7 +96,14 @@ export async function resolveAccountMapping({
 }: ResolveAccountMappingParams): Promise<ResolveAccountMappingResult> {
   const accountId = account.accountId;
 
-  // 1. Check existing mapping
+  // 1. Sync turned off: skipped in the selector, or disabled in settings
+  const storedAccount = accountService.getAccountData(integrationId, accountId);
+  if (storedAccount?.syncEnabled === false) {
+    debugLog(`[${integrationId}] Sync is off for:`, accountDisplayName);
+    return { skipped: true };
+  }
+
+  // 2. Check existing mapping
   const existing = accountService.getMonarchAccountMapping(integrationId, accountId);
   if (existing) {
     // Fill in the account's balance direction only when none is stored (an
@@ -103,22 +111,14 @@ export async function resolveAccountMapping({
     // own choice from the settings toggle, so it is never overwritten.
     const accountDefaults = manifest.accountDefaultsForAccount?.(account);
     const defaultInvertBalance = accountDefaults?.settings?.invertBalance;
-    const accountData = accountService.getAccountData(integrationId, accountId);
-    if (typeof defaultInvertBalance === 'boolean' && accountData
-      && typeof accountData.invertBalance !== 'boolean') {
+    if (typeof defaultInvertBalance === 'boolean' && storedAccount
+      && typeof storedAccount.invertBalance !== 'boolean') {
       const updated = accountService.updateAccountInList(integrationId, accountId, { invertBalance: defaultInvertBalance });
       if (!updated) throw new Error(`Failed to update balance direction for ${integrationId} account ${accountId}`);
     }
 
     debugLog(`[${integrationId}] Using existing mapping:`, accountDisplayName, '→', existing.displayName);
     return { monarchAccount: existing };
-  }
-
-  // 2. Check if previously skipped
-  const accountData = accountService.getAccountData(integrationId, accountId);
-  if (accountData && accountData.syncEnabled === false) {
-    debugLog(`[${integrationId}] Account was skipped:`, accountDisplayName);
-    return { skipped: true };
   }
 
   // 3. Show account selector with manifest-driven defaults

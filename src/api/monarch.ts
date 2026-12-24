@@ -219,7 +219,6 @@ export function callMonarchGraphQL(operation: string, query: string, variables: 
     debugLog('Calling Monarch GraphQL:', data);
 
     GM_xmlhttpRequest({
-      mode: 'cors',
       method: 'POST',
       url: API.MONARCH_GRAPHQL_URL,
       headers: {
@@ -265,7 +264,7 @@ export function callMonarchGraphQL(operation: string, query: string, variables: 
           reject(error instanceof Error ? error : new Error(String(error)));
         }
       },
-      onerror: (err: Error) => reject(err),
+      onerror: (err) => reject(err),
     });
   });
 }
@@ -369,7 +368,6 @@ export async function uploadBalanceToMonarch(
     // Submit the upload
     debugLog('Uploading CSV to Monarch (Step 1/2)');
     const previewResponse = await new Promise<Tampermonkey.Response<unknown>>((resolve, reject) => GM_xmlhttpRequest({
-      mode: 'cors',
       method: 'POST',
       url: API.MONARCH_BALANCE_UPLOAD_URL,
       headers: {
@@ -379,7 +377,7 @@ export async function uploadBalanceToMonarch(
       },
       data: formData as unknown as string,
       onload: (res: Tampermonkey.Response<unknown>) => resolve(res),
-      onerror: (err: Error) => reject(err),
+      onerror: (err) => reject(err),
     }));
 
     if (previewResponse.status !== 200) {
@@ -723,7 +721,6 @@ export async function uploadTransactionsToMonarch(
     // Submit the upload to get session key
     debugLog('Uploading CSV to Monarch transactions endpoint (Step 1/3)');
     const uploadResponse = await new Promise<Tampermonkey.Response<unknown>>((resolve, reject) => GM_xmlhttpRequest({
-      mode: 'cors',
       method: 'POST',
       url: API.MONARCH_TRANSACTIONS_UPLOAD_URL,
       headers: {
@@ -733,7 +730,7 @@ export async function uploadTransactionsToMonarch(
       },
       data: formData as unknown as string,
       onload: (res: Tampermonkey.Response<unknown>) => resolve(res),
-      onerror: (err: Error) => reject(err),
+      onerror: (err) => reject(err),
     }));
 
     if (uploadResponse.status !== 200) {

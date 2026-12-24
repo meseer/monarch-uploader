@@ -1,5 +1,5 @@
 /**
- * Configuration constants for the Questrade to Monarch balance uploader
+ * Configuration constants for the Monarch uploader
  * This file will gradually replace inline constants in the original script
  */
 
@@ -15,7 +15,6 @@ const monarchDomain = getMonarchApiDomain();
 
 // API Endpoints - dynamically constructed based on detected domain
 export const API = {
-  QUESTRADE_BASE_URL: 'https://api.questrade.com',
   WEALTHSIMPLE_GRAPHQL_URL: 'https://my.wealthsimple.com/graphql',
   MONARCH_GRAPHQL_URL: `https://api.${monarchDomain}/graphql`,
   MONARCH_TRANSACTIONS_UPLOAD_URL: `https://api.${monarchDomain}/statements/upload-async/`,
@@ -34,7 +33,6 @@ export const STORAGE = {
   // columnMapping key used for the Id CSV column. Set to '' to stop sending the
   // Id column entirely without needing a rebuild.
   MONARCH_CSV_ID_KEY: 'monarch_csv_id_key',
-  ACCOUNTS_LIST: 'questrade_accounts_list',
   MONARCH_CSRF_TOKEN: 'monarch_csrf_token',
   MONARCH_SESSION_EXPIRES_AT: 'monarch_session_expires_at',
   // Account lists with enhanced properties (skip flags, etc.)
@@ -44,7 +42,6 @@ export const STORAGE = {
   // Consolidated per-integration config (settings, category mappings, holdings mappings).
   // Never credentials: an `auth` section left by older versions is deleted at startup (ADR-010).
   WEALTHSIMPLE_CONFIG: 'wealthsimple_config',
-  QUESTRADE_CONFIG: 'questrade_config',
   CANADALIFE_CONFIG: 'canadalife_config',
   ROGERSBANK_CONFIG: 'rogersbank_config',
   // CanadaLife specific storage keys
@@ -309,7 +306,6 @@ export const ACCOUNT_STATUS = {
 // Brand colors
 export const COLORS = {
   CANADALIFE_BRAND: '#A20A29',
-  QUESTRADE_BRAND: '#0073b1',
   WEALTHSIMPLE_BRAND: 'rgb(50, 48, 47)', // Wealthsimple dark gray
 } as const;
 
@@ -325,7 +321,6 @@ export const FONTS = {
 export const LOGO_CLOUDINARY_IDS = {
   WEALTHSIMPLE: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/qpy5muxbdwcuzpq2krap',
   CANADALIFE: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/pvkztvf863k4btje6tal',
-  QUESTRADE: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/dyk2dqsh5q8txe76duml',
 } as const;
 
 // UI settings

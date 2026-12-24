@@ -49,7 +49,7 @@ import {
   getRetentionSettingsFromAccount,
   type StoredTransaction,
 } from '../../utils/transactionStorage';
-import { convertToCSV, MONARCH_CSV_COLUMNS, buildMonarchTags } from '../../utils/csv';
+import { convertToCSV, MONARCH_CSV_COLUMNS, MONARCH_CSV_COLUMNS_WITHOUT_ID, buildMonarchTags } from '../../utils/csv';
 import { readStoredBalanceBaseline, summaryTypeForMonarchType, type BalanceSummaryType } from '../../utils/balanceChange';
 import { resolveNotesTransactionId } from '../../core/markerTags';
 import { resolveMonarchTransactionId } from '../../core/transactionIds';
@@ -213,7 +213,10 @@ function convertTransactionsToMonarchCSV(transactions, accountName, buildTransac
     sample: monarchRows[0],
   });
 
-  return convertToCSV(monarchRows, MONARCH_CSV_COLUMNS);
+  // Without any id the column would give Monarch a blank match key on every
+  // row, so it is left out (see MONARCH_CSV_COLUMNS_WITHOUT_ID).
+  const hasIds = monarchRows.some((row) => row.Id);
+  return convertToCSV(monarchRows, hasIds ? MONARCH_CSV_COLUMNS : MONARCH_CSV_COLUMNS_WITHOUT_ID);
 }
 
 /**

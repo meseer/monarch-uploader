@@ -4,7 +4,6 @@
  */
 
 import { debugLog } from '../core/utils';
-import { getForeignCurrencyTag } from '../core/currency';
 import {
   STORAGE,
   MARKER_TAGS,
@@ -107,38 +106,6 @@ interface WealthsimpleTransaction {
   [key: string]: unknown;
 }
 
-/** Questrade order shape */
-interface QuestradeOrder {
-  security?: { displayName?: string; currency?: string };
-  updatedDateTime?: string;
-  filledQuantity?: number;
-  averageFilledPrice?: number;
-  totalFees?: number;
-  action?: string;
-  orderStatement?: string;
-  resolvedMonarchCategory?: string | null;
-  [key: string]: unknown;
-}
-
-/** Questrade transaction item shape (from activity API) */
-interface QuestradeTransactionItem {
-  transaction: Record<string, unknown>;
-  details: {
-    net?: { amount?: number | string; currencyCode?: string };
-    transactionDate?: string;
-    [key: string]: unknown;
-  };
-  ruleResult: {
-    merchant?: string;
-    category?: string;
-    originalStatement?: string;
-    notes?: string;
-    amountOverride?: number | string | null;
-    currencyOverride?: string;
-    [key: string]: unknown;
-  };
-}
-
 // ============================================================================
 // Core CSV Functions
 // ============================================================================
@@ -228,8 +195,7 @@ export const MONARCH_CSV_COLUMNS = [
 /**
  * Column order for integrations that have no stable per-transaction id.
  *
- * Questrade activity rows are keyed by data we do not control end to end, so
- * there is nothing to put in `Id`. Emitting the column with an empty value
+ * Questrade, for one, has nothing to put in `Id`. Emitting the column with an empty value
  * would hand Monarch a blank match key on every row — behaviour we have not
  * verified — so the column is omitted entirely instead. Because the
  * `columnMapping` is derived from the uploaded CSV's own header row, omitting
@@ -624,135 +590,6 @@ export function convertWealthsimpleTransactionsToMonarchCSV(
   });
 
   return convertToCSV(monarchRows, MONARCH_CSV_COLUMNS);
-}
-
-/**
- * Convert Questrade orders to Monarch CSV format
- */
-export function convertQuestradeOrdersToMonarchCSV(orders: QuestradeOrder[], accountName: string): string {
-  if (!orders || orders.length === 0) {
-    return '';
-  }
-
-  // Transform orders to Monarch format
-  const monarchRows: CSVRow[] = orders.map((order) => {
-    // Use security display name as merchant
-    const merchant = order.security?.displayName || 'Unknown Security';
-
-    // Use resolved Monarch category
-    const category = order.resolvedMonarchCategory ?? 'Uncategorized';
-
-    // Format date from updatedDateTime
-    let date = '';
-    if (order.updatedDateTime) {
-      const dateObj = new Date(order.updatedDateTime);
-      date = dateObj.toISOString().split('T')[0]; // YYYY-MM-DD format
-    }
-
-    // Build comprehensive notes field
-    const orderStatement = order.orderStatement || '';
-    const filledQuantity = order.filledQuantity || 0;
-    const averageFilledPrice = order.averageFilledPrice || 0;
-    const totalFees = order.totalFees || 0;
-    const currency = order.security?.currency || '';
-    const amount = filledQuantity * averageFilledPrice;
-
-    const notes = `${orderStatement} \nFilled ${filledQuantity} @ ${averageFilledPrice}, fees: ${totalFees} ${currency}\nTotal: ${amount} ${currency}`.trim();
-
-    return {
-      Date: date,
-      Merchant: merchant,
-      Category: category,
-      Account: accountName,
-      'Original Statement': merchant,
-      Notes: notes,
-      Amount: order.action === 'Sell' ? -Math.abs(amount) : Math.abs(amount),
-      Tags: buildMonarchTags({ extraTags: [getForeignCurrencyTag(currency)] }),
-      Owner: '',
-    };
-  });
-
-  debugLog('Transformed Questrade orders for CSV:', {
-    originalCount: orders.length,
-    transformedCount: monarchRows.length,
-    sample: monarchRows[0], // Log first row as sample
-  });
-
-  return convertToCSV(monarchRows, MONARCH_CSV_COLUMNS_WITHOUT_ID);
-}
-
-/**
- * Convert Questrade activity transactions to Monarch CSV format
- * Uses the transaction rules engine for categorization and formatting
- *
- * Supports rule-level overrides for special transaction types (like FX conversions):
- * - ruleResult.amountOverride: Use this amount instead of details.net.amount
- * - ruleResult.currencyOverride: Use this currency tag instead of details.net.currencyCode
- */
-export function convertQuestradeTransactionsToMonarchCSV(
-  transactions: QuestradeTransactionItem[],
-  accountName: string,
-): string {
-  if (!transactions || transactions.length === 0) {
-    return '';
-  }
-
-  // Transform transactions to Monarch format
-  const monarchRows: CSVRow[] = transactions.map((item) => {
-    const { transaction, details, ruleResult } = item;
-
-    // Get amount - check for rule override first (for FX conversions, etc.)
-    let amount = 0;
-    if (ruleResult?.amountOverride !== undefined && ruleResult?.amountOverride !== null) {
-      // Rule specified an override (e.g., FX conversion using .fx.baseCurrency.amount)
-      amount = parseFloat(String(ruleResult.amountOverride)) || 0;
-    } else if (details?.net?.amount !== undefined && details?.net?.amount !== null) {
-      // Standard amount from .net.amount
-      amount = parseFloat(String(details.net.amount)) || 0;
-    }
-
-    // Get date from transaction
-    let date = '';
-    const rawDate = (details?.transactionDate as string) || (transaction?.transactionDate as string);
-    if (rawDate) {
-      // If date includes time, extract just the date part
-      if (rawDate.includes('T')) {
-        date = rawDate.split('T')[0];
-      } else {
-        date = rawDate;
-      }
-    }
-
-    // Get currency tag - check for rule override first (for FX conversions, etc.)
-    let tags = '';
-    if (ruleResult?.currencyOverride) {
-      // Rule specified a currency override
-      tags = ruleResult.currencyOverride;
-    } else if (details?.net?.currencyCode && details.net.currencyCode !== 'CAD') {
-      // Standard currency tag from .net.currencyCode (if not CAD)
-      tags = details.net.currencyCode;
-    }
-
-    return {
-      Date: date,
-      Merchant: ruleResult?.merchant || 'Unknown',
-      Category: ruleResult?.category ?? 'Uncategorized',
-      Account: accountName,
-      'Original Statement': ruleResult?.originalStatement || '',
-      Notes: ruleResult?.notes || '',
-      Amount: amount,
-      Tags: tags,
-      Owner: '',
-    };
-  });
-
-  debugLog('Transformed Questrade transactions for CSV:', {
-    originalCount: transactions.length,
-    transformedCount: monarchRows.length,
-    sample: monarchRows[0], // Log first row as sample
-  });
-
-  return convertToCSV(monarchRows, MONARCH_CSV_COLUMNS_WITHOUT_ID);
 }
 
 // ============================================================================

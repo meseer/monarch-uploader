@@ -36,14 +36,13 @@ function getSourceAccountObj(
  */
 const ACCOUNT_LIST_STORAGE_KEYS = {
   [INTEGRATIONS.WEALTHSIMPLE]: STORAGE.WEALTHSIMPLE_ACCOUNTS_LIST,
-  [INTEGRATIONS.QUESTRADE]: STORAGE.ACCOUNTS_LIST, // Legacy key name
   [INTEGRATIONS.CANADALIFE]: STORAGE.CANADALIFE_ACCOUNTS_LIST,
   [INTEGRATIONS.ROGERSBANK]: STORAGE.ROGERSBANK_ACCOUNTS_LIST,
 };
 
 /**
  * Legacy storage prefix mapping for Rogers Bank (only remaining integration with legacy keys).
- * Wealthsimple, Questrade, and CanadaLife legacy migration is complete — no legacy fallback needed.
+ * Wealthsimple and CanadaLife legacy migration is complete — no legacy fallback needed.
  */
 const LEGACY_MAPPING_PREFIXES = {
   [INTEGRATIONS.ROGERSBANK]: STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX,
@@ -690,7 +689,7 @@ const MIN_SYNCS_BEFORE_CLEANUP = 2;
 /**
  * Get Monarch account mapping for an integration account.
  * Checks consolidated storage first, falls back to legacy prefix-based storage (migration only).
- * @param {string} integrationId - Integration identifier (e.g., INTEGRATIONS.QUESTRADE)
+ * @param {string} integrationId - Integration identifier (e.g., INTEGRATIONS.WEALTHSIMPLE)
  * @param {string} accountId - Source account ID
  * @returns {Object|null} Monarch account object or null if not mapped
  */

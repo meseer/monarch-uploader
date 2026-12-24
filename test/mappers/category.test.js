@@ -39,7 +39,6 @@ vi.mock('../../src/core/config', () => ({
   STORAGE: {
     ROGERSBANK_CATEGORY_MAPPINGS: 'rogersbank_category_mappings',
     WEALTHSIMPLE_CONFIG: 'wealthsimple_config',
-    QUESTRADE_CONFIG: 'questrade_config',
     CANADALIFE_CONFIG: 'canadalife_config',
     ROGERSBANK_CONFIG: 'rogersbank_config',
   },

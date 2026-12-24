@@ -55,7 +55,7 @@ export function createGMHttpClient(): HttpClient {
           url,
           headers: headers || {},
           data: data as string | undefined,
-          responseType: responseType as XMLHttpRequestResponseType | undefined,
+          responseType: responseType as Tampermonkey.Request['responseType'],
           onload: (response) => resolve({
             status: response.status,
             responseText: response.responseText,

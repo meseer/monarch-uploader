@@ -165,6 +165,21 @@ describe('resolveAccountMapping', () => {
     expect(showMonarchAccountSelectorWithCreate).not.toHaveBeenCalled();
   });
 
+  it('should skip a mapped account whose sync was turned off in settings', async () => {
+    accountService.getMonarchAccountMapping.mockReturnValue({ id: 'monarch-1', displayName: 'Mapped' });
+    accountService.getAccountData.mockReturnValue({ syncEnabled: false });
+
+    const result = await resolveAccountMapping({
+      integrationId: 'test',
+      manifest: SAMPLE_MANIFEST,
+      account: SAMPLE_ACCOUNT,
+      accountDisplayName: 'Test Card (4201)',
+      buildAccountEntry,
+    });
+
+    expect(result).toEqual({ skipped: true });
+  });
+
   it('should return cancelled when user cancels selector (null)', async () => {
     accountService.getMonarchAccountMapping.mockReturnValue(null);
     accountService.getAccountData.mockReturnValue(null);

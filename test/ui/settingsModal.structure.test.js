@@ -10,7 +10,6 @@ import iaManifest from '../../src/integrations/ia/manifest';
 import stateManager from '../../src/core/state';
 import * as toastModule from '../../src/ui/toast';
 import * as authModule from '../../src/services/auth';
-import * as authModule2 from '../../src/services/questrade/auth';
 import * as monarchLoginLinkModule from '../../src/ui/components/monarchLoginLink';
 import * as configStoreModule from '../../src/services/common/configStore';
 import * as utilsModule from '../../src/core/utils';
@@ -39,7 +38,6 @@ vi.mock('../../src/core/config', () => ({
     MONARCH_CSRF_TOKEN: 'monarch_csrf_token', MONARCH_SESSION_EXPIRES_AT: 'monarch_session_expires_at',
     WEALTHSIMPLE_ACCOUNTS_LIST: 'wealthsimple_accounts_list',
     WEALTHSIMPLE_CONFIG: 'wealthsimple_config',
-    QUESTRADE_CONFIG: 'questrade_config',
     CANADALIFE_CONFIG: 'canadalife_config',
     ROGERSBANK_CONFIG: 'rogersbank_config',
   },
@@ -57,7 +55,6 @@ vi.mock('../../src/core/utils', async () => ({
   escapeHtml: (await import('../helpers/escapeHtmlMock')).realEscapeHtml(),
   getDefaultLookbackDays: vi.fn((institutionType) => {
     switch (institutionType) {
-    case 'questrade': return 3;
     case 'canadalife': return 5;
     case 'rogersbank': return 7;
     default: return 3;
@@ -71,10 +68,6 @@ vi.mock('../../src/core/utils', async () => ({
 
 vi.mock('../../src/services/auth', () => ({
   checkMonarchAuth: vi.fn(() => ({ authenticated: false })),
-}));
-
-vi.mock('../../src/services/questrade/auth', () => ({
-  checkQuestradeAuth: vi.fn(() => ({ authenticated: false })),
 }));
 
 vi.mock('../../src/ui/toast', () => ({
@@ -137,7 +130,6 @@ vi.mock('../../src/services/common/configStore', () => ({
 vi.mock('../../src/core/integrationCapabilities', () => ({
   INTEGRATIONS: {
     WEALTHSIMPLE: 'wealthsimple',
-    QUESTRADE: 'questrade',
     CANADALIFE: 'canadalife',
     ROGERSBANK: 'rogersbank',
   },
@@ -154,7 +146,7 @@ vi.mock('../../src/core/integrationCapabilities', () => ({
     accountKeyName: `${integrationId}Account`,
     hasTransactions: true,
     hasDeduplication: true,
-    hasHoldings: integrationId === 'questrade' || integrationId === 'wealthsimple',
+    hasHoldings: integrationId === 'canadalife' || integrationId === 'wealthsimple',
     hasCategorization: integrationId === 'rogersbank' || integrationId === 'wealthsimple',
     categoryMappingsStorageKey: integrationId === 'rogersbank' ? 'rogersbank_config' : (integrationId === 'wealthsimple' ? 'wealthsimple_config' : null),
     categorySourceLabel: integrationId === 'rogersbank' ? 'Bank Category' : (integrationId === 'wealthsimple' ? 'Merchant Name' : null),
@@ -168,7 +160,7 @@ vi.mock('../../src/core/integrationCapabilities', () => ({
   getSettingDefault: vi.fn(() => null),
   hasCapability: vi.fn((integrationId, capability) => {
     if (capability === 'hasHoldings') {
-      return integrationId === 'questrade' || integrationId === 'wealthsimple';
+      return integrationId === 'canadalife' || integrationId === 'wealthsimple';
     }
     if (capability === 'hasCategorization') {
       return integrationId === 'rogersbank' || integrationId === 'wealthsimple';
@@ -221,7 +213,6 @@ describe('Settings Modal Component', () => {
   let modal;
   let toast;
   let checkMonarchAuth;
-  let checkQuestradeAuth;
   let createMonarchLoginLink;
   let rogersAuth;
 
@@ -238,7 +229,6 @@ describe('Settings Modal Component', () => {
 
     toast = toastModule.default;
     checkMonarchAuth = authModule.checkMonarchAuth;
-    checkQuestradeAuth = authModule2.checkQuestradeAuth;
     createMonarchLoginLink = monarchLoginLinkModule.createMonarchLoginLink;
 
     // Setup default mock values
@@ -246,7 +236,6 @@ describe('Settings Modal Component', () => {
     globalThis.GM_getValue.mockReturnValue(null);
     globalThis.GM_listValues.mockReturnValue([]);
     checkMonarchAuth.mockReturnValue({ authenticated: false });
-    checkQuestradeAuth.mockReturnValue({ authenticated: false });
 
     // Setup createMonarchLoginLink mock to return a real DOM element
     createMonarchLoginLink.mockImplementation((text, callback) => {
@@ -336,11 +325,10 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const tabButtons = modal.querySelectorAll('.settings-tab-button');
-      expect(tabButtons.length).toBe(6); // general, questrade, canadalife, rogersbank, wealthsimple, monarch
+      expect(tabButtons.length).toBe(5); // general, canadalife, rogersbank, wealthsimple, monarch
 
       const buttonTexts = Array.from(tabButtons).map((btn) => btn.textContent);
       expect(buttonTexts.some((text) => text.includes('General'))).toBe(true);
-      expect(buttonTexts.some((text) => text.includes('Questrade'))).toBe(true);
       expect(buttonTexts.some((text) => text.includes('CanadaLife'))).toBe(true);
       expect(buttonTexts.some((text) => text.includes('Rogers Bank'))).toBe(true);
       expect(buttonTexts.some((text) => text.includes('Monarch'))).toBe(true);
@@ -359,15 +347,15 @@ describe('Settings Modal Component', () => {
     test('should switch tabs when tab buttons are clicked', () => {
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
 
-      expect(questradeTab).toBeTruthy();
+      expect(canadalifeTab).toBeTruthy();
 
-      questradeTab.click();
+      canadalifeTab.click();
 
-      expect(questradeTab.style.borderLeftColor).toBe('var(--mu-tab-active-border, #0073b1)');
-      expect(questradeTab.style.backgroundColor).toBe('var(--mu-tab-active-bg, white)');
+      expect(canadalifeTab.style.borderLeftColor).toBe('var(--mu-tab-active-border, #0073b1)');
+      expect(canadalifeTab.style.backgroundColor).toBe('var(--mu-tab-active-bg, white)');
     });
 
     test('should update tab content when switching tabs', () => {
@@ -376,10 +364,10 @@ describe('Settings Modal Component', () => {
       const tabContent = modal.querySelector('.settings-tab-content');
       const initialContent = tabContent.innerHTML;
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
 
-      questradeTab.click();
+      canadalifeTab.click();
 
       expect(tabContent.innerHTML).not.toBe(initialContent);
     });
@@ -387,20 +375,20 @@ describe('Settings Modal Component', () => {
     test('should handle tab hover effects', () => {
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
 
       // Simulate mouseover
       const mouseoverEvent = new Event('mouseover');
-      questradeTab.dispatchEvent(mouseoverEvent);
+      canadalifeTab.dispatchEvent(mouseoverEvent);
 
-      expect(questradeTab.style.backgroundColor).toBe('var(--mu-tab-hover-bg, #f0f0f0)');
+      expect(canadalifeTab.style.backgroundColor).toBe('var(--mu-tab-hover-bg, #f0f0f0)');
 
       // Simulate mouseout
       const mouseoutEvent = new Event('mouseout');
-      questradeTab.dispatchEvent(mouseoutEvent);
+      canadalifeTab.dispatchEvent(mouseoutEvent);
 
-      expect(questradeTab.style.backgroundColor).toBe('transparent');
+      expect(canadalifeTab.style.backgroundColor).toBe('transparent');
     });
   });
 
@@ -409,16 +397,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const connectionDots = modal.querySelectorAll('span[style*="background-color: rgb(220, 53, 69)"]');
-      expect(connectionDots.length).toBe(5); // questrade, canadalife, rogersbank, wealthsimple, monarch (not general)
-    });
-
-    test('should show connected status when Questrade is authenticated', () => {
-      checkQuestradeAuth.mockReturnValue({ authenticated: true });
-
-      modal = createSettingsModal();
-
-      const connectedDots = modal.querySelectorAll('span[style*="background-color: rgb(40, 167, 69)"]');
-      expect(connectedDots.length).toBeGreaterThan(0);
+      expect(connectionDots.length).toBe(4); // canadalife, rogersbank, wealthsimple, monarch (not general)
     });
 
     test('should show connected status when Canada Life token exists', () => {
@@ -673,14 +652,14 @@ describe('Settings Modal Component', () => {
       }
     });
 
-    test('should use Google Favicon API for Questrade tab', () => {
+    test('should use Google Favicon API for Canada Life tab', () => {
       modal = createSettingsModal();
 
       expect(globalThis.GM_addElement).toHaveBeenCalledWith(
         expect.any(HTMLElement),
         'img',
         expect.objectContaining({
-          src: 'https://www.google.com/s2/favicons?domain=questrade.com&sz=128',
+          src: 'https://www.google.com/s2/favicons?domain=canadalife.com&sz=128',
         }),
       );
     });
@@ -743,9 +722,9 @@ describe('Settings Modal Component', () => {
     });
 
     test('should handle JSON parse errors gracefully when loading logos', () => {
-      globalThis.GM_listValues.mockReturnValue(['questrade_account_mapping_invalid']);
+      globalThis.GM_listValues.mockReturnValue(['canadalife_account_mapping_invalid']);
       globalThis.GM_getValue.mockImplementation((key) => {
-        if (key === 'questrade_account_mapping_invalid') {
+        if (key === 'canadalife_account_mapping_invalid') {
           return 'invalid-json{';
         }
         return null;
@@ -758,12 +737,12 @@ describe('Settings Modal Component', () => {
   });
 
   describe('Lookback Period Configuration', () => {
-    test('should create lookback section for Questrade', () => {
+    test('should create lookback section for Canada Life', () => {
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
       expect(tabContent.textContent).toContain('Lookback Period');
@@ -780,15 +759,15 @@ describe('Settings Modal Component', () => {
       getLookbackForInstitution.mockReturnValue(5);
 
       globalThis.GM_getValue.mockImplementation((key, defaultValue) => {
-        if (key === 'questrade_lookback_days') return 5;
+        if (key === 'canadalife_lookback_days') return 5;
         return defaultValue;
       });
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const input = modal.querySelector('input[type="number"]');
       expect(input.value).toBe('5');
@@ -799,9 +778,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const input = modal.querySelector('input[type="number"]');
       input.value = '7';
@@ -809,9 +788,9 @@ describe('Settings Modal Component', () => {
       const blurEvent = new Event('blur');
       input.dispatchEvent(blurEvent);
 
-      expect(setSetting).toHaveBeenCalledWith('questrade', 'lookbackDays', 7);
+      expect(setSetting).toHaveBeenCalledWith('canadalife', 'lookbackDays', 7);
       expect(toast.show).toHaveBeenCalledWith(
-        expect.stringContaining('Questrade lookback period set to 7'),
+        expect.stringContaining('Canadalife lookback period set to 7'),
         'info',
       );
     });
@@ -824,17 +803,17 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const input = modal.querySelector('input[type="number"]');
       input.value = '7';
       input.dispatchEvent(new Event('blur'));
 
-      expect(setSetting).toHaveBeenCalledWith('questrade', 'lookbackDays', 7);
+      expect(setSetting).toHaveBeenCalledWith('canadalife', 'lookbackDays', 7);
       expect(toast.show).toHaveBeenCalledWith(
-        expect.stringContaining('Could not save the Questrade lookback period'),
+        expect.stringContaining('Could not save the Canadalife lookback period'),
         'error',
       );
       expect(toast.show).not.toHaveBeenCalledWith(
@@ -848,9 +827,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const input = modal.querySelector('input[type="number"]');
       input.value = '10';
@@ -858,15 +837,15 @@ describe('Settings Modal Component', () => {
       const keydownEvent = new KeyboardEvent('keydown', { key: 'Enter' });
       input.dispatchEvent(keydownEvent);
 
-      expect(setSetting).toHaveBeenCalledWith('questrade', 'lookbackDays', 10);
+      expect(setSetting).toHaveBeenCalledWith('canadalife', 'lookbackDays', 10);
     });
 
     test('should validate lookback days input range', () => {
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const input = modal.querySelector('input[type="number"]');
       input.value = '50'; // Invalid - over 30
@@ -885,9 +864,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const resetButton = Array.from(modal.querySelectorAll('button'))
         .find((btn) => btn.textContent === 'Reset to Default');
@@ -895,7 +874,7 @@ describe('Settings Modal Component', () => {
 
       resetButton.click();
 
-      expect(setSetting).toHaveBeenCalledWith('questrade', 'lookbackDays', 3);
+      expect(setSetting).toHaveBeenCalledWith('canadalife', 'lookbackDays', 5);
       expect(toast.show).toHaveBeenCalledWith(
         expect.stringContaining('reset to default'),
         'info',
@@ -905,9 +884,9 @@ describe('Settings Modal Component', () => {
     test('should handle reset button hover effects', () => {
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const resetButton = Array.from(modal.querySelectorAll('button'))
         .find((btn) => btn.textContent === 'Reset to Default');
@@ -930,9 +909,9 @@ describe('Settings Modal Component', () => {
     test('should show empty message when no account mappings exist', () => {
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
       // Generic account cards show "No accounts found" when no accounts are available
@@ -943,7 +922,7 @@ describe('Settings Modal Component', () => {
       // Mock accountService to return accounts
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockReturnValue([{
-        questradeAccount: {
+        canadalifeAccount: {
           id: '12345',
           nickname: 'Test Account',
           type: 'Checking',
@@ -958,9 +937,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
       expect(tabContent.textContent).toContain('Test Account');
@@ -971,7 +950,7 @@ describe('Settings Modal Component', () => {
       // Mock accountService to return accounts
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockReturnValue([{
-        questradeAccount: {
+        canadalifeAccount: {
           id: '12345',
           nickname: 'Test Account',
           type: 'Checking',
@@ -985,9 +964,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const cardHeader = modal.querySelector('[style*="cursor: pointer"]');
       expect(cardHeader).toBeTruthy();
@@ -1003,7 +982,7 @@ describe('Settings Modal Component', () => {
       // Mock accountService to return accounts
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockReturnValue([{
-        questradeAccount: {
+        canadalifeAccount: {
           id: '12345',
           nickname: 'Test Account',
         },
@@ -1016,9 +995,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const deleteButton = Array.from(modal.querySelectorAll('button'))
         .find((btn) => btn.textContent === '🗑️');
@@ -1032,7 +1011,7 @@ describe('Settings Modal Component', () => {
       // Mock accountService to return accounts with lastSyncDate
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockReturnValue([{
-        questradeAccount: {
+        canadalifeAccount: {
           id: '12345',
           nickname: 'Test Account',
         },
@@ -1046,9 +1025,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
       expect(tabContent.textContent).toContain('Last synced');
@@ -1059,7 +1038,7 @@ describe('Settings Modal Component', () => {
       // Mock accountService to return accounts without lastSyncDate
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockReturnValue([{
-        questradeAccount: {
+        canadalifeAccount: {
           id: '12345',
           nickname: 'Test Account',
         },
@@ -1073,9 +1052,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
       // Should show account but no "Last synced" info
@@ -1086,7 +1065,7 @@ describe('Settings Modal Component', () => {
       // Mock accountService to return accounts
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockReturnValue([{
-        questradeAccount: {
+        canadalifeAccount: {
           id: '12345',
           nickname: 'Test Account',
         },
@@ -1100,9 +1079,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const deleteButton = Array.from(modal.querySelectorAll('button'))
         .find((btn) => btn.textContent === '🗑️');
@@ -1113,7 +1092,7 @@ describe('Settings Modal Component', () => {
       // Mock accountService to return accounts
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockReturnValue([{
-        questradeAccount: {
+        canadalifeAccount: {
           id: '12345',
           nickname: 'Test Account',
         },
@@ -1126,9 +1105,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const questradeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Questrade'));
-      questradeTab.click();
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('CanadaLife'));
+      canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
       // Account should be displayed without errors

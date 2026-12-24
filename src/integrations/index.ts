@@ -13,6 +13,7 @@ import * as ia from './ia';
 import * as mbna from './mbna';
 import * as neo from './neo';
 import * as pcfinancial from './pcfinancial';
+import * as questrade from './questrade';
 import * as rogersbank from './rogersbank';
 import * as tdwebbroker from './tdwebbroker';
 import * as webull from './webull';
@@ -31,10 +32,11 @@ const ALL: Record<string, IntegrationModule> = {
   mbna: mbna as unknown as IntegrationModule,
   neo: neo as unknown as IntegrationModule,
   pcfinancial: pcfinancial as unknown as IntegrationModule,
+  questrade: questrade as unknown as IntegrationModule,
   rogersbank: rogersbank as unknown as IntegrationModule,
   tdwebbroker: tdwebbroker as unknown as IntegrationModule,
   webull: webull as unknown as IntegrationModule,
-  // Future: wealthsimple, questrade, canadalife
+  // Future: wealthsimple, canadalife
 };
 
 /**
