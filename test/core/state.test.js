@@ -35,9 +35,6 @@ describe('StateManager', () => {
           csrfToken: null,
           sessionExpiresAt: null,
         },
-        canadalife: {
-          token: null,
-        },
         wealthsimple: {
           authenticated: false,
           identityId: null,
@@ -133,35 +130,6 @@ describe('StateManager', () => {
     });
   });
 
-  describe('setCanadaLifeAuth', () => {
-    it('should update CanadaLife auth token', () => {
-      testStateManager.setCanadaLifeAuth('canadalife-token-789');
-
-      const state = testStateManager.getState();
-      expect(state.auth.canadalife).toEqual({
-        token: 'canadalife-token-789',
-      });
-    });
-
-    it('should handle null token', () => {
-      testStateManager.setCanadaLifeAuth(null);
-
-      const state = testStateManager.getState();
-      expect(state.auth.canadalife).toEqual({
-        token: null,
-      });
-    });
-
-    it('should notify auth listeners', () => {
-      const listener = vi.fn();
-      testStateManager.addListener('auth', listener);
-
-      testStateManager.setCanadaLifeAuth('canadalife-token-test');
-
-      expect(listener).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe('setWealthsimpleAuth', () => {
     it('should update Wealthsimple auth information', () => {
       const authInfo = {
@@ -236,7 +204,6 @@ describe('StateManager', () => {
     // Each setter, a value for it, and a different value
     const setters = [
       ['setMonarchAuth', { csrfToken: 'c1', sessionExpiresAt: null }, { csrfToken: 'c2', sessionExpiresAt: null }],
-      ['setCanadaLifeAuth', 'token-1', 'token-2'],
       ['setWealthsimpleAuth',
         { authenticated: true, identityId: 'id-1', expiresAt: null },
         { authenticated: true, identityId: 'id-2', expiresAt: null }],
@@ -389,7 +356,7 @@ describe('StateManager', () => {
 
       // Perform various state changes
       testStateManager.setAccount('account1', 'Account 1');
-      testStateManager.setCanadaLifeAuth('token1');
+      testStateManager.setWealthsimpleAuth({ authenticated: true, identityId: 'id-1', expiresAt: null });
       testStateManager.setMonarchAuth({ csrfToken: 'monarch-csrf', sessionExpiresAt: null });
 
       expect(accountListener).toHaveBeenCalledTimes(1);
@@ -401,13 +368,13 @@ describe('StateManager', () => {
       // Make multiple changes
       testStateManager.setAccount('final-account', 'Final Account');
       testStateManager.setMonarchAuth({ csrfToken: 'final-monarch-csrf', sessionExpiresAt: null });
-      testStateManager.setCanadaLifeAuth('final-canadalife-token');
+      testStateManager.setWealthsimpleAuth({ authenticated: true, identityId: 'final-id', expiresAt: null });
 
       const state = testStateManager.getState();
 
       expect(state.currentAccount.id).toBe('final-account');
       expect(state.auth.monarch.csrfToken).toBe('final-monarch-csrf');
-      expect(state.auth.canadalife.token).toBe('final-canadalife-token');
+      expect(state.auth.wealthsimple.identityId).toBe('final-id');
     });
   });
 

@@ -6,7 +6,7 @@
 
 ## Overview
 
-This document describes the modular integration architecture for monarch-uploader. The architecture was designed incrementally alongside existing legacy integrations (CanadaLife, Wealthsimple; Rogers Bank and Questrade have since been migrated) and has been proven with **MBNA as the reference implementation**.
+This document describes the modular integration architecture for monarch-uploader. The architecture was designed incrementally alongside existing legacy integrations (Wealthsimple; Rogers Bank, Questrade and Canada Life have since been migrated) and has been proven with **MBNA as the reference implementation**.
 
 The MBNA integration is fully operational under this architecture. All patterns documented here are derived from its implementation — not aspirational designs.
 
@@ -294,13 +294,12 @@ When a new data sink is added (e.g., Actual Budget), a parallel `sinks/actualbud
 
 ```
 INTEGRATION_CAPABILITIES = {
-  canadalife:   { ... },
   wealthsimple: { ... },
   // MBNA intentionally absent — served from manifest
 }
 
 FAVICON_DOMAINS = {
-  canadalife, wealthsimple
+  wealthsimple
   // MBNA intentionally absent — served from manifest.faviconDomain
 }
 ```
@@ -393,9 +392,8 @@ The settings modal uses a hybrid approach during the migration period:
 
 ```
 ┌────────────────────────────────────────────────┐
-│  CanadaLife    ← hardcoded legacy tab          │
 │  Wealthsimple  ← hardcoded legacy tab          │
-│  MBNA, Questrade, ...   ← dynamic modular tabs │
+│  MBNA, Canada Life, ... ← dynamic modular tabs │
 │  [future]      ← dynamic modular tab (auto)    │
 └────────────────────────────────────────────────┘
 ```
@@ -428,6 +426,8 @@ When a legacy integration is migrated to the modular architecture:
 | `getPendingIdFields` | ⬡ | Stable fields for pending transaction hash (required if pending support) |
 | `getSettledAmount` | ⬡ | Amount normalizer for reconciliation |
 | `buildBalanceHistory` | ⬡ | Reconstruct balance history for first sync |
+| `fetchBalanceHistory` | ⬡ | Load balance history that takes requests of its own, during the balance step |
+| `describeMissingAccounts` | ⬡ | Text of the dialog that asks which accounts missing from the list are closed |
 | `suggestStartDate` | ⬡ | Suggest default start date for first sync |
 | `buildAccountEntry` | ⬡ | Shape the account storage entry |
 
@@ -564,7 +564,7 @@ That document covers all stages from initial wiring (manifest + stubs) through a
 
 ## Migration Path for Legacy Integrations
 
-CanadaLife and Wealthsimple continue to work unchanged. Rogers Bank was migrated in 11.1.0 and Questrade in 12.2.0 (see below). The modular architecture is purely additive during the migration period.
+Wealthsimple continues to work unchanged. Rogers Bank was migrated in 11.1.0, Questrade in 12.2.0 and Canada Life in 12.3.0 (see below). The modular architecture is purely additive during the migration period.
 
 When migrating a legacy integration:
 
@@ -591,7 +591,7 @@ When migrating a legacy integration:
 | 4 | Generic `syncOrchestrator` + `pendingReconciliation` | ✅ Complete |
 | 5 | Generic `institutionUI.js` / `initGenericUI` | ✅ Complete |
 | 6 | Data sink abstraction (`src/sinks/`) | 🔲 Future |
-| 7 | Extract remaining integrations to modular (Rogers Bank ✅, Questrade ✅; Wealthsimple, CanadaLife remain) | ⏳ In progress |
+| 7 | Extract remaining integrations to modular (Rogers Bank ✅, Questrade ✅, Canada Life ✅; Wealthsimple remains) | ⏳ In progress |
 | 8 | Remove all legacy static maps once all integrations are modular | 🔲 Future |
 
 ---
@@ -605,7 +605,7 @@ When migrating a legacy integration:
 | **MBNA** | ✅ None | ✅ Absent (manifest-driven) | ✅ None | ✅ Modular |
 | **Wealthsimple** | ✅ Consolidated | ✅ Static | ✅ Static | Legacy |
 | **Questrade** | ✅ None | ✅ Absent (manifest-driven) | ✅ None | ✅ Modular |
-| **Canada Life** | ✅ Consolidated | ✅ Static | ✅ Static | Legacy |
+| **Canada Life** | ✅ None | ✅ Absent (manifest-driven) | ✅ None | ✅ Modular |
 | **Rogers Bank** | ⏳ 14 legacy keys remain | ✅ Absent (manifest-driven) | ⏳ Static (startup migration) | ✅ Modular |
 
 ### Questrade
@@ -624,6 +624,24 @@ carry over. What is specific to it:
 - **Closed accounts.** The API stops listing them, hence
   `manifest.finalSyncForMissingAccounts`: one last sync, then
   `status: 'closed'`.
+
+### Canada Life
+
+Canada Life (`src/integrations/canadalife/`) keeps the storage keys, account IDs
+and `cl-tx:` transaction IDs of the legacy integration. What is specific to it:
+
+- **IDs are hashes** of five activity fields (`getActivityIdFields`), which must
+  never change. The hash of a contribution changes once it is invested, so the
+  pending transaction is deleted and the settled one uploaded as new.
+- **Balance history** is one activity report per other business day
+  (`hooks.fetchBalanceHistory`). It fails the sync only when the newest day is
+  missing; older gaps carry the day before over.
+- **One-year limit.** Activity reports are requested a year at a time. A year
+  that fails is reported as `invalid` and loaded again by the next sync.
+- **Missing accounts** may be closed, transferred or under another sponsor, so
+  the user is asked (`hooks.describeMissingAccounts`) instead of closing them.
+- **`uiExtensions.uploadFromDate`** adds a second button that syncs every
+  account again from a chosen date.
 
 ### Rogers Bank — Remaining Legacy Work
 

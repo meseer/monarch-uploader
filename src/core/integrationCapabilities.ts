@@ -14,7 +14,6 @@ import type { IntegrationManifest } from '../integrations/types';
  */
 export const INTEGRATIONS = {
   WEALTHSIMPLE: 'wealthsimple',
-  CANADALIFE: 'canadalife',
   ROGERSBANK: 'rogersbank',
   MBNA: 'mbna',
 } as const;
@@ -25,7 +24,6 @@ export const INTEGRATIONS = {
  */
 const FAVICON_DOMAINS: Record<string, string> = {
   [INTEGRATIONS.WEALTHSIMPLE]: 'wealthsimple.com',
-  [INTEGRATIONS.CANADALIFE]: 'canadalife.com',
 };
 
 /**
@@ -101,31 +99,6 @@ export const INTEGRATION_CAPABILITIES: Record<string, LegacyIntegrationCapabilit
       [ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS]: true,
       [ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS]: true,
       [ACCOUNT_SETTINGS.SKIP_CATEGORIZATION]: false,
-    },
-  },
-
-  [INTEGRATIONS.CANADALIFE]: {
-    id: INTEGRATIONS.CANADALIFE,
-    displayName: 'Canada Life',
-    accountKeyName: 'canadalifeAccount',
-    configStorageKey: STORAGE.CANADALIFE_CONFIG,
-    hasTransactions: true, // Supports activity/transaction upload
-    hasDeduplication: true, // Uses hash-based transaction IDs for deduplication
-    hasBalanceHistory: true,
-    hasCreditLimit: false,
-    hasHoldings: false, // Private mutual funds - no positions API
-    hasBalanceReconstruction: false,
-    hasCategorization: false, // Activity types map directly to Buy/Sell categories
-    hasCardholders: false, // Not a card product
-    categoryMappingsStorageKey: null,
-    categorySourceLabel: null,
-    settings: [
-      ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
-      ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT,
-    ],
-    settingDefaults: {
-      [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS]: TRANSACTION_RETENTION_DEFAULTS.DAYS,
-      [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT]: TRANSACTION_RETENTION_DEFAULTS.COUNT,
     },
   },
 };

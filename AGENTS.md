@@ -154,7 +154,7 @@ src/
 ├── ui/             # User interface components
 │   ├── components/ # Reusable UI components
 │   ├── generic/    # Generic integration UI components
-│   └── [institution]/ # Institution-specific UI (canadalife, wealthsimple)
+│   └── [institution]/ # Institution-specific UI (wealthsimple)
 └── utils/          # General utility functions
 ```
 
@@ -315,8 +315,8 @@ The API layer may import auth services.
 ### Custom Error Classes
 
 Create a custom error class only for a domain-specific error that needs special
-handling — one that carries extra context, like `CanadaLifeUploadError` with its
-`accountId`. For trivial validation failures, use a standard `Error`.
+handling — one that carries extra context, like `CanadaLifeTokenExpiredError` with its
+`recoverable` flag. For trivial validation failures, use a standard `Error`.
 
 ### Error Propagation by Layer
 
@@ -592,7 +592,7 @@ Storage key examples: `wealthsimple_accounts_list`, `questrade_accounts_list`.
 ### Integration Capabilities Configuration
 
 - **Modular integrations (`src/integrations/{name}/`)**: Declare `capabilities`, `storageKeys`, `accountKeyName`, `faviconDomain`, `settings`, and `categoryConfig` in `src/integrations/{name}/manifest.ts`. **Do NOT** add new integrations to `src/core/integrationCapabilities.ts`, `src/core/config.ts`, or `src/ui/components/settingsModal.ts` — the integration registry and generic UI discover them automatically from `src/integrations/index.ts`.
-- **Legacy integrations (`wealthsimple`, `canadalife`)**: Registered in `src/core/integrationCapabilities.ts` until migrated to `src/integrations/`.
+- **Legacy integrations (`wealthsimple`)**: Registered in `src/core/integrationCapabilities.ts` until migrated to `src/integrations/`.
 
 ### Account Service Usage
 

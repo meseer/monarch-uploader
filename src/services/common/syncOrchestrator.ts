@@ -316,6 +316,7 @@ async function fetchAndSeparateTransactions({
 
   const fetchResult = await hooks.fetchTransactions(api, accountId, fromDate, {
     onProgress: onProgress ?? (() => {}),
+    signal: abortController.signal,
   });
 
   const { settled: rawSettled, pending: rawPending, metadata } = fetchResult;
@@ -634,18 +635,30 @@ async function executeBalanceStep({
   const invertBalance = balanceAccountData?.invertBalance === true;
 
   let currentBalance = null;
-  try {
-    const balanceData = await api.getBalance(accountId);
-    currentBalance = balanceData.currentBalance;
-  } catch (error) {
-    debugLog('[orchestrator] Error fetching balance:', error);
+  let balanceHistory = null;
+  const fetchesHistory = Boolean(hooks.fetchBalanceHistory) && (!firstSync || reconstructBalance);
+
+  if (fetchesHistory) {
+    const history = await hooks.fetchBalanceHistory(api, accountId, fromDate, {
+      onProgress: (message: string) => progressDialog.updateStepStatus(accountId, 'balance', 'processing', message),
+      signal: abortController.signal,
+    });
+    if (abortController.signal.aborted) throw new Error('Cancelled');
+    currentBalance = history[history.length - 1]?.amount ?? null;
+    balanceHistory = history.map(({ date, amount }) => ({ date, amount: applyBalanceSign(amount, invertBalance) }));
+  } else {
+    try {
+      const balanceData = await api.getBalance(accountId);
+      currentBalance = balanceData.currentBalance;
+    } catch (error) {
+      debugLog('[orchestrator] Error fetching balance:', error);
+    }
   }
 
   // Build balance history if reconstruction is possible.
   // On first sync: only if user opted in (reconstructBalance flag from date picker).
   // On subsequent syncs: always reconstruct when the hook and metadata are available,
   // so Monarch gets multi-day balance coverage instead of just today's snapshot.
-  let balanceHistory = null;
   const shouldReconstruct = !!(hooks.buildBalanceHistory && fetchData?.metadata
     && (firstSync ? reconstructBalance : true));
 
@@ -668,7 +681,7 @@ async function executeBalanceStep({
     accountName: accountDisplayName,
     currentBalance,
     invertBalance,
-    reconstructBalance: shouldReconstruct,
+    reconstructBalance: shouldReconstruct || fetchesHistory,
     balanceHistory,
     fromDate,
     summaryAccountType: resolveSummaryAccountType(manifest, account),
@@ -1080,9 +1093,12 @@ export type PrepareResult =
  * account if needed) and determine the date range (first-sync date picker or
  * lookback). Shows dialogs but no progress UI, so callers can prepare several
  * accounts up front and sync them together.
+ *
+ * `startDate` syncs again from an earlier day without asking. It never starts
+ * later than a normal sync would, which would leave a gap.
  */
 export async function prepareAccountForSync({
-  integrationId, manifest, hooks, api, account, accountDisplayName,
+  integrationId, manifest, hooks, api, account, accountDisplayName, startDate = null,
 }): Promise<PrepareResult> {
   const { accountId } = account;
 
@@ -1106,7 +1122,10 @@ export async function prepareAccountForSync({
   let fromDate;
   let reconstructBalance = false;
 
-  if (firstSync) {
+  if (firstSync && startDate) {
+    fromDate = startDate;
+    reconstructBalance = manifest.capabilities?.hasBalanceReconstruction === true;
+  } else if (firstSync) {
     // Get suggested start date from hook (if provided)
     let defaultDate;
     if (hooks.suggestStartDate) {
@@ -1140,6 +1159,7 @@ export async function prepareAccountForSync({
     reconstructBalance = datePickerResult.reconstructBalance;
   } else {
     fromDate = calculateFromDateWithLookback(integrationId, accountId) || formatDaysAgoLocal(14);
+    if (startDate && startDate < fromDate) fromDate = startDate;
   }
 
   return {

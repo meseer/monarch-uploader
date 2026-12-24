@@ -3,8 +3,8 @@
  * Provides a unified interface for managing application settings and stored data
  */
 
-import { debugLog, escapeHtml, getCurrentInstitution } from '../../core/utils';
-import { API, STORAGE } from '../../core/config';
+import { debugLog, escapeHtml } from '../../core/utils';
+import { API } from '../../core/config';
 import authService, { checkMonarchAuth } from '../../services/auth';
 import toast from '../toast';
 import { createMonarchLoginLink } from './monarchLoginLink';
@@ -22,7 +22,6 @@ import {
   createSection,
   showConfirmDialog,
   renderCategoryMappingsSectionIfEnabled,
-  createToggleSwitch,
 } from './settingsModalHelpers';
 import {
   createGenericAccountCards,
@@ -156,15 +155,10 @@ export function createSettingsModal(): HTMLElement {
 
   // IDs of legacy (hardcoded) integration tabs — these will be removed
   // as each integration is migrated to the modular architecture
-  const legacyIntegrationIds = new Set(['canadalife', 'wealthsimple']);
+  const legacyIntegrationIds = new Set(['wealthsimple']);
 
   // Hardcoded legacy tabs (kept until each integration is migrated to module architecture)
   const legacyTabs: TabDefinition[] = [
-    {
-      id: 'canadalife',
-      label: 'CanadaLife',
-      faviconDomain: 'canadalife.com',
-    },
     {
       id: 'wealthsimple',
       label: 'Wealthsimple',
@@ -347,9 +341,6 @@ function renderTabContent(container: HTMLElement, tabId: string): void {
   case 'general':
     renderGeneralTab(container);
     break;
-  case 'canadalife':
-    renderCanadaLifeTab(container);
-    break;
   case 'wealthsimple':
     renderWealthsimpleTab(container);
     break;
@@ -414,75 +405,6 @@ function renderGeneralTab(container: HTMLElement): void {
   logLevelSection.appendChild(logLevelContainer);
 
   container.appendChild(logLevelSection);
-
-  // Development Mode Section
-  const devModeSection = createSection('Development Mode', '🔧', 'Enable development features and testing tools');
-
-  const devModeContainer = document.createElement('div');
-  devModeContainer.id = 'settings-dev-mode-container';
-  devModeContainer.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 12px 15px; background: var(--mu-bg-secondary, #f8f9fa); border-radius: 8px; border: 1px solid var(--mu-border, #e0e0e0);';
-
-  const devModeLabel = document.createElement('div');
-  devModeLabel.innerHTML = `
-    <div style="font-weight: 500; font-size: 14px; margin-bottom: 4px;">Enable Development Mode</div>
-    <div style="font-size: 12px; color: var(--mu-text-secondary, #666);">When enabled, shows development-only UI elements like testing sections in Canada Life</div>
-  `;
-
-  const currentDevMode = GM_getValue(STORAGE.DEVELOPMENT_MODE, false) as boolean;
-  const devModeToggle = createToggleSwitch(
-    currentDevMode,
-    (isEnabled: boolean) => {
-      GM_setValue(STORAGE.DEVELOPMENT_MODE, isEnabled);
-
-      // If on Canada Life, refresh UI immediately
-      const currentInstitution = getCurrentInstitution();
-      if (currentInstitution === 'canadalife') {
-        // Dynamically import to avoid circular dependencies
-        import('../canadalife/uiManager').then((module) => {
-          const refreshed = module.refreshCanadaLifeUI();
-          if (refreshed) {
-            toast.show(`Development mode ${isEnabled ? 'enabled' : 'disabled'}`, 'info');
-          } else {
-            toast.show(`Development mode ${isEnabled ? 'enabled' : 'disabled'}. Refresh the page to see changes.`, 'info');
-          }
-        }).catch((error: unknown) => {
-          debugLog('Error refreshing Canada Life UI:', error);
-          toast.show(`Development mode ${isEnabled ? 'enabled' : 'disabled'}. Refresh the page to see changes.`, 'info');
-        });
-      } else {
-        toast.show(`Development mode ${isEnabled ? 'enabled' : 'disabled'}. Refresh the page to see changes.`, 'info');
-      }
-
-      debugLog(`Development mode changed to: ${isEnabled}`);
-    },
-    false, // Don't show Enabled/Disabled label
-  );
-
-  devModeContainer.appendChild(devModeLabel);
-  devModeContainer.appendChild(devModeToggle);
-  devModeSection.appendChild(devModeContainer);
-
-  container.appendChild(devModeSection);
-}
-
-function renderCanadaLifeTab(container: HTMLElement): void {
-  // Lookback Period Section
-  const lookbackSection = createLookbackPeriodSection('canadalife');
-  container.appendChild(lookbackSection);
-
-  // Account Mappings Section using generic account cards
-  const mappingsSection = createSection('Account Mappings', '🔗', 'CanadaLife to Monarch account mappings');
-
-  // Get accounts from unified account service (handles migration from legacy storage)
-  const accounts = accountService.getAccounts(INTEGRATIONS.CANADALIFE);
-
-  const accountCards = createGenericAccountCards(INTEGRATIONS.CANADALIFE, accounts, () => {
-    // Refresh callback
-    renderTabContent(container, 'canadalife');
-  });
-  mappingsSection.appendChild(accountCards);
-
-  container.appendChild(mappingsSection);
 }
 
 function renderWealthsimpleTab(container: HTMLElement): void {
@@ -662,7 +584,7 @@ function renderMonarchTab(container: HTMLElement): void {
  * determine which sections to render (lookback, account mappings, category mappings).
  *
  * As legacy integrations are migrated to the modular architecture, their hardcoded
- * render functions (renderCanadaLifeTab, etc.) will be removed and they'll use
+ * render functions (renderWealthsimpleTab, etc.) will be removed and they'll use
  * this generic function instead.
  */
 function renderModularIntegrationTab(container: HTMLElement, integrationId: string): void {

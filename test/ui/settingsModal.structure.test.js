@@ -5,6 +5,7 @@
 
 import { createSettingsModal, showSettingsModal } from '../../src/ui/components/settingsModal';
 import { registerIntegration, clearRegistry } from '../../src/core/integrationRegistry';
+import canadalifeManifest from '../../src/integrations/canadalife/manifest';
 import rogersbankManifest from '../../src/integrations/rogersbank/manifest';
 import iaManifest from '../../src/integrations/ia/manifest';
 import stateManager from '../../src/core/state';
@@ -18,8 +19,6 @@ import * as accountServiceModule from '../../src/services/common/accountService'
 // Mock dependencies
 vi.mock('../../src/core/config', () => ({
   STORAGE: {
-    DEVELOPMENT_MODE: 'development_mode',
-    CANADALIFE_TOKEN_KEY: 'canadalife_token',
     ROGERSBANK_AUTH_TOKEN: 'rogersbank_auth_token',
     ROGERSBANK_ACCOUNT_ID: 'rogersbank_account_id',
     ROGERSBANK_CUSTOMER_ID: 'rogersbank_customer_id',
@@ -38,7 +37,6 @@ vi.mock('../../src/core/config', () => ({
     MONARCH_CSRF_TOKEN: 'monarch_csrf_token', MONARCH_SESSION_EXPIRES_AT: 'monarch_session_expires_at',
     WEALTHSIMPLE_ACCOUNTS_LIST: 'wealthsimple_accounts_list',
     WEALTHSIMPLE_CONFIG: 'wealthsimple_config',
-    CANADALIFE_CONFIG: 'canadalife_config',
     ROGERSBANK_CONFIG: 'rogersbank_config',
   },
   API: {
@@ -130,7 +128,6 @@ vi.mock('../../src/services/common/configStore', () => ({
 vi.mock('../../src/core/integrationCapabilities', () => ({
   INTEGRATIONS: {
     WEALTHSIMPLE: 'wealthsimple',
-    CANADALIFE: 'canadalife',
     ROGERSBANK: 'rogersbank',
   },
   ACCOUNT_SETTINGS: {
@@ -215,6 +212,7 @@ describe('Settings Modal Component', () => {
   let checkMonarchAuth;
   let createMonarchLoginLink;
   let rogersAuth;
+  let canadalifeAuth;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -225,6 +223,10 @@ describe('Settings Modal Component', () => {
     rogersAuth = { checkStatus: vi.fn(() => ({ authenticated: false })) };
     registerIntegration({
       manifest: rogersbankManifest, api: {}, auth: rogersAuth, injectionPoint: { selectors: [], containerId: 'x' },
+    });
+    canadalifeAuth = { checkStatus: vi.fn(() => ({ authenticated: false })) };
+    registerIntegration({
+      manifest: canadalifeManifest, api: {}, auth: canadalifeAuth, injectionPoint: { selectors: [], containerId: 'y' },
     });
 
     toast = toastModule.default;
@@ -329,7 +331,7 @@ describe('Settings Modal Component', () => {
 
       const buttonTexts = Array.from(tabButtons).map((btn) => btn.textContent);
       expect(buttonTexts.some((text) => text.includes('General'))).toBe(true);
-      expect(buttonTexts.some((text) => text.includes('CanadaLife'))).toBe(true);
+      expect(buttonTexts.some((text) => text.includes('Canada Life'))).toBe(true);
       expect(buttonTexts.some((text) => text.includes('Rogers Bank'))).toBe(true);
       expect(buttonTexts.some((text) => text.includes('Monarch'))).toBe(true);
     });
@@ -348,7 +350,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
 
       expect(canadalifeTab).toBeTruthy();
 
@@ -365,7 +367,7 @@ describe('Settings Modal Component', () => {
       const initialContent = tabContent.innerHTML;
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
 
       canadalifeTab.click();
 
@@ -376,7 +378,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
 
       // Simulate mouseover
       const mouseoverEvent = new Event('mouseover');
@@ -400,11 +402,8 @@ describe('Settings Modal Component', () => {
       expect(connectionDots.length).toBe(4); // canadalife, rogersbank, wealthsimple, monarch (not general)
     });
 
-    test('should show connected status when Canada Life token exists', () => {
-      localStorageMock.getItem.mockImplementation((key) => {
-        if (key === 'canadalife_token') return 'valid-token';
-        return null;
-      });
+    test('should show connected status when a modular integration is signed in', () => {
+      canadalifeAuth.checkStatus.mockReturnValue({ authenticated: true });
 
       modal = createSettingsModal();
 
@@ -536,98 +535,6 @@ describe('Settings Modal Component', () => {
         'info',
       );
     });
-
-    test('should render Development Mode toggle section', () => {
-      modal = createSettingsModal();
-
-      const tabContent = modal.querySelector('.settings-tab-content');
-      expect(tabContent.textContent).toContain('Development Mode');
-      expect(tabContent.textContent).toContain('Enable Development Mode');
-      expect(tabContent.textContent).toContain('development-only UI elements');
-    });
-
-    test('should render Development Mode toggle with correct ID', () => {
-      modal = createSettingsModal();
-
-      const devModeContainer = modal.querySelector('#settings-dev-mode-container');
-      expect(devModeContainer).toBeTruthy();
-    });
-
-    test('should load Development Mode initial value from storage as false by default', () => {
-      globalThis.GM_getValue.mockImplementation((key, defaultValue) => {
-        if (key === 'development_mode') return false;
-        return defaultValue;
-      });
-
-      modal = createSettingsModal();
-
-      // The toggle switch should show as disabled (unchecked)
-      const devModeContainer = modal.querySelector('#settings-dev-mode-container');
-      expect(devModeContainer).toBeTruthy();
-
-      // Check that the toggle is in off state (background should be #ccc)
-      const switchContainer = devModeContainer.querySelector('div[style*="background-color"]');
-      expect(switchContainer).toBeTruthy();
-    });
-
-    test('should load Development Mode initial value from storage as true when enabled', () => {
-      globalThis.GM_getValue.mockImplementation((key, defaultValue) => {
-        if (key === 'development_mode') return true;
-        return defaultValue;
-      });
-
-      modal = createSettingsModal();
-
-      const devModeContainer = modal.querySelector('#settings-dev-mode-container');
-      expect(devModeContainer).toBeTruthy();
-
-      // Toggle should be in on state (uses CSS variable in implementation)
-      const toggleSwitch = devModeContainer.querySelector('div[style*="background-color: var(--mu-toggle-active-bg"]');
-      expect(toggleSwitch).toBeTruthy();
-    });
-
-    test('should save Development Mode when toggled', () => {
-      globalThis.GM_getValue.mockImplementation((key, defaultValue) => {
-        if (key === 'development_mode') return false;
-        return defaultValue;
-      });
-
-      modal = createSettingsModal();
-
-      const devModeContainer = modal.querySelector('#settings-dev-mode-container');
-      const checkbox = devModeContainer.querySelector('input[type="checkbox"]');
-      expect(checkbox).toBeTruthy();
-
-      // Simulate toggle click
-      checkbox.checked = true;
-      checkbox.dispatchEvent(new Event('change'));
-
-      expect(globalThis.GM_setValue).toHaveBeenCalledWith('development_mode', true);
-      expect(toast.show).toHaveBeenCalledWith(
-        expect.stringContaining('Development mode enabled'),
-        'info',
-      );
-    });
-
-    test('should show refresh message when Development Mode is toggled', () => {
-      globalThis.GM_getValue.mockImplementation((key, defaultValue) => {
-        if (key === 'development_mode') return false;
-        return defaultValue;
-      });
-
-      modal = createSettingsModal();
-
-      const devModeContainer = modal.querySelector('#settings-dev-mode-container');
-      const checkbox = devModeContainer.querySelector('input[type="checkbox"]');
-
-      checkbox.checked = true;
-      checkbox.dispatchEvent(new Event('change'));
-
-      expect(toast.show).toHaveBeenCalledWith(
-        expect.stringContaining('Refresh the page'),
-        'info',
-      );
-    });
   });
 
   describe('Institution Logo Handling', () => {
@@ -741,7 +648,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -766,7 +673,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const input = modal.querySelector('input[type="number"]');
@@ -779,7 +686,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const input = modal.querySelector('input[type="number"]');
@@ -804,7 +711,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const input = modal.querySelector('input[type="number"]');
@@ -828,7 +735,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const input = modal.querySelector('input[type="number"]');
@@ -844,7 +751,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const input = modal.querySelector('input[type="number"]');
@@ -865,7 +772,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const resetButton = Array.from(modal.querySelectorAll('button'))
@@ -885,7 +792,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const resetButton = Array.from(modal.querySelectorAll('button'))
@@ -910,7 +817,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -938,7 +845,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -965,7 +872,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const cardHeader = modal.querySelector('[style*="cursor: pointer"]');
@@ -996,7 +903,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const deleteButton = Array.from(modal.querySelectorAll('button'))
@@ -1026,7 +933,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -1053,7 +960,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -1080,7 +987,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const deleteButton = Array.from(modal.querySelectorAll('button'))
@@ -1106,7 +1013,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');

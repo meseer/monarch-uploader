@@ -65,7 +65,7 @@ export function parseLocalDate(dateString: string): Date {
 /**
  * Gets the current lookback period for an institution.
  * Reads from configStore. Rogers Bank still has legacy migrate-on-read;
- * Canada Life and Wealthsimple migration is complete.
+ * Wealthsimple migration is complete.
  */
 export function getLookbackForInstitution(institutionType: string): number {
   const defaultLookback = getDefaultLookbackDays(institutionType);
@@ -74,7 +74,6 @@ export function getLookbackForInstitution(institutionType: string): number {
   // Modular integrations (e.g., 'mbna') use their ID directly.
   const legacyIntegrationIdMap: Record<string, string> = {
     wealthsimple: INTEGRATIONS.WEALTHSIMPLE,
-    canadalife: INTEGRATIONS.CANADALIFE,
     rogersbank: INTEGRATIONS.ROGERSBANK,
   };
 
@@ -165,8 +164,6 @@ export function formatDaysBeforeDate(baseDate: string | Date, days: number): str
  */
 export function getDefaultLookbackDays(institutionType: string): number {
   switch (institutionType) {
-  case 'canadalife':
-    return 1; // Day after last upload = 1 day lookback
   case 'rogersbank':
     return 7; // Current 7 day lookback behavior
   case 'wealthsimple':
@@ -188,8 +185,6 @@ export function getDefaultLookbackDays(institutionType: string): number {
  */
 function getIntegrationIdFromType(institutionType: string): string | null {
   switch (institutionType) {
-  case 'canadalife':
-    return 'canadalife';
   case 'rogersbank':
     return 'rogersbank';
   case 'wealthsimple':
@@ -208,7 +203,6 @@ function getIntegrationIdFromType(institutionType: string): string | null {
  * Gets the last update date for an account based on institution type.
  * Checks consolidated storage (accountService) first.
  * Falls back to legacy keys only for Rogers Bank (still dual-writing).
- * Canada Life has completed migration — no legacy fallback.
  */
 export function getLastUpdateDate(accountId: string, institutionType: string): string | null {
   // First try consolidated storage
@@ -527,7 +521,6 @@ export async function clearAllGmStorage(): Promise<void> {
 }
 
 const INSTITUTION_DOMAINS: ReadonlyArray<readonly [string, string]> = [
-  ['canadalife.com', 'canadalife'],
   ['rogersbank.com', 'rogersbank'],
   ['wealthsimple.com', 'wealthsimple'],
   ['monarch.com', 'monarch'],

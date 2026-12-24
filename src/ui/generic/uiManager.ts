@@ -15,7 +15,7 @@
  * @module ui/generic/uiManager
  */
 
-import { debugLog } from '../../core/utils';
+import { debugLog, formatDaysAgoLocal } from '../../core/utils';
 import toast from '../toast';
 import { showSettingsModal } from '../components/settingsModal';
 import { createConnectionStatus, updateInstitutionStatus, updateMonarchStatus } from './components/connectionStatus';
@@ -27,7 +27,11 @@ import authService from '../../services/auth';
 import { insertElement } from './injection';
 import { queryAllDeep } from './shadowDom';
 import { findAccountsToClose, reopenListedAccounts } from '../../services/common/accountClosure';
-import type { InjectionContainerStyle, InjectionInsertMethod } from '../../integrations/types';
+import { handleMissingAccounts } from '../../services/common/missingAccounts';
+import { showDatePickerPromise } from '../components/datePicker';
+import type {
+  DescribeMissingAccountsHook, InjectionContainerStyle, InjectionInsertMethod, IntegrationUIExtensions,
+} from '../../integrations/types';
 
 // ──────────────────────────────────────────────────────────────
 // Types
@@ -69,6 +73,7 @@ interface Manifest {
   brandColor: string;
   accountKeyName?: string;
   finalSyncForMissingAccounts?: boolean;
+  uiExtensions?: IntegrationUIExtensions;
 }
 
 interface AccountSummary {
@@ -79,6 +84,7 @@ interface AccountSummary {
 }
 
 interface SyncHooks {
+  describeMissingAccounts?: DescribeMissingAccountsHook;
   [key: string]: unknown;
 }
 
@@ -656,6 +662,13 @@ function setUploadBusy(state: UIState, label: string | null): void {
   button.style.minWidth = label !== null && state.uploadButtonWidth ? `${state.uploadButtonWidth}px` : '';
   button.style.opacity = label !== null ? '0.6' : '';
   button.style.cursor = label !== null ? 'not-allowed' : 'pointer';
+
+  const fromDateButton = getUIElement(state, 'generic-upload-from-date-button') as HTMLButtonElement | null;
+  if (fromDateButton) {
+    fromDateButton.disabled = label !== null;
+    fromDateButton.style.opacity = button.style.opacity;
+    fromDateButton.style.cursor = button.style.cursor;
+  }
 }
 
 /**
@@ -686,11 +699,54 @@ function withClosingAccounts(
 }
 
 /**
+ * Load the accounts and ask about mapped ones that are missing from the list
+ * (integrations with a `describeMissingAccounts` hook). The list is always
+ * loaded again: an old one could make an open account look missing.
+ *
+ * @returns False when there is nothing left to sync
+ */
+async function refreshAndHandleMissing({ manifest, api, syncHooks }: RegistryEntry, state: UIState): Promise<boolean> {
+  state.cachedAccounts = await api.getAccountsSummary();
+  state.institutionConnected = true;
+  const asked = await handleMissingAccounts({
+    integrationId: manifest.id,
+    accountKeyName: manifest.accountKeyName as string,
+    listed: state.cachedAccounts,
+    describe: () => syncHooks.describeMissingAccounts!(
+      api as unknown as Parameters<DescribeMissingAccountsHook>[0], state.cachedAccounts,
+    ),
+  });
+  if (state.cachedAccounts.length === 0 && !asked) throw new Error(`No ${manifest.displayName} accounts found.`);
+  return state.cachedAccounts.length > 0;
+}
+
+/** Click handlers of the upload buttons */
+function uploadHandlers(registryEntry: RegistryEntry) {
+  return {
+    onUploadClick: (button: HTMLButtonElement) => { handleUploadClick(button, registryEntry); },
+    onUploadFromDateClick: registryEntry.manifest.uiExtensions?.uploadFromDate
+      ? () => { handleUploadFromDateClick(registryEntry); }
+      : undefined,
+  };
+}
+
+/** Ask for a start date, then upload every account of the page from it. */
+async function handleUploadFromDateClick(registryEntry: RegistryEntry): Promise<void> {
+  const startDate = await showDatePickerPromise(
+    formatDaysAgoLocal(30),
+    'Upload balances and transactions again from this date. Transactions already uploaded are skipped.',
+  );
+  if (startDate) await handleUploadClick(null, registryEntry, startDate);
+}
+
+/**
  * Handle the upload button click.
  * Maps every account first (or only the page's accounts on a single-account
  * page), then syncs them all under one progress dialog.
  */
-async function handleUploadClick(_button: HTMLButtonElement, registryEntry: RegistryEntry): Promise<void> {
+async function handleUploadClick(
+  _button: HTMLButtonElement | null, registryEntry: RegistryEntry, startDate?: string,
+): Promise<void> {
   const { manifest, api, syncHooks } = registryEntry;
   const state = getUIState(manifest.id);
   const logPrefix = `[${manifest.displayName}]`;
@@ -704,6 +760,8 @@ async function handleUploadClick(_button: HTMLButtonElement, registryEntry: Regi
 
   try {
     setUploadBusy(state, state.cachedAccounts.length === 0 ? 'Fetching...' : 'Syncing...');
+
+    if (syncHooks.describeMissingAccounts && !(await refreshAndHandleMissing(registryEntry, state))) return;
 
     // No cached accounts yet (never fetched, or discovery is deferred to the
     // upload): fetch them now and let a real error (e.g. signed out) reach the user.
@@ -744,6 +802,7 @@ async function handleUploadClick(_button: HTMLButtonElement, registryEntry: Regi
       manifest,
       hooks: syncHooks,
       api,
+      startDate,
       accounts: accounts
         .filter((account) => account.accountId)
         .map((account) => ({
@@ -811,7 +870,7 @@ async function initializeUIComponents(container: HTMLElement, registryEntry: Reg
       buttonColor: resolveContainerStyle(registryEntry.injectionPoint).buttonColor,
       busyLabel: state.uploadBusyLabel,
       minWidthPx: state.uploadButtonWidth,
-      onUploadClick: (btn: HTMLButtonElement) => handleUploadClick(btn, registryEntry),
+      ...uploadHandlers(registryEntry),
     });
     container.appendChild(uploadButton);
 
@@ -902,7 +961,7 @@ function updateConnectionStatusDisplay(connectionStatus: HTMLElement, registryEn
         buttonColor: resolveContainerStyle(registryEntry.injectionPoint).buttonColor,
         busyLabel: state.uploadBusyLabel,
         minWidthPx: state.uploadButtonWidth,
-        onUploadClick: (btn: HTMLButtonElement) => handleUploadClick(btn, registryEntry),
+        ...uploadHandlers(registryEntry),
       });
       existingUpload.parentNode!.replaceChild(newUploadButton, existingUpload);
     }

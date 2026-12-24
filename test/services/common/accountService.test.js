@@ -23,18 +23,19 @@ import { INTEGRATIONS, ACCOUNT_SETTINGS } from '../../../src/core/integrationCap
 import { STORAGE, TRANSACTION_RETENTION_DEFAULTS } from '../../../src/core/config';
 import * as accountServiceModule from '../../../src/services/common/accountService';
 import { registerIntegration, clearRegistry } from '../../../src/core/integrationRegistry';
+import canadalifeManifest from '../../../src/integrations/canadalife/manifest';
 import rogersbankManifest from '../../../src/integrations/rogersbank/manifest';
 
 describe('Account Service', () => {
   // Rogers Bank is a modular integration: its account key name comes from the
   // registry, where src/index.ts registers it at startup
   beforeAll(() => {
-    registerIntegration({
-      manifest: rogersbankManifest,
+    [rogersbankManifest, canadalifeManifest].forEach((manifest) => registerIntegration({
+      manifest,
       api: {},
       auth: { checkStatus: vi.fn() },
       injectionPoint: { selectors: [] },
-    });
+    }));
   });
 
   afterAll(() => {
@@ -73,11 +74,7 @@ describe('Account Service', () => {
     });
 
     test('should return correct storage key for Canada Life', () => {
-      expect(getStorageKey(INTEGRATIONS.CANADALIFE)).toBe(STORAGE.CANADALIFE_ACCOUNTS_LIST);
-    });
-
-    test('should return correct storage key for CanadaLife', () => {
-      expect(getStorageKey(INTEGRATIONS.CANADALIFE)).toBe(STORAGE.CANADALIFE_ACCOUNTS_LIST);
+      expect(getStorageKey('canadalife')).toBe('canadalife_accounts_list');
     });
 
     test('should return correct storage key for Rogers Bank', () => {
@@ -91,7 +88,7 @@ describe('Account Service', () => {
 
   describe('getAccounts', () => {
     test('should return empty array for new integration', () => {
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
       expect(accounts).toEqual([]);
     });
 
@@ -103,16 +100,16 @@ describe('Account Service', () => {
           syncEnabled: true,
         },
       ];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(testAccounts));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(testAccounts));
 
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
       expect(accounts).toHaveLength(1);
       expect(accounts[0].canadalifeAccount.id).toBe('acc-1');
     });
 
     test('should return empty array for invalid JSON', () => {
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, 'invalid json');
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      GM_setValue('canadalife_accounts_list', 'invalid json');
+      const accounts = getAccounts('canadalife');
       expect(accounts).toEqual([]);
     });
 
@@ -136,17 +133,17 @@ describe('Account Service', () => {
           syncEnabled: false,
         },
       ];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(testAccounts));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(testAccounts));
     });
 
     test('should return account data by ID', () => {
-      const account = getAccountData(INTEGRATIONS.CANADALIFE, 'acc-1');
+      const account = getAccountData('canadalife', 'acc-1');
       expect(account).not.toBeNull();
       expect(account.canadalifeAccount.nickname).toBe('RRSP');
     });
 
     test('should return null for non-existent account', () => {
-      const account = getAccountData(INTEGRATIONS.CANADALIFE, 'non-existent');
+      const account = getAccountData('canadalife', 'non-existent');
       expect(account).toBeNull();
     });
 
@@ -165,10 +162,10 @@ describe('Account Service', () => {
         },
       ];
 
-      const result = saveAccounts(INTEGRATIONS.CANADALIFE, testAccounts);
+      const result = saveAccounts('canadalife', testAccounts);
       expect(result).toBe(true);
 
-      const stored = JSON.parse(GM_getValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, '[]'));
+      const stored = JSON.parse(GM_getValue('canadalife_accounts_list', '[]'));
       expect(stored).toHaveLength(1);
     });
 
@@ -188,18 +185,18 @@ describe('Account Service', () => {
           lastSyncDate: null,
         },
       ];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(testAccounts));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(testAccounts));
     });
 
     test('should update account properties', () => {
-      const result = updateAccountInList(INTEGRATIONS.CANADALIFE, 'acc-1', {
+      const result = updateAccountInList('canadalife', 'acc-1', {
         lastSyncDate: '2024-01-15',
         syncEnabled: false,
       });
 
       expect(result).toBe(true);
 
-      const account = getAccountData(INTEGRATIONS.CANADALIFE, 'acc-1');
+      const account = getAccountData('canadalife', 'acc-1');
       expect(account.lastSyncDate).toBe('2024-01-15');
       expect(account.syncEnabled).toBe(false);
       // Original data should be preserved
@@ -207,7 +204,7 @@ describe('Account Service', () => {
     });
 
     test('should return false for non-existent account', () => {
-      const result = updateAccountInList(INTEGRATIONS.CANADALIFE, 'non-existent', {
+      const result = updateAccountInList('canadalife', 'non-existent', {
         lastSyncDate: '2024-01-15',
       });
       expect(result).toBe(false);
@@ -216,14 +213,14 @@ describe('Account Service', () => {
 
   describe('upsertAccount', () => {
     test('should add new account with defaults', () => {
-      const result = upsertAccount(INTEGRATIONS.CANADALIFE, {
+      const result = upsertAccount('canadalife', {
         canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
         monarchAccount: { id: 'monarch-1' },
       });
 
       expect(result).toBe(true);
 
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
       expect(accounts).toHaveLength(1);
       expect(accounts[0].syncEnabled).toBe(true);
       expect(accounts[0].transactionRetentionDays).toBe(TRANSACTION_RETENTION_DEFAULTS.DAYS);
@@ -231,13 +228,13 @@ describe('Account Service', () => {
 
     test('should update existing account', () => {
       // First add
-      upsertAccount(INTEGRATIONS.CANADALIFE, {
+      upsertAccount('canadalife', {
         canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
         monarchAccount: { id: 'monarch-1' },
       });
 
       // Then update
-      const result = upsertAccount(INTEGRATIONS.CANADALIFE, {
+      const result = upsertAccount('canadalife', {
         canadalifeAccount: { id: 'qt-1', nickname: 'Updated TFSA' },
         monarchAccount: { id: 'monarch-2' },
         lastSyncDate: '2024-01-20',
@@ -245,14 +242,14 @@ describe('Account Service', () => {
 
       expect(result).toBe(true);
 
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
       expect(accounts).toHaveLength(1);
       expect(accounts[0].canadalifeAccount.nickname).toBe('Updated TFSA');
       expect(accounts[0].monarchAccount.id).toBe('monarch-2');
     });
 
     test('should return false for missing account ID', () => {
-      const result = upsertAccount(INTEGRATIONS.CANADALIFE, {
+      const result = upsertAccount('canadalife', {
         canadalifeAccount: {},
         monarchAccount: { id: 'monarch-1' },
       });
@@ -293,28 +290,28 @@ describe('Account Service', () => {
           syncEnabled: true,
         },
       ];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(testAccounts));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(testAccounts));
     });
 
     test('should mark account as skipped', () => {
-      expect(isAccountSkipped(INTEGRATIONS.CANADALIFE, 'acc-1')).toBe(false);
+      expect(isAccountSkipped('canadalife', 'acc-1')).toBe(false);
 
-      markAccountAsSkipped(INTEGRATIONS.CANADALIFE, 'acc-1', true);
+      markAccountAsSkipped('canadalife', 'acc-1', true);
 
-      expect(isAccountSkipped(INTEGRATIONS.CANADALIFE, 'acc-1')).toBe(true);
-      const account = getAccountData(INTEGRATIONS.CANADALIFE, 'acc-1');
+      expect(isAccountSkipped('canadalife', 'acc-1')).toBe(true);
+      const account = getAccountData('canadalife', 'acc-1');
       expect(account.syncEnabled).toBe(false);
     });
 
     test('should unskip account', () => {
-      markAccountAsSkipped(INTEGRATIONS.CANADALIFE, 'acc-1', true);
-      markAccountAsSkipped(INTEGRATIONS.CANADALIFE, 'acc-1', false);
+      markAccountAsSkipped('canadalife', 'acc-1', true);
+      markAccountAsSkipped('canadalife', 'acc-1', false);
 
-      expect(isAccountSkipped(INTEGRATIONS.CANADALIFE, 'acc-1')).toBe(false);
+      expect(isAccountSkipped('canadalife', 'acc-1')).toBe(false);
     });
 
     test('should return false for non-existent account', () => {
-      expect(isAccountSkipped(INTEGRATIONS.CANADALIFE, 'non-existent')).toBe(false);
+      expect(isAccountSkipped('canadalife', 'non-existent')).toBe(false);
     });
   });
 
@@ -328,12 +325,12 @@ describe('Account Service', () => {
           storeTransactionDetailsInNotes: true,
         },
       ];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(testAccounts));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(testAccounts));
     });
 
     test('should get explicitly set setting', () => {
       const value = getAccountSetting(
-        INTEGRATIONS.CANADALIFE,
+        'canadalife',
         'qt-1',
         ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES,
       );
@@ -342,7 +339,7 @@ describe('Account Service', () => {
 
     test('should return default for unset setting', () => {
       const value = getAccountSetting(
-        INTEGRATIONS.CANADALIFE,
+        'canadalife',
         'qt-1',
         ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
       );
@@ -351,7 +348,7 @@ describe('Account Service', () => {
 
     test('should return undefined for non-existent account', () => {
       const value = getAccountSetting(
-        INTEGRATIONS.CANADALIFE,
+        'canadalife',
         'non-existent',
         ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES,
       );
@@ -360,14 +357,14 @@ describe('Account Service', () => {
 
     test('should set setting value', () => {
       setAccountSetting(
-        INTEGRATIONS.CANADALIFE,
+        'canadalife',
         'qt-1',
         ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
         180,
       );
 
       const value = getAccountSetting(
-        INTEGRATIONS.CANADALIFE,
+        'canadalife',
         'qt-1',
         ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
       );
@@ -392,12 +389,12 @@ describe('Account Service', () => {
 
     test('should return false for Canada Life (migration disabled)', () => {
       // Migration is disabled for Canada Life — legacy prefix keys were removed in v5.85.0
-      expect(hasLegacyData(INTEGRATIONS.CANADALIFE)).toBe(false);
+      expect(hasLegacyData('canadalife')).toBe(false);
     });
 
     test('should return false for CanadaLife (migration disabled)', () => {
       // Migration is disabled for CanadaLife — legacy prefix keys were removed in v5.85.0
-      expect(hasLegacyData(INTEGRATIONS.CANADALIFE)).toBe(false);
+      expect(hasLegacyData('canadalife')).toBe(false);
     });
   });
 
@@ -431,13 +428,13 @@ describe('Account Service', () => {
 
     test('should return empty array for Canada Life (migration disabled)', () => {
       // Migration is disabled for Canada Life — legacy prefix keys were removed in v5.85.0
-      const migrated = migrateFromLegacyStorage(INTEGRATIONS.CANADALIFE);
+      const migrated = migrateFromLegacyStorage('canadalife');
       expect(migrated).toEqual([]);
     });
 
     test('should return empty array for CanadaLife (migration disabled)', () => {
       // Migration is disabled for CanadaLife — legacy prefix keys were removed in v5.85.0
-      const migrated = migrateFromLegacyStorage(INTEGRATIONS.CANADALIFE);
+      const migrated = migrateFromLegacyStorage('canadalife');
       expect(migrated).toEqual([]);
     });
 
@@ -537,9 +534,9 @@ describe('Account Service', () => {
         monarchAccount: { id: 'monarch-1', displayName: 'My TFSA' },
         syncEnabled: true,
       }];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'qt-1');
+      const mapping = getMonarchAccountMapping('canadalife', 'qt-1');
 
       expect(mapping).not.toBeNull();
       expect(mapping.id).toBe('monarch-1');
@@ -576,10 +573,10 @@ describe('Account Service', () => {
         syncEnabled: true,
         // No monarchAccount
       }];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
       // Legacy prefix keys were removed in v5.85.0 — no legacy fallback possible
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'qt-1');
+      const mapping = getMonarchAccountMapping('canadalife', 'qt-1');
 
       // Should return null since migration is disabled and consolidated has no monarchAccount
       expect(mapping).toBeNull();
@@ -604,10 +601,10 @@ describe('Account Service', () => {
 
     test('should return null when no mapping exists in either storage', () => {
       // Empty consolidated storage
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify([]));
+      GM_setValue('canadalife_accounts_list', JSON.stringify([]));
       // No legacy storage
 
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'non-existent');
+      const mapping = getMonarchAccountMapping('canadalife', 'non-existent');
 
       expect(mapping).toBeNull();
     });
@@ -619,9 +616,9 @@ describe('Account Service', () => {
         monarchAccount: { id: 'consolidated-monarch', displayName: 'Consolidated Account' },
         syncEnabled: true,
       }];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'qt-1');
+      const mapping = getMonarchAccountMapping('canadalife', 'qt-1');
 
       expect(mapping.id).toBe('consolidated-monarch');
       expect(mapping.displayName).toBe('Consolidated Account');
@@ -634,9 +631,9 @@ describe('Account Service', () => {
         monarchAccount: { id: 'monarch-cl', displayName: 'CL RRSP' },
         syncEnabled: true,
       }];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'cl-1');
+      const mapping = getMonarchAccountMapping('canadalife', 'cl-1');
 
       expect(mapping).not.toBeNull();
       expect(mapping.id).toBe('monarch-cl');
@@ -661,10 +658,10 @@ describe('Account Service', () => {
 
     test('should NOT use legacy CanadaLife fallback (migration disabled)', () => {
       // No consolidated storage
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify([]));
+      GM_setValue('canadalife_accounts_list', JSON.stringify([]));
 
       // Legacy prefix keys were removed in v5.85.0 — no legacy fallback possible
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'cl-legacy');
+      const mapping = getMonarchAccountMapping('canadalife', 'cl-legacy');
 
       // Should return null since migration is disabled for CanadaLife
       expect(mapping).toBeNull();
@@ -672,9 +669,9 @@ describe('Account Service', () => {
 
     test('should return null for non-existent account with no legacy fallback', () => {
       // No consolidated storage
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify([]));
+      GM_setValue('canadalife_accounts_list', JSON.stringify([]));
 
-      const mapping = getMonarchAccountMapping(INTEGRATIONS.CANADALIFE, 'qt-bad');
+      const mapping = getMonarchAccountMapping('canadalife', 'qt-bad');
 
       // Should return null — no legacy fallback since migration is disabled
       expect(mapping).toBeNull();
@@ -720,11 +717,11 @@ describe('Account Service', () => {
           syncEnabled: true,
         },
       ];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
       // Legacy holdings prefix key was removed in v5.85.0
       // Call getAccounts - should NOT trigger holdings migration
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
 
       expect(accounts).toHaveLength(1);
       // Holdings should NOT be migrated since LEGACY_HOLDINGS_PREFIXES[CANADALIFE] is null
@@ -743,10 +740,10 @@ describe('Account Service', () => {
           },
         },
       ];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
       // Call getAccounts
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
 
       // Existing holdings should be preserved
       expect(accounts[0].holdingsMappings).toBeDefined();
@@ -763,10 +760,10 @@ describe('Account Service', () => {
           syncEnabled: true,
         },
       ];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
       // CanadaLife doesn't have holdings support
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
 
       expect(accounts).toHaveLength(1);
       expect(accounts[0].holdingsMappings).toBeUndefined();
@@ -816,7 +813,7 @@ describe('Account Service', () => {
     test('should NOT auto-migrate for Canada Life (migration disabled)', () => {
       // Legacy prefix keys were removed in v5.85.0 — no legacy data to migrate
       // Call getAccounts - should return empty with no migration attempt
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
 
       expect(accounts).toHaveLength(0);
     });
@@ -824,7 +821,7 @@ describe('Account Service', () => {
     test('should NOT auto-migrate for CanadaLife (migration disabled)', () => {
       // Legacy prefix keys were removed in v5.85.0 — no legacy data to migrate
       // Call getAccounts - should return empty with no migration attempt
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
 
       expect(accounts).toHaveLength(0);
     });
@@ -859,7 +856,7 @@ describe('Account Service', () => {
     test('should NOT migrate legacy transactions for Canada Life (migration disabled)', () => {
       // Legacy prefix keys were removed in v5.85.0 — no legacy data to migrate
       // Call getAccounts - should NOT trigger migration
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
 
       // Should return empty because migration is disabled for Canada Life
       expect(accounts).toHaveLength(0);
@@ -901,11 +898,11 @@ describe('Account Service', () => {
           // Note: no uploadedTransactions field
         },
       ];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
       // Legacy uploaded orders prefix was removed in v5.85.0 — nothing to merge
       // Call getAccounts - should NOT merge legacy transactions
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
 
       expect(accounts).toHaveLength(1);
       // uploadedTransactions should be undefined since migration is disabled
@@ -966,10 +963,10 @@ describe('Account Service', () => {
           syncEnabled: true,
         },
       ];
-      GM_setValue(STORAGE.CANADALIFE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
       // CanadaLife doesn't have uploaded transactions prefix, so nothing to merge
-      const accounts = getAccounts(INTEGRATIONS.CANADALIFE);
+      const accounts = getAccounts('canadalife');
 
       expect(accounts).toHaveLength(1);
       expect(accounts[0].uploadedTransactions).toBeUndefined();

@@ -38,6 +38,8 @@ interface MultiAccountSyncParams {
   hooks: unknown;
   api: unknown;
   accounts: AccountToSync[];
+  /** Sync every account again from this day (`YYYY-MM-DD`) instead of from its last sync */
+  startDate?: string;
 }
 
 /**
@@ -48,7 +50,7 @@ interface MultiAccountSyncParams {
  * account never stops the others.
  */
 export async function syncAccountsTogether({
-  integrationId, manifest, hooks, api, accounts,
+  integrationId, manifest, hooks, api, accounts, startDate,
 }: MultiAccountSyncParams): Promise<MultiAccountSyncResult> {
   const result: MultiAccountSyncResult = {
     success: 0, failed: 0, skipped: 0, cancelled: false,
@@ -63,7 +65,7 @@ export async function syncAccountsTogether({
     }
 
     const outcome = await prepareAccountForSync({
-      integrationId, manifest, hooks, api, account, accountDisplayName,
+      integrationId, manifest, hooks, api, account, accountDisplayName, startDate,
     } as Parameters<typeof prepareAccountForSync>[0]);
 
     if ('cancelled' in outcome) {

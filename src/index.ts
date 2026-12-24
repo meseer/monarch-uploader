@@ -28,12 +28,10 @@ import type { IntegrationAuth, IntegrationModule } from './integrations/types';
 
 // Import API clients
 import monarchApi from './api/monarch';
-import { setupTokenMonitoring, checkTokenStatus as checkCanadaLifeTokenStatus, loadCanadaLifeAccounts } from './api/canadalife';
 import { setupTokenMonitoring as setupWealthsimpleTokenMonitoring, checkAuth as checkWealthsimpleAuth } from './api/wealthsimple';
 
 // Import UI components
 import { initTheme } from './ui/theme';
-import { initCanadaLifeUI } from './ui/canadalife/uiManager';
 import { initWealthsimpleUI } from './ui/wealthsimple/uiManager';
 import { initGenericUI } from './ui/generic/uiManager';
 
@@ -153,18 +151,6 @@ import { initGenericUI } from './ui/generic/uiManager';
       return; // Exit early - nothing else to do on Monarch's site
     }
 
-    // When running on CanadaLife, initialize CanadaLife application
-    if (isHostnameMatch(window.location.hostname, 'canadalife.com')) {
-      debugLog('Running on CanadaLife site');
-
-      // Initialize CanadaLife components
-      initializeCanadaLifeApp();
-
-      // Set up periodic status checks
-      setInterval(checkCanadaLifeStatus, 10000); // Check every 10 seconds
-      return;
-    }
-
     // Modular integrations (registry-driven) detected via manifest matchDomains
     const modularMatch = getIntegrationForHostname(window.location.hostname);
     if (modularMatch) {
@@ -187,132 +173,6 @@ import { initGenericUI } from './ui/generic/uiManager';
     }
 
     debugLog('Running on unsupported site:', window.location.hostname);
-  }
-
-  /**
-   * Check if the current Canada Life page is a valid app page (under /s/*)
-   * Login and loading pages (e.g., /sign-in, /secur/frontdoor.jsp) should be skipped
-   * @returns True if on a valid app page
-   */
-  function isCanadaLifeAppPage(): boolean {
-    return window.location.pathname.startsWith('/s/');
-  }
-
-  /**
-   * Initialize CanadaLife application components
-   */
-  function initializeCanadaLifeApp(): void {
-    try {
-      debugLog('Initializing CanadaLife application components...');
-
-      // Set up token monitoring (always runs, even on login pages)
-      setupTokenMonitoring();
-
-      // Check auth status immediately (always runs)
-      checkCanadaLifeStatus();
-
-      // Only load accounts and initialize UI on valid app pages (under /s/*)
-      // Login pages (/sign-in) and loading pages (/secur/frontdoor.jsp) don't have
-      // the auth token or navigation elements yet
-      if (isCanadaLifeAppPage()) {
-        debugLog('On Canada Life app page, initializing fully');
-        initializeCanadaLifeAppPage();
-      } else {
-        debugLog('On Canada Life login/loading page, deferring initialization until navigation to /s/*');
-        waitForCanadaLifeAppPage();
-      }
-    } catch (error) {
-      debugLog('Error initializing CanadaLife application:', error);
-    }
-  }
-
-  /**
-   * Initialize Canada Life account loading and UI (only on /s/* pages)
-   */
-  function initializeCanadaLifeAppPage(): void {
-    // Pre-load accounts from API with retry logic.
-    // The Canada Life backend session may not be ready immediately after
-    // navigation to /s/*, so we retry with exponential backoff silently.
-    preloadCanadaLifeAccountsWithRetry();
-
-    // Initialize CanadaLife UI
-    initCanadaLifeUI()
-      .then(() => debugLog('CanadaLife UI initialized successfully'))
-      .catch((err) => debugLog('Error initializing CanadaLife UI:', err));
-  }
-
-  /**
-   * Pre-load Canada Life accounts with exponential backoff.
-   * Retries silently up to MAX_RETRIES times; only shows an error toast
-   * on the final failed attempt so the user isn't spammed during page load.
-   */
-  async function preloadCanadaLifeAccountsWithRetry(): Promise<void> {
-    const MAX_RETRIES = 4;
-    const BACKOFF_DELAYS_MS = [2000, 4000, 8000]; // delays between retries
-
-    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-      const isLastAttempt = attempt === MAX_RETRIES;
-      try {
-        const accounts = await loadCanadaLifeAccounts({
-          forceRefresh: true,
-          silent: !isLastAttempt, // only show toasts on the final attempt
-        });
-        debugLog(`Pre-loaded ${accounts.length} Canada Life accounts (attempt ${attempt}/${MAX_RETRIES})`);
-        return; // success — stop retrying
-      } catch (err: unknown) {
-        debugLog(`Pre-load Canada Life accounts attempt ${attempt}/${MAX_RETRIES} failed:`, err);
-        if (!isLastAttempt) {
-          const delay = BACKOFF_DELAYS_MS[attempt - 1];
-          debugLog(`Retrying in ${delay}ms...`);
-          await new Promise((resolve) => { setTimeout(resolve, delay); });
-        }
-        // On last attempt the error toast is shown by loadCanadaLifeAccounts
-        // itself (silent=false). We just log here — this is non-fatal.
-      }
-    }
-    debugLog('All pre-load attempts for Canada Life accounts exhausted; accounts will load on next sync');
-  }
-
-  /**
-   * Poll for navigation from login/loading page to a valid /s/* app page.
-   * Once detected, runs full initialization and stops polling.
-   */
-  function waitForCanadaLifeAppPage(): void {
-    let hasInitialized = false;
-
-    const pollInterval = setInterval(() => {
-      if (hasInitialized) return;
-
-      if (isCanadaLifeAppPage()) {
-        hasInitialized = true;
-        clearInterval(pollInterval);
-        debugLog('Canada Life navigated to app page, initializing now');
-        initializeCanadaLifeAppPage();
-      }
-    }, 1000); // Check every 1 second
-
-    // Safety timeout: stop polling after 5 minutes
-    setTimeout(() => {
-      if (!hasInitialized) {
-        clearInterval(pollInterval);
-        debugLog('Timeout waiting for Canada Life app page navigation (5 min)');
-      }
-    }, 300000);
-  }
-
-  /**
-   * Check auth status for CanadaLife
-   */
-  function checkCanadaLifeStatus(): void {
-    try {
-      // Check CanadaLife token status
-      checkCanadaLifeTokenStatus();
-
-      // Check Monarch session credentials
-      loadMonarchCredentials();
-    } catch (error) {
-      debugLog('Error checking CanadaLife status:', error);
-    }
   }
 
   /**

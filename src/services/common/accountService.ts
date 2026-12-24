@@ -36,13 +36,12 @@ function getSourceAccountObj(
  */
 const ACCOUNT_LIST_STORAGE_KEYS = {
   [INTEGRATIONS.WEALTHSIMPLE]: STORAGE.WEALTHSIMPLE_ACCOUNTS_LIST,
-  [INTEGRATIONS.CANADALIFE]: STORAGE.CANADALIFE_ACCOUNTS_LIST,
   [INTEGRATIONS.ROGERSBANK]: STORAGE.ROGERSBANK_ACCOUNTS_LIST,
 };
 
 /**
  * Legacy storage prefix mapping for Rogers Bank (only remaining integration with legacy keys).
- * Wealthsimple and CanadaLife legacy migration is complete — no legacy fallback needed.
+ * Wealthsimple legacy migration is complete — no legacy fallback needed.
  */
 const LEGACY_MAPPING_PREFIXES = {
   [INTEGRATIONS.ROGERSBANK]: STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX,
@@ -167,41 +166,6 @@ export function getAccounts(integrationId: string): Record<string, unknown>[] {
 
       // Save the updated accounts if we merged any transactions
       if (needsSave) {
-        saveAccounts(integrationId, accounts);
-      }
-    }
-
-    // Repair Canada Life accounts missing agreementId field
-    // This fixes accounts that were migrated before agreementId was added to migration logic
-    if (integrationId === INTEGRATIONS.CANADALIFE && accounts.length > 0) {
-      const accountKeyName = getAccountKeyName(integrationId);
-      let needsRepair = false;
-
-      accounts = accounts.map((account) => {
-        const sourceAccount = getSourceAccountObj(account, accountKeyName);
-        if (!sourceAccount) {
-          return account;
-        }
-
-        // Check if agreementId is missing
-        if (sourceAccount.id && !sourceAccount.agreementId) {
-          debugLog(`Repairing Canada Life account ${sourceAccount.id}: adding agreementId`);
-          needsRepair = true;
-          return {
-            ...account,
-            [accountKeyName]: {
-              ...sourceAccount,
-              agreementId: sourceAccount.id,
-            },
-          };
-        }
-
-        return account;
-      });
-
-      // Save the repaired accounts
-      if (needsRepair) {
-        debugLog(`Repaired ${accounts.length} Canada Life accounts with missing agreementId`);
         saveAccounts(integrationId, accounts);
       }
     }
@@ -479,16 +443,6 @@ function isSourceAccountData(data: Record<string, unknown>, integrationId: strin
     return false;
   }
 
-  // CanadaLife accounts have 'id' and usually 'nickname' but no 'displayName' at root
-  if (integrationId === INTEGRATIONS.CANADALIFE) {
-    // If it has canadalifeAccount nested, it's already in consolidated format
-    if (data.canadalifeAccount) {
-      return false;
-    }
-    // If it has displayName at root, it's likely a Monarch mapping
-    return !data.displayName && !!(data.id || data.nickname);
-  }
-
   // Rogers Bank similar pattern
   if (integrationId === INTEGRATIONS.ROGERSBANK) {
     // Monarch accounts have displayName, source accounts might have accountNumber
@@ -611,11 +565,6 @@ export function migrateFromLegacyStorage(integrationId: string): Record<string, 
             id: accountId,
             nickname: storedData.displayName || accountId,
           };
-
-          // For Canada Life, preserve agreementId (same as id for lookup purposes)
-          if (integrationId === INTEGRATIONS.CANADALIFE) {
-            sourceAccount.agreementId = accountId;
-          }
 
           consolidatedAccount = {
             // Source account (minimal info from legacy - just ID)

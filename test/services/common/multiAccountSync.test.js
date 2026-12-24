@@ -86,6 +86,13 @@ describe('syncAccountsTogether', () => {
     }));
   });
 
+  it('prepares every account with the chosen start date', async () => {
+    await syncAccountsTogether({
+      integrationId: 'test', manifest, hooks: {}, api: {}, accounts: accountsToSync('a', 'b'), startDate: '2024-06-01',
+    });
+    expect(prepareAccountForSync.mock.calls.map(([params]) => params.startDate)).toEqual(['2024-06-01', '2024-06-01']);
+  });
+
   it('uses the single-account title for one account', async () => {
     await run(accountsToSync('a'));
     expect(showProgressDialog.mock.calls[0][1]).toBe('Syncing Test Bank Data to Monarch Money');

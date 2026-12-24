@@ -9,6 +9,7 @@
  */
 
 import type { IntegrationModule } from './types';
+import * as canadalife from './canadalife';
 import * as ia from './ia';
 import * as mbna from './mbna';
 import * as neo from './neo';
@@ -28,6 +29,7 @@ declare const __ENABLED_INTEGRATIONS__: string[] | undefined;
  * they will be added here.
  */
 const ALL: Record<string, IntegrationModule> = {
+  canadalife: canadalife as unknown as IntegrationModule,
   ia: ia as unknown as IntegrationModule,
   mbna: mbna as unknown as IntegrationModule,
   neo: neo as unknown as IntegrationModule,
@@ -36,7 +38,7 @@ const ALL: Record<string, IntegrationModule> = {
   rogersbank: rogersbank as unknown as IntegrationModule,
   tdwebbroker: tdwebbroker as unknown as IntegrationModule,
   webull: webull as unknown as IntegrationModule,
-  // Future: wealthsimple, canadalife
+  // Future: wealthsimple
 };
 
 /**

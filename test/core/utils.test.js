@@ -30,6 +30,8 @@ import {
   formatAmount,
 } from '../../src/core/utils';
 import * as accountServiceModule from '../../src/services/common/accountService';
+import { registerIntegration } from '../../src/core/integrationRegistry';
+import canadalifeManifest from '../../src/integrations/canadalife/manifest';
 import * as configStoreModule from '../../src/services/common/configStore';
 
 // Mock the toast module since the utils depend on it
@@ -54,6 +56,13 @@ vi.mock('../../src/services/common/configStore', () => ({
   setSetting: vi.fn(),
   saveCategoryMappings: vi.fn(), // Used by clearCategoryMappings
 }));
+
+// src/index.ts registers the modular integrations at startup
+beforeAll(() => {
+  registerIntegration({
+    manifest: canadalifeManifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
+  });
+});
 
 // Mock console methods before running tests
 beforeEach(() => {
@@ -534,9 +543,8 @@ describe('Utility Functions', () => {
   });
 
   describe('getCurrentInstitution', () => {
-    it('should detect canadalife', () => {
-      const mockLoc = { hostname: 'my.canadalife.com' };
-      expect(getCurrentInstitution(mockLoc)).toBe('canadalife');
+    it('should detect wealthsimple', () => {
+      expect(getCurrentInstitution({ hostname: 'my.wealthsimple.com' })).toBe('wealthsimple');
     });
 
     it('should detect rogersbank', () => {
@@ -555,8 +563,8 @@ describe('Utility Functions', () => {
     });
 
     it('should return unknown for spoofed or lookalike domains', () => {
-      expect(getCurrentInstitution({ hostname: 'evilcanadalife.com' })).toBe('unknown');
-      expect(getCurrentInstitution({ hostname: 'canadalife.com.evil.com' })).toBe('unknown');
+      expect(getCurrentInstitution({ hostname: 'evilwealthsimple.com' })).toBe('unknown');
+      expect(getCurrentInstitution({ hostname: 'wealthsimple.com.evil.com' })).toBe('unknown');
       expect(getCurrentInstitution({ hostname: 'monarch.com.attacker.ca' })).toBe('unknown');
       expect(getCurrentInstitution({ hostname: 'notrogersbank.com' })).toBe('unknown');
     });
@@ -694,12 +702,6 @@ describe('Utility Functions', () => {
     beforeEach(() => {
       global.GM_deleteValue.mockClear();
       global.GM_listValues.mockClear();
-    });
-
-    it('should not delete legacy keys for canadalife (migration complete)', async () => {
-      const mockLoc = { hostname: 'my.canadalife.com' };
-      await clearLastUploadedDate(mockLoc);
-      expect(global.GM_deleteValue).not.toHaveBeenCalled();
     });
 
     it('should not delete legacy keys for canadalife (migration complete)', async () => {

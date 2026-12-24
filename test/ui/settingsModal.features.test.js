@@ -5,6 +5,7 @@
 
 import { createSettingsModal, showSettingsModal } from '../../src/ui/components/settingsModal';
 import { registerIntegration, clearRegistry } from '../../src/core/integrationRegistry';
+import canadalifeManifest from '../../src/integrations/canadalife/manifest';
 import rogersbankManifest from '../../src/integrations/rogersbank/manifest';
 import * as toastModule from '../../src/ui/toast';
 import * as authModule from '../../src/services/auth';
@@ -15,8 +16,6 @@ import * as configStoreModule from '../../src/services/common/configStore';
 // Mock dependencies
 vi.mock('../../src/core/config', () => ({
   STORAGE: {
-    DEVELOPMENT_MODE: 'development_mode',
-    CANADALIFE_TOKEN_KEY: 'canadalife_token',
     ROGERSBANK_AUTH_TOKEN: 'rogersbank_auth_token',
     ROGERSBANK_ACCOUNT_ID: 'rogersbank_account_id',
     ROGERSBANK_CUSTOMER_ID: 'rogersbank_customer_id',
@@ -35,7 +34,6 @@ vi.mock('../../src/core/config', () => ({
     MONARCH_CSRF_TOKEN: 'monarch_csrf_token', MONARCH_SESSION_EXPIRES_AT: 'monarch_session_expires_at',
     WEALTHSIMPLE_ACCOUNTS_LIST: 'wealthsimple_accounts_list',
     WEALTHSIMPLE_CONFIG: 'wealthsimple_config',
-    CANADALIFE_CONFIG: 'canadalife_config',
     ROGERSBANK_CONFIG: 'rogersbank_config',
   },
   API: {
@@ -126,7 +124,6 @@ vi.mock('../../src/services/common/configStore', () => ({
 vi.mock('../../src/core/integrationCapabilities', () => ({
   INTEGRATIONS: {
     WEALTHSIMPLE: 'wealthsimple',
-    CANADALIFE: 'canadalife',
     ROGERSBANK: 'rogersbank',
   },
   ACCOUNT_SETTINGS: {
@@ -211,6 +208,7 @@ describe('Settings Modal Component', () => {
   let checkMonarchAuth;
   let createMonarchLoginLink;
   let rogersAuth;
+  let canadalifeAuth;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -221,6 +219,10 @@ describe('Settings Modal Component', () => {
     rogersAuth = { checkStatus: vi.fn(() => ({ authenticated: false })) };
     registerIntegration({
       manifest: rogersbankManifest, api: {}, auth: rogersAuth, injectionPoint: { selectors: [], containerId: 'x' },
+    });
+    canadalifeAuth = { checkStatus: vi.fn(() => ({ authenticated: false })) };
+    registerIntegration({
+      manifest: canadalifeManifest, api: {}, auth: canadalifeAuth, injectionPoint: { selectors: [], containerId: 'y' },
     });
 
     toast = toastModule.default;
@@ -755,7 +757,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -782,7 +784,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -803,7 +805,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -829,7 +831,7 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('CanadaLife'));
+        .find((btn) => btn.textContent.includes('Canada Life'));
       canadalifeTab.click();
 
       const closedBadge = modal.querySelector('#canadalife-closed-badge-cl-closed-1');

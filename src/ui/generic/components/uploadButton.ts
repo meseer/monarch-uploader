@@ -28,6 +28,8 @@ interface UploadButtonParams {
   /** Minimum width in px (the idle width), so a shorter busy label can't shrink the button */
   minWidthPx?: number | null;
   onUploadClick?: (button: HTMLButtonElement) => void;
+  /** Adds a second button, which uploads from a date the user picks */
+  onUploadFromDateClick?: () => void;
 }
 
 /** Idle label of the upload button. */
@@ -105,7 +107,7 @@ function createStyledButton(text: string, onClick: ((e: Event) => void) | null, 
  * Creates the main upload button for a modular integration
  */
 export function createUploadButton({
-  isAuthenticated, institutionName, buttonColor, busyLabel = null, minWidthPx = null, onUploadClick,
+  isAuthenticated, institutionName, buttonColor, busyLabel = null, minWidthPx = null, onUploadClick, onUploadFromDateClick,
 }: UploadButtonParams): HTMLElement {
   const container = document.createElement('div');
   container.className = 'generic-upload-button-container';
@@ -154,6 +156,12 @@ export function createUploadButton({
   uploadButton.style.textAlign = 'center';
 
   container.appendChild(uploadButton);
+
+  if (onUploadFromDateClick) {
+    container.appendChild(createStyledButton('Upload from Date…', onUploadFromDateClick, {
+      color: '#6c757d', id: 'generic-upload-from-date-button', disabled: busyLabel !== null,
+    }));
+  }
 
   return container;
 }
