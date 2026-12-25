@@ -14,6 +14,9 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
+      with:
+        # Full history and tags, so the release notes can list every change
+        fetch-depth: 0
 
     - name: Use Node.js
       uses: actions/setup-node@v7
@@ -40,48 +43,13 @@ jobs:
         cp dist/*.user.js release-assets/ 2>/dev/null || true
         ls -la release-assets/
 
-    - name: Generate changelog
-      id: changelog
+    - name: Generate release notes
+      env:
+        VERSION: ${{ steps.version.outputs.VERSION }}
       run: |
-        # Get commits since last tag
-        PREVIOUS_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
-        if [ -n "$PREVIOUS_TAG" ]; then
-          CHANGELOG=$(git log --pretty=format:"- %s" $PREVIOUS_TAG..HEAD)
-          CONDENSED_CHANGELOG=$(git log --pretty=format:"%s" $PREVIOUS_TAG..HEAD | head -n 10 | paste -sd " | " -)
-        else
-          CHANGELOG=$(git log --pretty=format:"- %s" HEAD)
-          CONDENSED_CHANGELOG=$(git log -1 --pretty=format:"%s")
-        fi
-        
-        # Write changelog to file
-        cat > CHANGELOG.md << EOF
-        ## What's Changed
-        
-        $CHANGELOG
-        
-        ## Installation
-        
-        1. Download the userscript file below
-        2. Open Tampermonkey dashboard
-        3. Create a new script or import from file
-        4. Copy-paste the userscript content
-        5. Save and enable the script
-        
-        ## Supported Financial Institutions
-        
-        - Questrade
-        - Canada Life
-        
-        **Full Changelog**: https://github.com/${{ github.repository }}/compare/$PREVIOUS_TAG...${{ steps.version.outputs.VERSION }}
-        EOF
-        
-        echo "CHANGELOG<<EOF" >> $GITHUB_OUTPUT
-        cat CHANGELOG.md >> $GITHUB_OUTPUT
-        echo "EOF" >> $GITHUB_OUTPUT
-        
-        echo "CONDENSED_CHANGELOG<<EOF" >> $GITHUB_OUTPUT
-        echo "$CONDENSED_CHANGELOG" >> $GITHUB_OUTPUT
-        echo "EOF" >> $GITHUB_OUTPUT
+        node scripts/release-notes.cjs "$VERSION" > release-notes.md
+        node scripts/release-notes.cjs "$VERSION" --condensed > release-notes-condensed.txt
+        cat release-notes.md
 
     - name: Create Release
       uses: actions/create-release@v1
@@ -91,7 +59,7 @@ jobs:
       with:
         tag_name: ${{ steps.version.outputs.VERSION }}
         release_name: Monarch Money Balance Uploader ${{ steps.version.outputs.VERSION }}
-        body: ${{ steps.changelog.outputs.CHANGELOG }}
+        body_path: release-notes.md
         draft: false
         prerelease: ${{ contains(steps.version.outputs.VERSION, 'beta') || contains(steps.version.outputs.VERSION, 'alpha') }}
 
@@ -138,7 +106,7 @@ jobs:
         VERSION="${VERSION#v}"
 
         # Get condensed changelog
-        CONDENSED_CHANGELOG="${{ steps.changelog.outputs.CONDENSED_CHANGELOG }}"
+        CONDENSED_CHANGELOG="$(cat release-notes-condensed.txt)"
         DESCRIPTION="Monarch Money Balance Uploader v${VERSION} - Tampermonkey userscript | Changes: ${CONDENSED_CHANGELOG}"
 
         # Build the JSON payload safely with jq so quotes/newlines cannot break JSON
