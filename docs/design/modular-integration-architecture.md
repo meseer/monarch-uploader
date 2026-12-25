@@ -6,7 +6,7 @@
 
 ## Overview
 
-This document describes the modular integration architecture for monarch-uploader. The architecture was designed incrementally alongside existing legacy integrations (Wealthsimple; Rogers Bank, Questrade and Canada Life have since been migrated) and has been proven with **MBNA as the reference implementation**.
+This document describes the modular integration architecture for monarch-uploader. It was designed alongside the older, separately written integrations, with **MBNA as the reference implementation**. All integrations use it since 12.5.0, when Wealthsimple was migrated.
 
 The MBNA integration is fully operational under this architecture. All patterns documented here are derived from its implementation — not aspirational designs.
 
@@ -217,7 +217,6 @@ The `IntegrationModule` typedef in `src/integrations/types.js` is the authoritat
 
 ```js
 import * as mbna from './mbna';
-// Future: import * as wealthsimple from './wealthsimple';
 
 const ALL = { mbna };
 
@@ -286,45 +285,13 @@ When a new data sink is added (e.g., Actual Budget), a parallel `sinks/actualbud
 
 ---
 
-### 7. `integrationCapabilities.js` — Legacy Bridge
+### 7. `integrationCapabilities.ts`
 
-`src/core/integrationCapabilities.js` serves as the bridge between legacy integrations and the modular system.
+`getCapabilities(integrationId)` flattens a registered manifest into the
+capabilities, setting keys and setting defaults that services and settings read.
+There is no static map: an integration that is not registered has none.
 
-#### Static map (legacy integrations only):
-
-```
-INTEGRATION_CAPABILITIES = {
-  wealthsimple: { ... },
-  // MBNA intentionally absent — served from manifest
-}
-
-FAVICON_DOMAINS = {
-  wealthsimple
-  // MBNA intentionally absent — served from manifest.faviconDomain
-}
-```
-
-#### Registry fallback via `getCapabilities(integrationId)`:
-
-```js
-export function getCapabilities(integrationId) {
-  // 1. Static legacy map
-  if (INTEGRATION_CAPABILITIES[integrationId]) {
-    return INTEGRATION_CAPABILITIES[integrationId];
-  }
-  // 2. Modular integration: normalize manifest → legacy-compatible shape
-  const { getManifest } = require('./integrationRegistry');  // lazy to avoid circular dep
-  const manifest = getManifest(integrationId);
-  if (manifest) {
-    return buildCapabilitiesFromManifest(manifest);
-  }
-  return null;
-}
-```
-
-`buildCapabilitiesFromManifest()` maps manifest fields into the same `IntegrationCapabilities` shape that legacy consumers expect, so all UI code that calls `getCapabilities()` works uniformly for both legacy and modular integrations.
-
-#### Helper functions (all work for both legacy and modular):
+#### Helper functions:
 
 | Function | Purpose |
 |---|---|
@@ -336,36 +303,23 @@ export function getCapabilities(integrationId) {
 | `getAccountKeyName(id)` | Source account key in consolidated storage |
 | `getDisplayName(id)` | Human-readable name |
 | `getCategoryMappingsConfig(id)` | `{storageKey, sourceLabel}` or null |
-| `getFaviconDomain(id)` | Domain for Google Favicon API (with registry fallback) |
 | `getFaviconUrl(id, size)` | Full favicon URL |
-
-**Rule:** All callers should use `getCapabilities()` or these helpers. Never read from `INTEGRATION_CAPABILITIES` directly — that prevents modular integrations from working.
 
 ---
 
-### 8. Common Services — Registry Fallback Pattern
+### 8. Common Services
 
-`src/services/common/accountService.js` and `configStore.js` contain static maps for legacy integrations. Modular integrations are resolved via registry lookup instead:
-
-```js
-// Pattern used in accountService.resolveAccountsListKey()
-function resolveAccountsListKey(integrationId) {
-  if (ACCOUNT_LIST_STORAGE_KEYS[integrationId]) {
-    return ACCOUNT_LIST_STORAGE_KEYS[integrationId];
-  }
-  const { getManifest } = require('../core/integrationRegistry');
-  const manifest = getManifest(integrationId);
-  return manifest?.storageKeys?.accountsList ?? null;
-}
-```
-
-**MBNA is absent from all static maps** in `accountService.js`, `configStore.js`, and `config.js`. Its storage keys come exclusively from the manifest. When adding a new modular integration, do NOT add entries to these static maps.
+`accountService.ts` and `configStore.ts` find an integration's storage keys in
+its manifest. Two small static maps remain, only for startup migrations that run
+before the integrations are registered: Rogers Bank's account list and config,
+and Wealthsimple's config (to delete credentials stored by old versions). Do not
+add entries to them.
 
 ---
 
 ### 9. Site Detection and Bootstrap
 
-`src/index.js` detects modular integrations via the registry after legacy integrations:
+`src/index.ts` finds the integration of a site in the registry:
 
 ```js
 // Modular integrations — detected via manifest matchDomains
@@ -376,34 +330,19 @@ if (modularMatch) {
   initializeMonarchTokenMonitoring();
   return;
 }
-
-// Legacy integrations checked after (Wealthsimple, etc.)
 ```
 
-`initializeModularIntegrationApp(integrationId)` calls `initGenericUI(reg)` from `src/ui/generic/uiManager.js` — a single generic UI manager that replaces per-institution UI managers for modular integrations.
+`initializeModularIntegrationApp(integrationId)` calls `initGenericUI(reg)` from `src/ui/generic/uiManager.js` — a single generic UI manager for every integration.
 
 **Note on circular dependency avoidance:** `getIntegrationForHostname` is imported at the top of `index.js`. However, within inner functions that run later, `getIntegration` is called via `require('./core/integrationRegistry')` to prevent circular dependency chains through `integrationCapabilities.js`.
 
 ---
 
-## Settings UI — Hybrid Tab Generation
+## Settings UI
 
-The settings modal uses a hybrid approach during the migration period:
-
-```
-┌────────────────────────────────────────────────┐
-│  Wealthsimple  ← hardcoded legacy tab          │
-│  MBNA, Canada Life, ... ← dynamic modular tabs │
-│  [future]      ← dynamic modular tab (auto)    │
-└────────────────────────────────────────────────┘
-```
-
-Modular integration tabs are automatically generated from `getAllManifests()` filtered against the hardcoded legacy set. No changes to `settingsModal.js` are needed to add a new modular integration — the tab appears automatically once registered.
-
-When a legacy integration is migrated to the modular architecture:
-1. Remove its entry from `legacyTabs` and `legacyIntegrationIds` in `settingsModal.js`
-2. Remove its `render{Integration}Tab()` function
-3. It then appears automatically via the dynamic modular path
+The settings tabs are generated from `getAllManifests()`: a tab appears once an
+integration is registered, with no changes to `settingsModal.ts`. A manifest can
+set the order of its accounts there with `compareAccounts`.
 
 ---
 
@@ -605,21 +544,11 @@ That document covers all stages from initial wiring (manifest + stubs) through a
 
 ---
 
-## Migration Path for Legacy Integrations
+## Migration History
 
-Wealthsimple continues to work unchanged. Rogers Bank was migrated in 11.1.0, Questrade in 12.2.0 and Canada Life in 12.3.0 (see below). The modular architecture is purely additive during the migration period.
-
-When migrating a legacy integration:
-
-1. Create `src/integrations/{name}/manifest.js` — move all metadata out of `INTEGRATION_CAPABILITIES`, `FAVICON_DOMAINS`, `config.js`
-2. Create `source/` and `sinks/monarch/` — refactor from `src/api/{name}.js` and `src/services/{name}/`
-3. Create `syncHooks.js` — extract institution-specific logic from the upload service
-4. Add to `src/integrations/index.js`
-5. Remove from `INTEGRATION_CAPABILITIES` and `FAVICON_DOMAINS`
-6. Remove `STORAGE.{NAME}_CONFIG` and `STORAGE.{NAME}_ACCOUNTS_LIST` from `config.js`
-7. Remove from static maps in `accountService.js` and `configStore.js`
-8. Remove from `settingsModal.js` `legacyTabs` / `legacyIntegrationIds`
-9. Delete `src/api/{name}.js`, `src/services/{name}-upload.js`, `src/ui/{name}/`
+Rogers Bank was migrated in 11.1.0, Questrade in 12.2.0, Canada Life in 12.3.0
+and Wealthsimple, the last one, in 12.5.0. Each kept its storage keys, account
+IDs and transaction IDs, so mappings and upload history carried over.
 
 ---
 
@@ -634,8 +563,8 @@ When migrating a legacy integration:
 | 4 | Generic `syncOrchestrator` + `pendingReconciliation` | ✅ Complete |
 | 5 | Generic `institutionUI.js` / `initGenericUI` | ✅ Complete |
 | 6 | Data sink abstraction (`src/sinks/`) | 🔲 Future |
-| 7 | Extract remaining integrations to modular (Rogers Bank ✅, Questrade ✅, Canada Life ✅; Wealthsimple remains) | ⏳ In progress |
-| 8 | Remove all legacy static maps once all integrations are modular | 🔲 Future |
+| 7 | Extract remaining integrations to modular (Rogers Bank, Questrade, Canada Life, Wealthsimple) | ✅ Complete |
+| 8 | Remove all legacy static maps (what remains serves startup migrations) | ⏳ Rogers Bank |
 
 ---
 
@@ -643,13 +572,13 @@ When migrating a legacy integration:
 
 ### Per-Integration Storage State
 
-| Integration | `config.js` keys | `INTEGRATION_CAPABILITIES` entry | Static service map entries | Architecture |
-|---|:---:|:---:|:---:|:---:|
-| **MBNA** | ✅ None | ✅ Absent (manifest-driven) | ✅ None | ✅ Modular |
-| **Wealthsimple** | ✅ Consolidated | ✅ Static | ✅ Static | Legacy |
-| **Questrade** | ✅ None | ✅ Absent (manifest-driven) | ✅ None | ✅ Modular |
-| **Canada Life** | ✅ None | ✅ Absent (manifest-driven) | ✅ None | ✅ Modular |
-| **Rogers Bank** | ⏳ 14 legacy keys remain | ✅ Absent (manifest-driven) | ⏳ Static (startup migration) | ✅ Modular |
+| Integration | `config.ts` keys | Static service map entries |
+|---|:---:|:---:|
+| **MBNA** | ✅ None | ✅ None |
+| **Wealthsimple** | Config key only | Config key only (startup purge) |
+| **Questrade** | ✅ None | ✅ None |
+| **Canada Life** | ✅ None | ✅ None |
+| **Rogers Bank** | ⏳ 14 legacy keys remain | ⏳ Static (startup migration) |
 
 ### Questrade
 
@@ -686,6 +615,26 @@ and `cl-tx:` transaction IDs of the legacy integration. What is specific to it:
 - **`uiExtensions.uploadFromDate`** adds a second button that syncs every
   account again from a chosen date.
 
+### Wealthsimple
+
+Wealthsimple (`src/integrations/wealthsimple/`) keeps the storage keys, account
+IDs and `ws-tx:` transaction IDs of the legacy integration. What is specific to
+it:
+
+- **Many kinds of account in one integration.** `capabilitiesForAccount` and
+  `accountDefaultsForAccount` in the manifest decide per account type what is
+  synced and which Monarch type it gets. An unknown type still gets its balance.
+- **Settled IDs grow a suffix.** A pending card transaction's ID gets an extra
+  segment when it settles, so both are matched as one transaction.
+- **Balance history** comes from the API where it exists. Credit cards have
+  none: it is rebuilt from transactions, starting at a stored checkpoint.
+- **Card placement.** Class names on the site change with its releases, so
+  selectors match labels and climb with `ancestorLevels`; `restoreWhenRemoved`
+  puts the card back after a re-render.
+- **Opt-in UI**: `uiExtensions.accountGroups` (the Spend & Save / Investing
+  menu), `showTokenExpiry`, `refreshAccountsOnUpload`, `requireMonarchLogin` and
+  `showSkippedAccounts`.
+
 ### Rogers Bank — Remaining Legacy Work
 
 Rogers Bank is a modular integration (`src/integrations/rogersbank/`). It keeps
@@ -717,7 +666,7 @@ See Section 5.1 of this document (legacy) for full Rogers Bank key inventory and
 
 3. **Factory pattern for APIs** — `createApi(httpClient, storage)` receives injected adapters. This makes integration modules testable in Jest without any Tampermonkey globals.
 
-4. **`getCapabilities()` as the uniform accessor** — All UI and service code should call `getCapabilities(id)` rather than reading `INTEGRATION_CAPABILITIES[id]` directly. This is the only accessor that handles both legacy and modular integrations uniformly.
+4. **`getCapabilities()` as the uniform accessor** — All UI and service code should call `getCapabilities(id)` or its helpers.
 
 5. **Lazy `require()` for circular dependency avoidance** — `integrationCapabilities.js` and `integrationRegistry.js` would form a circular import chain if either imported the other at the module level. The pattern used is `const { getManifest } = require('./integrationRegistry')` inside the function body, evaluated lazily at call time.
 
@@ -725,6 +674,4 @@ See Section 5.1 of this document (legacy) for full Rogers Bank key inventory and
 
 7. **SyncHooks — minimal surface area** — The orchestrator owns all generic logic (CSV format, filename, dedup algorithm, reconciliation algorithm, upload). Hooks provide only institution-specific data access and transformation. This keeps hooks small and testable.
 
-8. **Manifest tests must not reference static maps** — Tests in `test/integrations/{name}/manifest.test.js` validate the manifest's own shape and values. They must not assert that the integration appears in `INTEGRATION_CAPABILITIES` or `STORAGE` — those are the legacy patterns the modular architecture is designed to eliminate.
-
-9. **Progressive migration** — Legacy integrations are untouched until there is a concrete benefit to migrating. The dual-resolution pattern in `getCapabilities()` and common services ensures zero-disruption coexistence.
+8. **Manifest tests must not reference static maps** — Tests in `test/integrations/{name}/manifest.test.js` validate the manifest's own shape and values. They must not assert that the integration appears in `STORAGE` or another static map, which the modular architecture replaces.

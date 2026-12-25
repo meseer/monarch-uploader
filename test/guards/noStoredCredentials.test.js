@@ -207,7 +207,7 @@ describe('guard: credentials are never stored (ADR-010)', () => {
   it('scans the whole source tree', () => {
     expect(files.length).toBeGreaterThan(100);
     expect(files).toEqual(expect.arrayContaining([
-      'src/api/wealthsimple.ts',
+      'src/integrations/wealthsimple/source/auth.ts',
       'src/services/auth.ts',
       'src/services/common/configStore.ts',
     ]));
@@ -257,7 +257,7 @@ describe('guard: credentials are never stored (ADR-010)', () => {
 
     it.each([
       ['the sync lock owner token', 'GM_setValue(key, JSON.stringify({ token, acquiredAt: now }));'],
-      ['an accounts list', 'GM_setValue(STORAGE.WEALTHSIMPLE_ACCOUNTS_LIST, JSON.stringify(accounts));'],
+      ['an accounts list', 'GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(accounts));'],
       ['a session expiry time', 'GM_setValue(STORAGE.MONARCH_SESSION_EXPIRES_AT, sessionExpiresAt);'],
       ['reading page storage', 'localStorage.getItem(TOKEN_KEY);'],
       ['reading cookies', "const cookies = document.cookie.split(';');"],

@@ -3,8 +3,8 @@
  *
  * Runs the shared holdings orchestrator (`holdingsSync`) for modular
  * integrations that opt in: `capabilities.hasHoldings` plus the
- * `fetchPositions` and `holdingsHooks` sync hooks. Legacy integrations
- * (Wealthsimple) call `holdingsSync` from their own services.
+ * `fetchPositions` and `holdingsHooks` sync hooks. An integration can also
+ * call `holdingsSync` itself.
  *
  * The step never fails the sync: an error is reported on the step and the
  * balance upload still runs.
@@ -133,19 +133,25 @@ export async function executeHoldingsStep({
   }
 
   report('processing', 'Fetching positions...');
-  let positions: Record<string, unknown>[];
+  let fetched: Awaited<ReturnType<NonNullable<SyncHooks['fetchPositions']>>>;
   try {
-    positions = await hooks.fetchPositions(api, accountId);
+    fetched = await hooks.fetchPositions(api, accountId);
   } catch (error) {
     debugLog(`[holdingsStep] Could not fetch positions for ${integrationId}/${accountId}:`, error);
     report('error', (error as Error).message);
     return null;
   }
 
+  const isComplete = Array.isArray(fetched);
+  const { positions, error } = Array.isArray(fetched) ? { positions: fetched, error: undefined } : fetched;
   const result = await processAccountPositions(
     integrationId, accountId, monarchAccountId, positions, hooks.holdingsHooks,
-    { updateStatus: report },
+    { updateStatus: report }, { removeMissing: isComplete },
   );
+  if (error) {
+    report('error', result.positionsProcessed > 0 ? `${result.positionsProcessed} synced\n${error}` : error);
+    return { ...result, success: false, error };
+  }
   if (result.success && result.positionsSkipped > 0) {
     report('success', `${result.positionsProcessed} synced, ${result.positionsSkipped} skipped`);
   }

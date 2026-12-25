@@ -60,6 +60,8 @@ export interface IntegrationManifest {
 
   /** Feature flags */
   capabilities: IntegrationCapabilities;
+  /** What differs from `capabilities` for one account, when account types support different things */
+  capabilitiesForAccount?: (account: Record<string, unknown>) => Partial<IntegrationCapabilities>;
   /** Category mapping configuration (null if no categorization) */
   categoryConfig: IntegrationCategoryConfig | null;
 
@@ -68,6 +70,10 @@ export interface IntegrationManifest {
 
   /** Key name for source account in consolidated storage (e.g., 'wealthsimpleAccount') */
   accountKeyName: string;
+  /** What kind of account it is, shown next to its ID while syncing */
+  accountTypeLabel?: (account: Record<string, unknown>) => string;
+  /** Order of accounts in settings, after the ones that are synced; takes source accounts */
+  compareAccounts?: (a: Record<string, unknown>, b: Record<string, unknown>) => number;
   /** Per-account settings with defaults */
   settings: IntegrationSettingDefinition[];
 
@@ -78,6 +84,9 @@ export interface IntegrationManifest {
   accountCreateDefaults?: IntegrationAccountCreateDefaults;
   /** Resolve creation defaults and initial settings for mixed account types. */
   accountDefaultsForAccount?: (account: Record<string, unknown>) => IntegrationAccountDefaults;
+
+  /** How accounts are linked to Monarch, beyond the defaults */
+  accountMapping?: AccountMappingOptions;
 
   /** CSS color for brand theming */
   brandColor: string;
@@ -93,6 +102,16 @@ export interface IntegrationManifest {
    * Requires `getAccountsSummary()` to return every open account or throw.
    */
   accountClosure?: AccountClosurePolicy;
+}
+
+export interface AccountMappingOptions {
+  /**
+   * On every sync, check that the linked Monarch account still exists, ask for
+   * another one when it was deleted, and update the stored details of both accounts.
+   */
+  refresh?: boolean;
+  /** Show the account's balance while the user picks or creates its Monarch account */
+  showBalance?: boolean;
 }
 
 export interface AccountClosurePolicy {
@@ -154,6 +173,10 @@ export interface IntegrationCapabilities {
    * and/or cardholder tagging. Requires an `extractCardholder` sync hook.
    */
   hasCardholders?: boolean;
+  /** False when an account has no pending transactions to reconcile (default true) */
+  hasPendingTransactions?: boolean;
+  /** Why an account has no transactions, shown as a skipped step */
+  transactionsUnavailable?: string;
 }
 
 export interface IntegrationCategoryConfig {
@@ -195,6 +218,23 @@ export interface IntegrationUIExtensions {
   showTestingSection?: boolean;
   /** Offer a second button that syncs every account again from a chosen date */
   uploadFromDate?: boolean;
+  /** Offer a menu next to the upload button that syncs only some accounts */
+  accountGroups?: AccountGroup[];
+  /** Load the account list before every upload, instead of once per page load */
+  refreshAccountsOnUpload?: boolean;
+  /** Ask the user to log in to Monarch before an upload, when they are not */
+  requireMonarchLogin?: boolean;
+  /** List accounts that are not synced in the progress dialog too */
+  showSkippedAccounts?: boolean;
+}
+
+/** Accounts the user can sync on their own */
+export interface AccountGroup {
+  /** kebab-case, used in element IDs */
+  id: string;
+  label: string;
+  description: string;
+  includes: (account: Record<string, unknown>) => boolean;
 }
 
 // ============================================================
@@ -232,6 +272,8 @@ export interface IntegrationInjectionPoint {
    * drops it (document-level MutationObservers do not see shadow roots).
    */
   shadowDom?: boolean;
+  /** Put the UI back whenever the site re-renders and drops it. Implied by `shadowDom`. */
+  restoreWhenRemoved?: boolean;
 }
 
 /** Look of the injected uploader container; every field is optional. */
@@ -259,6 +301,10 @@ export interface InjectionSelector {
   selector: string;
   /** How to insert relative to the target element */
   insertMethod: InjectionInsertMethod;
+  /** Use the matched element's ancestor this many levels up, for sites whose containers have no stable selector */
+  ancestorLevels?: number;
+  /** Use the last match instead of the first visible one */
+  last?: boolean;
 }
 
 export type InjectionInsertMethod = 'prepend' | 'append' | 'insertBefore' | 'insertAfter' | 'prependToSecondChild';
@@ -272,6 +318,8 @@ export interface PageMode {
   extractAccountId?: (match: RegExpMatchArray) => string;
   /** UI type to render: 'single-account' or 'all-accounts' */
   uiType: string;
+  /** Label of the upload button on this page */
+  uploadLabel?: string;
   /**
    * Optional: narrow the accounts an upload syncs on this page, e.g. to the
    * account a details page shows. Receives the discovered accounts and the
@@ -480,6 +528,14 @@ export interface SyncHooks {
   buildBalanceHistory?: BuildBalanceHistoryHook;
   /** Load balance history the institution has to be asked for separately */
   fetchBalanceHistory?: FetchBalanceHistoryHook;
+  /** Remember something about the balances Monarch just accepted */
+  onBalanceUploaded?: OnBalanceUploadedHook;
+  /** Load details of new transactions only, after the ones already uploaded are left out */
+  enrichTransactions?: EnrichTransactionsHook;
+  /** Whether an ID was uploaded, when the institution changes IDs. Default: an exact match */
+  isUploadedId?: (uploadedIds: Set<string>, id: string) => boolean;
+  /** Settle or delete Monarch's pending transactions, when matching them by a hash does not work */
+  reconcilePending?: ReconcilePendingHook;
   /**
    * Set it when an account missing from the list may or may not be closed. The
    * user is then asked before every upload (see services/common/missingAccounts.ts).
@@ -502,11 +558,67 @@ export interface SyncHooks {
 /**
  * Fetch the raw positions of one account, cash included when the integration
  * represents cash as holdings. Called once per sync, after transactions.
+ *
+ * Return a `PartialPositions` when only some of them could be loaded.
  */
 export type FetchPositionsHook = (
   api: IntegrationApi,
   accountId: string,
+) => Promise<Record<string, unknown>[] | PartialPositions>;
+
+/** Positions that may not be all of them: holdings missing here are kept in Monarch. */
+export interface PartialPositions {
+  positions: Record<string, unknown>[];
+  /** What could not be loaded; reported on the step after the rest is synced */
+  error?: string;
+}
+
+/**
+ * Load details for new transactions and finish them, categories included.
+ *
+ * Gets the output of `processTransactions` without what was uploaded before, so
+ * each detail is requested once. Return them in the same order, with the fields
+ * `processTransactions` documents, and without any that should not be uploaded.
+ */
+export type EnrichTransactionsHook = (
+  api: IntegrationApi,
+  accountId: string,
+  transactions: Record<string, unknown>[],
+  callbacks: SyncCallbacks,
 ) => Promise<Record<string, unknown>[]>;
+
+/**
+ * Compare Monarch's pending transactions with the institution's.
+ *
+ * It must not delete anything unless the fetched transactions prove that it is
+ * gone. `settledRefIds` are saved as uploaded, so the settled versions are not
+ * uploaded again. It also runs when the account leaves pending transactions out.
+ */
+export type ReconcilePendingHook = (params: {
+  accountId: string;
+  pendingTag: { id: string; name: string };
+  monarchPendingTransactions: Record<string, unknown>[];
+  /** `metadata` returned by `fetchTransactions` */
+  metadata: Record<string, unknown>;
+}) => Promise<PendingReconciliationResult>;
+
+export interface PendingReconciliationResult {
+  success: boolean;
+  settled: number;
+  cancelled: number;
+  failed: number;
+  error: string | null;
+  settledRefIds: string[];
+  /** The institution's data could not be trusted, so nothing was changed */
+  sourceUnavailable?: boolean;
+}
+
+/** `balances` are the uploaded ones, oldest first and in the source's own sign. */
+export type OnBalanceUploadedHook = (params: {
+  accountId: string;
+  balances: Array<{ date: string; amount: number }>;
+  firstSync: boolean;
+}) => void;
 
 /**
  * Fetch raw transactions from the institution API.
@@ -699,11 +811,14 @@ export type DescribeMissingAccountsHook = (
 /** Whether a listed account is closed, for institutions that keep listing closed accounts. */
 export type IsAccountClosedHook = (account: Record<string, unknown>) => boolean;
 
-/** Suggest a start date for the first sync of an account. */
+/**
+ * Suggest a start date for the first sync of an account. With `confirmed` the
+ * user is not asked, and balance history is uploaded from that date.
+ */
 export type SuggestStartDateHook = (
   api: IntegrationApi,
   accountId: string,
-) => Promise<{ date: string; description: string } | null>;
+) => Promise<{ date: string; description: string; confirmed?: boolean } | null>;
 
 /** Build the institution-specific portion of the account storage entry. */
 export type BuildAccountEntryHook = (

@@ -17,8 +17,8 @@ import { hasCapability, ACCOUNT_SETTINGS } from '../../core/integrationCapabilit
 import accountService from './accountService';
 import toast from '../../ui/toast';
 import { showMonarchAccountSelectorWithCreate } from '../../ui/components/accountSelectorWithCreate';
-import { showBusyOverlay } from '../../ui/components/busyOverlay';
-import type { IntegrationAccountDefaults } from '../../integrations/types';
+import { showBusyOverlay, withBusyOverlay } from '../../ui/components/busyOverlay';
+import type { AccountMappingOptions, IntegrationAccountDefaults, IntegrationApi } from '../../integrations/types';
 
 /**
  * Pull the cardholder sync choices out of the dialog's result.
@@ -58,10 +58,15 @@ interface ResolveAccountMappingParams {
     accountCreateDefaults?: Record<string, unknown>;
     accountDefaultsForAccount?: (account: Record<string, unknown>) => IntegrationAccountDefaults;
     logoCloudinaryId?: string | null;
+    accountMapping?: AccountMappingOptions;
   };
+  /** Used to show the balance (see `AccountMappingOptions.showBalance`) */
+  api?: Pick<IntegrationApi, 'getBalance'>;
   account: { accountId: string; [key: string]: unknown };
   accountDisplayName: string;
   buildAccountEntry: (account: unknown) => Record<string, unknown>;
+  /** Shared by the accounts of one sync (see `createMonarchAccountsLoader`) */
+  loadMonarchAccounts?: () => Promise<MonarchAccounts>;
 }
 
 /** Result of resolveAccountMapping */
@@ -71,13 +76,73 @@ interface ResolveAccountMappingResult {
   cancelled?: boolean;
 }
 
+type MonarchAccounts = Awaited<ReturnType<typeof monarchApi.getFilteredAccounts>>;
+
+/**
+ * Loads the Monarch accounts when first asked, and gives the same answer after
+ * that. One loader per sync checks all its mappings with a single request.
+ */
+export function createMonarchAccountsLoader(): () => Promise<MonarchAccounts> {
+  let loading: Promise<MonarchAccounts> | null = null;
+  return () => {
+    loading ??= withBusyOverlay('Checking your linked Monarch accounts...', () => monarchApi.getFilteredAccounts({}));
+    return loading;
+  };
+}
+
+/** The part of a Monarch account kept in a mapping */
+function toStoredMonarchAccount(account: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: account.id,
+    displayName: account.displayName,
+    ...(typeof account.isManual === 'boolean' ? { isManual: account.isManual } : {}),
+    ...(account.manualInvestmentsTrackingMethod !== undefined
+      ? { manualInvestmentsTrackingMethod: account.manualInvestmentsTrackingMethod }
+      : {}),
+  };
+}
+
+/**
+ * The linked Monarch account as Monarch has it now, or null when it was
+ * deleted. When Monarch cannot be asked, the stored one is trusted.
+ */
+async function refreshMonarchAccount(
+  stored: Record<string, unknown>, loadMonarchAccounts: () => Promise<MonarchAccounts>,
+): Promise<Record<string, unknown> | null> {
+  try {
+    const accounts = await loadMonarchAccounts();
+    const current = accounts.find(({ id }) => id === stored.id);
+    return current ? { ...stored, ...toStoredMonarchAccount(current as unknown as Record<string, unknown>) } : null;
+  } catch (error) {
+    debugLog(`Could not check Monarch account ${stored.id}, keeping the mapping:`, (error as Error).message);
+    return stored;
+  }
+}
+
+/** The account's balance for the selector, or nothing when it cannot be loaded */
+async function loadBalance(api: ResolveAccountMappingParams['api'], accountId: string): Promise<Record<string, unknown>> {
+  const busy = showBusyOverlay('Loading the balance...');
+  try {
+    const balance = await api?.getBalance?.(accountId);
+    if (typeof balance?.currentBalance !== 'number') return {};
+    const { currentBalance: amount, currency } = balance;
+    return { defaultBalance: amount, currentBalance: { amount, currency } };
+  } catch (error) {
+    debugLog('Could not load the balance for the account selector:', (error as Error).message);
+    return {};
+  } finally {
+    busy.close();
+  }
+}
+
 /**
  * Resolve the Monarch account mapping for a source account.
  *
  * Flow:
  * 1. Check if sync is turned off for the account (skipped before, or disabled
  *    in settings) → return skipped, mapped or not
- * 2. Check existing mapping and apply account-type balance defaults
+ * 2. Check existing mapping and apply account-type balance defaults. With
+ *    `accountMapping.refresh`, a deleted Monarch account is asked for again
  * 3. Show account selector dialog with manifest-driven defaults
  * 4. Handle cancel/skip/selection
  * 5. Save mapping to consolidated storage
@@ -92,7 +157,8 @@ interface ResolveAccountMappingResult {
  * @returns {Promise<{monarchAccount?: Object, skipped?: boolean, cancelled?: boolean}>}
  */
 export async function resolveAccountMapping({
-  integrationId, manifest, account, accountDisplayName, buildAccountEntry,
+  integrationId, manifest, api, account, accountDisplayName, buildAccountEntry,
+  loadMonarchAccounts = createMonarchAccountsLoader(),
 }: ResolveAccountMappingParams): Promise<ResolveAccountMappingResult> {
   const accountId = account.accountId;
 
@@ -104,7 +170,13 @@ export async function resolveAccountMapping({
   }
 
   // 2. Check existing mapping
-  const existing = accountService.getMonarchAccountMapping(integrationId, accountId);
+  const stored = accountService.getMonarchAccountMapping(integrationId, accountId) as Record<string, unknown> | null;
+  const existing = stored && manifest.accountMapping?.refresh ? await refreshMonarchAccount(stored, loadMonarchAccounts) : stored;
+  if (stored && existing && manifest.accountMapping?.refresh) {
+    accountService.updateAccountInList(integrationId, accountId, {
+      monarchAccount: existing, [manifest.accountKeyName]: buildAccountEntry(account),
+    });
+  }
   if (existing) {
     // Fill in the account's balance direction only when none is stored (an
     // account mapped outside the selector). A stored value may be the user's
@@ -133,6 +205,10 @@ export async function resolveAccountMapping({
     // A capability flag, not an integration id: the dialog stays generic
     // Monarch-account UI and only needs to know whether to offer the controls.
     supportsCardholders: hasCapability(integrationId, 'hasCardholders'),
+    ...(manifest.accountMapping?.showBalance ? await loadBalance(api, accountId) : {}),
+    ...(stored ? {
+      warningMessage: `The previously mapped account "${stored.displayName}" was not found in Monarch and may have been deleted. Please select or create a new account.`,
+    } : {}),
   } as Record<string, unknown>;
 
   const monarchAccountRaw = await new Promise((resolve) => {
@@ -180,16 +256,10 @@ export async function resolveAccountMapping({
 
     const mappingData = {
       [manifest.accountKeyName]: buildAccountEntry(account),
-      monarchAccount: {
-        id: monarchAccount.id,
-        displayName: monarchAccount.displayName,
-        ...(typeof monarchAccount.isManual === 'boolean' ? { isManual: monarchAccount.isManual } : {}),
-        ...(monarchAccount.manualInvestmentsTrackingMethod !== undefined
-          ? { manualInvestmentsTrackingMethod: monarchAccount.manualInvestmentsTrackingMethod }
-          : {}),
-      },
+      monarchAccount: toStoredMonarchAccount(monarchAccount),
       syncEnabled: true,
-      lastSyncDate: null,
+      // Another Monarch account in place of a deleted one goes on from the last sync
+      lastSyncDate: stored ? storedAccount?.lastSyncDate ?? null : null,
       ...settingsDefaults,
       ...cardholderSettings,
     };

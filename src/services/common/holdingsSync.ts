@@ -430,6 +430,7 @@ export async function detectAndRemoveDeletedHoldings(
  * @param positions - Array of raw position objects from the institution
  * @param hooks - Integration-specific hooks
  * @param progress - Optional progress callback
+ * @param options - `removeMissing: false` keeps holdings without a position, for an incomplete list
  * @returns Holdings sync result with counts
  */
 export async function processAccountPositions(
@@ -439,6 +440,7 @@ export async function processAccountPositions(
   positions: Record<string, unknown>[],
   hooks: HoldingsSyncHooks,
   progress: HoldingsSyncProgress | null = null,
+  { removeMissing = true }: { removeMissing?: boolean } = {},
 ): Promise<HoldingsSyncResult> {
   const result: HoldingsSyncResult = {
     success: false,
@@ -500,13 +502,15 @@ export async function processAccountPositions(
     }
 
     // Detect and remove deleted holdings
-    if (progress) progress.updateStatus('processing', 'Checking for deleted positions...');
+    if (removeMissing) {
+      if (progress) progress.updateStatus('processing', 'Checking for deleted positions...');
 
-    const deletionResult = await detectAndRemoveDeletedHoldings(
-      integrationId, accountId, monarchAccountId, positions, hooks,
-    );
-    result.holdingsRemoved = deletionResult.deleted;
-    result.mappingsAutoRepaired = deletionResult.autoRepaired;
+      const deletionResult = await detectAndRemoveDeletedHoldings(
+        integrationId, accountId, monarchAccountId, positions, hooks,
+      );
+      result.holdingsRemoved = deletionResult.deleted;
+      result.mappingsAutoRepaired = deletionResult.autoRepaired;
+    }
     result.success = true;
 
     // Build status message

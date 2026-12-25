@@ -7,8 +7,8 @@ import { createSettingsModal, showSettingsModal } from '../../src/ui/components/
 import { registerIntegration, clearRegistry } from '../../src/core/integrationRegistry';
 import canadalifeManifest from '../../src/integrations/canadalife/manifest';
 import rogersbankManifest from '../../src/integrations/rogersbank/manifest';
+import wealthsimpleManifest from '../../src/integrations/wealthsimple/manifest';
 import iaManifest from '../../src/integrations/ia/manifest';
-import stateManager from '../../src/core/state';
 import * as toastModule from '../../src/ui/toast';
 import * as authModule from '../../src/services/auth';
 import * as monarchLoginLinkModule from '../../src/ui/components/monarchLoginLink';
@@ -76,17 +76,6 @@ vi.mock('../../src/ui/toast', () => ({
 
 vi.mock('../../src/ui/components/monarchLoginLink', () => ({
   createMonarchLoginLink: vi.fn(),
-}));
-
-vi.mock('../../src/services/wealthsimple/account', () => ({
-  isAccountSkipped: vi.fn(() => false),
-  markAccountAsSkipped: vi.fn(() => true),
-  getWealthsimpleAccounts: vi.fn(() => []),
-  updateAccountInList: vi.fn(() => true),
-}));
-
-vi.mock('../../src/mappers/wealthsimple-account-types', () => ({
-  getMonarchAccountTypeMapping: vi.fn(() => ({ type: 'credit' })),
 }));
 
 vi.mock('../../src/services/common/accountService', () => ({
@@ -227,6 +216,12 @@ describe('Settings Modal Component', () => {
     canadalifeAuth = { checkStatus: vi.fn(() => ({ authenticated: false })) };
     registerIntegration({
       manifest: canadalifeManifest, api: {}, auth: canadalifeAuth, injectionPoint: { selectors: [], containerId: 'y' },
+    });
+    registerIntegration({
+      manifest: wealthsimpleManifest,
+      api: {},
+      auth: { checkStatus: () => ({ authenticated: false }) },
+      injectionPoint: { selectors: [], containerId: 'z' },
     });
 
     toast = toastModule.default;
@@ -437,46 +432,6 @@ describe('Settings Modal Component', () => {
         modal = createSettingsModal();
 
         expect(getRogersTabDot().title).toBe('Not connected');
-      });
-    });
-
-    describe('Wealthsimple (token read from the page cookie, never stored)', () => {
-      const getWealthsimpleTabDot = () => Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Wealthsimple'))
-        .querySelector('span[title]');
-
-      afterEach(() => {
-        stateManager.setWealthsimpleAuth(null);
-        configStoreModule.getAuth.mockImplementation(() => ({}));
-      });
-
-      test('should show connected status when this page has a valid token', () => {
-        stateManager.setWealthsimpleAuth({
-          authenticated: true,
-          identityId: 'identity-123',
-          expiresAt: '2099-01-01T00:00:00Z',
-        });
-
-        modal = createSettingsModal();
-
-        expect(getWealthsimpleTabDot().title).toBe('Connected');
-      });
-
-      test('should show not connected when the page has no valid token', () => {
-        modal = createSettingsModal();
-
-        expect(getWealthsimpleTabDot().title).toBe('Not connected');
-      });
-
-      test('should ignore a Wealthsimple token left in storage by an older version', () => {
-        const { getAuth } = configStoreModule;
-        getAuth.mockImplementation((integrationId) => (
-          integrationId === 'wealthsimple' ? { accessToken: 'stored-token' } : {}
-        ));
-
-        modal = createSettingsModal();
-
-        expect(getWealthsimpleTabDot().title).toBe('Not connected');
       });
     });
 

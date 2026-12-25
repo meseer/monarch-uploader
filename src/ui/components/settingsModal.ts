@@ -9,7 +9,6 @@ import authService, { checkMonarchAuth } from '../../services/auth';
 import toast from '../toast';
 import { createMonarchLoginLink } from './monarchLoginLink';
 import {
-  INTEGRATIONS,
   getCapabilities,
 } from '../../core/integrationCapabilities';
 import { getAllManifests } from '../../core/integrationRegistry';
@@ -18,7 +17,7 @@ import { createVersionLink } from './versionBadge';
 import {
   checkInstitutionConnection,
   createLookbackPeriodSection,
-  sortWealthsimpleAccounts,
+  sortAccounts,
   createSection,
   showConfirmDialog,
   renderCategoryMappingsSectionIfEnabled,
@@ -153,24 +152,8 @@ export function createSettingsModal(): HTMLElement {
     overflow-y: auto;
   `;
 
-  // IDs of legacy (hardcoded) integration tabs — these will be removed
-  // as each integration is migrated to the modular architecture
-  const legacyIntegrationIds = new Set(['wealthsimple']);
-
-  // Hardcoded legacy tabs (kept until each integration is migrated to module architecture)
-  const legacyTabs: TabDefinition[] = [
-    {
-      id: 'wealthsimple',
-      label: 'Wealthsimple',
-      faviconDomain: 'wealthsimple.com',
-    },
-  ];
-
-  // Dynamic tabs — auto-generated from modular integrations registered in the registry.
-  // When a legacy integration is migrated to a module, remove it from legacyTabs above
-  // and it will automatically appear here via its manifest.
+  // Integration tabs, generated from the manifests in the registry
   const modularTabs: TabDefinition[] = getAllManifests()
-    .filter((manifest) => !legacyIntegrationIds.has(manifest.id))
     .map((manifest) => ({
       id: manifest.id,
       label: manifest.displayName,
@@ -178,10 +161,9 @@ export function createSettingsModal(): HTMLElement {
       logoUrl: manifest.logoUrl,
     }));
 
-  // Assemble full tab list: General → legacy integrations → modular integrations → Monarch
+  // Assemble full tab list: General → integrations → Monarch
   const tabs: TabDefinition[] = [
     { id: 'general', label: 'General', fallbackIcon: '⚙️' },
-    ...legacyTabs,
     ...modularTabs,
     { id: 'monarch', label: 'Monarch', faviconDomain: 'monarchmoney.com' },
   ];
@@ -341,9 +323,6 @@ function renderTabContent(container: HTMLElement, tabId: string): void {
   case 'general':
     renderGeneralTab(container);
     break;
-  case 'wealthsimple':
-    renderWealthsimpleTab(container);
-    break;
   case 'monarch':
     renderMonarchTab(container);
     break;
@@ -405,35 +384,6 @@ function renderGeneralTab(container: HTMLElement): void {
   logLevelSection.appendChild(logLevelContainer);
 
   container.appendChild(logLevelSection);
-}
-
-function renderWealthsimpleTab(container: HTMLElement): void {
-  // Lookback Period Section
-  const lookbackSection = createLookbackPeriodSection('wealthsimple');
-  container.appendChild(lookbackSection);
-
-  // Account Mappings Section using generic account cards
-  const mappingsSection = createSection('Account Mappings', '🔗', 'Wealthsimple to Monarch account mappings');
-
-  // Get accounts from unified account service (handles migration from legacy storage)
-  const accounts = accountService.getAccounts(INTEGRATIONS.WEALTHSIMPLE);
-
-  // Sort accounts before rendering (enabled first, then by type)
-  const sortedAccounts = sortWealthsimpleAccounts(accounts as unknown[]);
-
-  const accountCards = createGenericAccountCards(INTEGRATIONS.WEALTHSIMPLE, sortedAccounts, () => {
-    // Refresh callback
-    renderTabContent(container, 'wealthsimple');
-  });
-  mappingsSection.appendChild(accountCards);
-
-  container.appendChild(mappingsSection);
-
-  // Category Mappings Section (capability-driven)
-  const categorySection = renderCategoryMappingsSectionIfEnabled(INTEGRATIONS.WEALTHSIMPLE, () => {
-    renderTabContent(container, 'wealthsimple');
-  });
-  container.appendChild(categorySection);
 }
 
 function renderMonarchTab(container: HTMLElement): void {
@@ -580,12 +530,8 @@ function renderMonarchTab(container: HTMLElement): void {
  * Renders a settings tab for a modular integration — fully driven by capabilities.
  *
  * This function is used for integrations registered via the integration registry
- * (src/integrations/). It reads capabilities from INTEGRATION_CAPABILITIES to
+ * (src/integrations/). It reads capabilities from their manifests to
  * determine which sections to render (lookback, account mappings, category mappings).
- *
- * As legacy integrations are migrated to the modular architecture, their hardcoded
- * render functions (renderWealthsimpleTab, etc.) will be removed and they'll use
- * this generic function instead.
  */
 function renderModularIntegrationTab(container: HTMLElement, integrationId: string): void {
   const capabilities = getCapabilities(integrationId);
@@ -605,7 +551,7 @@ function renderModularIntegrationTab(container: HTMLElement, integrationId: stri
     `${capabilities.displayName} to Monarch account mappings`,
   );
 
-  const accounts = accountService.getAccounts(integrationId);
+  const accounts = sortAccounts(integrationId, accountService.getAccounts(integrationId));
   const accountCards = createGenericAccountCards(integrationId, accounts, () => {
     renderTabContent(container, integrationId);
   });

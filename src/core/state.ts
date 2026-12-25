@@ -19,15 +19,8 @@ interface MonarchAuth {
   sessionExpiresAt: string | null;
 }
 
-interface WealthsimpleAuth {
-  authenticated: boolean;
-  identityId: string | null;
-  expiresAt: string | null;
-}
-
 interface AuthState {
   monarch: MonarchAuth;
-  wealthsimple: WealthsimpleAuth;
 }
 
 interface AppState {
@@ -61,11 +54,6 @@ class StateManager {
         monarch: {
           csrfToken: null,
           sessionExpiresAt: null,
-        },
-        wealthsimple: {
-          authenticated: false,
-          identityId: null,
-          expiresAt: null,
         },
       },
     };
@@ -117,17 +105,6 @@ class StateManager {
    */
   setMonarchAuth(credentials: { csrfToken: string | null; sessionExpiresAt: string | null } | null): void {
     this.updateAuth('monarch', credentials || { csrfToken: null, sessionExpiresAt: null });
-  }
-
-  /**
-   * Update Wealthsimple authentication status
-   */
-  setWealthsimpleAuth(authInfo: WealthsimpleAuth | null): void {
-    this.updateAuth('wealthsimple', authInfo || {
-      authenticated: false,
-      identityId: null,
-      expiresAt: null,
-    });
   }
 
   /**

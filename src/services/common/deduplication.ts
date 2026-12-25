@@ -13,6 +13,11 @@ import { debugLog } from '../../core/utils';
 import accountService from './accountService';
 import { getTransactionIdsFromArray } from '../../utils/transactionStorage';
 
+/** Whether an ID is among the uploaded ones */
+type UploadedMatcher = (uploadedIds: Set<string>, id: string) => boolean;
+
+const isSameId: UploadedMatcher = (uploadedIds, id) => uploadedIds.has(id);
+
 /**
  * Filter out already-uploaded settled transactions.
  *
@@ -31,6 +36,7 @@ export function filterDuplicateSettledTransactions(
   accountId: string,
   transactions: unknown[],
   getRefId: (tx: unknown) => string,
+  isUploaded: UploadedMatcher = isSameId,
 ): { newTransactions: unknown[]; duplicateCount: number } {
   const accountData = accountService.getAccountData(integrationId, accountId);
   const uploadedRefs = getTransactionIdsFromArray((accountData?.uploadedTransactions as unknown[]) || []);
@@ -40,7 +46,7 @@ export function filterDuplicateSettledTransactions(
 
   const newTransactions = transactions.filter((tx) => {
     const refId = getRefId(tx);
-    return !uploadedRefs.has(refId);
+    return !isUploaded(uploadedRefs, refId);
   });
 
   const duplicateCount = originalCount - newTransactions.length;
@@ -69,6 +75,7 @@ export function filterDuplicatePendingTransactions(
   accountId: string,
   transactions: unknown[],
   getRefId: (tx: unknown) => string | null,
+  isUploaded: UploadedMatcher = isSameId,
 ): { newTransactions: unknown[]; duplicateCount: number } {
   const accountData = accountService.getAccountData(integrationId, accountId);
   const uploadedRefs = getTransactionIdsFromArray((accountData?.uploadedTransactions as unknown[]) || []);
@@ -76,7 +83,7 @@ export function filterDuplicatePendingTransactions(
 
   const newTransactions = transactions.filter((tx) => {
     const refId = getRefId(tx);
-    return !refId || !uploadedRefs.has(refId);
+    return !refId || !isUploaded(uploadedRefs, refId);
   });
 
   const duplicateCount = originalCount - newTransactions.length;

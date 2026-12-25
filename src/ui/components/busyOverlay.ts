@@ -112,4 +112,14 @@ export function showBusyOverlay(message: string): BusyOverlay {
   };
 }
 
-export default { showBusyOverlay };
+/** Show the overlay while `work` runs, and remove it whether that succeeds or not. */
+export async function withBusyOverlay<T>(message: string, work: () => Promise<T>): Promise<T> {
+  const busy = showBusyOverlay(message);
+  try {
+    return await work();
+  } finally {
+    busy.close();
+  }
+}
+
+export default { showBusyOverlay, withBusyOverlay };

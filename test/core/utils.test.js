@@ -19,6 +19,7 @@ import {
   formatDaysAgoLocal,
   formatDaysBeforeDate,
   getDefaultLookbackDays,
+  getMinRetentionForInstitution,
   getLastUpdateDate,
   calculateFromDateWithLookback,
   saveLastUploadDate,
@@ -32,6 +33,7 @@ import {
 import * as accountServiceModule from '../../src/services/common/accountService';
 import { registerIntegration } from '../../src/core/integrationRegistry';
 import canadalifeManifest from '../../src/integrations/canadalife/manifest';
+import wealthsimpleManifest from '../../src/integrations/wealthsimple/manifest';
 import * as configStoreModule from '../../src/services/common/configStore';
 
 // Mock the toast module since the utils depend on it
@@ -59,9 +61,9 @@ vi.mock('../../src/services/common/configStore', () => ({
 
 // src/index.ts registers the modular integrations at startup
 beforeAll(() => {
-  registerIntegration({
-    manifest: canadalifeManifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
-  });
+  [canadalifeManifest, wealthsimpleManifest].forEach((manifest) => registerIntegration({
+    manifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
+  }));
 });
 
 // Mock console methods before running tests
@@ -438,6 +440,32 @@ describe('Utility Functions', () => {
       expect(getDefaultLookbackDays('rogersbank')).toBe(7);
       expect(getDefaultLookbackDays('wealthsimple')).toBe(7);
       expect(getDefaultLookbackDays('unknown')).toBe(0);
+    });
+  });
+
+  describe('getMinRetentionForInstitution', () => {
+    const stored = (value) => globalThis.GM_getValue.mockImplementation((key, fallback) => (
+      key === 'wealthsimple_accounts_list' ? value : fallback
+    ));
+
+    it('returns the shortest limited retention of the stored accounts', () => {
+      stored(JSON.stringify([
+        { transactionRetentionDays: 0 }, { transactionRetentionDays: 60 }, { transactionRetentionDays: null }, { transactionRetentionDays: 30 },
+      ]));
+      expect(getMinRetentionForInstitution('wealthsimple')).toBe(30);
+    });
+
+    it.each([
+      ['no accounts', '[]'],
+      ['only unlimited retention', JSON.stringify([{ transactionRetentionDays: 0 }])],
+      ['unreadable storage', 'not json'],
+    ])('returns the default for %s', (_label, value) => {
+      stored(value);
+      expect(getMinRetentionForInstitution('wealthsimple')).toBe(91);
+    });
+
+    it('returns the default for an unknown institution', () => {
+      expect(getMinRetentionForInstitution('unknown')).toBe(91);
     });
   });
 

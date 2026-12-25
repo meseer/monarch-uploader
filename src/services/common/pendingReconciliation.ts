@@ -383,7 +383,7 @@ async function buildHashMaps(
 /**
  * Phase 1: Fetch pending transactions from Monarch for an account.
  *
- * Shared across ALL integrations (modular ones and Wealthsimple).
+ * Shared across all integrations.
  * Queries Monarch for transactions tagged "Pending" within a wide window
  * (startDate … +1 year) and returns them along with the oldest date found.
  *

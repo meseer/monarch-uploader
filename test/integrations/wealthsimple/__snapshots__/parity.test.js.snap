@@ -1,0 +1,1170 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Monarch account cannot be checked 1`] = `
+"
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"999"}
+steps:
+  balance: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "cash"
+  failed: 0
+  newBalance: 999
+  skipped: 0
+  success: 1
+  transactionCount: 0
+detail requests:
+  FetchIdentityHistoricalFinancials: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":999}
+  invertBalance: true
+  lastSyncBalance: 999
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: []
+  wealthsimpleAccount: {"id":"acc","type":"CASH","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`Monarch account was deleted 1`] = `
+"
+asked:
+  ["pick Monarch account","depository","My Account","depository","checking",999,"The previously mapped account \\"Monarch Account\\" was not found in Monarch and may have been deleted. Please select or create a new account."]
+Monarch:
+  setAccountLogo m-new production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/qpy5muxbdwcuzpq2krap
+  uploadBalance m-new
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"999"}
+steps:
+  balance: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "cash"
+  failed: 0
+  newBalance: 999
+  skipped: 0
+  success: 1
+  transactionCount: 0
+detail requests:
+  FetchIdentityHistoricalFinancials: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":999}
+  invertBalance: true
+  lastSyncBalance: 999
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-new","displayName":"New Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: []
+  wealthsimpleAccount: {"id":"acc","type":"CASH","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`balance-only Monarch account 1`] = `
+"
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"1000"}
+steps:
+  balance: "success"
+  holdings: "skipped"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "investment"
+  failed: 0
+  newBalance: 1000
+  skipped: 0
+  success: 1
+  transactionCount: 0
+detail requests:
+  FetchIdentityHistoricalFinancials: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":1000}
+  invertBalance: true
+  lastSyncBalance: 1000
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account","isManual":true,"manualInvestmentsTrackingMethod":"balances"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: []
+  wealthsimpleAccount: {"id":"acc","type":"SELF_DIRECTED_TFSA","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`cash: every rule 1`] = `
+"
+asked:
+  ["pick category","P2P_PAYMENT:SEND:$sample"]
+  ["pick category","WITHDRAWAL:BILL_PAY:Hydro"]
+  ["pick category","WITHDRAWAL:AFT:insurance:Example Insurer"]
+  ["pick category","DEPOSIT:AFT:payroll:Example Employer"]
+  ["pick category","Example Store"]
+  ["pick category","Example Cafe"]
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"999"}
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-08","Merchant":"ATM Fee Reimbursement","Category":"Cash & ATM","Original Statement":"REIMBURSEMENT:ATM:ATM Fee Reimbursement","Amount":"10","Id":"ws-tx:atm"}
+    {"Date":"2026-03-08","Merchant":"Transfer In: My Account ← Example Bank/Chequing","Category":"Transfer","Original Statement":"DEPOSIT:EFT:Example Bank:Chequing (***9)","Notes":"monthly","Amount":"10","Id":"ws-tx:funding_intent-cash-eft"}
+    {"Date":"2026-03-08","Merchant":"Transfer to $sample","Category":"Shopping","Original Statement":"P2P_PAYMENT:SEND:Transfer to $sample","Notes":"lunch","Amount":"-10","Id":"ws-tx:p2p"}
+    {"Date":"2026-03-08","Merchant":"Wealthsimple Cashback","Category":"Cash Back","Original Statement":"REIMBURSEMENT:CASHBACK:CREDIT_CARD_CASHBACK","Amount":"10","Id":"ws-tx:cashback"}
+    {"Date":"2026-03-08","Merchant":"Wealthsimple Credit Card","Category":"Credit Card Payment","Original Statement":"CREDIT_CARD_PAYMENT::Wealthsimple Credit Card","Amount":"-10","Id":"ws-tx:card-payment"}
+    {"Date":"2026-03-08","Merchant":"Wealthsimple Incentive Bonus","Category":"Promotion","Original Statement":"PROMOTION:INCENTIVE_BONUS:Wealthsimple Incentive Bonus","Amount":"10","Id":"ws-tx:bonus"}
+    {"Date":"2026-03-09","Merchant":"Example Employer","Category":"Shopping","Original Statement":"DEPOSIT:AFT:payroll:payroll:Example Employer","Amount":"10","Id":"ws-tx:aft-in"}
+    {"Date":"2026-03-09","Merchant":"Example Insurer","Category":"Shopping","Original Statement":"WITHDRAWAL:AFT:insurance:insurance:Example Insurer","Amount":"-10","Id":"ws-tx:aft-out"}
+    {"Date":"2026-03-09","Merchant":"Hydro","Category":"Shopping","Original Statement":"WITHDRAWAL:BILL_PAY:Example Hydro (***1)","Amount":"-10","Id":"ws-tx:bill"}
+    {"Date":"2026-03-09","Merchant":"Interest: My Account","Category":"Interest","Original Statement":"INTEREST::Interest: My Account","Amount":"10","Id":"ws-tx:cash-interest"}
+    {"Date":"2026-03-09","Merchant":"Overdraft Protection: My Account ← Unknown Account","Category":"Transfer","Original Statement":"OVERDRAFT_TRANSFER:DESTINATION:Overdraft Protection: My Account ← Unknown Account","Amount":"10","Id":"ws-tx:overdraft"}
+    {"Date":"2026-03-09","Merchant":"Transfer Out: My Account → Unknown Account","Category":"Transfer","Original Statement":"INTERNAL_TRANSFER:SOURCE:Transfer Out: My Account → Unknown Account","Notes":"savings goal","Amount":"-10","Id":"ws-tx:funding_intent-move"}
+    {"Date":"2026-03-10","Merchant":"e-Transfer from Sample Person","Category":"Transfer","Original Statement":"DEPOSIT:E_TRANSFER:Interac e-Transfer from Sample Person","Notes":"my annotation\\nws-tx:funding_intent-et-in","Amount":"10","Tags":"Pending","Id":"ws-tx:funding_intent-et-in"}
+    {"Date":"2026-03-10","Merchant":"e-Transfer to Sample Person","Category":"Transfer","Original Statement":"WITHDRAWAL:E_TRANSFER:Interac e-Transfer to Sample Person (sample@example.com)","Notes":"my annotation\\n\\nAuto Deposit: Yes; Reference Number: REF","Amount":"-10","Id":"ws-tx:funding_intent-et-out"}
+    {"Date":"2026-03-10","Merchant":"Example Cafe","Category":"Shopping","Original Statement":"SPEND:PREPAID:EXAMPLE CAFE","Notes":"Rewards: 0.1","Amount":"-10","Id":"ws-tx:prepaid-1"}
+    {"Date":"2026-03-10","Merchant":"Example Store","Category":"Shopping","Original Statement":"SPEND:PREPAID:EXAMPLE STORE","Notes":"Rewards: 0.1\\nws-tx:prepaid-2","Amount":"-10","Tags":"Pending","Id":"ws-tx:prepaid-2"}
+steps:
+  balance: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "cash"
+  failed: 0
+  newBalance: 999
+  skipped: 0
+  success: 1
+  transactionCount: 16
+detail requests:
+  FetchFundingIntent: 1
+  FetchFundingIntentStatusSummary: 2
+  FetchFundsTransfer: 1
+  FetchIdentityHistoricalFinancials: 1
+  FetchInternalTransfer: 1
+  FetchSpendTransactions: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":999}
+  invertBalance: true
+  lastSyncBalance: 999
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"funding_intent-et-out","date":"2026-03-10","merchant":"e-Transfer to Sample Person"},{"id":"prepaid-1","date":"2026-03-10","merchant":"Example Cafe"},{"id":"funding_intent-et-in","date":"2026-03-10","merchant":"e-Transfer from Sample Person"},{"id":"prepaid-2","date":"2026-03-10","merchant":"Example Store"},{"id":"aft-in","date":"2026-03-09","merchant":"Example Employer"},{"id":"aft-out","date":"2026-03-09","merchant":"Example Insurer"},{"id":"funding_intent-move","date":"2026-03-09","merchant":"Transfer Out: My Account → Unknown Account"},{"id":"overdraft","date":"2026-03-09","merchant":"Overdraft Protection: My Account ← Unknown Account"},{"id":"bill","date":"2026-03-09","merchant":"Hydro"},{"id":"cash-interest","date":"2026-03-09","merchant":"Interest: My Account"},{"id":"card-payment","date":"2026-03-08","merchant":"Wealthsimple Credit Card"},{"id":"bonus","date":"2026-03-08","merchant":"Wealthsimple Incentive Bonus"},{"id":"cashback","date":"2026-03-08","merchant":"Wealthsimple Cashback"},{"id":"atm","date":"2026-03-08","merchant":"ATM Fee Reimbursement"},{"id":"p2p","date":"2026-03-08","merchant":"Transfer to $sample"},{"id":"funding_intent-cash-eft","date":"2026-03-08","merchant":"Transfer In: My Account ← Example Bank/Chequing"}]
+  wealthsimpleAccount: {"id":"acc","type":"CASH","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`cash: first sync 1`] = `
+"
+asked:
+  ["pick Monarch account","depository","My Account","depository","checking",999,null]
+  ["pick category","WITHDRAWAL:AFT:insurance:Example Insurer"]
+  ["pick category","DEPOSIT:AFT:payroll:Example Employer"]
+Monarch:
+  setAccountLogo m-new production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/qpy5muxbdwcuzpq2krap
+  uploadBalance m-new
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"999"}
+  uploadTransactions m-new wealthsimple_transactions_2026-03-08_to_2026-03-10.csv
+    {"Date":"2026-03-09","Merchant":"Example Employer","Category":"Shopping","Original Statement":"DEPOSIT:AFT:payroll:payroll:Example Employer","Amount":"10","Id":"ws-tx:aft-in"}
+    {"Date":"2026-03-09","Merchant":"Example Insurer","Category":"Shopping","Original Statement":"WITHDRAWAL:AFT:insurance:insurance:Example Insurer","Amount":"-10","Id":"ws-tx:aft-out"}
+steps:
+  balance: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "cash"
+  failed: 0
+  newBalance: 999
+  skipped: 0
+  success: 1
+  transactionCount: 2
+detail requests:
+  FetchIdentityHistoricalFinancials: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":999}
+  includePendingTransactions: true
+  invertBalance: true
+  lastSyncBalance: 999
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-new","displayName":"New Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  skipCategorization: false
+  storeTransactionDetailsInNotes: false
+  stripStoreNumbers: true
+  successfulSyncCount: 1
+  syncEnabled: true
+  transactionRetentionCount: 1000
+  transactionRetentionDays: 91
+  uploadedTransactions: [{"id":"aft-in","date":"2026-03-09","merchant":"Example Employer"},{"id":"aft-out","date":"2026-03-09","merchant":"Example Insurer"}]
+  wealthsimpleAccount: {"id":"acc","type":"CASH","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2026-03-08T10:00:00Z"}
+"
+`;
+
+exports[`cash: history fails 1`] = `
+"
+asked:
+  ["pick category","WITHDRAWAL:AFT:insurance:Example Insurer"]
+  ["pick category","DEPOSIT:AFT:payroll:Example Employer"]
+Monarch:
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-09","Merchant":"Example Employer","Category":"Shopping","Original Statement":"DEPOSIT:AFT:payroll:payroll:Example Employer","Amount":"10","Id":"ws-tx:aft-in"}
+    {"Date":"2026-03-09","Merchant":"Example Insurer","Category":"Shopping","Original Statement":"WITHDRAWAL:AFT:insurance:insurance:Example Insurer","Amount":"-10","Id":"ws-tx:aft-out"}
+steps:
+  account: "error"
+  balance: "error"
+  pending: "success"
+  transactions: "success"
+summary:
+  failed: 1
+  skipped: 0
+  success: 0
+detail requests:
+  FetchIdentityHistoricalFinancials: 1
+stored:
+  invertBalance: true
+  lastSyncDate: "2026-03-08"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  syncEnabled: true
+  uploadedTransactions: [{"id":"aft-in","date":"2026-03-09","merchant":"Example Employer"},{"id":"aft-out","date":"2026-03-09","merchant":"Example Insurer"}]
+  wealthsimpleAccount: {"id":"acc","type":"CASH","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`cash: pending rows settle 1`] = `
+"
+Monarch:
+  updateTransaction m-1 {"notes":"my note","ownerUserId":"user-1","date":"2026-03-10"}
+  setTransactionTags m-1 []
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"999"}
+steps:
+  balance: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "cash"
+  failed: 0
+  newBalance: 999
+  skipped: 0
+  success: 1
+  transactionCount: 0
+detail requests:
+  FetchIdentityHistoricalFinancials: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":999}
+  invertBalance: true
+  lastSyncBalance: 999
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"funding_intent-et-out","date":"2026-03-09"}]
+  wealthsimpleAccount: {"id":"acc","type":"CASH","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`credit card: balance fails 1`] = `
+"
+asked:
+  ["pick category","Example Shop"]
+Monarch:
+  setCreditLimit m-acc 5000
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-09","Merchant":"Example Shop","Category":"Shopping","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE SHOP #123","Amount":"-10","Id":"ws-tx:cc-1"}
+steps:
+  account: "error"
+  balance: "error"
+  creditLimit: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  failed: 1
+  skipped: 0
+  success: 0
+detail requests:
+  FetchCreditCardActivity: 1
+stored:
+  invertBalance: true
+  lastSyncDate: "2026-03-08"
+  lastSyncedCreditLimit: 5000
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  syncEnabled: true
+  uploadedTransactions: [{"id":"cc-1","date":"2026-03-09","merchant":"Example Shop"}]
+  wealthsimpleAccount: {"id":"acc","type":"CREDIT_CARD","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`credit card: feed fails 1`] = `
+"
+Monarch:
+  setCreditLimit m-acc 5000
+steps:
+  account: "error"
+  balance: "error"
+  creditLimit: "success"
+  pending: "skipped"
+  transactions: "error"
+summary:
+  failed: 1
+  skipped: 0
+  success: 0
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":-30}
+  invertBalance: true
+  lastSyncDate: "2026-03-08"
+  lastSyncedCreditLimit: 5000
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  syncEnabled: true
+  uploadedTransactions: []
+  wealthsimpleAccount: {"id":"acc","type":"CREDIT_CARD","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`credit card: feed is empty 1`] = `
+"
+Monarch:
+  setCreditLimit m-acc 5000
+  uploadBalance m-acc
+    {"Date":"2026-03-10","Total Equity":"-60"}
+steps:
+  balance: "success"
+  creditLimit: "success"
+  pending: "error"
+  transactions: "success"
+summary:
+  accountType: "credit"
+  failed: 0
+  newBalance: -60
+  skipped: 0
+  success: 1
+  transactionCount: 0
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":-60}
+  invertBalance: true
+  lastSyncBalance: -60
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  lastSyncedCreditLimit: 5000
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: []
+  wealthsimpleAccount: {"id":"acc","type":"CREDIT_CARD","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`credit card: first sync, balance rebuilt 1`] = `
+"
+asked:
+  ["pick Monarch account","credit","My Account","credit","credit_card",-60,null]
+  ["pick start date","2026-03-04",{"showReconstructCheckbox":true,"reconstructCheckedByDefault":true}]
+  ["pick category","Example Shop"]
+Monarch:
+  setAccountLogo m-new production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/qpy5muxbdwcuzpq2krap
+  setCreditLimit m-new 5000
+  uploadBalance m-new
+    {"Date":"2026-03-04","Total Equity":"0"}
+    {"Date":"2026-03-05","Total Equity":"-90"}
+    {"Date":"2026-03-06","Total Equity":"-90"}
+    {"Date":"2026-03-07","Total Equity":"-90"}
+    {"Date":"2026-03-08","Total Equity":"-90"}
+    {"Date":"2026-03-09","Total Equity":"-50"}
+    {"Date":"2026-03-10","Total Equity":"-60"}
+  uploadTransactions m-new wealthsimple_transactions_2026-03-04_to_2026-03-10.csv
+    {"Date":"2026-03-05","Merchant":"Example Shop","Category":"Shopping","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE SHOP #123","Amount":"-90","Id":"ws-tx:cc-1"}
+    {"Date":"2026-03-09","Merchant":"Credit Card Payment","Category":"Credit Card Payment","Original Statement":"CREDIT_CARD:PAYMENT:Credit Card Payment","Amount":"40","Id":"ws-tx:cc-2"}
+    {"Date":"2026-03-10","Merchant":"Example Shop","Category":"Shopping","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE SHOP #123","Notes":"ws-tx:cc-3","Amount":"-10","Tags":"Pending","Id":"ws-tx:cc-3"}
+steps:
+  balance: "success"
+  creditLimit: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "credit"
+  failed: 0
+  newBalance: -60
+  skipped: 0
+  success: 1
+  transactionCount: 3
+detail requests:
+  FetchCreditCardActivity: 2
+stored:
+  balanceCheckpoint: {"date":"2026-03-04","amount":0}
+  includePendingTransactions: true
+  invertBalance: true
+  lastSyncBalance: -60
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  lastSyncedCreditLimit: 5000
+  monarchAccount: {"id":"m-new","displayName":"New Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  skipCategorization: false
+  storeTransactionDetailsInNotes: false
+  stripStoreNumbers: true
+  successfulSyncCount: 1
+  syncEnabled: true
+  transactionRetentionCount: 1000
+  transactionRetentionDays: 91
+  uploadedTransactions: [{"id":"cc-3","date":"2026-03-10","merchant":"Example Shop"},{"id":"cc-2","date":"2026-03-09","merchant":"Credit Card Payment"},{"id":"cc-1","date":"2026-03-05","merchant":"Example Shop"}]
+  wealthsimpleAccount: {"id":"acc","type":"CREDIT_CARD","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2026-03-04T10:00:00Z"}
+"
+`;
+
+exports[`credit card: first sync, today only 1`] = `
+"
+asked:
+  ["pick Monarch account","credit","My Account","credit","credit_card",-60,null]
+  ["pick start date","2026-03-04",{"showReconstructCheckbox":true,"reconstructCheckedByDefault":true}]
+  ["pick category","Example Shop"]
+Monarch:
+  setAccountLogo m-new production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/qpy5muxbdwcuzpq2krap
+  uploadBalance m-new
+    {"Date":"2026-03-10","Total Equity":"-60"}
+  uploadTransactions m-new wealthsimple_transactions_2026-03-06_to_2026-03-10.csv
+    {"Date":"2026-03-07","Merchant":"Example Shop","Category":"Shopping","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE SHOP #123","Amount":"-10","Id":"ws-tx:cc-1"}
+steps:
+  balance: "success"
+  creditLimit: "skipped"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "credit"
+  failed: 0
+  newBalance: -60
+  skipped: 0
+  success: 1
+  transactionCount: 1
+detail requests:
+  FetchCreditCardActivity: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":-60}
+  includePendingTransactions: true
+  invertBalance: true
+  lastSyncBalance: -60
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-new","displayName":"New Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  skipCategorization: false
+  storeTransactionDetailsInNotes: false
+  stripStoreNumbers: true
+  successfulSyncCount: 1
+  syncEnabled: true
+  transactionRetentionCount: 1000
+  transactionRetentionDays: 91
+  uploadedTransactions: [{"id":"cc-1","date":"2026-03-07","merchant":"Example Shop"}]
+  wealthsimpleAccount: {"id":"acc","type":"CREDIT_CARD","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2026-03-04T10:00:00Z"}
+"
+`;
+
+exports[`credit card: later sync from the checkpoint 1`] = `
+"
+asked:
+  ["pick category","Foreign Shop"]
+Monarch:
+  setCreditLimit m-acc 5000
+  uploadBalance m-acc
+    {"Date":"2026-03-07","Total Equity":"-30"}
+    {"Date":"2026-03-08","Total Equity":"-30"}
+    {"Date":"2026-03-09","Total Equity":"-50"}
+    {"Date":"2026-03-10","Total Equity":"-60"}
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-09","Merchant":"Foreign Shop","Category":"Shopping","Original Statement":"CREDIT_CARD:PURCHASE:FOREIGN SHOP","Notes":"Amount: 15 USD (rate: 1.33)","Amount":"-20","Tags":"USD","Id":"ws-tx:cc-2"}
+    {"Date":"2026-03-10","Merchant":"Example Shop","Category":"Cash & ATM","Original Statement":"CREDIT_CARD:CASH_WITHDRAWAL:EXAMPLE SHOP #123","Amount":"-10","Id":"ws-tx:cc-3"}
+steps:
+  balance: "success"
+  creditLimit: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "credit"
+  failed: 0
+  newBalance: -60
+  skipped: 0
+  success: 1
+  transactionCount: 2
+detail requests:
+  FetchCreditCardActivity: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":-60}
+  invertBalance: true
+  lastSyncBalance: -60
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  lastSyncedCreditLimit: 5000
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"cc-3","date":"2026-03-10","merchant":"Example Shop"},{"id":"cc-2","date":"2026-03-09","merchant":"Foreign Shop"},{"id":"cc-1","date":"2026-03-07"}]
+  wealthsimpleAccount: {"id":"acc","type":"CREDIT_CARD","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`credit card: pending ones left out 1`] = `
+"
+Monarch:
+  setCreditLimit m-acc 5000
+  updateTransaction m-1 {"notes":"my note","ownerUserId":"user-1","date":"2026-03-09"}
+  updateTransaction m-1 {"name":"Example Shop #123","ownerUserId":"user-1"}
+  setTransactionTags m-1 []
+  uploadBalance m-acc
+    {"Date":"2026-03-10","Total Equity":"-60"}
+steps:
+  balance: "success"
+  creditLimit: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "credit"
+  failed: 0
+  newBalance: -60
+  skipped: 0
+  success: 1
+  transactionCount: 0
+detail requests:
+  FetchCreditCardActivity: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":-60}
+  includePendingTransactions: false
+  invertBalance: true
+  lastSyncBalance: -60
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  lastSyncedCreditLimit: 5000
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  stripStoreNumbers: false
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"cc-1","date":"2026-03-10","merchant":null}]
+  wealthsimpleAccount: {"id":"acc","type":"CREDIT_CARD","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`credit card: pending rows settle, stay, vanish and get refused 1`] = `
+"
+Monarch:
+  updateTransaction m-1 {"notes":"my note\\n\\nAmount: 9 EUR (rate: 1.5)","ownerUserId":"user-1","date":"2026-03-08"}
+  updateTransaction m-1 {"name":"Example Shop Final","ownerUserId":"user-1"}
+  updateTransaction m-1 {"amount":-12,"ownerUserId":"user-1"}
+  setTransactionTags m-1 ["tag-EUR"]
+  deleteTransaction m-3
+  deleteTransaction m-4
+  uploadBalance m-acc
+    {"Date":"2026-03-10","Total Equity":"-60"}
+steps:
+  balance: "success"
+  creditLimit: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "credit"
+  failed: 0
+  newBalance: -60
+  skipped: 0
+  success: 1
+  transactionCount: 0
+detail requests:
+  FetchCreditCardActivity: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":-60}
+  invertBalance: true
+  lastSyncBalance: -60
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  lastSyncedCreditLimit: 5000
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"cc-a-0tk4","date":"2026-03-10","merchant":null},{"id":"cc-a","date":"2026-03-08"},{"id":"cc-b","date":"2026-03-08"},{"id":"cc-c","date":"2026-03-08"},{"id":"cc-d","date":"2026-03-08"}]
+  wealthsimpleAccount: {"id":"acc","type":"CREDIT_CARD","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`crypto 1`] = `
+"
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"1000"}
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-10","Merchant":"BTC","Category":"Buy","Original Statement":"CRYPTO_BUY:MARKET_ORDER:BTC","Notes":"Market order Buy 0.5 BTC\\nFilled 0.5 @ CAD$20, fees: CAD$0.3 (fee: CAD$0.1, swap: CAD$0.2)\\nTotal CAD$10.1","Amount":"-10","Id":"ws-tx:order-crypto-buy"}
+    {"Date":"2026-03-10","Merchant":"BTC","Category":"Sell","Original Statement":"CRYPTO_SELL:MARKET_ORDER:BTC","Notes":"Market order Sell 0.5 BTC\\nFilled 0.5 @ CAD$20, fees: CAD$0.3 (fee: CAD$0.1, swap: CAD$0.2)\\nTotal CAD$10.1","Amount":"10","Id":"ws-tx:order-crypto-sell"}
+    {"Date":"2026-03-10","Merchant":"ETH -> BTC","Category":"Swap","Original Statement":"CRYPTO_BUY:SWAP_MARKET_ORDER:ETH:BTC","Notes":"Swapped 10 ETH for 0.5 BTC\\nFees: CAD$0.1 (0.2 ETH)","Amount":"-10","Id":"ws-tx:order-crypto-swap"}
+  createManualHolding m-acc ms-BTC-USD 0.5
+  updateHolding h-new-1 {"quantity":0.5,"costBasis":100,"securityType":"equity"}
+  createManualHolding m-acc 207574838264130301 0
+  updateHolding h-new-2 {"quantity":10,"costBasis":1,"securityType":"cash"}
+steps:
+  balance: "success"
+  holdings: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "investment"
+  failed: 0
+  newBalance: 1000
+  skipped: 0
+  success: 1
+  transactionCount: 3
+detail requests:
+  FetchAccountsWithBalance: 1
+  FetchCryptoOrder: 3
+  FetchIdentityHistoricalFinancials: 1
+  FetchIdentityPositions: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":1000}
+  holdingsMappings: {"sec-btc":{"securityId":"ms-BTC-USD","holdingId":"h-new-1","symbol":"BTC"},"cash-cad":{"securityId":"207574838264130301","holdingId":"h-new-2","symbol":"CUR:CAD"}}
+  invertBalance: true
+  lastSyncBalance: 1000
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"order-crypto-buy","date":"2026-03-10","merchant":"BTC"},{"id":"order-crypto-swap","date":"2026-03-10","merchant":"ETH -> BTC"},{"id":"order-crypto-sell","date":"2026-03-10","merchant":"BTC"}]
+  wealthsimpleAccount: {"id":"acc","type":"SELF_DIRECTED_CRYPTO","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`line of credit 1`] = `
+"
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"480"}
+    {"Date":"2026-03-09","Total Equity":"460"}
+    {"Date":"2026-03-10","Total Equity":"500"}
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-09","Merchant":"Borrow from My Account","Category":"Transfer","Original Statement":"INTERNAL_TRANSFER:SOURCE:Borrow from My Account","Amount":"-20","Id":"ws-tx:loc-1"}
+steps:
+  balance: "success"
+  transactions: "success"
+summary:
+  accountType: "credit"
+  failed: 0
+  newBalance: 500
+  skipped: 0
+  success: 1
+  transactionCount: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":500}
+  invertBalance: true
+  lastSyncBalance: 500
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"loc-1","date":"2026-03-09","merchant":"Borrow from My Account"}]
+  wealthsimpleAccount: {"id":"acc","type":"PORTFOLIO_LINE_OF_CREDIT","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`managed 1`] = `
+"
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"1000"}
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-10","Merchant":"ZZZ","Category":"Buy","Original Statement":"MANAGED_BUY::ZZZ","Notes":"Bought 2 shares of ZZZ at CAD$5 per share\\nTotal CAD$10","Amount":"-10","Id":"ws-tx:order-managed-buy"}
+    {"Date":"2026-03-10","Merchant":"ZZZ","Category":"Sell","Original Statement":"MANAGED_SELL::ZZZ","Notes":"Sold 2 shares of ZZZ at CAD$5 per share\\nTotal CAD$10","Amount":"10","Id":"ws-tx:order-managed-sell"}
+  updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
+  createManualHolding m-acc 207574838264130301 0
+  updateHolding h-new-1 {"quantity":10,"costBasis":1,"securityType":"cash"}
+  deleteHolding h-gone
+steps:
+  balance: "success"
+  holdings: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "investment"
+  failed: 0
+  newBalance: 1000
+  skipped: 0
+  success: 1
+  transactionCount: 2
+detail requests:
+  FetchAccountCurrentFinancialPositions: 1
+  FetchAccountsWithBalance: 1
+  FetchActivityByOrdersServiceOrderId: 2
+  FetchIdentityHistoricalFinancials: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":1000}
+  holdingsMappings: {"sec-aaa":{"securityId":"ms-aaa","holdingId":"h-aaa","symbol":"AAA"},"sec-gone":{"securityId":"ms-gone","holdingId":null,"symbol":"GONE"},"cash-cad":{"securityId":"207574838264130301","holdingId":"h-new-1","symbol":"CUR:CAD"}}
+  invertBalance: true
+  lastSyncBalance: 1000
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"order-managed-buy","date":"2026-03-10","merchant":"ZZZ"},{"id":"order-managed-sell","date":"2026-03-10","merchant":"ZZZ"}]
+  wealthsimpleAccount: {"id":"acc","type":"MANAGED_TFSA","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`old uploads are forgotten 1`] = `
+"
+asked:
+  ["pick category","DEPOSIT:AFT:payroll:Example Employer"]
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"999"}
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-09","Merchant":"Example Employer","Category":"Shopping","Original Statement":"DEPOSIT:AFT:payroll:payroll:Example Employer","Amount":"10","Id":"ws-tx:aft-in"}
+steps:
+  balance: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "cash"
+  failed: 0
+  newBalance: 999
+  skipped: 0
+  success: 1
+  transactionCount: 1
+detail requests:
+  FetchIdentityHistoricalFinancials: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":999}
+  invertBalance: true
+  lastSyncBalance: 999
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"aft-in","date":"2026-03-09","merchant":"Example Employer"},{"id":"recent","date":"2026-03-01"}]
+  wealthsimpleAccount: {"id":"acc","type":"CASH","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`savings 1`] = `
+"
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"999"}
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-09","Merchant":"Interest: My Account","Category":"Interest","Original Statement":"INTEREST::Interest: My Account","Amount":"10","Id":"ws-tx:cash-interest"}
+steps:
+  balance: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "cash"
+  failed: 0
+  newBalance: 999
+  skipped: 0
+  success: 1
+  transactionCount: 1
+detail requests:
+  FetchIdentityHistoricalFinancials: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":999}
+  invertBalance: true
+  lastSyncBalance: 999
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"cash-interest","date":"2026-03-09","merchant":"Interest: My Account"}]
+  wealthsimpleAccount: {"id":"acc","type":"HISA_PORTFOLIO_NON_REGISTERED","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`self-directed: cash fails 1`] = `
+"
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"1000"}
+  updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
+steps:
+  balance: "success"
+  holdings: "error"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "investment"
+  failed: 0
+  newBalance: 1000
+  skipped: 0
+  success: 1
+  transactionCount: 0
+detail requests:
+  FetchAccountsWithBalance: 1
+  FetchIdentityHistoricalFinancials: 1
+  FetchIdentityPositions: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":1000}
+  holdingsMappings: {"sec-aaa":{"securityId":"ms-aaa","holdingId":"h-aaa","symbol":"AAA"},"sec-gone":{"securityId":"ms-gone","holdingId":"h-gone","symbol":"GONE"}}
+  invertBalance: true
+  lastSyncBalance: 1000
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: []
+  wealthsimpleAccount: {"id":"acc","type":"SELF_DIRECTED_TFSA","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`self-directed: every rule 1`] = `
+"
+asked:
+  ["categorize by hand","mystery"]
+  ["pick security","AAA260619C00050000"]
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"1000"}
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-08","Merchant":"AAA","Category":"Dividends & Capital Gains","Original Statement":"DIVIDEND:DIY_DIVIDEND:AAA","Notes":"Dividend on AAA: CAD$10\\nHoldings on record date: 5 shares\\nGross dividend rate: CAD$0.5 per share\\nWithholding tax: CAD$1\\nPayable date: Mar 8, 2026","Amount":"10","Id":"ws-tx:dividend"}
+    {"Date":"2026-03-08","Merchant":"Picked Merchant","Category":"Picked Category","Original Statement":"BRAND_NEW_TYPE:UNKNOWN:Picked Merchant","Amount":"-10","Id":"ws-tx:mystery"}
+    {"Date":"2026-03-08","Merchant":"Transfer In from Example Bank","Category":"Transfer","Original Statement":"INSTITUTIONAL_TRANSFER_INTENT:TRANSFER_IN:Example Bank","Amount":"10","Id":"ws-tx:transfer-in"}
+    {"Date":"2026-03-08","Merchant":"Transfer In: My Account ← Example Bank/Chequing","Category":"Transfer","Original Statement":"DEPOSIT:EFT:Example Bank:Chequing (***9)","Notes":"monthly","Amount":"10","Id":"ws-tx:funding_intent-eft"}
+    {"Date":"2026-03-08","Merchant":"Transfer In: My Account ← Unknown Account","Category":"Transfer","Original Statement":"INTERNAL_TRANSFER:DESTINATION:Transfer In: My Account ← Unknown Account","Notes":"savings goal","Amount":"10","Id":"ws-tx:funding_intent-internal"}
+    {"Date":"2026-03-09","Merchant":"AAA Jun 19, 2026 CAD$50 Call","Category":"Buy","Original Statement":"OPTIONS_BUY:LIMIT_ORDER:AAA:2026-06-19:50:CALL","Notes":"Limit Buy 1 AAA 50 CALL contracts (100 share lots at CAD$2.5 per share) with expiry date 2026-06-19 (Day order)\\nFilled 5 contracts at CAD$2, fees: CAD$1\\nTotal CAD$10","Amount":"-10","Id":"ws-tx:options-buy"}
+    {"Date":"2026-03-09","Merchant":"AAA Jun 19, 2026 CAD$60 Put","Category":"Sell","Original Statement":"OPTIONS_SELL:LIMIT_ORDER:AAA:2026-06-19:60:PUT","Notes":"Limit Sell 1 AAA 60 PUT contracts (100 share lots at CAD$2.5 per share) with expiry date 2026-06-19 (Day order)\\nFilled 5 contracts at CAD$2, fees: CAD$1\\nTotal CAD$10","Amount":"10","Id":"ws-tx:options-sell"}
+    {"Date":"2026-03-09","Merchant":"AAA Mar 6, 2026 CAD$60 Put","Category":"Options Assigned","Original Statement":"OPTIONS_ASSIGN::AAA:2026-03-06:60:PUT","Notes":"Assigned 1 AAA PUT contract(s) at CAD$60 strike, expiry Mar 6, 2026 (decision: ASSIGN, reason: IN_THE_MONEY).\\nBought 6100 AAA shares at $60 CAD per share.\\nTotal $10 CAD","Amount":"-10","Id":"ws-tx:options-assign"}
+    {"Date":"2026-03-09","Merchant":"AAA Mar 6, 2026 CAD$70 Call","Category":"Options Expired","Original Statement":"OPTIONS_SHORT_EXPIRY::AAA:2026-03-06:70:CALL","Notes":"Decision: ASSIGN, reason: IN_THE_MONEY. Released collateral:\\n100 AAA\\n6000 CAD","Amount":"0","Id":"ws-tx:options-expiry"}
+    {"Date":"2026-03-09","Merchant":"Corporate Action: AAA Subdivision","Category":"Investment","Original Statement":"CORPORATE_ACTION:SUBDIVISION:AAA","Notes":" - HOLD 5 AAA (Example Corp)\\n - Receive 10 AAA (Example Corp)","Amount":"0","Id":"ws-tx:split"}
+    {"Date":"2026-03-09","Merchant":"Etf rebate (CAD)","Category":"Reimbursement","Original Statement":"REIMBURSEMENT:ETF_REBATE::CAD","Amount":"10","Id":"ws-tx:reimbursement"}
+    {"Date":"2026-03-09","Merchant":"Management fee (My Account)","Category":"Financial Fees","Original Statement":"FEE:MANAGEMENT_FEE:CAD","Amount":"-10","Id":"ws-tx:fee"}
+    {"Date":"2026-03-09","Merchant":"Non-Resident Tax","Category":"Dividends & Capital Gains","Original Statement":"NON_RESIDENT_TAX:::CAD","Amount":"-10","Id":"ws-tx:tax"}
+    {"Date":"2026-03-09","Merchant":"RESP Grant","Category":"Grant","Original Statement":"RESP_GRANT:::CAD","Amount":"10","Id":"ws-tx:grant"}
+    {"Date":"2026-03-09","Merchant":"Stock Lending Earnings (CAD)","Category":"Stock Lending","Original Statement":"INTEREST:FPL_INTEREST:CAD","Amount":"10","Id":"ws-tx:interest"}
+    {"Date":"2026-03-09","Merchant":"Transfer fee refund","Category":"Financial Fees","Original Statement":"REFUND:TRANSFER_FEE_REFUND:","Amount":"10","Id":"ws-tx:refund"}
+    {"Date":"2026-03-10","Merchant":"AAA","Category":"Buy","Original Statement":"DIY_BUY:LIMIT_ORDER:AAA","Notes":"Limit order Limit 5 AAA @ 2.5 Limit DAY\\nFilled 5 @ USD$2, fees: USD$1\\nTotal USD$10","Amount":"-10","Tags":"USD","Id":"ws-tx:diy-buy"}
+    {"Date":"2026-03-10","Merchant":"AAA","Category":"Sell","Original Statement":"DIY_SELL:MARKET_ORDER:AAA","Notes":"Market order Limit 5 AAA\\nFilled 5 @ CAD$2, fees: CAD$1\\nTotal CAD$10\\nws-tx:diy-sell-pending","Amount":"10","Tags":"Pending","Id":"ws-tx:diy-sell-pending"}
+    {"Date":"2026-03-10","Merchant":"BTC","Category":"Buy","Original Statement":"CRYPTO_BUY:MARKET_ORDER:BTC","Notes":"Market order Buy 0.5 BTC\\nFilled 0.5 @ CAD$20, fees: CAD$0.3 (fee: CAD$0.1, swap: CAD$0.2)\\nTotal CAD$10.1","Amount":"-10","Id":"ws-tx:order-crypto-buy"}
+    {"Date":"2026-03-10","Merchant":"BTC","Category":"Sell","Original Statement":"CRYPTO_SELL:MARKET_ORDER:BTC","Notes":"Market order Sell 0.5 BTC\\nFilled 0.5 @ CAD$20, fees: CAD$0.3 (fee: CAD$0.1, swap: CAD$0.2)\\nTotal CAD$10.1","Amount":"10","Id":"ws-tx:order-crypto-sell"}
+    {"Date":"2026-03-10","Merchant":"ETH -> BTC","Category":"Swap","Original Statement":"CRYPTO_BUY:SWAP_MARKET_ORDER:ETH:BTC","Notes":"Swapped 10 ETH for 0.5 BTC\\nFees: CAD$0.1 (0.2 ETH)","Amount":"-10","Id":"ws-tx:order-crypto-swap"}
+    {"Date":"2026-03-10","Merchant":"ZZZ","Category":"Buy","Original Statement":"MANAGED_BUY::ZZZ","Notes":"Bought 2 shares of ZZZ at CAD$5 per share\\nTotal CAD$10","Amount":"-10","Id":"ws-tx:order-managed-buy"}
+    {"Date":"2026-03-10","Merchant":"ZZZ","Category":"Sell","Original Statement":"MANAGED_SELL::ZZZ","Notes":"Sold 2 shares of ZZZ at CAD$5 per share\\nTotal CAD$10","Amount":"10","Id":"ws-tx:order-managed-sell"}
+  updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
+  createManualHolding m-acc ms-BTC-USD 0.5
+  updateHolding h-new-1 {"quantity":0.5,"costBasis":100,"securityType":"equity"}
+  createManualHolding m-acc ms-AAA260619C00050000 1
+  updateHolding h-new-2 {"quantity":1,"costBasis":3,"securityType":"option"}
+  createManualHolding m-acc 207574838264130301 0
+  updateHolding h-new-3 {"quantity":100,"costBasis":1,"securityType":"cash"}
+  createManualHolding m-acc 77359007714940929 0
+  updateHolding h-new-4 {"quantity":-5,"costBasis":1,"securityType":"cash"}
+  deleteHolding h-gone
+steps:
+  balance: "success"
+  holdings: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "investment"
+  failed: 0
+  newBalance: 1000
+  skipped: 0
+  success: 1
+  transactionCount: 23
+detail requests:
+  FetchAccountsWithBalance: 1
+  FetchActivityByOrdersServiceOrderId: 2
+  FetchCorporateActionChildActivities: 1
+  FetchCryptoOrder: 3
+  FetchFundsTransfer: 1
+  FetchIdentityHistoricalFinancials: 1
+  FetchIdentityPositions: 1
+  FetchInternalTransfer: 1
+  FetchSecurity: 2
+  FetchShortOptionPositionExpiryDetail: 2
+  FetchSoOrdersExtendedOrder: 5
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":1000}
+  holdingsMappings: {"sec-aaa":{"securityId":"ms-aaa","holdingId":"h-aaa","symbol":"AAA"},"sec-gone":{"securityId":"ms-gone","holdingId":null,"symbol":"GONE"},"sec-btc":{"securityId":"ms-BTC-USD","holdingId":"h-new-1","symbol":"BTC"},"sec-opt":{"securityId":"ms-AAA260619C00050000","holdingId":"h-new-2","symbol":"AAA260619C00050000"},"cash-cad":{"securityId":"207574838264130301","holdingId":"h-new-3","symbol":"CUR:CAD"},"cash-usd":{"securityId":"77359007714940929","holdingId":"h-new-4","symbol":"CUR:USD"}}
+  invertBalance: true
+  lastSyncBalance: 1000
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"order-crypto-buy","date":"2026-03-10","merchant":"BTC"},{"id":"order-crypto-swap","date":"2026-03-10","merchant":"ETH -> BTC"},{"id":"order-crypto-sell","date":"2026-03-10","merchant":"BTC"},{"id":"order-managed-buy","date":"2026-03-10","merchant":"ZZZ"},{"id":"order-managed-sell","date":"2026-03-10","merchant":"ZZZ"},{"id":"diy-buy","date":"2026-03-10","merchant":"AAA"},{"id":"diy-sell-pending","date":"2026-03-10","merchant":"AAA"},{"id":"options-buy","date":"2026-03-09","merchant":"AAA Jun 19, 2026 CAD$50 Call"},{"id":"options-sell","date":"2026-03-09","merchant":"AAA Jun 19, 2026 CAD$60 Put"},{"id":"options-assign","date":"2026-03-09","merchant":"AAA Mar 6, 2026 CAD$60 Put"},{"id":"options-expiry","date":"2026-03-09","merchant":"AAA Mar 6, 2026 CAD$70 Call"},{"id":"dividend","date":"2026-03-08","merchant":"AAA"},{"id":"split","date":"2026-03-09","merchant":"Corporate Action: AAA Subdivision"},{"id":"interest","date":"2026-03-09","merchant":"Stock Lending Earnings (CAD)"},{"id":"fee","date":"2026-03-09","merchant":"Management fee (My Account)"},{"id":"refund","date":"2026-03-09","merchant":"Transfer fee refund"},{"id":"grant","date":"2026-03-09","merchant":"RESP Grant"},{"id":"tax","date":"2026-03-09","merchant":"Non-Resident Tax"},{"id":"reimbursement","date":"2026-03-09","merchant":"Etf rebate (CAD)"},{"id":"transfer-in","date":"2026-03-08","merchant":"Transfer In from Example Bank"},{"id":"funding_intent-eft","date":"2026-03-08","merchant":"Transfer In: My Account ← Example Bank/Chequing"},{"id":"funding_intent-internal","date":"2026-03-08","merchant":"Transfer In: My Account ← Unknown Account"},{"id":"mystery","date":"2026-03-08","merchant":"Picked Merchant"}]
+  wealthsimpleAccount: {"id":"acc","type":"SELF_DIRECTED_NON_REGISTERED","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`self-directed: first sync 1`] = `
+"
+asked:
+  ["pick Monarch account","brokerage","My Account","brokerage","tfsa",1000,null]
+  ["categorize by hand","mystery"]
+Monarch:
+  setAccountLogo m-new production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/qpy5muxbdwcuzpq2krap
+  uploadBalance m-new
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"1000"}
+  uploadTransactions m-new wealthsimple_transactions_2025-01-02_to_2026-03-10.csv
+    {"Date":"2026-03-08","Merchant":"Picked Merchant","Category":"Picked Category","Original Statement":"BRAND_NEW_TYPE:UNKNOWN:Picked Merchant","Amount":"-10","Id":"ws-tx:mystery"}
+    {"Date":"2026-03-08","Merchant":"Transfer In from Example Bank","Category":"Transfer","Original Statement":"INSTITUTIONAL_TRANSFER_INTENT:TRANSFER_IN:Example Bank","Amount":"10","Id":"ws-tx:transfer-in"}
+    {"Date":"2026-03-08","Merchant":"Transfer In: My Account ← Example Bank/Chequing","Category":"Transfer","Original Statement":"DEPOSIT:EFT:Example Bank:Chequing (***9)","Notes":"monthly","Amount":"10","Id":"ws-tx:funding_intent-eft"}
+    {"Date":"2026-03-08","Merchant":"Transfer In: My Account ← Unknown Account","Category":"Transfer","Original Statement":"INTERNAL_TRANSFER:DESTINATION:Transfer In: My Account ← Unknown Account","Notes":"savings goal","Amount":"10","Id":"ws-tx:funding_intent-internal"}
+  createManualHolding m-new 207574838264130301 0
+  updateHolding h-new-1 {"quantity":10,"costBasis":1,"securityType":"cash"}
+steps:
+  balance: "success"
+  holdings: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "investment"
+  failed: 0
+  newBalance: 1000
+  skipped: 0
+  success: 1
+  transactionCount: 4
+detail requests:
+  FetchAccountsWithBalance: 1
+  FetchFundsTransfer: 1
+  FetchIdentityHistoricalFinancials: 2
+  FetchIdentityPositions: 1
+  FetchInternalTransfer: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":1000}
+  holdingsMappings: {"cash-cad":{"securityId":"207574838264130301","holdingId":"h-new-1","symbol":"CUR:CAD"}}
+  includePendingTransactions: true
+  invertBalance: true
+  lastSyncBalance: 1000
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-new","displayName":"New Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  skipCategorization: false
+  storeTransactionDetailsInNotes: false
+  stripStoreNumbers: true
+  successfulSyncCount: 1
+  syncEnabled: true
+  transactionRetentionCount: 1000
+  transactionRetentionDays: 91
+  uploadedTransactions: [{"id":"transfer-in","date":"2026-03-08","merchant":"Transfer In from Example Bank"},{"id":"funding_intent-eft","date":"2026-03-08","merchant":"Transfer In: My Account ← Example Bank/Chequing"},{"id":"funding_intent-internal","date":"2026-03-08","merchant":"Transfer In: My Account ← Unknown Account"},{"id":"mystery","date":"2026-03-08","merchant":"Picked Merchant"}]
+  wealthsimpleAccount: {"id":"acc","type":"SELF_DIRECTED_TFSA","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2025-01-02T10:00:00Z"}
+"
+`;
+
+exports[`self-directed: pending trade settles, dividend is paid 1`] = `
+"
+Monarch:
+  updateTransaction m-1 {"notes":"my note\\n\\nLimit order Limit 5 AAA @ 2.5 Limit DAY\\nFilled 5 @ USD$2, fees: USD$1\\nTotal USD$10","ownerUserId":"user-1"}
+  updateTransaction m-1 {"amount":-10,"ownerUserId":"user-1"}
+  setTransactionTags m-1 ["tag-USD"]
+  updateTransaction m-2 {"notes":"my note\\n\\nDividend on AAA: CAD$10\\nHoldings on record date: 5 shares\\nGross dividend rate: CAD$0.5 per share\\nWithholding tax: CAD$1\\nPayable date: Mar 8, 2026","ownerUserId":"user-1","date":"2026-03-08"}
+  setTransactionTags m-2 []
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"1000"}
+  updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
+  createManualHolding m-acc 207574838264130301 0
+  updateHolding h-new-1 {"quantity":0,"costBasis":1,"securityType":"cash"}
+  deleteHolding h-gone
+steps:
+  balance: "success"
+  holdings: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "investment"
+  failed: 0
+  newBalance: 1000
+  skipped: 0
+  success: 1
+  transactionCount: 0
+detail requests:
+  FetchAccountsWithBalance: 1
+  FetchIdentityHistoricalFinancials: 1
+  FetchIdentityPositions: 1
+  FetchSoOrdersExtendedOrder: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":1000}
+  holdingsMappings: {"sec-aaa":{"securityId":"ms-aaa","holdingId":"h-aaa","symbol":"AAA"},"sec-gone":{"securityId":"ms-gone","holdingId":null,"symbol":"GONE"},"cash-cad":{"securityId":"207574838264130301","holdingId":"h-new-1","symbol":"CUR:CAD"}}
+  invertBalance: true
+  lastSyncBalance: 1000
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"diy-buy","date":"2026-03-10","merchant":null},{"id":"dividend","date":"2026-03-10","merchant":null}]
+  wealthsimpleAccount: {"id":"acc","type":"SELF_DIRECTED_RRSP","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`self-directed: positions fail 1`] = `
+"
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"1000"}
+  createManualHolding m-acc 207574838264130301 0
+  updateHolding h-new-1 {"quantity":10,"costBasis":1,"securityType":"cash"}
+steps:
+  balance: "success"
+  holdings: "error"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "investment"
+  failed: 0
+  newBalance: 1000
+  skipped: 0
+  success: 1
+  transactionCount: 0
+detail requests:
+  FetchAccountsWithBalance: 1
+  FetchIdentityHistoricalFinancials: 1
+  FetchIdentityPositions: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":1000}
+  holdingsMappings: {"sec-aaa":{"securityId":"ms-aaa","holdingId":"h-aaa","symbol":"AAA"},"sec-gone":{"securityId":"ms-gone","holdingId":"h-gone","symbol":"GONE"},"cash-cad":{"securityId":"207574838264130301","holdingId":"h-new-1","symbol":"CUR:CAD"}}
+  invertBalance: true
+  lastSyncBalance: 1000
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: []
+  wealthsimpleAccount: {"id":"acc","type":"SELF_DIRECTED_TFSA","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`self-directed: unknown activity left uncategorized 1`] = `
+"
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"1000"}
+  uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
+    {"Date":"2026-03-08","Merchant":"BRAND_NEW_TYPE:UNKNOWN:AAA","Category":"Uncategorized","Original Statement":"BRAND_NEW_TYPE:UNKNOWN:AAA","Amount":"-10","Id":"ws-tx:mystery"}
+  createManualHolding m-acc 207574838264130301 0
+  updateHolding h-new-1 {"quantity":100,"costBasis":1,"securityType":"cash"}
+steps:
+  balance: "success"
+  holdings: "success"
+  pending: "success"
+  transactions: "success"
+summary:
+  accountType: "investment"
+  failed: 0
+  newBalance: 1000
+  skipped: 0
+  success: 1
+  transactionCount: 1
+detail requests:
+  FetchAccountsWithBalance: 1
+  FetchIdentityHistoricalFinancials: 1
+  FetchIdentityPositions: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":1000}
+  holdingsMappings: {"sec-aaa":{"securityId":"ms-aaa","holdingId":"h-aaa","symbol":"AAA"},"sec-gone":{"securityId":"ms-gone","holdingId":"h-gone","symbol":"GONE"},"cash-cad":{"securityId":"207574838264130301","holdingId":"h-new-1","symbol":"CUR:CAD"}}
+  invertBalance: true
+  lastSyncBalance: 1000
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account","isManual":true,"manualInvestmentsTrackingMethod":"holdings"}
+  skipCategorization: true
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: [{"id":"mystery","date":"2026-03-08","merchant":"BRAND_NEW_TYPE:UNKNOWN:AAA"}]
+  wealthsimpleAccount: {"id":"acc","type":"SELF_DIRECTED_TFSA","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`sync turned off 1`] = `
+"
+stored:
+  lastSyncDate: "2026-03-08"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  syncEnabled: false
+  uploadedTransactions: []
+  wealthsimpleAccount: {"id":"acc","nickname":"My Account","type":"CASH","currency":"CAD","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`type we do not know 1`] = `
+"
+Monarch:
+  uploadBalance m-acc
+    {"Date":"2026-03-08","Total Equity":"900"}
+    {"Date":"2026-03-09","Total Equity":"950"}
+    {"Date":"2026-03-10","Total Equity":"1000"}
+steps:
+  balance: "success"
+  transactions: "skipped"
+summary:
+  accountType: "investment"
+  failed: 0
+  newBalance: 1000
+  skipped: 0
+  success: 1
+detail requests:
+  FetchIdentityHistoricalFinancials: 1
+stored:
+  balanceCheckpoint: {"date":"2026-03-10","amount":1000}
+  invertBalance: true
+  lastSyncBalance: 1000
+  lastSyncBalanceDate: "2026-03-10"
+  lastSyncDate: "2026-03-10"
+  monarchAccount: {"id":"m-acc","displayName":"Monarch Account"}
+  successfulSyncCount: 1
+  syncEnabled: true
+  uploadedTransactions: []
+  wealthsimpleAccount: {"id":"acc","type":"BRAND_NEW_ACCOUNT","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;
+
+exports[`user skips the account 1`] = `
+"
+asked:
+  ["pick Monarch account","depository","My Account","depository","checking",999,null]
+stored:
+  includePendingTransactions: true
+  invertBalance: true
+  lastSyncDate: null
+  monarchAccount: null
+  skipCategorization: false
+  storeTransactionDetailsInNotes: false
+  stripStoreNumbers: true
+  syncEnabled: false
+  transactionRetentionCount: 1000
+  transactionRetentionDays: 91
+  wealthsimpleAccount: {"id":"acc","type":"CASH","nickname":"My Account","needsNicknameEnrichment":false,"currency":"CAD","branch":"WS","rawType":"raw","createdAt":"2024-05-01T10:00:00Z"}
+"
+`;

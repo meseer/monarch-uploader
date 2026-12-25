@@ -110,6 +110,7 @@ describe('executeHoldingsStep', () => {
     expect(p.hooks.fetchPositions).toHaveBeenCalledWith(p.api, 'acc-1');
     expect(processAccountPositions).toHaveBeenCalledWith(
       'test', 'acc-1', 'm-1', [{ key: 'A' }], holdingsHooks, expect.objectContaining({ updateStatus: expect.any(Function) }),
+      { removeMissing: true },
     );
     expect(result.positionsProcessed).toBe(1);
 
@@ -123,6 +124,25 @@ describe('executeHoldingsStep', () => {
     const p = params();
     await executeHoldingsStep(p);
     expect(p.progressDialog.updateStepStatus).toHaveBeenLastCalledWith('acc-1', HOLDINGS_STEP_KEY, 'success', '2 synced, 1 skipped');
+  });
+
+  it.each([
+    [1, '1 synced\nCash: down'],
+    [0, 'Cash: down'],
+  ])('keeps other holdings and reports the error when only some positions were loaded (%i synced)', async (positionsProcessed, message) => {
+    processAccountPositions.mockResolvedValue({ success: true, positionsProcessed, positionsSkipped: 0 });
+    const p = params({ hooks: { fetchPositions: async () => ({ positions: [{ key: 'A' }], error: 'Cash: down' }), holdingsHooks } });
+    expect(await executeHoldingsStep(p)).toMatchObject({ success: false, error: 'Cash: down' });
+    expect(processAccountPositions.mock.calls[0][3]).toEqual([{ key: 'A' }]);
+    expect(processAccountPositions.mock.calls[0][6]).toEqual({ removeMissing: false });
+    expect(p.progressDialog.updateStepStatus).toHaveBeenLastCalledWith('acc-1', HOLDINGS_STEP_KEY, 'error', message);
+  });
+
+  it('succeeds without removing holdings when the partial list has no error', async () => {
+    processAccountPositions.mockResolvedValue({ success: true, positionsProcessed: 1, positionsSkipped: 0 });
+    const p = params({ hooks: { fetchPositions: async () => ({ positions: [{ key: 'A' }] }), holdingsHooks } });
+    expect(await executeHoldingsStep(p)).toMatchObject({ success: true });
+    expect(processAccountPositions.mock.calls[0][6]).toEqual({ removeMissing: false });
   });
 
   it('reports a fetch failure on the step without throwing', async () => {

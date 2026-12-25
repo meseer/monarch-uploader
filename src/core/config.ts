@@ -15,7 +15,6 @@ const monarchDomain = getMonarchApiDomain();
 
 // API Endpoints - dynamically constructed based on detected domain
 export const API = {
-  WEALTHSIMPLE_GRAPHQL_URL: 'https://my.wealthsimple.com/graphql',
   MONARCH_GRAPHQL_URL: `https://api.${monarchDomain}/graphql`,
   MONARCH_TRANSACTIONS_UPLOAD_URL: `https://api.${monarchDomain}/statements/upload-async/`,
   MONARCH_BALANCE_UPLOAD_URL: `https://api.${monarchDomain}/account-balance-history/upload/`,
@@ -35,7 +34,6 @@ export const STORAGE = {
   MONARCH_CSRF_TOKEN: 'monarch_csrf_token',
   MONARCH_SESSION_EXPIRES_AT: 'monarch_session_expires_at',
   // Account lists with enhanced properties (skip flags, etc.)
-  WEALTHSIMPLE_ACCOUNTS_LIST: 'wealthsimple_accounts_list',
   ROGERSBANK_ACCOUNTS_LIST: 'rogersbank_accounts_list',
   // Consolidated per-integration config (settings, category mappings, holdings mappings).
   // Never credentials: an `auth` section left by older versions is deleted at startup (ADR-010).
@@ -67,116 +65,6 @@ export const TRANSACTION_RETENTION_DEFAULTS = {
   DAYS: 91, // Keep transactions from last 91 days (must be > default lookback period)
   COUNT: 1000, // Keep last 1000 transactions
 } as const;
-
-// Wealthsimple account types processed with cash-account semantics.
-// These accounts read transaction state from `unifiedStatus` on the activity
-// feed, can never hold a negative balance, and have no holdings/positions.
-// HISA portfolio accounts are modelled by Wealthsimple as automated portfolios
-// but behave as high-interest savings accounts, so they belong here rather than
-// with the investment types.
-export const WEALTHSIMPLE_CASH_LIKE_TYPES = new Set([
-  'CASH',
-  'CASH_USD',
-  'YOUTH_CASH',
-  'BUSINESS_CHEQUING',
-  'HISA_PORTFOLIO_NON_REGISTERED',
-  'HISA_PORTFOLIO_NON_REGISTERED_USD',
-]);
-
-// Wealthsimple account types that support transaction upload
-// These accounts have transactions that can be synced to Monarch
-export const WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES = new Set([
-  'CREDIT_CARD',
-  'PORTFOLIO_LINE_OF_CREDIT',
-  'CASH',
-  'CASH_USD',
-  'YOUTH_CASH',
-  'BUSINESS_CHEQUING',
-  'HISA_PORTFOLIO_NON_REGISTERED',
-  'HISA_PORTFOLIO_NON_REGISTERED_USD',
-  // Investment accounts - Managed
-  'MANAGED_RESP_FAMILY',
-  'MANAGED_JOINT_RESP_FAMILY',
-  'MANAGED_RESP',
-  'MANAGED_PORTFOLIO_RESP_FAMILY',
-  'MANAGED_PORTFOLIO_JOINT_RESP_FAMILY',
-  'MANAGED_PORTFOLIO_RESP',
-  'MANAGED_PORTFOLIO_JOINT_RESP',
-  'MANAGED_RESP_INDIVIDUAL',
-  'MANAGED_RESP_INDIVIDUAL_SELF',
-  'MANAGED_RESP_INDIVIDUAL_OTHER',
-  'MANAGED_JOINT_RESP_INDIVIDUAL_OTHER',
-  'MANAGED_PORTFOLIO_RESP_INDIVIDUAL_SELF',
-  'MANAGED_PORTFOLIO_RESP_INDIVIDUAL_OTHER',
-  'MANAGED_PORTFOLIO_JOINT_RESP_INDIVIDUAL_OTHER',
-  'MANAGED_NON_REGISTERED',
-  'MANAGED_TFSA',
-  'MANAGED_RRSP',
-  // Investment accounts - Self-directed
-  'SELF_DIRECTED_RESP_FAMILY',
-  'SELF_DIRECTED_JOINT_RESP_FAMILY',
-  'SELF_DIRECTED_RESP',
-  'SELF_DIRECTED_RESP_INDIVIDUAL',
-  'SELF_DIRECTED_RESP_INDIVIDUAL_SELF',
-  'SELF_DIRECTED_RESP_INDIVIDUAL_OTHER',
-  'SELF_DIRECTED_JOINT_RESP_INDIVIDUAL_OTHER',
-  'SELF_DIRECTED_NON_REGISTERED',
-  'SELF_DIRECTED_TFSA',
-  'SELF_DIRECTED_RRSP',
-  'SELF_DIRECTED_CRYPTO',
-  'SELF_DIRECTED_NON_REGISTERED_MARGIN',
-]);
-
-// Wealthsimple account types that support pending transaction reconciliation
-// Subset of WEALTHSIMPLE_TRANSACTION_SUPPORTED_TYPES (excludes PORTFOLIO_LINE_OF_CREDIT)
-export const WEALTHSIMPLE_PENDING_RECONCILIATION_TYPES = new Set([
-  'CREDIT_CARD',
-  'CASH',
-  'CASH_USD',
-  'YOUTH_CASH',
-  'BUSINESS_CHEQUING',
-  'HISA_PORTFOLIO_NON_REGISTERED',
-  'HISA_PORTFOLIO_NON_REGISTERED_USD',
-  // Investment accounts - Managed
-  'MANAGED_RESP_FAMILY',
-  'MANAGED_JOINT_RESP_FAMILY',
-  'MANAGED_RESP',
-  'MANAGED_PORTFOLIO_RESP_FAMILY',
-  'MANAGED_PORTFOLIO_JOINT_RESP_FAMILY',
-  'MANAGED_PORTFOLIO_RESP',
-  'MANAGED_PORTFOLIO_JOINT_RESP',
-  'MANAGED_RESP_INDIVIDUAL',
-  'MANAGED_RESP_INDIVIDUAL_SELF',
-  'MANAGED_RESP_INDIVIDUAL_OTHER',
-  'MANAGED_JOINT_RESP_INDIVIDUAL_OTHER',
-  'MANAGED_PORTFOLIO_RESP_INDIVIDUAL_SELF',
-  'MANAGED_PORTFOLIO_RESP_INDIVIDUAL_OTHER',
-  'MANAGED_PORTFOLIO_JOINT_RESP_INDIVIDUAL_OTHER',
-  'MANAGED_NON_REGISTERED',
-  'MANAGED_TFSA',
-  'MANAGED_RRSP',
-  // Investment accounts - Self-directed
-  'SELF_DIRECTED_RESP_FAMILY',
-  'SELF_DIRECTED_JOINT_RESP_FAMILY',
-  'SELF_DIRECTED_RESP',
-  'SELF_DIRECTED_RESP_INDIVIDUAL',
-  'SELF_DIRECTED_RESP_INDIVIDUAL_SELF',
-  'SELF_DIRECTED_RESP_INDIVIDUAL_OTHER',
-  'SELF_DIRECTED_JOINT_RESP_INDIVIDUAL_OTHER',
-  'SELF_DIRECTED_NON_REGISTERED',
-  'SELF_DIRECTED_TFSA',
-  'SELF_DIRECTED_RRSP',
-  'SELF_DIRECTED_CRYPTO',
-  'SELF_DIRECTED_NON_REGISTERED_MARGIN',
-]);
-
-// Wealthsimple account types that require balance reconstruction from transactions
-// These accounts don't have balance history API support - balance must be calculated from transactions
-// Note: CASH accounts get balance from API and don't need reconstruction
-export const WEALTHSIMPLE_BALANCE_RECONSTRUCTION_TYPES = new Set([
-  'CREDIT_CARD',
-  'PORTFOLIO_LINE_OF_CREDIT',
-]);
 
 /**
  * Monarch CSV importer field names, keyed by our CSV column header.
@@ -298,68 +186,11 @@ export const ACCOUNT_STATUS = {
   CLOSED: 'closed', // Account is closed (in storage but not in API)
 } as const;
 
-// Brand colors
-export const COLORS = {
-  WEALTHSIMPLE_BRAND: 'rgb(50, 48, 47)', // Wealthsimple dark gray
-} as const;
-
-// Brand typography
-export const FONTS = {
-  WEALTHSIMPLE: '"Wealthsimple Sans", sans-serif',
-} as const;
-
-// Cloudinary public IDs for institution logos (pre-uploaded to Monarch)
-// These are used to set logos for manually created accounts
-export const LOGO_CLOUDINARY_IDS = {
-  WEALTHSIMPLE: 'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/qpy5muxbdwcuzpq2krap',
-} as const;
-
 // UI settings
 export const UI = {
   TOAST_DURATION: 5000, // 5 seconds for toast notifications
   TOKEN_CACHE_DURATION: 5000, // 5 seconds for token cache
   ANIMATION_DURATION: 200, // Duration for UI animations (ms)
-} as const;
-
-/**
- * Wealthsimple UI injection settings
- *
- * Injection points are tried in order - first matching selector wins.
- * Each injection point specifies a CSS selector and an insert method.
- *
- * Supported insertMethod values:
- * - 'prepend': Insert UI as the first child of the matched element
- * - 'prependToSecondChild': Navigate to the second child of the matched element,
- *   then insert UI as its first child
- * - 'insertBefore': Insert UI as the previous sibling of the matched element
- *   (injects into the parent, before the target)
- *
- * Optional `ancestorLevels` treats the selector as an anchor and climbs that many
- * parent elements before applying the insert method. Wealthsimple ships hashed
- * styled-components class names that change on every deploy, so anchoring on a
- * stable ARIA role or data-testid and climbing to the card container survives
- * rebuilds that a class-name selector does not.
- */
-export const WEALTHSIMPLE_UI = {
-  INJECTION_POINTS: [
-    // Dashboard holdings card: anchor on the Holdings/Watchlist toggle, climb to
-    // the card container, and inject as its first child (above the toggle row).
-    { selector: '[role="radiogroup"][aria-label="Holdings or watchlist"]', insertMethod: 'prepend', ancestorLevels: 5 },
-    // Same card, for layouts that render the header links but no watchlist toggle.
-    { selector: '[data-testid="holdings-dashboard-link"]', insertMethod: 'prepend', ancestorLevels: 5 },
-    // Single account page: anchor on the Add money action, climb to the quick
-    // actions block, and sit directly above it as a sibling card.
-    { selector: 'button[aria-label="Add money"]', insertMethod: 'insertBefore', ancestorLevels: 2 },
-    // Same block, for accounts that offer transfers but no deposits.
-    { selector: 'button[aria-label="Transfer money"]', insertMethod: 'insertBefore', ancestorLevels: 2 },
-    // Credit card page: it has neither quick action above, so sit directly
-    // above the wallet-style card image button.
-    { selector: 'button[aria-label="View card details"]', insertMethod: 'insertBefore' },
-    // Legacy hashed-class anchors, kept as a fallback for older layouts.
-    // XPath: //*[@id="main"]/div/div/div[2]/div[2]
-    { selector: 'last:.kOjAGq', insertMethod: 'prepend' },
-    { selector: '.bZQXKE', insertMethod: 'prepend' },
-  ],
 } as const;
 
 // Default export with all config values

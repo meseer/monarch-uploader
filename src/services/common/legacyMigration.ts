@@ -169,7 +169,7 @@ function deleteStoredAuthSection(integrationId: string, label: string): boolean 
  * Delete Wealthsimple auth stored by earlier versions.
  *
  * The Wealthsimple token is now read from the page's OAuth cookie whenever it
- * is needed (see `checkAuth` in `src/api/wealthsimple.ts`). Earlier versions
+ * is needed (see `checkAuth` in `src/integrations/wealthsimple/source/auth.ts`). Earlier versions
  * copied it, with the identity ID, expiry and profile IDs, into the `auth`
  * section of `wealthsimple_config`, and before that into individual keys. This
  * deletes both. Wealthsimple settings, category and holdings mappings and

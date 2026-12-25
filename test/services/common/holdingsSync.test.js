@@ -635,6 +635,21 @@ describe('processAccountPositions', () => {
     expect(result.error).toBeNull();
   });
 
+  test('keeps holdings without a position when the list may be incomplete', async () => {
+    monarchApi.getHoldings.mockResolvedValue({
+      aggregateHoldings: { edges: [{ node: { security: { id: 's-old' }, holdings: [{ id: 'h-old', ticker: 'OLD' }] } }] },
+    });
+    monarchApi.createManualHolding.mockResolvedValue({ id: 'h-1' });
+    monarchApi.updateHolding.mockResolvedValue(true);
+    monarchApi.deleteHolding.mockResolvedValue(true);
+    const hooks = buildMockHooks({ resolveSecurityMapping: vi.fn().mockResolvedValue('s-1') });
+    const run = (options) => processAccountPositions('int', 'acc', 'macc', [{ id: 'pos-1', symbol: 'AAPL', quantity: '1' }], hooks, null, options);
+
+    expect(await run({ removeMissing: false })).toMatchObject({ success: true, positionsProcessed: 1, holdingsRemoved: 0 });
+    expect(monarchApi.deleteHolding).not.toHaveBeenCalled();
+    expect((await run()).holdingsRemoved).toBe(1);
+  });
+
   test('skips positions when resolveSecurityMapping returns null', async () => {
     const positions = [
       { id: 'pos-1', symbol: 'AAPL', quantity: '10' },

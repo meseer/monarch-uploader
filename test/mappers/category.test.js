@@ -13,8 +13,6 @@ import {
   applyCategoryMappingBatch,
   applyWealthsimpleCategoryMapping,
   saveUserWealthsimpleCategorySelection,
-  clearSavedWealthsimpleCategoryMappings,
-  getAllSavedWealthsimpleCategoryMappings,
 } from '../../src/mappers/category';
 import * as utilsModule from '../../src/core/utils';
 
@@ -639,60 +637,6 @@ describe('Category Mapper', () => {
       });
     });
 
-    describe('clearSavedWealthsimpleCategoryMappings', () => {
-      test('should clear all saved Wealthsimple mappings', () => {
-        clearSavedWealthsimpleCategoryMappings();
-
-        // Now writes to configStore (wealthsimple_config) only
-        expect(globalThis.GM_setValue).toHaveBeenCalledWith(
-          'wealthsimple_config',
-          expect.stringContaining('"categoryMappings":{}'),
-        );
-      });
-    });
-
-    describe('getAllSavedWealthsimpleCategoryMappings', () => {
-      test('should return saved Wealthsimple mappings', () => {
-        const mockMappings = {
-          STARBUCKS: 'Dining',
-          UBER: 'Transportation',
-        };
-        globalThis.GM_getValue.mockImplementation((key, defaultVal) => {
-          if (key === 'wealthsimple_config') {
-            return JSON.stringify({ categoryMappings: mockMappings });
-          }
-          return defaultVal;
-        });
-
-        const result = getAllSavedWealthsimpleCategoryMappings();
-        expect(result).toEqual(mockMappings);
-      });
-
-      test('should return empty object for no saved mappings', () => {
-        globalThis.GM_getValue.mockImplementation((key, defaultVal) => {
-          if (key === 'wealthsimple_config') {
-            return JSON.stringify({ categoryMappings: {} });
-          }
-          return defaultVal;
-        });
-
-        const result = getAllSavedWealthsimpleCategoryMappings();
-        expect(result).toEqual({});
-      });
-
-      test('should handle JSON parse errors', () => {
-        globalThis.GM_getValue.mockImplementation((key, defaultVal) => {
-          if (key === 'wealthsimple_config') {
-            return 'invalid json';
-          }
-          return defaultVal;
-        });
-
-        const result = getAllSavedWealthsimpleCategoryMappings();
-        expect(result).toEqual({});
-      });
-    });
-
     describe('Separation between Rogers Bank and Wealthsimple', () => {
       test('should store mappings in separate configStore keys', () => {
         // Save Rogers Bank mapping
@@ -721,27 +665,6 @@ describe('Category Mapper', () => {
           'wealthsimple_config',
           expect.any(String),
         );
-      });
-
-      test('should retrieve mappings from correct keys', () => {
-        const rogersMappings = { ROGERS_CAT: 'Dining' };
-        const wealthsimpleMappings = { WS_MERCHANT: 'Shopping' };
-
-        globalThis.GM_getValue.mockImplementation((key, defaultVal) => {
-          if (key === 'rogersbank_category_mappings') {
-            return JSON.stringify(rogersMappings);
-          }
-          if (key === 'wealthsimple_config') {
-            return JSON.stringify({ categoryMappings: wealthsimpleMappings });
-          }
-          return defaultVal;
-        });
-
-        const rogersResult = getAllSavedCategoryMappings();
-        const wealthsimpleResult = getAllSavedWealthsimpleCategoryMappings();
-
-        expect(rogersResult).toEqual(rogersMappings);
-        expect(wealthsimpleResult).toEqual(wealthsimpleMappings);
       });
     });
   });
