@@ -1,9 +1,9 @@
 /**
  * Fistful connection service.
  *
- * Fistful is optional and off by default. While it is off, the script makes no
- * request to fistful.app at all. Only the on/off choice is stored; whether this
- * browser is connected is always asked, never remembered (ADR-010, ADR-012).
+ * Fistful is optional and off until the user signs in. While it is off, the
+ * script makes no request to fistful.app at all. Only on or off is stored; who
+ * is signed in is always asked, never remembered (ADR-010, ADR-012).
  */
 
 import { STORAGE } from '../core/config';
@@ -20,46 +20,26 @@ export { FistfulUpdateNeededError, type FistfulConnection };
 const POLL_INTERVAL_MS = 2000;
 const CONNECT_TIMEOUT_MS = 10 * 60 * 1000;
 
-/** The disconnect under way, if any. Questions about the connection wait for it, or they could be answered with the old state. */
-let ending: Promise<unknown> = Promise.resolve();
-
-/** Whether the user turned Fistful on */
+/** Whether somebody was signed in the last time Fistful was asked */
 export function isFistfulEnabled(): boolean {
   return GM_getValue(STORAGE.FISTFUL_ENABLED, false) === true;
 }
 
-/** Turn Fistful on */
-export function enableFistful(): void {
-  GM_setValue(STORAGE.FISTFUL_ENABLED, true);
-}
-
-/**
- * Turn Fistful off, and end this browser's connection so that nothing stays
- * connected out of sight
- * @returns False when Fistful could not be reached to end the connection
- */
-export async function disableFistful(): Promise<boolean> {
-  GM_setValue(STORAGE.FISTFUL_ENABLED, false);
-  try {
-    await disconnectFistful();
-    return true;
-  } catch (error) {
-    debugLog('Could not end the Fistful connection:', error);
-    return false;
-  }
+function setEnabled(enabled: boolean): void {
+  if (enabled !== isFistfulEnabled()) GM_setValue(STORAGE.FISTFUL_ENABLED, enabled);
 }
 
 /** Who this browser is connected to, or null */
 export async function getFistfulConnection(): Promise<FistfulConnection | null> {
-  await ending;
-  return fetchFistfulConnection();
+  const connection = await fetchFistfulConnection();
+  setEnabled(connection !== null);
+  return connection;
 }
 
-/** End this browser's connection */
-export function disconnectFistful(): Promise<void> {
-  const request = deleteFistfulConnection();
-  ending = request.catch(() => undefined);
-  return request;
+/** End this browser's connection, which turns Fistful off */
+export async function disconnectFistful(): Promise<void> {
+  await deleteFistfulConnection();
+  setEnabled(false);
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {

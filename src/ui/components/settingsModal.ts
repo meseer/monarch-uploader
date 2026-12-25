@@ -7,7 +7,6 @@ import { debugLog, escapeHtml } from '../../core/utils';
 import { API } from '../../core/config';
 import authService, { checkMonarchAuth } from '../../services/auth';
 import toast from '../toast';
-import { isFistfulEnabled } from '../../services/fistful';
 import { createMonarchLoginLink } from './monarchLoginLink';
 import {
   getCapabilities,
@@ -26,7 +25,7 @@ import {
 import {
   createGenericAccountCards,
 } from './settingsModalAccountCards';
-import { renderFistfulTab, renderFistfulToggleSection } from './settingsModalFistful';
+import { renderFistfulSection } from './settingsModalFistful';
 
 declare function GM_addElement(parent: HTMLElement, tagName: string, attributes: Record<string, string>): HTMLElement;
 declare function GM_getValue(key: string, defaultValue?: unknown): unknown;
@@ -41,11 +40,7 @@ interface TabDefinition {
   fallbackIcon?: string;
 }
 
-/**
- * Create the settings modal
- * @param initialTab - ID of the tab to open on
- */
-export function createSettingsModal(initialTab = 'general'): HTMLElement {
+export function createSettingsModal(): HTMLElement {
   // Create modal backdrop
   const modal = document.createElement('div');
   modal.className = 'settings-modal-backdrop';
@@ -167,15 +162,14 @@ export function createSettingsModal(initialTab = 'general'): HTMLElement {
       logoUrl: manifest.logoUrl,
     }));
 
-  // Assemble full tab list: General → integrations → Monarch → Fistful (if on)
+  // Assemble full tab list: General → integrations → Monarch
   const tabs: TabDefinition[] = [
     { id: 'general', label: 'General', fallbackIcon: '⚙️' },
     ...modularTabs,
     { id: 'monarch', label: 'Monarch', faviconDomain: 'monarchmoney.com' },
-    ...(isFistfulEnabled() ? [{ id: 'fistful', label: 'Fistful', fallbackIcon: '✊' }] : []),
   ];
 
-  let activeTab = initialTab;
+  let activeTab = 'general';
 
   // Create tab buttons
   tabs.forEach((tab) => {
@@ -211,8 +205,8 @@ export function createSettingsModal(initialTab = 'general'): HTMLElement {
     labelSpan.style.cssText = 'flex: 1;';
     buttonContent.appendChild(labelSpan);
 
-    // Add connection indicator (except for General, and Fistful, whose status takes a request to find out)
-    if (tab.id !== 'general' && tab.id !== 'fistful') {
+    // Add connection indicator (except for General tab)
+    if (tab.id !== 'general') {
       const isConnected = checkInstitutionConnection(tab.id);
       const connectionDot = document.createElement('span');
       connectionDot.style.cssText = `
@@ -333,9 +327,6 @@ function renderTabContent(container: HTMLElement, tabId: string): void {
   case 'monarch':
     renderMonarchTab(container);
     break;
-  case 'fistful':
-    renderFistfulTab(container);
-    break;
   default:
     // Dynamic tab for modular integrations — driven by capabilities
     renderModularIntegrationTab(container, tabId);
@@ -344,6 +335,8 @@ function renderTabContent(container: HTMLElement, tabId: string): void {
 }
 
 function renderGeneralTab(container: HTMLElement): void {
+  renderFistfulSection(container);
+
   // Log Level Section
   const logLevelSection = createSection('Log Level', '🔍', 'Configure application logging level');
 
@@ -394,9 +387,6 @@ function renderGeneralTab(container: HTMLElement): void {
   logLevelSection.appendChild(logLevelContainer);
 
   container.appendChild(logLevelSection);
-
-  // The tab list changes with this choice, so the modal is rebuilt
-  renderFistfulToggleSection(container, (isEnabled) => openSettingsModal(isEnabled ? 'fistful' : 'general'));
 }
 
 function renderMonarchTab(container: HTMLElement): void {
@@ -581,14 +571,9 @@ function renderModularIntegrationTab(container: HTMLElement, integrationId: stri
 }
 
 /**
- * Shows the settings modal. Takes no arguments: it is used as a click listener,
- * which would pass it the event.
+ * Shows the settings modal
  */
 export function showSettingsModal(): void {
-  openSettingsModal('general');
-}
-
-function openSettingsModal(initialTab: string): void {
   // Remove any existing modal
   const existingModal = document.querySelector('.settings-modal-backdrop');
   if (existingModal) {
@@ -596,9 +581,7 @@ function openSettingsModal(initialTab: string): void {
   }
 
   // Create and show new modal
-  const modal = createSettingsModal(initialTab);
+  const modal = createSettingsModal();
   document.body.appendChild(modal);
-  // The tab list is longer than the modal, and Fistful is its last entry
-  modal.querySelector('.settings-tab-button.active')?.scrollIntoView?.({ block: 'nearest' });
 }
 

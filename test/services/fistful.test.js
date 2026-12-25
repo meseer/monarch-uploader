@@ -1,5 +1,5 @@
 import {
-  disableFistful, disconnectFistful, enableFistful, getFistfulConnection, isFistfulEnabled, waitForFistfulConnection,
+  disconnectFistful, getFistfulConnection, isFistfulEnabled, waitForFistfulConnection,
 } from '../../src/services/fistful';
 import * as api from '../../src/api/fistful';
 
@@ -24,61 +24,39 @@ describe('Fistful service', () => {
   });
 
   describe('on and off', () => {
-    it('is off until the user turns it on', () => {
+    it('is off until somebody is signed in, and stores nothing else', async () => {
       expect(isFistfulEnabled()).toBe(false);
-      enableFistful();
-      expect(isFistfulEnabled()).toBe(true);
-    });
-
-    it('stores only the choice', async () => {
-      enableFistful();
       api.fetchFistfulConnection.mockResolvedValue(CONNECTION);
       await getFistfulConnection();
-      await waitForFistfulConnection(new AbortController().signal);
       expect(store).toEqual({ fistful_enabled: true });
     });
 
-    it('ends the connection when turned off', async () => {
-      enableFistful();
-      await expect(disableFistful()).resolves.toBe(true);
+    it('writes nothing while the answer stays the same', async () => {
+      await getFistfulConnection();
+      expect(GM_setValue).not.toHaveBeenCalled();
+    });
+
+    it('goes off when the connection has ended elsewhere', async () => {
+      store = { fistful_enabled: true };
+      await getFistfulConnection();
       expect(isFistfulEnabled()).toBe(false);
+    });
+
+    it('goes off when the user signs out', async () => {
+      store = { fistful_enabled: true };
+      await disconnectFistful();
       expect(api.deleteFistfulConnection).toHaveBeenCalledTimes(1);
-    });
-
-    it('turns off even when Fistful cannot be reached, and says so', async () => {
-      enableFistful();
-      api.deleteFistfulConnection.mockRejectedValue(new Error('offline'));
-      await expect(disableFistful()).resolves.toBe(false);
       expect(isFistfulEnabled()).toBe(false);
     });
-  });
 
-  it('disconnects without turning Fistful off', async () => {
-    enableFistful();
-    await disconnectFistful();
-    expect(api.deleteFistfulConnection).toHaveBeenCalledTimes(1);
-    expect(isFistfulEnabled()).toBe(true);
-  });
-
-  it('asks about the connection only after a disconnect under way has finished', async () => {
-    let finish;
-    api.deleteFistfulConnection.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-    const off = disableFistful();
-    enableFistful();
-    const asked = getFistfulConnection();
-    await Promise.resolve();
-    expect(api.fetchFistfulConnection).not.toHaveBeenCalled();
-    finish();
-    await expect(off).resolves.toBe(true);
-    await expect(asked).resolves.toBeNull();
-    expect(isFistfulEnabled()).toBe(true);
-  });
-
-  it('asks again after a disconnect that failed', async () => {
-    api.deleteFistfulConnection.mockRejectedValue(new Error('offline'));
-    api.fetchFistfulConnection.mockResolvedValue(CONNECTION);
-    await expect(disconnectFistful()).rejects.toThrow('offline');
-    await expect(getFistfulConnection()).resolves.toBe(CONNECTION);
+    it('stays on when signing out did not reach Fistful, or asking did not', async () => {
+      store = { fistful_enabled: true };
+      api.deleteFistfulConnection.mockRejectedValue(new Error('offline'));
+      api.fetchFistfulConnection.mockRejectedValue(new Error('offline'));
+      await expect(disconnectFistful()).rejects.toThrow('offline');
+      await expect(getFistfulConnection()).rejects.toThrow('offline');
+      expect(isFistfulEnabled()).toBe(true);
+    });
   });
 
   describe('waitForFistfulConnection', () => {
@@ -94,6 +72,7 @@ describe('Fistful service', () => {
       await vi.advanceTimersByTimeAsync(4000);
       await expect(waiting).resolves.toBe(CONNECTION);
       expect(api.fetchFistfulConnection).toHaveBeenCalledTimes(3);
+      expect(isFistfulEnabled()).toBe(true);
     });
 
     it('stops asking at once when cancelled', async () => {

@@ -14,7 +14,7 @@ const TIMEOUT_MS = 15 * 1000;
 export interface FistfulConnection {
   /** Name of the person who signed in, as Google gave it to Fistful */
   personName: string;
-  /** Name the user gave this browser on fistful.app */
+  /** Name of this browser on fistful.app */
   browserLabel: string;
   /** ISO timestamp after which the user has to connect again */
   expiresAt: string;
