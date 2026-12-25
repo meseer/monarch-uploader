@@ -21,7 +21,7 @@ published as **one** commit:
 git fetch origin main
 BEFORE=$(git rev-parse HEAD^{tree})
 git reset --soft "$(git merge-base HEAD origin/main)"
-git commit   # conventional message, no real values, Co-Authored-By trailer
+git commit   # conventional message, no real values, no AI co-author
 [ "$BEFORE" = "$(git rev-parse HEAD^{tree})" ] && echo "tree identical"
 ```
 
