@@ -80,6 +80,8 @@ interface UploadStats {
 }
 
 interface ProgressDialogApi {
+  /** Put something above the accounts that is not about the sync */
+  addNotice: (notice: HTMLElement) => void;
   initSteps: (accountId: string, steps: StepDefinition[]) => void;
   updateStepStatus: (accountId: string, stepKey: string, status: StepStatus, message?: string) => void;
   updateProgress: (accountId: string, status: string, message: string) => void;
@@ -705,6 +707,8 @@ export function showProgressDialog(
   }
 
   const dialog: ProgressDialogApi = {
+    addNotice: (notice: HTMLElement) => modal.insertBefore(notice, accountList),
+
     initSteps: (accountId: string, steps: StepDefinition[]) => {
       const el = accountElements[accountId];
       if (!el) {

@@ -1,5 +1,5 @@
 import {
-  disconnectFistful, getFistfulConnection, isFistfulEnabled, waitForFistfulConnection,
+  disconnectFistful, getFistfulConnection, isFistfulEnabled, isFistfulOfferSnoozed, snoozeFistfulOffer, waitForFistfulConnection,
 } from '../../src/services/fistful';
 import * as api from '../../src/api/fistful';
 
@@ -21,6 +21,17 @@ describe('Fistful service', () => {
     global.GM_setValue = vi.fn((key, value) => { store[key] = value; });
     api.fetchFistfulConnection.mockResolvedValue(null);
     api.deleteFistfulConnection.mockResolvedValue(undefined);
+  });
+
+  it('leaves the user alone with the offer for 30 days after "Not now"', () => {
+    vi.useFakeTimers();
+    expect(isFistfulOfferSnoozed()).toBe(false);
+    snoozeFistfulOffer();
+    vi.advanceTimersByTime(30 * 24 * 60 * 60 * 1000 - 1);
+    expect(isFistfulOfferSnoozed()).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(isFistfulOfferSnoozed()).toBe(false);
+    vi.useRealTimers();
   });
 
   describe('on and off', () => {

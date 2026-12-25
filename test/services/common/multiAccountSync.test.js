@@ -2,12 +2,14 @@ import { syncAccountsTogether } from '../../../src/services/common/multiAccountS
 import { prepareAccountForSync, syncAccount } from '../../../src/services/common/syncOrchestrator';
 import { closeAccountWithProgress, reportClosures } from '../../../src/services/common/accountClosure';
 import { showProgressDialog } from '../../../src/ui/components/progressDialog';
+import { offerFistful } from '../../../src/ui/components/fistfulOffer';
 
 vi.mock('../../../src/services/common/syncOrchestrator', () => ({
   prepareAccountForSync: vi.fn(),
   syncAccount: vi.fn(),
 }));
 vi.mock('../../../src/ui/components/progressDialog', () => ({ showProgressDialog: vi.fn() }));
+vi.mock('../../../src/ui/components/fistfulOffer', () => ({ offerFistful: vi.fn() }));
 vi.mock('../../../src/services/common/accountClosure', () => ({
   CLOSE_STEP: { key: 'closeAccount', name: 'Close account' }, closeAccountWithProgress: vi.fn(), reportClosures: vi.fn(),
 }));
@@ -22,7 +24,7 @@ const prepared = (id) => ({
 
 function mockDialog() {
   const dialog = {
-    isCancelled: vi.fn(() => false), hideCancel: vi.fn(), showSummary: vi.fn(), initSteps: vi.fn(), updateProgress: vi.fn(), updateStepStatus: vi.fn(),
+    addNotice: vi.fn(), isCancelled: vi.fn(() => false), hideCancel: vi.fn(), showSummary: vi.fn(), initSteps: vi.fn(), updateProgress: vi.fn(), updateStepStatus: vi.fn(),
   };
   showProgressDialog.mockReturnValue(dialog);
   return dialog;
@@ -49,6 +51,14 @@ describe('syncAccountsTogether', () => {
 
     await run(accountsToSync('a', 'b'));
     expect(order).toEqual(['prepare a', 'prepare b', 'dialog', 'sync a', 'sync b']);
+  });
+
+  it('offers to sign in to Fistful in the dialog, and does not wait for an answer', async () => {
+    offerFistful.mockReturnValue(new Promise(() => {}));
+    await run(accountsToSync('a', 'b'));
+    expect(offerFistful).toHaveBeenCalledTimes(1);
+    expect(offerFistful).toHaveBeenCalledWith(dialog.addNotice);
+    expect(syncAccount).toHaveBeenCalledTimes(2);
   });
 
   it('shows one dialog listing all accounts and shares it between syncs without finalizing each', async () => {

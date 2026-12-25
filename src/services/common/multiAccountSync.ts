@@ -12,6 +12,7 @@
 import { debugLog } from '../../core/utils';
 import { withReadCache } from '../../core/readCache';
 import { showProgressDialog } from '../../ui/components/progressDialog';
+import { offerFistful } from '../../ui/components/fistfulOffer';
 import { ACCOUNT_STATUS } from '../../core/config';
 import {
   CLOSE_STEP, closeAccountWithProgress, reportClosures, type CloseOutcome, type ClosingAccount, type ClosurePlan,
@@ -133,6 +134,8 @@ async function runTasks({
       ? `Syncing ${manifest.displayName} Data to Monarch Money`
       : `Syncing ${manifest.displayName} Accounts to Monarch Money`,
   );
+  // Not awaited: the sync goes on whatever the user answers
+  offerFistful(progressDialog.addNotice);
   shownSkipped.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Sync turned off'));
   closures.keptOpen.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'));
 

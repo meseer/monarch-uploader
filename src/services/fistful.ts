@@ -2,8 +2,8 @@
  * Fistful connection service.
  *
  * Fistful is optional and off until the user signs in. While it is off, the
- * script makes no request to fistful.app at all. Only on or off is stored; who
- * is signed in is always asked, never remembered (ADR-010, ADR-012).
+ * script makes no request to fistful.app at all. Only on or off is stored, and
+ * when the user said "Not now"; who is signed in is always asked, never remembered (ADR-010, ADR-012).
  */
 
 import { STORAGE } from '../core/config';
@@ -19,6 +19,7 @@ export { FistfulUpdateNeededError, type FistfulConnection };
 
 const POLL_INTERVAL_MS = 2000;
 const CONNECT_TIMEOUT_MS = 10 * 60 * 1000;
+const OFFER_SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Whether somebody was signed in the last time Fistful was asked */
 export function isFistfulEnabled(): boolean {
@@ -27,6 +28,16 @@ export function isFistfulEnabled(): boolean {
 
 function setEnabled(enabled: boolean): void {
   if (enabled !== isFistfulEnabled()) GM_setValue(STORAGE.FISTFUL_ENABLED, enabled);
+}
+
+/** Whether the user said "Not now" to the offer less than 30 days ago */
+export function isFistfulOfferSnoozed(): boolean {
+  return Date.now() < Number(GM_getValue(STORAGE.FISTFUL_OFFER_SNOOZED_UNTIL, 0));
+}
+
+/** Leave the user alone with the offer for 30 days */
+export function snoozeFistfulOffer(): void {
+  GM_setValue(STORAGE.FISTFUL_OFFER_SNOOZED_UNTIL, Date.now() + OFFER_SNOOZE_MS);
 }
 
 /** Who this browser is connected to, or null */

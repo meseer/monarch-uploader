@@ -26,6 +26,7 @@ export const API = {
 export const STORAGE = {
   // Global settings
   FISTFUL_ENABLED: 'fistful_enabled', // Optional Fistful connection, off by default (ADR-012)
+  FISTFUL_OFFER_SNOOZED_UNTIL: 'fistful_offer_snoozed_until', // The user said "Not now" to signing in: ms timestamp
   // Experimental: override the columnMapping key used for the Owner CSV column.
   // Set to '' to omit the Owner column from the mapping entirely.
   MONARCH_CSV_OWNER_KEY: 'monarch_csv_owner_key',
