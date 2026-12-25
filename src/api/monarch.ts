@@ -31,6 +31,7 @@ import {
   getCreditLimit,
   setCreditLimit,
 } from './monarchAccounts';
+import { waitForUpload, type UploadSession } from './monarchUploadWait';
 
 // ============================================================
 // Interfaces
@@ -326,6 +327,30 @@ export async function listMonarchAccounts(accountType: string = 'brokerage'): Pr
     && acc.hideFromList === false);
 }
 
+/** Uploading a balance again is harmless, so there is no need to wait for long */
+const BALANCE_PROCESSING_MAX_WAIT_MS = 60 * 1000;
+
+/** The current state of a balance upload */
+async function fetchBalanceUploadSession(sessionKey: string): Promise<UploadSession> {
+  const { uploadBalanceHistorySession } = await callMonarchGraphQL(
+    'Web_GetUploadBalanceHistorySession',
+    `query Web_GetUploadBalanceHistorySession($sessionKey: String!) {
+      uploadBalanceHistorySession(sessionKey: $sessionKey) {
+        ...UploadBalanceHistorySessionFields
+        __typename
+      }
+    }
+
+    fragment UploadBalanceHistorySessionFields on UploadBalanceHistorySession {
+      sessionKey
+      status
+      __typename
+    }`,
+    { sessionKey },
+  );
+  return uploadBalanceHistorySession;
+}
+
 /**
  * Upload balance history to Monarch Money
  * @param monarchAccountId - Monarch account ID to upload to
@@ -422,71 +447,17 @@ export async function uploadBalanceToMonarch(
       { input: { sessionKey: response.session_key } },
     );
 
-    // Poll for upload completion with retry logic
     debugLog('Waiting for upload processing to complete...');
-    const maxRetries = 30; // Maximum number of attempts
-    const retryDelay = 2000; // 2 seconds between attempts
-    let attempts = 0;
-
-    while (attempts < maxRetries) {
-      attempts += 1;
-
-      try {
-        const { uploadBalanceHistorySession } = await callMonarchGraphQL(
-          'Web_GetUploadBalanceHistorySession',
-          `query Web_GetUploadBalanceHistorySession($sessionKey: String!) {
-            uploadBalanceHistorySession(sessionKey: $sessionKey) {
-              ...UploadBalanceHistorySessionFields
-              __typename
-            }
-          }
-          
-          fragment UploadBalanceHistorySessionFields on UploadBalanceHistorySession {
-            sessionKey
-            status
-            __typename
-          }`,
-          { sessionKey: response.session_key },
-        );
-
-        debugLog(`Upload status check ${attempts}/${maxRetries}: ${uploadBalanceHistorySession.status}`);
-
-        if (uploadBalanceHistorySession.status === 'completed') {
-          const dayCount = response.previews[0].count;
-          debugLog(`Successfully uploaded ${dayCount} days of "${accountName}" balance history to Monarch`);
-          return true;
-        } if (uploadBalanceHistorySession.status === 'failed') {
-          throw new Error('Monarch upload processing failed');
-        } if (uploadBalanceHistorySession.status === 'started') {
-          // Upload is still processing, wait and retry
-          if (attempts < maxRetries) {
-            debugLog(`Upload still processing, waiting ${retryDelay}ms before next check...`);
-            await new Promise<void>((resolve) => {
-              setTimeout(resolve, retryDelay);
-            });
-          }
-        } else {
-          // Unknown status, treat as error
-          throw new Error(`Unknown upload status: ${uploadBalanceHistorySession.status}`);
-        }
-      } catch (error) {
-        // If this is a GraphQL/network error during status check, retry
-        if (attempts < maxRetries) {
-          debugLog(`Error checking upload status (attempt ${attempts}/${maxRetries}): ${(error as Error).message}, retrying...`);
-          await new Promise<void>((resolve) => {
-            setTimeout(resolve, retryDelay);
-          });
-        } else {
-          // Final attempt failed
-          throw error;
-        }
-      }
-    }
-
-    // If we get here, we've exceeded max retries
-    const timeoutMsg = `Upload processing timeout - exceeded maximum retry attempts (${maxRetries}). `
-      + 'The upload may still be processing in Monarch.';
-    throw new Error(timeoutMsg);
+    const outcome = await waitForUpload({
+      label: 'balance',
+      fetchSession: () => fetchBalanceUploadSession(response.session_key),
+      maxWaitMs: BALANCE_PROCESSING_MAX_WAIT_MS,
+    });
+    if (outcome.result === 'completed') return true;
+    if (outcome.result === 'failed') throw new Error('Monarch upload processing failed');
+    if (outcome.result === 'unreachable') throw outcome.error;
+    throw outcome.lastError ?? new Error(`Upload processing timeout after ${BALANCE_PROCESSING_MAX_WAIT_MS / 1000} seconds. `
+      + 'The upload may still be processing in Monarch.');
   } catch (error) {
     debugLog('Monarch upload failed:', error);
     throw error;
@@ -531,13 +502,6 @@ export interface UploadTransactionsOptions {
  */
 const STATEMENT_PROCESSING_MAX_WAIT_MS = 10 * 60 * 1000;
 
-/** Most imports finish within seconds, so the first checks come quickly. */
-const STATEMENT_POLL_FAST_DELAY_MS = 2000;
-const STATEMENT_POLL_FAST_CHECKS = 30;
-
-/** After the first minute, check less often for the rest of the budget. */
-const STATEMENT_POLL_SLOW_DELAY_MS = 5000;
-
 /**
  * Consecutive failed status checks (network or GraphQL errors) tolerated before
  * giving up. A single blip must not abandon an upload Monarch is processing,
@@ -546,9 +510,7 @@ const STATEMENT_POLL_SLOW_DELAY_MS = 5000;
  */
 const STATEMENT_POLL_MAX_CONSECUTIVE_ERRORS = 5;
 
-interface UploadStatementSession {
-  status: string;
-  errorMessage?: string | null;
+interface UploadStatementSession extends UploadSession {
   uploadedStatement?: { transactionCount?: number } | null;
 }
 
@@ -633,50 +595,19 @@ async function waitForStatementProcessing(
   sessionKey: string,
   onProcessingUpdate: UploadTransactionsOptions['onProcessingUpdate'],
 ): Promise<number> {
-  const startedAt = Date.now();
-  let waitedMs = 0;
-  let checks = 0;
-  let consecutiveErrors = 0;
-
-  while (waitedMs < STATEMENT_PROCESSING_MAX_WAIT_MS) {
-    if (checks > 0) {
-      const delay = checks < STATEMENT_POLL_FAST_CHECKS ? STATEMENT_POLL_FAST_DELAY_MS : STATEMENT_POLL_SLOW_DELAY_MS;
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, delay);
-      });
-      waitedMs += delay;
-    }
-    checks += 1;
-
-    let session: UploadStatementSession;
-    try {
-      session = await fetchUploadStatementSession(sessionKey);
-      consecutiveErrors = 0;
-    } catch (error) {
-      consecutiveErrors += 1;
-      debugLog(`Error checking upload status (check ${checks}, ${consecutiveErrors} in a row): ${(error as Error).message}`);
-      if (consecutiveErrors >= STATEMENT_POLL_MAX_CONSECUTIVE_ERRORS) {
-        throw unconfirmedUploadError(`Could not confirm the upload with Monarch (${(error as Error).message}).`, error);
-      }
-      continue;
-    }
-
-    debugLog(`Upload status check ${checks}: ${session.status}`);
-    if (session.status === 'completed') {
-      return session.uploadedStatement?.transactionCount || 0;
-    }
-    if (session.status === 'failed' || session.status === 'errored') {
-      throw new Error(`Monarch transaction upload processing failed: ${session.errorMessage || 'Unknown error'}`);
-    }
-    if (session.status !== 'started' && session.status !== 'pending') {
-      debugLog(`Unrecognized upload status "${session.status}", treating it as still processing`);
-    }
-
-    reportProcessingUpdate(onProcessingUpdate, {
-      status: session.status,
-      checks,
-      elapsedMs: Date.now() - startedAt,
-    });
+  const outcome = await waitForUpload({
+    label: 'transactions',
+    fetchSession: () => fetchUploadStatementSession(sessionKey),
+    maxWaitMs: STATEMENT_PROCESSING_MAX_WAIT_MS,
+    maxConsecutiveErrors: STATEMENT_POLL_MAX_CONSECUTIVE_ERRORS,
+    onStillProcessing: (update) => reportProcessingUpdate(onProcessingUpdate, update),
+  });
+  if (outcome.result === 'completed') return outcome.session.uploadedStatement?.transactionCount || 0;
+  if (outcome.result === 'failed') {
+    throw new Error(`Monarch transaction upload processing failed: ${outcome.session.errorMessage || 'Unknown error'}`);
+  }
+  if (outcome.result === 'unreachable') {
+    throw unconfirmedUploadError(`Could not confirm the upload with Monarch (${outcome.error.message}).`, outcome.error);
   }
 
   const minutes = Math.round(STATEMENT_PROCESSING_MAX_WAIT_MS / 60000);

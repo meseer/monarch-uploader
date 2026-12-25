@@ -457,42 +457,6 @@ describe('Monarch API - Core', () => {
         '2024-01-31',
       )).rejects.toThrow('Monarch account ID is required for balance upload');
     });
-
-    test('handles processing timeout', async () => {
-      // Mock upload response
-      mockGMXmlHttpRequest
-        .mockImplementationOnce((options) => {
-          options.onload({
-            status: 200,
-            responseText: JSON.stringify(mockUploadResponse),
-          });
-        })
-        // Mock parse call
-        .mockImplementationOnce((options) => {
-          options.onload({
-            status: 200,
-            responseText: JSON.stringify({ data: {} }),
-          });
-        })
-        // Mock status checks that always return 'started' (simulating timeout)
-        .mockImplementation((options) => {
-          options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: {
-                uploadBalanceHistorySession: { status: 'started' },
-              },
-            }),
-          });
-        });
-
-      await expect(uploadBalanceToMonarch(
-        'monarch123',
-        'csv-data',
-        '2024-01-01',
-        '2024-01-31',
-      )).rejects.toThrow('Upload processing timeout');
-    }, 70000); // Increase timeout to allow for actual retry logic
   });
 
   describe('uploadTransactionsToMonarch', () => {
@@ -756,41 +720,6 @@ describe('Monarch API - Core', () => {
         '2024-01-01',
         '2024-01-31',
       )).rejects.toThrow('Upload failed: Monarch did not return a session key.');
-    });
-
-    test('handles unknown upload status', async () => {
-      const mockUploadResponse = { session_key: 'test-key', previews: [{ count: 1 }] };
-
-      mockGMXmlHttpRequest
-        .mockImplementationOnce((options) => {
-          options.onload({
-            status: 200,
-            responseText: JSON.stringify(mockUploadResponse),
-          });
-        })
-        .mockImplementationOnce((options) => {
-          options.onload({
-            status: 200,
-            responseText: JSON.stringify({ data: {} }),
-          });
-        })
-        .mockImplementation((options) => {
-          options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: {
-                uploadBalanceHistorySession: { status: 'unknown_status' },
-              },
-            }),
-          });
-        });
-
-      await expect(uploadBalanceToMonarch(
-        'monarch123',
-        'csv-data',
-        '2024-01-01',
-        '2024-01-31',
-      )).rejects.toThrow('Unknown upload status: unknown_status');
     });
   });
 

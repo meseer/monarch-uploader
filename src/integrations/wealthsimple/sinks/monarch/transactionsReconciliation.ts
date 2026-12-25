@@ -3,6 +3,7 @@
  * Handles pending transaction reconciliation and status tracking
  */
 
+import { mapInParallel } from '../../../../core/parallel';
 import { debugLog } from '../../../../core/utils';
 import { getForeignCurrencyTag } from '../../../../core/currency';
 import { isCashLikeType } from '../../accountTypes';
@@ -859,7 +860,7 @@ export async function reconcileWealthsimpleFetchedPending(
 
     debugLog(`[ws-reconciliation:phase2] Lookup map: ${wsTransactionMap.size} key(s)`);
 
-    for (const monarchTx of monarchPendingTransactions) {
+    const settledRefs = await mapInParallel(monarchPendingTransactions, async (monarchTx): Promise<string | null> => {
       try {
         const monarchTxId = monarchTx.id as string;
         const notes = (monarchTx.notes as string) || '';
@@ -868,7 +869,7 @@ export async function reconcileWealthsimpleFetchedPending(
 
         if (!pendingId) {
           debugLog(`[ws-reconciliation:phase2] Could not extract WS ID from notes: "${notes}", skipping`);
-          continue;
+          return null;
         }
 
         // Resolve exactly, or via the pending → settled ID suffix variant
@@ -878,7 +879,7 @@ export async function reconcileWealthsimpleFetchedPending(
           debugLog(`[ws-reconciliation:phase2] ${pendingId} not found in WS, deleting`);
           await monarchApi.deleteTransaction(monarchTxId);
           result.cancelled += 1;
-          continue;
+          return null;
         }
 
         const { transactionId: wsTransactionId, transaction: wsTx } = match;
@@ -887,7 +888,7 @@ export async function reconcileWealthsimpleFetchedPending(
 
         if (statusInfo.isPending) {
           debugLog(`[ws-reconciliation:phase2] ${wsTransactionId} still pending, no action`);
-          continue;
+          return null;
         }
 
         if (statusInfo.isSettled) {
@@ -904,9 +905,8 @@ export async function reconcileWealthsimpleFetchedPending(
 
           // Record the CURRENT (settled) ID so the caller can persist it to the
           // dedup store — otherwise the settled version is uploaded as a duplicate.
-          result.settledRefIds.push(wsTransactionId);
           result.settled += 1;
-          continue;
+          return wsTransactionId;
         }
 
         debugLog(`[ws-reconciliation:phase2] ${wsTransactionId} unknown status "${statusInfo.rawStatus}", deleting`);
@@ -916,7 +916,10 @@ export async function reconcileWealthsimpleFetchedPending(
         debugLog(`[ws-reconciliation:phase2] Error reconciling ${monarchTx.id}:`, txError);
         result.failed += 1;
       }
-    }
+      return null;
+    });
+    // In the order of the rows, whichever finished first
+    result.settledRefIds.push(...settledRefs.filter((ref) => ref !== null));
 
     debugLog('[ws-reconciliation:phase2] Completed', result);
     return result;

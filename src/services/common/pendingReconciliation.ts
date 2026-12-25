@@ -13,6 +13,7 @@
  * @module services/common/pendingReconciliation
  */
 
+import { mapInParallel } from '../../core/parallel';
 import { debugLog, formatDate } from '../../core/utils';
 import monarchApi from '../../api/monarch';
 import { shouldRetainTxIdInNotes, selectTagsByIds } from '../../core/markerTags';
@@ -544,8 +545,8 @@ export async function reconcileFetchedPendingTransactions({
 
     debugLog(`[reconciliation:phase2] Lookup: ${settledIdMap.size} settled hashes, ${pendingIdMap.size} pending hashes`);
 
-    // Process each pending Monarch transaction
-    for (const monarchTx of monarchPendingTransactions) {
+    // Each row is on its own: a failure in one is counted and leaves the others alone
+    const settledRefs = await mapInParallel(monarchPendingTransactions, async (monarchTx): Promise<string | null> => {
       try {
         const monarchTxId = monarchTx.id as string;
         const notes = (monarchTx.notes as string) || '';
@@ -554,7 +555,7 @@ export async function reconcileFetchedPendingTransactions({
 
         if (!pendingId) {
           debugLog(`[reconciliation:phase2] Could not extract pending ID from notes: "${notes}", skipping`);
-          continue;
+          return null;
         }
 
         debugLog(`[reconciliation:phase2] Reconciling ${monarchTxId} with ID: ${pendingId}`);
@@ -604,21 +605,15 @@ export async function reconcileFetchedPendingTransactions({
           // hash is the pending ID that matched it; attach it so a transaction
           // without its own reference number is keyed by its hash, as the
           // upload step keys it.
-          if (getSettledRefId) {
-            const settledRef = getSettledRefId({ ...(settledTx as Record<string, unknown>), txHashId: pendingId });
-            if (settledRef) {
-              result.settledRefIds.push(settledRef);
-            }
-          }
-
+          const settledRef = getSettledRefId?.({ ...(settledTx as Record<string, unknown>), txHashId: pendingId });
           result.settled += 1;
-          continue;
+          return settledRef || null;
         }
 
         // Check if transaction is still pending
         if (pendingIdMap.has(pendingId)) {
           debugLog(`[reconciliation:phase2] Transaction ${pendingId} is still pending, no action`);
-          continue;
+          return null;
         }
 
         // Transaction not found — likely cancelled
@@ -629,7 +624,10 @@ export async function reconcileFetchedPendingTransactions({
         debugLog(`[reconciliation:phase2] Error reconciling ${monarchTx.id}:`, txError);
         result.failed += 1;
       }
-    }
+      return null;
+    });
+    // In the order of the rows, whichever finished first
+    result.settledRefIds.push(...settledRefs.filter((ref) => ref !== null));
 
     debugLog('[reconciliation:phase2] Completed', {
       settled: result.settled,

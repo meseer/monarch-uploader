@@ -28,6 +28,7 @@
  * @module services/common/holdingsSync
  */
 
+import { mapInParallel } from '../../core/parallel';
 import { debugLog } from '../../core/utils';
 import monarchApi from '../../api/monarch';
 import accountService from './accountService';
@@ -61,6 +62,9 @@ interface MonarchHolding {
   id: string;
   ticker?: string;
   isManual?: boolean;
+  quantity?: number | null;
+  costBasis?: number | null;
+  type?: string | null;
 }
 
 // ── Pure Functions (no side effects, easily testable) ─────────────────────────
@@ -266,6 +270,67 @@ export async function syncPositionToHolding(
   debugLog(`[holdingsSync] Successfully synced ${symbol}: ${JSON.stringify(updates)}`);
 }
 
+/** Monarch and the integrations spell types differently, such as `mutual_fund` and `mutualFund` */
+const normalizeType = (type: unknown) => String(type ?? '').replace(/[^a-z]/gi, '').toLowerCase();
+
+/** Monarch keeps the cost to three decimals, so a smaller difference is only its rounding */
+const COST_PRECISION = 0.001;
+
+function isSameNumber(current: unknown, wanted: unknown, precision = 1e-9): boolean {
+  if (current === null || current === undefined || current === '') return false;
+  return Math.abs(Number(current) - Number(wanted)) < precision;
+}
+
+/**
+ * Whether Monarch already has every value of an update.
+ * A field that cannot be compared counts as changed, so it is sent.
+ */
+export function isHoldingUpToDate(holding: MonarchHolding | null, update: Record<string, unknown>): boolean {
+  if (!holding) return false;
+  return Object.entries(update).every(([field, wanted]) => {
+    if (field === 'quantity') return isSameNumber(holding.quantity, wanted);
+    if (field === 'costBasis') return isSameNumber(holding.costBasis, wanted, COST_PRECISION);
+    if (field === 'securityType') return normalizeType(holding.type) === normalizeType(wanted);
+    return false;
+  });
+}
+
+/**
+ * Bring the holdings in line with their positions, a few at a time, leaving
+ * out those that already match.
+ *
+ * @param positionsByHolding - Positions by holding ID; the last one of a holding counts
+ * @param holdings - Monarch holdings as loaded before any change
+ * @returns How many positions were synced and how many failed
+ */
+async function updateHoldings(
+  positionsByHolding: Map<string, Record<string, unknown>[]>,
+  holdings: MonarchHoldingsData | null,
+  hooks: HoldingsSyncHooks,
+  progress: HoldingsSyncProgress | null,
+): Promise<{ processed: number; failed: number }> {
+  const counts = { processed: 0, failed: 0 };
+  const changed = [...positionsByHolding].filter(([holdingId, positions]) => {
+    const update = hooks.buildHoldingUpdate(positions[positions.length - 1]) as Record<string, unknown>;
+    if (!isHoldingUpToDate(findHoldingById(holdingId, holdings), update)) return true;
+    counts.processed += positions.length;
+    return false;
+  });
+  debugLog(`[holdingsSync] ${positionsByHolding.size - changed.length} of ${positionsByHolding.size} holdings are up to date`);
+
+  await mapInParallel(changed, async ([holdingId, positions], index) => {
+    progress?.updateStatus('processing', `Updating holdings (${index + 1}/${changed.length})...`);
+    try {
+      await syncPositionToHolding(holdingId, positions[positions.length - 1], hooks);
+      counts.processed += positions.length;
+    } catch (error: unknown) {
+      debugLog(`[holdingsSync] Could not update holding ${holdingId}:`, error, 'warning');
+      counts.failed += positions.length;
+    }
+  });
+  return counts;
+}
+
 /**
  * Detect and remove deleted holdings.
  *
@@ -422,7 +487,7 @@ export async function detectAndRemoveDeletedHoldings(
  *
  * Drives the full holdings sync workflow:
  * 1. Fetch Monarch holdings for the account
- * 2. For each position: resolve security → resolve/create holding → sync data
+ * 2. For each position: resolve security → resolve/create holding, then update the holdings that changed
  * 3. Detect and remove deleted holdings
  * 4. Report results
  *
@@ -467,7 +532,8 @@ export async function processAccountPositions(
     if (progress) progress.updateStatus('processing', 'Fetching Monarch holdings...');
     const holdings = (await monarchApi.getHoldings([monarchAccountId])) as MonarchHoldingsData | null;
 
-    // Process each position
+    // One at a time: finding the security may ask the user, and new mappings build on earlier ones
+    const positionsByHolding = new Map<string, Record<string, unknown>[]>();
     for (let i = 0; i < positions.length; i += 1) {
       const position = positions[i];
       const symbol = hooks.getDisplaySymbol(position) || 'Unknown';
@@ -491,17 +557,16 @@ export async function processAccountPositions(
           integrationId, accountId, monarchAccountId, monarchSecurityId,
           position, holdings, hooks,
         );
-
-        // Sync position data to holding (generic, with integration-specific payload)
-        await syncPositionToHolding(holdingId, position, hooks);
-
-        result.positionsProcessed += 1;
-        debugLog(`[holdingsSync] Successfully processed position ${symbol}`);
+        positionsByHolding.set(holdingId, [...(positionsByHolding.get(holdingId) ?? []), position]);
       } catch (error: unknown) {
         debugLog(`[holdingsSync] Could not sync position ${symbol}:`, error, 'warning');
         result.positionsSkipped += 1;
       }
     }
+
+    const updated = await updateHoldings(positionsByHolding, holdings, hooks, progress);
+    result.positionsProcessed = updated.processed;
+    result.positionsSkipped += updated.failed;
 
     // Detect and remove deleted holdings
     if (removeMissing) {

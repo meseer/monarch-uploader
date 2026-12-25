@@ -44,6 +44,7 @@
  * @module services/common/ownerSync
  */
 
+import { mapInParallel } from '../../core/parallel';
 import { debugLog, formatDate } from '../../core/utils';
 import { MARKER_TAGS, OWNER_SYNC_MAX_UPDATES_PER_SYNC } from '../../core/config';
 import monarchApi from '../../api/monarch';
@@ -329,9 +330,10 @@ export async function syncTransactionOwners({
 
     debugLog(`[ownerSync] ${rows.length} transaction(s) awaiting an owner update`);
 
+    const updates: Array<{ row: MonarchTransactionRow; ownerUserId: string }> = [];
     for (const row of rows) {
       // Cap the burst; the marker tag keeps the remainder queued for next sync.
-      if (result.updated >= maxUpdates) {
+      if (updates.length >= maxUpdates) {
         result.deferred += 1;
         continue;
       }
@@ -363,6 +365,15 @@ export async function syncTransactionOwners({
           continue;
         }
 
+        updates.push({ row, ownerUserId });
+      } catch (rowError) {
+        debugLog(`[ownerSync] Error resolving the owner of ${row.id}:`, rowError);
+        result.failed += 1;
+      }
+    }
+
+    await mapInParallel(updates, async ({ row, ownerUserId }) => {
+      try {
         await applyOwnerToRow({
           row, txIdPrefix, markerTagId: markerTag.id, ownerUserId,
         });
@@ -371,7 +382,7 @@ export async function syncTransactionOwners({
         debugLog(`[ownerSync] Error updating ${row.id}:`, rowError);
         result.failed += 1;
       }
-    }
+    });
 
     if (result.deferred > 0) {
       debugLog(`[ownerSync] Deferred ${result.deferred} update(s) to the next sync (cap ${maxUpdates})`);

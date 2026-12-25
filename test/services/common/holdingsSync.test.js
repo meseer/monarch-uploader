@@ -650,6 +650,69 @@ describe('processAccountPositions', () => {
     expect((await run()).holdingsRemoved).toBe(1);
   });
 
+  describe('updating', () => {
+    const loaded = (holdings) => monarchApi.getHoldings.mockResolvedValue({
+      aggregateHoldings: { edges: holdings.map((holding) => ({ node: { security: { id: `s-${holding.id}` }, holdings: [{ isManual: true, ticker: holding.id, ...holding }] } })) },
+    });
+    const sync = (positions) => processAccountPositions('int', 'acc', 'macc', positions, buildMockHooks({
+      getDisplaySymbol: (position) => position.id,
+      resolveSecurityMapping: vi.fn(async (_, position) => `s-${position.holding ?? position.id}`),
+      buildHoldingUpdate: ({ update }) => update,
+    }));
+    const updatedIds = () => monarchApi.updateHolding.mock.calls.map(([id]) => id);
+
+    beforeEach(() => {
+      accountService.getHoldingMapping.mockReturnValue(null);
+      monarchApi.updateHolding.mockReset().mockResolvedValue('id');
+    });
+
+    test('leaves out holdings that already match', async () => {
+      loaded([
+        { id: 'same', quantity: 2, costBasis: 10.5, type: 'mutual_fund' },
+        { id: 'quantity', quantity: 2, costBasis: 10 },
+        { id: 'cost', quantity: 2, costBasis: null },
+        { id: 'type', quantity: 2, costBasis: 10, type: 'equity' },
+      ]);
+      const result = await sync([
+        { id: 'same', update: { quantity: 2, costBasis: 10.5, securityType: 'mutualFund' } },
+        { id: 'quantity', update: { quantity: 3, costBasis: 10 } },
+        { id: 'cost', update: { quantity: 2, costBasis: 0 } },
+        { id: 'type', update: { quantity: 2, costBasis: 10, securityType: 'etf' } },
+      ]);
+      expect(updatedIds()).toEqual(['quantity', 'cost', 'type']);
+      expect(result).toMatchObject({ success: true, positionsProcessed: 4, positionsSkipped: 0 });
+    });
+
+    test('ignores a cost difference that is only the rounding of Monarch', async () => {
+      loaded([{ id: 'rounded', quantity: 2, costBasis: 10.123 }, { id: 'changed', quantity: 2, costBasis: 10.123 }]);
+      await sync([
+        { id: 'rounded', update: { quantity: 2, costBasis: 10.12345678 } },
+        { id: 'changed', update: { quantity: 2, costBasis: 10.125 } },
+      ]);
+      expect(updatedIds()).toEqual(['changed']);
+    });
+
+    test('always sends a field it cannot compare', async () => {
+      loaded([{ id: 'a', quantity: 1 }]);
+      await sync([{ id: 'a', update: { quantity: 1, other: 1 } }]);
+      expect(updatedIds()).toEqual(['a']);
+    });
+
+    test('counts a failed update as skipped and still updates the others', async () => {
+      loaded([{ id: 'a', quantity: 1 }, { id: 'b', quantity: 1 }]);
+      monarchApi.updateHolding.mockRejectedValueOnce(new Error('down'));
+      const result = await sync([{ id: 'a', update: { quantity: 2 } }, { id: 'b', update: { quantity: 2 } }]);
+      expect(result).toMatchObject({ success: true, positionsProcessed: 1, positionsSkipped: 1 });
+    });
+
+    test('uses the last of several positions in one holding', async () => {
+      loaded([{ id: 'a', quantity: 2 }]);
+      const result = await sync([{ id: 'p1', holding: 'a', update: { quantity: 1 } }, { id: 'p2', holding: 'a', update: { quantity: 2 } }]);
+      expect(updatedIds()).toEqual([]);
+      expect(result.positionsProcessed).toBe(2);
+    });
+  });
+
   test('skips positions when resolveSecurityMapping returns null', async () => {
     const positions = [
       { id: 'pos-1', symbol: 'AAPL', quantity: '10' },
