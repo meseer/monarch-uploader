@@ -65,10 +65,13 @@ describe('Wealthsimple card placement', () => {
     expect([...byId('main').children]).toEqual([byId('account-header'), card, byId('account-actions')]);
   });
 
-  test('goes above the picture of a credit card', () => {
-    render('<button aria-label="View card details"></button>');
+  test.each([
+    ['', '<button id="wallet"><div><div><img src="https://assets.example.com/images/credit-card-wallet-back.png"></div><span>View card details</span></div></button>'],
+    [' in older layouts', '<button id="wallet" aria-label="View card details"></button>'],
+  ])('goes above the picture of a credit card%s', (_label, wallet) => {
+    render(`<button>Make a payment</button>${wallet}`);
 
-    expect(find()).toEqual({ element: document.querySelector('button'), insertMethod: 'insertBefore' });
+    expect(find()).toEqual({ element: byId('wallet'), insertMethod: 'insertBefore' });
   });
 
   test('prefers the holdings card when a page has both', () => {
