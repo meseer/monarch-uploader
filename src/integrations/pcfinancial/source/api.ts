@@ -10,6 +10,7 @@
 
 import type { HttpClient, HttpResponse } from '../../../core/httpClient';
 import { extractResponseErrorDetail, parseJsonBody } from '../../../core/httpResponse';
+import { readOnce } from '../../../core/readCache';
 import { debugLog, formatDate } from '../../../core/utils';
 import type { InvalidSourceTransaction } from '../../types';
 import { readSessionCredentials } from './auth';
@@ -307,7 +308,9 @@ function buildAccountDisplayName(
  * @returns PC Financial API client
  */
 export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinancialApiClient {
-  const detailsCache = new Map<string, PcFinancialAccountDetails>();
+  // The opening date never changes. The balance does, and the account list can
+  // be hours old, so nothing else of it is kept.
+  const openedDates = new Map<string, string | null>();
   // Maps stable accountId (ledgerAccountNumber) -> ephemeral session accountId (s1d-...)
   const sessionAccountIds = new Map<string, string>();
 
@@ -349,11 +352,7 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
     return parseJsonBody<T>(response.responseText, `PC Financial API Error: ${label}`);
   }
 
-  async function fetchAccountDetails(accountId: string, useCache = false): Promise<PcFinancialAccountDetails> {
-    if (useCache && detailsCache.has(accountId)) {
-      return detailsCache.get(accountId)!;
-    }
-
+  async function fetchAccountDetails(accountId: string): Promise<PcFinancialAccountDetails> {
     const data = await requestJson<Partial<PcFinancialAccountDetails>>(
       `/${encodeURIComponent(accountId)}/details`,
       'AccountDetails',
@@ -367,8 +366,14 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
     }
 
     const details = data as PcFinancialAccountDetails;
-    detailsCache.set(accountId, details);
+    openedDates.set(accountId, details.dateOpened && /^\d{4}-\d{2}-\d{2}$/.test(details.dateOpened) ? details.dateOpened : null);
     return details;
+  }
+
+  /** Current details, which hold both the balance and the credit limit; loaded once per sync. */
+  function readCurrentDetails(accountId: string): Promise<PcFinancialAccountDetails> {
+    const sessionAccountId = resolveSessionAccountId(accountId);
+    return readOnce(`pcfinancial-details:${sessionAccountId}`, () => fetchAccountDetails(sessionAccountId));
   }
 
   async function getPage(
@@ -411,13 +416,14 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
     }
 
     const allAccountIds = [...new Set([...configuredIds, ...cardsByAccountId.keys()])];
-    detailsCache.clear();
+    openedDates.clear();
     sessionAccountIds.clear();
 
     const accounts: PcFinancialAccount[] = [];
     for (const sessionAccountId of allAccountIds) {
-      const details = await fetchAccountDetails(sessionAccountId, false);
+      const details = await fetchAccountDetails(sessionAccountId);
       const card = cardsByAccountId.get(sessionAccountId);
+      const dateOpened = openedDates.get(sessionAccountId);
       const isCredit = details.productType === 'CREDIT-CARD';
       const maskedCardNumber = details.maskedCardNumber || card?.maskedCardNumber;
       const ledgerAccountNumber = extractLedgerAccountNumber(details);
@@ -434,9 +440,7 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
         productType: details.productType,
         productCode: details.productCode || card?.productCode || '',
         ...(maskedCardNumber ? { maskedCardNumber, endingIn: maskedCardNumber } : {}),
-        ...(details.dateOpened && /^\d{4}-\d{2}-\d{2}$/.test(details.dateOpened)
-          ? { dateOpened: details.dateOpened }
-          : {}),
+        ...(dateOpened ? { dateOpened } : {}),
         displayName: buildAccountDisplayName(details, card),
       });
     }
@@ -449,15 +453,13 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
     getAccountsSummary: getAccounts,
 
     async getAccountOpenedDate(accountId: string): Promise<string | null> {
-      const details = await fetchAccountDetails(resolveSessionAccountId(accountId), true);
-      if (typeof details.dateOpened === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(details.dateOpened)) {
-        return details.dateOpened;
-      }
-      return null;
+      const sessionAccountId = resolveSessionAccountId(accountId);
+      if (!openedDates.has(sessionAccountId)) await fetchAccountDetails(sessionAccountId);
+      return openedDates.get(sessionAccountId) ?? null;
     },
 
     async getBalance(accountId: string): Promise<{ currentBalance: number; currency: string }> {
-      const details = await fetchAccountDetails(resolveSessionAccountId(accountId), true);
+      const details = await readCurrentDetails(accountId);
       return {
         currentBalance: details.balance,
         currency: details.currency || 'CAD',
@@ -465,7 +467,7 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
     },
 
     async getCreditLimit(accountId: string): Promise<number | null> {
-      const details = await fetchAccountDetails(resolveSessionAccountId(accountId), true);
+      const details = await readCurrentDetails(accountId);
       if (details.productType !== 'CREDIT-CARD') {
         return null;
       }
