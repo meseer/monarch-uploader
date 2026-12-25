@@ -16,6 +16,7 @@
 
 import type { HttpClient, HttpResponse } from '../../../core/httpClient';
 import { parseJsonBody } from '../../../core/httpResponse';
+import { readOnce } from '../../../core/readCache';
 import { debugLog } from '../../../core/utils';
 import { normalizeAccounts } from './accounts';
 import { toTdTimestamp } from './dates';
@@ -198,9 +199,10 @@ export function createApi(httpClient: HttpClient): TdApiClient {
     throw new Error('TD WebBroker activity kept paging past the limit; the history is incomplete.');
   }
 
+  /** Orders of one account. The response covers every account, so a sync asks for it once. */
   async function fetchOrders(accountId: string, path: string, what: string): Promise<TdOpenOrder[]> {
     const account = await getAccount(accountId);
-    const body = await call<TdOrdersResponse>('GET', path, what);
+    const body = await readOnce(`td:${path}`, () => call<TdOrdersResponse>('GET', path, what));
     const terms = Array.isArray(body?.orderTerms) ? body.orderTerms : [];
     return terms
       .filter((term) => term.accountInfo?.accountId === account.apiId || term.accountInfo?.accountNumber === accountId)
@@ -221,7 +223,8 @@ export function createApi(httpClient: HttpClient): TdApiClient {
 
   async function getFxRate(from: string, to: string): Promise<number> {
     if (from === to) return 1;
-    const rate = pickFxRate(await call<unknown>('GET', '/v1/fx/rates', 'exchange rates'), from, to);
+    const rates = await readOnce('td:fx-rates', () => call<unknown>('GET', '/v1/fx/rates', 'exchange rates'));
+    const rate = pickFxRate(rates, from, to);
     if (rate === null) throw new Error(`TD WebBroker did not return a ${from} to ${to} exchange rate.`);
     return rate;
   }
@@ -231,7 +234,7 @@ export function createApi(httpClient: HttpClient): TdApiClient {
       await loadAccounts();
     },
     async getAccountsSummary() {
-      const accounts = await loadAccounts();
+      const accounts = await readOnce('td:accounts', loadAccounts);
       debugLog(`[TD WebBroker] ${accounts.length} account side(s) found`);
       return accounts;
     },
@@ -251,11 +254,12 @@ export function createApi(httpClient: HttpClient): TdApiClient {
     getFxRate,
     async getPositions(accountId: string) {
       const account = await getAccount(accountId);
-      const body = await call<TdPositionsResponse>(
+      // Used to look up symbols for transactions and again for holdings
+      const body = await readOnce(`td:positions:${accountId}`, () => call<TdPositionsResponse>(
         'GET',
         `/v2/accountsV2/${encodeURIComponent(account.apiId)}/positions?includeQuotes=false&retrieveDataWhenMarketIsClosed=true`,
         'positions',
-      );
+      ));
       const cash = num(body?.accountDetails?.additionalDetails?.HOLDINGS_BALANCES?.realTimeCashBalance)
         ?? num(body?.accountDetails?.cashBalance);
       return {

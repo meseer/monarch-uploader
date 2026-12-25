@@ -42,9 +42,22 @@ async function fetchActivity(client: TdApiClient, accountId: string, fromDate: s
   if (startDate !== fromDate) {
     debugLog(`[TD WebBroker] Activity before ${earliest} is not available; starting there instead of ${fromDate}`);
   }
-  const dated = startDate <= today ? await client.searchActivity(accountId, { startDate, endDate: today }) : [];
-  const recent = await client.searchActivity(accountId);
-  return [dated, recent];
+  return Promise.all([
+    startDate <= today ? client.searchActivity(accountId, { startDate, endDate: today }) : [],
+    client.searchActivity(accountId),
+  ]);
+}
+
+/** Open orders; without them the pending list is incomplete, which is not a failure. */
+async function fetchOpenOrders(client: TdApiClient, account: TdAccount) {
+  try {
+    const rawOrders = await client.getOpenOrders(account.accountId);
+    return { rawOrders, pending: normalizeOpenOrders(rawOrders, account.currency), sourceDataComplete: true };
+  } catch (error) {
+    // Without the order list, pending rows must not be read as cancelled.
+    debugLog('[TD WebBroker] Open orders unavailable:', (error as Error).message);
+    return { rawOrders: [], pending: [] as TdPendingOrder[], sourceDataComplete: false };
+  }
 }
 
 /** Build a `securityNumber → tickerSymbol` map from raw position records. */
@@ -106,30 +119,22 @@ const syncHooks: SyncHooks = {
     const today = getTodayLocal();
     const account = await client.getAccount(accountId);
 
-    onProgress('Fetching activity...');
-    const sources = await fetchActivity(client, accountId, fromDate, today);
+    onProgress('Loading activity, orders and balance history from TD...');
+    const [sources, { rawOrders, pending, sourceDataComplete }, metadata] = await Promise.all([
+      fetchActivity(client, accountId, fromDate, today),
+      fetchOpenOrders(client, account),
+      fetchTrend(client, accountId),
+    ]);
     const { rows, invalid } = await buildActivityRows(accountId, account.currency, sources, { authoritativeFirst: true });
     const settled = rows.filter((row) => row.date >= fromDate);
     if (invalid.length > 0) {
       debugLog(`[TD WebBroker] ${invalid.length} activity row(s) skipped:`, invalid.map((item) => item.reasons.join(' ')));
     }
 
-    onProgress('Fetching open orders...');
-    let rawOrders: Awaited<ReturnType<TdApiClient['getOpenOrders']>> = [];
-    let pending: TdPendingOrder[] = [];
-    let sourceDataComplete = true;
-    try {
-      rawOrders = await client.getOpenOrders(accountId);
-      pending = normalizeOpenOrders(rawOrders, account.currency);
-    } catch (error) {
-      // Without the order list, pending rows must not be read as cancelled.
-      debugLog('[TD WebBroker] Open orders unavailable:', (error as Error).message);
-      sourceDataComplete = false;
-    }
-
     let enrichedSettled = enrichActivityFromOrders(settled, rawOrders);
     const needsOrderLookup = enrichedSettled.some((row) => (row.kind === 'buy' || row.kind === 'sell') && !row.orderInfo);
     if (needsOrderLookup && client.getHistoricalOrders) {
+      onProgress('Loading past orders from TD...');
       try {
         const historical = await client.getHistoricalOrders(accountId);
         enrichedSettled = enrichActivityFromOrders(enrichedSettled, historical);
@@ -137,10 +142,9 @@ const syncHooks: SyncHooks = {
         debugLog('[TD WebBroker] Historical orders unavailable:', (error as Error).message);
       }
     }
+    onProgress('Looking up securities and transfers...');
     enrichedSettled = await enrichTransferRows(client, account, enrichedSettled, today);
 
-    onProgress('Fetching balance history...');
-    const metadata = await fetchTrend(client, accountId);
     return {
       settled: enrichedSettled, pending, metadata: metadata as unknown as Record<string, unknown>, invalid, sourceDataComplete,
     };

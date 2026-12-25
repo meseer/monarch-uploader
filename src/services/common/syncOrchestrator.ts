@@ -839,7 +839,7 @@ export async function syncAccount({
 
     if (pendingEnabled && capabilities.hasTransactions) {
       if (abortController.signal.aborted) throw new Error('Cancelled');
-      progressDialog.updateStepStatus(accountId, 'pending', 'processing', 'Checking pending...');
+      progressDialog.updateStepStatus(accountId, 'pending', 'processing', 'Checking Monarch for pending transactions...');
 
       try {
         // Use account's transactionRetentionDays as the Monarch search window
@@ -875,6 +875,11 @@ export async function syncAccount({
 
     if (capabilities.hasTransactions) {
       try {
+        // Loading from the institution is often the longest wait, so it shows on
+        // its own row rather than as part of the pending check
+        const showLoading = (message: string) => progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message);
+        if (phase1Result) progressDialog.updateStepStatus(accountId, 'pending', 'pending', 'Waiting for transactions');
+        showLoading('Loading transactions...');
         fetchData = await fetchAndSeparateTransactions({
           integrationId,
           accountId,
@@ -884,12 +889,10 @@ export async function syncAccount({
           hooks,
           abortController,
           finalSync,
-          onProgress: pendingEnabled
-            ? undefined
-            : (message) => progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message),
+          onProgress: showLoading,
         });
         // The upload waits for the balance step, so the step is not running meanwhile
-        if (!pendingEnabled) progressDialog.updateStepStatus(accountId, 'transactions', 'pending', '');
+        progressDialog.updateStepStatus(accountId, 'transactions', 'pending', '');
       } catch (error) {
         recordFailure('transactions', error);
         // Without the source's list, nothing in Monarch may be settled or deleted
