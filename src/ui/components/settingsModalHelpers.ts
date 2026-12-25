@@ -227,8 +227,10 @@ export function createSection(title: string, icon: string, description: string):
 
 /**
  * Creates a confirmation dialog
+ * @param message - What is about to happen
+ * @param confirmText - Label of the button that goes ahead
  */
-export function showConfirmDialog(message: string): Promise<boolean> {
+export function showConfirmDialog(message: string, confirmText = 'Delete'): Promise<boolean> {
   return new Promise((resolve) => {
     const modal = document.createElement('div');
     modal.style.cssText = `
@@ -273,7 +275,7 @@ export function showConfirmDialog(message: string): Promise<boolean> {
     `;
 
     const confirmBtn = document.createElement('button');
-    confirmBtn.textContent = 'Delete';
+    confirmBtn.textContent = confirmText;
     confirmBtn.style.cssText = `
       padding: 8px 16px;
       border: none;

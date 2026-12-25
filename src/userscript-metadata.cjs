@@ -53,6 +53,7 @@ ${downloadLine}${updateLine}// @grant        GM_addElement
 // @connect      iac.secureweb.inalco.com
 // @connect      webbroker.td.com
 // @connect      catrade.wbcasecurities.com
+// @connect      fistful.app
 // @run-at       document-start
 // ==/UserScript==`;
 }
