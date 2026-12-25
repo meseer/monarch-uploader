@@ -1,4 +1,4 @@
-import { deleteFistfulConnection, fetchFistfulConnection } from '../../src/api/fistful';
+import { deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError } from '../../src/api/fistful';
 
 const URL = 'https://fistful.app/uploader/v1/connection';
 const SIGNED_OUT = JSON.stringify({ type: 'signed_out', title: 'Sign in on the website to connect this browser', status: 401 });
@@ -47,10 +47,26 @@ describe('Fistful API client', () => {
       [503, '', 'status 503'],
       [200, '<html></html>', 'other than JSON'],
       [200, '{}', 'unexpected answer'],
+      [200, 'null', 'unexpected answer'],
       [200, '{"person":{"name":"x"}}', 'unexpected answer'],
+      [200, '{"person":{},"browser":{"label":"x","expiresAt":"2026-06-30T00:00:00.000Z"}}', 'unexpected answer'],
+      [200, '{"person":{"name":"x"},"browser":{"label":"x","expiresAt":"soon"}}', 'unexpected answer'],
+      [410, '<html></html>', 'status 410'],
     ])('fails on %s with body %j', async (status, body, message) => {
       answerWith(status, body);
       await expect(fetchFistfulConnection()).rejects.toThrow(message);
+    });
+
+    it('says that an update is needed once Fistful has retired this version', async () => {
+      answerWith(410, '{"type":"version_retired","title":"Update the uploader","status":410}');
+      await expect(fetchFistfulConnection()).rejects.toBeInstanceOf(FistfulUpdateNeededError);
+      await expect(deleteFistfulConnection()).rejects.toBeInstanceOf(FistfulUpdateNeededError);
+    });
+
+    it('does not wait for ever', async () => {
+      global.GM_xmlhttpRequest = vi.fn(({ ontimeout }) => ontimeout());
+      await expect(fetchFistfulConnection()).rejects.toThrow('timed out');
+      expect(global.GM_xmlhttpRequest.mock.calls[0][0].timeout).toBe(15000);
     });
 
     it('fails when Fistful cannot be reached', async () => {

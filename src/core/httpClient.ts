@@ -22,6 +22,8 @@ export interface HttpRequestOptions {
   headers?: Record<string, string>;
   data?: string | object;
   responseType?: string;
+  /** Milliseconds after which the request fails. Without it, only the browser's own limits apply. */
+  timeout?: number;
 }
 
 export interface HttpResponse {
@@ -48,7 +50,7 @@ export interface HttpClient {
  */
 export function createGMHttpClient(): HttpClient {
   return {
-    request({ method, url, headers, data, responseType }: HttpRequestOptions): Promise<HttpResponse> {
+    request({ method, url, headers, data, responseType, timeout }: HttpRequestOptions): Promise<HttpResponse> {
       return new Promise((resolve, reject) => {
         GM_xmlhttpRequest({
           method: (method || 'GET') as Tampermonkey.Request['method'],
@@ -56,6 +58,7 @@ export function createGMHttpClient(): HttpClient {
           headers: headers || {},
           data: data as string | undefined,
           responseType: responseType as Tampermonkey.Request['responseType'],
+          ...(timeout === undefined ? {} : { timeout }),
           onload: (response) => resolve({
             status: response.status,
             responseText: response.responseText,

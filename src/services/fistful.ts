@@ -8,15 +8,20 @@
 
 import { STORAGE } from '../core/config';
 import { debugLog } from '../core/utils';
-import { deleteFistfulConnection, fetchFistfulConnection, type FistfulConnection } from '../api/fistful';
+import {
+  deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError, type FistfulConnection,
+} from '../api/fistful';
 
 declare function GM_getValue(key: string, defaultValue?: unknown): unknown;
 declare function GM_setValue(key: string, value: unknown): void;
 
-export type { FistfulConnection };
+export { FistfulUpdateNeededError, type FistfulConnection };
 
 const POLL_INTERVAL_MS = 2000;
 const CONNECT_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** The disconnect under way, if any. Questions about the connection wait for it, or they could be answered with the old state. */
+let ending: Promise<unknown> = Promise.resolve();
 
 /** Whether the user turned Fistful on */
 export function isFistfulEnabled(): boolean {
@@ -36,7 +41,7 @@ export function enableFistful(): void {
 export async function disableFistful(): Promise<boolean> {
   GM_setValue(STORAGE.FISTFUL_ENABLED, false);
   try {
-    await deleteFistfulConnection();
+    await disconnectFistful();
     return true;
   } catch (error) {
     debugLog('Could not end the Fistful connection:', error);
@@ -45,16 +50,20 @@ export async function disableFistful(): Promise<boolean> {
 }
 
 /** Who this browser is connected to, or null */
-export function getFistfulConnection(): Promise<FistfulConnection | null> {
+export async function getFistfulConnection(): Promise<FistfulConnection | null> {
+  await ending;
   return fetchFistfulConnection();
 }
 
 /** End this browser's connection */
 export function disconnectFistful(): Promise<void> {
-  return deleteFistfulConnection();
+  const request = deleteFistfulConnection();
+  ending = request.catch(() => undefined);
+  return request;
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
   return new Promise((resolve) => {
     const timer = setTimeout(done, ms);
     function done(): void {
@@ -77,9 +86,11 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
  */
 export async function waitForFistfulConnection(signal: AbortSignal): Promise<FistfulConnection | null> {
   const giveUpAt = Date.now() + CONNECT_TIMEOUT_MS;
+  // A request that hangs must not keep the user waiting after they pressed Cancel
+  const stopped = new Promise<null>((resolve) => { signal.addEventListener('abort', () => resolve(null), { once: true }); });
   while (!signal.aborted && Date.now() < giveUpAt) {
     try {
-      const connection = await fetchFistfulConnection();
+      const connection = await Promise.race([getFistfulConnection(), stopped]);
       if (connection) return signal.aborted ? null : connection;
     } catch (error) {
       debugLog('Fistful connection check failed, trying again:', error);

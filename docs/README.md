@@ -62,7 +62,7 @@ Immutable records of significant architectural decisions and the reasoning behin
 | [ADR-008](decisions/008-monarch-csv-transaction-id-matching-does-not-work.md) | Monarch's CSV Transaction-ID Matching Does Not Work; Keep Notes-Based Tracking | Accepted | 2026-09-09 |
 | [ADR-009](decisions/009-monarch-pending-field-is-read-only.md) | Monarch's `pending` Field Is Read-Only; Keep the `Pending` Tag | Accepted | 2026-09-18 |
 | [ADR-010](decisions/010-credentials-are-never-stored.md) | Credentials Are Never Stored | Accepted | 2026-10-16 |
-| [ADR-012](decisions/012-fistful-own-cookie.md) | Connect to Fistful with a Cookie of Its Own | Draft | 2026-12-25 |
+| [ADR-012](decisions/012-fistful-own-cookie.md) | Connect to Fistful with a Cookie of Its Own | Accepted | 2026-12-25 |
 
 See [`decisions/README.md`](decisions/README.md) for ADR conventions and the template.
 

@@ -9,6 +9,7 @@ import {
   disableFistful,
   disconnectFistful,
   enableFistful,
+  FistfulUpdateNeededError,
   getFistfulConnection,
   isFistfulEnabled,
   waitForFistfulConnection,
@@ -16,6 +17,12 @@ import {
 } from '../../services/fistful';
 import toast from '../toast';
 import { createSection, createToggleSwitch, showConfirmDialog } from './settingsModalHelpers';
+
+// For pages where the theme's variables are missing
+const STATUS_FALLBACKS = {
+  success: { bg: '#d4edda', border: '#c3e6cb', text: '#155724' },
+  error: { bg: '#f8d7da', border: '#f5c6cb', text: '#721c24' },
+};
 
 const BUTTON_STYLE = `
   padding: 10px 16px;
@@ -47,10 +54,15 @@ export function renderFistfulToggleSection(container: HTMLElement, onChange: (is
   const toggle = createToggleSwitch(isFistfulEnabled(), async (isEnabled: boolean) => {
     if (isEnabled) {
       enableFistful();
-    } else if (!await disableFistful()) {
+      onChange(true);
+      return;
+    }
+    // The choice is stored at once, so redraw now. By the time Fistful answers, the user may have closed the settings or moved on
+    const disconnected = disableFistful();
+    onChange(false);
+    if (!await disconnected && !isFistfulEnabled()) {
       toast.show(`Fistful is off, but could not be reached. Disconnect this browser at ${API.FISTFUL_URL}`, 'warning', 6000);
     }
-    onChange(isEnabled);
   }, false);
   toggle.id = 'settings-fistful-toggle';
 
@@ -74,7 +86,7 @@ function createStatus(text: string, kind: 'success' | 'error' | 'neutral'): HTML
   status.setAttribute('role', 'status');
   const colors = kind === 'neutral'
     ? 'background-color: var(--mu-bg-secondary, #f8f9fa); border: 1px solid var(--mu-border, #e0e0e0);'
-    : `background-color: var(--mu-status-${kind}-bg); border: 1px solid var(--mu-status-${kind}-border); color: var(--mu-status-${kind}-text);`;
+    : `background-color: var(--mu-status-${kind}-bg, ${STATUS_FALLBACKS[kind].bg}); border: 1px solid var(--mu-status-${kind}-border, ${STATUS_FALLBACKS[kind].border}); color: var(--mu-status-${kind}-text, ${STATUS_FALLBACKS[kind].text});`;
   status.style.cssText = `padding: 12px; margin: 15px 0; border-radius: 6px; font-weight: 500; ${colors}`;
   status.textContent = text;
   return status;
@@ -98,21 +110,25 @@ function openConnectWindow(): Window | null {
 
 function showConnected(body: HTMLElement, connection: FistfulConnection): void {
   const until = new Date(connection.expiresAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-  const disconnect = async (): Promise<void> => {
-    if (!await showConfirmDialog('Disconnect this browser from Fistful? Uploads to Monarch keep working.', 'Disconnect')) return;
+  const button = createButton('fistful-disconnect-button', 'Disconnect', '#dc3545', disconnect);
+  async function disconnect(): Promise<void> {
+    button.disabled = true;
     try {
+      if (!await showConfirmDialog('Disconnect this browser from Fistful? Uploads to Monarch keep working.', 'Disconnect')) return;
       await disconnectFistful();
       toast.show('Disconnected from Fistful', 'info');
       showDisconnected(body);
     } catch (error) {
       debugLog('Error disconnecting from Fistful:', error);
       toast.show('Could not reach Fistful. This browser is still connected', 'error');
+    } finally {
+      button.disabled = false;
     }
-  };
+  }
   body.replaceChildren(
     createStatus(`Connected to Fistful as ${connection.personName}`, 'success'),
     createNote(`This browser is "${connection.browserLabel}" there, and stays connected until ${until}. No bank data is sent there.`),
-    createButton('fistful-disconnect-button', 'Disconnect', '#dc3545', disconnect),
+    button,
   );
 }
 
@@ -167,6 +183,10 @@ async function showCurrentConnection(body: HTMLElement): Promise<void> {
     else showDisconnected(body);
   } catch (error) {
     debugLog('Error checking the Fistful connection:', error);
+    if (error instanceof FistfulUpdateNeededError) {
+      body.replaceChildren(createStatus('Update Monarch Uploader to use Fistful', 'error'));
+      return;
+    }
     body.replaceChildren(
       createStatus('Fistful could not be reached', 'error'),
       createButton('fistful-retry-button', 'Try again', '#0073b1', () => showCurrentConnection(body)),

@@ -11,6 +11,7 @@ import { API } from '../core/config';
 import { createGMHttpClient, type HttpResponse } from '../core/httpClient';
 
 const CONNECTION_URL = `${API.FISTFUL_URL}/uploader/v1/connection`;
+const TIMEOUT_MS = 15 * 1000;
 
 export interface FistfulConnection {
   /** Name of the person who signed in, as Google gave it to Fistful */
@@ -26,17 +27,44 @@ interface ConnectionResponse {
   browser: { id: string; label: string; expiresAt: string };
 }
 
+/** Fistful no longer answers this version of the script. Only an update helps. */
+export class FistfulUpdateNeededError extends Error {
+  constructor() {
+    super('Fistful no longer supports this version of the uploader');
+    this.name = 'FistfulUpdateNeededError';
+  }
+}
+
+function request(method: 'GET' | 'DELETE'): Promise<HttpResponse> {
+  return createGMHttpClient().request({ method, url: CONNECTION_URL, timeout: TIMEOUT_MS });
+}
+
 /**
- * Whether Fistful itself said this browser is not connected. Anything else
- * with a 401 (a proxy, a captive portal) says nothing about the connection.
+ * Whether Fistful itself refused, and for this reason. The same status from
+ * anything else (a proxy, a captive portal) says nothing about the connection.
  */
-function isSignedOut(response: HttpResponse): boolean {
-  if (response.status !== 401) return false;
+function isRefusal(response: HttpResponse, status: number, type: string): boolean {
+  if (response.status !== status) return false;
   try {
-    return (JSON.parse(response.responseText) as { type?: string }).type === 'signed_out';
+    return (JSON.parse(response.responseText) as { type?: string } | null)?.type === type;
   } catch {
     return false;
   }
+}
+
+const isSignedOut = (response: HttpResponse): boolean => isRefusal(response, 401, 'signed_out');
+
+function throwFailure(what: string, response: HttpResponse): never {
+  if (isRefusal(response, 410, 'version_retired')) throw new FistfulUpdateNeededError();
+  throw new Error(`Fistful ${what} failed with status ${response.status}`);
+}
+
+function isConnection(body: unknown): body is ConnectionResponse {
+  const { person, browser } = (body ?? {}) as Partial<ConnectionResponse>;
+  return typeof person?.name === 'string'
+    && typeof browser?.label === 'string'
+    && typeof browser?.expiresAt === 'string'
+    && !Number.isNaN(Date.parse(browser.expiresAt));
 }
 
 /**
@@ -44,19 +72,17 @@ function isSignedOut(response: HttpResponse): boolean {
  * @returns The connection, or null when this browser is not connected
  */
 export async function fetchFistfulConnection(): Promise<FistfulConnection | null> {
-  const response = await createGMHttpClient().request({ method: 'GET', url: CONNECTION_URL });
+  const response = await request('GET');
   if (isSignedOut(response)) return null;
-  if (response.status !== 200) {
-    throw new Error(`Fistful connection check failed with status ${response.status}`);
-  }
+  if (response.status !== 200) throwFailure('connection check', response);
 
-  let body: Partial<ConnectionResponse>;
+  let body: unknown;
   try {
     body = JSON.parse(response.responseText);
   } catch {
     throw new Error('Fistful connection check returned something other than JSON');
   }
-  if (!body.person || !body.browser) {
+  if (!isConnection(body)) {
     throw new Error('Fistful connection check returned an unexpected answer');
   }
   return {
@@ -70,7 +96,7 @@ export async function fetchFistfulConnection(): Promise<FistfulConnection | null
  * End this browser's connection on Fistful. Succeeds when there was none.
  */
 export async function deleteFistfulConnection(): Promise<void> {
-  const response = await createGMHttpClient().request({ method: 'DELETE', url: CONNECTION_URL });
+  const response = await request('DELETE');
   if (response.status === 204 || isSignedOut(response)) return;
-  throw new Error(`Fistful disconnect failed with status ${response.status}`);
+  throwFailure('disconnect', response);
 }

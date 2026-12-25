@@ -29,7 +29,7 @@ ADRs are **immutable once accepted**. If a decision changes, a new ADR is writte
 | [008](008-monarch-csv-transaction-id-matching-does-not-work.md) | Monarch's CSV Transaction-ID Matching Does Not Work; Keep Notes-Based Tracking | Accepted | 2026-09-09 |
 | [009](009-monarch-pending-field-is-read-only.md) | Monarch's `pending` Field Is Read-Only; Keep the `Pending` Tag | Accepted | 2026-09-18 |
 | [010](010-credentials-are-never-stored.md) | Credentials Are Never Stored | Accepted | 2026-10-16 |
-| [012](012-fistful-own-cookie.md) | Connect to Fistful with a Cookie of Its Own | Draft | 2026-12-25 |
+| [012](012-fistful-own-cookie.md) | Connect to Fistful with a Cookie of Its Own | Accepted | 2026-12-25 |
 
 ## Template
 

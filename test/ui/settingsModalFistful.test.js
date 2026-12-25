@@ -10,6 +10,7 @@ vi.mock('../../src/services/fistful', () => ({
   getFistfulConnection: vi.fn(),
   disconnectFistful: vi.fn(),
   waitForFistfulConnection: vi.fn(),
+  FistfulUpdateNeededError: class extends Error {},
 }));
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 
@@ -87,9 +88,30 @@ describe('Fistful settings', () => {
       expect(toast.show).not.toHaveBeenCalled();
     });
 
-    it('says where to disconnect when Fistful could not be reached', async () => {
+    it('redraws at once, and never again when Fistful answers later', async () => {
+      let finish;
+      fistful.disableFistful.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+      const onChange = vi.fn();
+      renderFistfulToggleSection(container, onChange);
+      byId('settings-fistful-toggle').click();
+      expect(onChange).toHaveBeenCalledTimes(1);
+      container.remove();
+      finish(true);
+      await settle();
+      expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not say it is off when the user turned it on again meanwhile', async () => {
       fistful.disableFistful.mockResolvedValue(false);
       renderFistfulToggleSection(container, vi.fn());
+      byId('settings-fistful-toggle').click();
+      await settle();
+      expect(toast.show).not.toHaveBeenCalled();
+    });
+
+    it('says where to disconnect when Fistful could not be reached', async () => {
+      fistful.disableFistful.mockResolvedValue(false);
+      renderFistfulToggleSection(container, () => fistful.isFistfulEnabled.mockReturnValue(false));
       byId('settings-fistful-toggle').click();
       await settle();
       expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('https://fistful.app'), 'warning', 6000);
@@ -119,6 +141,18 @@ describe('Fistful settings', () => {
       expect(status()).toBe('This browser is not connected');
     });
 
+    it('takes one click at a time', async () => {
+      const button = byId('fistful-disconnect-button');
+      button.click();
+      button.click();
+      await settle();
+      expect(button.disabled).toBe(true);
+      expect([...document.querySelectorAll('button')].filter((x) => x.textContent === 'Cancel')).toHaveLength(1);
+      dialogButton('Cancel').click();
+      await settle();
+      expect(button.disabled).toBe(false);
+    });
+
     it('stays connected when the confirmation is cancelled', async () => {
       byId('fistful-disconnect-button').click();
       await settle();
@@ -137,6 +171,14 @@ describe('Fistful settings', () => {
       expect(status()).toBe('Connected to Fistful as Sam Maple');
       expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('still connected'), 'error');
     });
+  });
+
+  it('asks for an update when Fistful has retired this version', async () => {
+    fistful.getFistfulConnection.mockRejectedValue(new fistful.FistfulUpdateNeededError());
+    renderFistfulTab(container);
+    await settle();
+    expect(status()).toBe('Update Monarch Uploader to use Fistful');
+    expect(container.querySelector('button')).toBeNull();
   });
 
   it('offers another try when Fistful cannot be reached', async () => {

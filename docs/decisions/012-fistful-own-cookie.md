@@ -1,6 +1,6 @@
 # ADR-012: Connect to Fistful with a Cookie of Its Own
 
-> **Status:** Draft  
+> **Status:** Accepted  
 > **Date:** 2026-12-25  
 > **Author:** @meseer  
 > **Supersedes:** —  
