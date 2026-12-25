@@ -509,6 +509,7 @@ not switch you to `main` or pull — the second line does that.
 Type prefixes: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `style:`, `perf:`, `build:`, `chore:`
 
 Rules: max 72 chars, lowercase after prefix, no trailing period, imperative mood.
+Never add Claude or another AI tool as a co-author (`Co-Authored-By`).
 
 ### Important Rules
 
