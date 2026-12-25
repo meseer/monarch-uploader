@@ -26,11 +26,10 @@ import { syncAccountsTogether } from '../../services/common/multiAccountSync';
 import authService from '../../services/auth';
 import { insertElement } from './injection';
 import { queryAllDeep } from './shadowDom';
-import { findAccountsToClose, reopenListedAccounts } from '../../services/common/accountClosure';
-import { handleMissingAccounts } from '../../services/common/missingAccounts';
+import { areAllAccountsClosed, planClosures, type ClosurePlan } from '../../services/common/accountClosure';
 import { showDatePickerPromise } from '../components/datePicker';
 import type {
-  DescribeMissingAccountsHook, InjectionContainerStyle, InjectionInsertMethod, IntegrationUIExtensions,
+  AccountClosurePolicy, DescribeMissingAccountsHook, IsAccountClosedHook, InjectionContainerStyle, InjectionInsertMethod, IntegrationUIExtensions,
 } from '../../integrations/types';
 
 // ──────────────────────────────────────────────────────────────
@@ -72,7 +71,7 @@ interface Manifest {
   shortName?: string;
   brandColor: string;
   accountKeyName?: string;
-  finalSyncForMissingAccounts?: boolean;
+  accountClosure?: AccountClosurePolicy;
   uiExtensions?: IntegrationUIExtensions;
 }
 
@@ -85,6 +84,7 @@ interface AccountSummary {
 
 interface SyncHooks {
   describeMissingAccounts?: DescribeMissingAccountsHook;
+  isAccountClosed?: IsAccountClosedHook;
   [key: string]: unknown;
 }
 
@@ -684,40 +684,43 @@ function selectPageAccounts(injectionPoint: InjectionPoint, accounts: AccountSum
 }
 
 /**
- * Handle closed accounts on a page that syncs everything: accounts the
- * institution no longer lists are added for a final sync. A single-account page
- * only syncs what it shows.
+ * Decide what to do with accounts that are no longer listed as open, for
+ * integrations with an `accountClosure` policy. The list is always loaded again:
+ * an old one could make an open account look closed. A single-account page only
+ * syncs what it shows.
+ *
+ * @returns The plan, or undefined when it does not apply
  */
-function withClosingAccounts(
-  { manifest, injectionPoint }: RegistryEntry,
-  listed: AccountSummary[],
-  selected: AccountSummary[],
-): AccountSummary[] {
-  const source = { integrationId: manifest.id, accountKeyName: manifest.accountKeyName as string, listed };
-  reopenListedAccounts(source);
-  return getActivePageMode(injectionPoint)?.selectAccounts ? selected : [...selected, ...findAccountsToClose(source)];
+async function planAccountClosures(
+  { manifest, injectionPoint, api, syncHooks }: RegistryEntry, state: UIState,
+): Promise<ClosurePlan | undefined> {
+  if (!manifest.accountClosure || getActivePageMode(injectionPoint)?.selectAccounts) return undefined;
+
+  const listed = await api.getAccountsSummary();
+  state.cachedAccounts = listed.filter((account) => !syncHooks.isAccountClosed?.(account));
+  state.institutionConnected = true;
+  const { describeMissingAccounts } = syncHooks;
+  return planClosures({
+    integrationId: manifest.id,
+    displayName: manifest.displayName,
+    accountKeyName: manifest.accountKeyName as string,
+    policy: manifest.accountClosure,
+    listed: state.cachedAccounts,
+    describe: describeMissingAccounts && (() => describeMissingAccounts(
+      api as unknown as Parameters<DescribeMissingAccountsHook>[0], state.cachedAccounts,
+    )),
+  });
 }
 
-/**
- * Load the accounts and ask about mapped ones that are missing from the list
- * (integrations with a `describeMissingAccounts` hook). The list is always
- * loaded again: an old one could make an open account look missing.
- *
- * @returns False when there is nothing left to sync
- */
-async function refreshAndHandleMissing({ manifest, api, syncHooks }: RegistryEntry, state: UIState): Promise<boolean> {
-  state.cachedAccounts = await api.getAccountsSummary();
-  state.institutionConnected = true;
-  const asked = await handleMissingAccounts({
-    integrationId: manifest.id,
-    accountKeyName: manifest.accountKeyName as string,
-    listed: state.cachedAccounts,
-    describe: () => syncHooks.describeMissingAccounts!(
-      api as unknown as Parameters<DescribeMissingAccountsHook>[0], state.cachedAccounts,
-    ),
-  });
-  if (state.cachedAccounts.length === 0 && !asked) throw new Error(`No ${manifest.displayName} accounts found.`);
-  return state.cachedAccounts.length > 0;
+/** Say why an upload with no listed and no closing account does nothing. */
+function reportNothingToSync({ id, displayName }: Manifest, { keptOpen }: ClosurePlan): void {
+  if (keptOpen.length > 0) {
+    toast.show(`No active ${displayName} accounts to sync.`, 'info');
+  } else if (areAllAccountsClosed(id)) {
+    toast.show(`All ${displayName} accounts are marked as closed. Nothing to sync.`, 'info');
+  } else {
+    throw new Error(`No ${displayName} accounts found.`);
+  }
 }
 
 /** Click handlers of the upload buttons */
@@ -761,11 +764,15 @@ async function handleUploadClick(
   try {
     setUploadBusy(state, state.cachedAccounts.length === 0 ? 'Fetching...' : 'Syncing...');
 
-    if (syncHooks.describeMissingAccounts && !(await refreshAndHandleMissing(registryEntry, state))) return;
+    const closures = await planAccountClosures(registryEntry, state);
+    if (closures && state.cachedAccounts.length === 0 && closures.closing.length === 0) {
+      reportNothingToSync(manifest, closures);
+      return;
+    }
 
     // No cached accounts yet (never fetched, or discovery is deferred to the
     // upload): fetch them now and let a real error (e.g. signed out) reach the user.
-    if (state.cachedAccounts.length === 0) {
+    if (state.cachedAccounts.length === 0 && !closures) {
       try {
         state.cachedAccounts = await api.getAccountsSummary();
         state.institutionConnected = true;
@@ -790,10 +797,6 @@ async function handleUploadClick(
       throw new Error(`Could not tell which ${manifest.displayName} account this page shows. Please refresh the page.`);
     }
 
-    if (manifest.finalSyncForMissingAccounts && manifest.accountKeyName) {
-      accounts = withClosingAccounts(registryEntry, state.cachedAccounts, accounts);
-    }
-
     debugLog(`${logPrefix} Processing`, accounts.length, 'of', state.cachedAccounts.length, 'account(s)');
 
     setUploadBusy(state, 'Syncing...');
@@ -803,6 +806,7 @@ async function handleUploadClick(
       hooks: syncHooks,
       api,
       startDate,
+      closures,
       accounts: accounts
         .filter((account) => account.accountId)
         .map((account) => ({
@@ -812,7 +816,7 @@ async function handleUploadClick(
     });
     debugLog(`${logPrefix} Upload finished:`, result);
     // No dialog opens when nothing is left to sync, so say why nothing happened
-    if (result.skipped > 0 && result.success + result.failed === 0 && !result.cancelled) {
+    if (result.skipped > 0 && result.success + result.failed + result.closed === 0 && !result.cancelled) {
       toast.show('Nothing to sync: sync is turned off in settings', 'info');
     }
   } catch (error) {

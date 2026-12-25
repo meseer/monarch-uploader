@@ -1,6 +1,6 @@
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
 import { prepareAccountForSync, syncAccount } from '../../../src/services/common/syncOrchestrator';
-import { markAccountClosed } from '../../../src/services/common/accountClosure';
+import { closeAccountWithProgress, reportClosures } from '../../../src/services/common/accountClosure';
 import { showProgressDialog } from '../../../src/ui/components/progressDialog';
 
 vi.mock('../../../src/services/common/syncOrchestrator', () => ({
@@ -8,7 +8,9 @@ vi.mock('../../../src/services/common/syncOrchestrator', () => ({
   syncAccount: vi.fn(),
 }));
 vi.mock('../../../src/ui/components/progressDialog', () => ({ showProgressDialog: vi.fn() }));
-vi.mock('../../../src/services/common/accountClosure', () => ({ markAccountClosed: vi.fn() }));
+vi.mock('../../../src/services/common/accountClosure', () => ({
+  CLOSE_STEP: { key: 'closeAccount', name: 'Close account' }, closeAccountWithProgress: vi.fn(), reportClosures: vi.fn(),
+}));
 
 const manifest = { displayName: 'Test Bank' };
 const accountsToSync = (...ids) => ids.map((id) => ({ account: { accountId: id }, accountDisplayName: `Name ${id}` }));
@@ -20,14 +22,14 @@ const prepared = (id) => ({
 
 function mockDialog() {
   const dialog = {
-    isCancelled: vi.fn(() => false), hideCancel: vi.fn(), showSummary: vi.fn(), initSteps: vi.fn(),
+    isCancelled: vi.fn(() => false), hideCancel: vi.fn(), showSummary: vi.fn(), initSteps: vi.fn(), updateProgress: vi.fn(), updateStepStatus: vi.fn(),
   };
   showProgressDialog.mockReturnValue(dialog);
   return dialog;
 }
 
-const run = (accounts) => syncAccountsTogether({
-  integrationId: 'test', manifest, hooks: {}, api: {}, accounts,
+const run = (accounts, closures) => syncAccountsTogether({
+  integrationId: 'test', manifest, hooks: {}, api: {}, accounts, closures,
 });
 
 describe('syncAccountsTogether', () => {
@@ -60,19 +62,49 @@ describe('syncAccountsTogether', () => {
     });
   });
 
-  it('marks an account closed only after its final sync succeeds', async () => {
-    const closing = ['a', 'b'].map((id) => ({ account: { accountId: id, pendingClose: true }, accountDisplayName: id }));
-    syncAccount.mockImplementation(async ({ account }) => ({ success: account.accountId === 'a' }));
-    prepareAccountForSync.mockImplementation(async ({ account }) => ({ prepared: { ...prepared(account.accountId).prepared, account } }));
+  describe('closing accounts', () => {
+    const closing = (id, finalSync) => ({ accountId: id, displayName: `Name ${id}`, closure: { finalSync, closeInMonarch: true, closedDate: '2026-01-01' } });
+    const closedIds = () => closeAccountWithProgress.mock.calls.map(([, account]) => account.accountId);
+    beforeEach(() => { closeAccountWithProgress.mockResolvedValue({ status: 'closed' }); });
 
-    await run([...closing, ...accountsToSync('c')]);
-    expect(markAccountClosed.mock.calls).toEqual([['test', 'a']]);
+    it('closes an account after its final sync, and only if that worked', async () => {
+      syncAccount.mockImplementation(async ({ account }) => ({ success: account.accountId !== 'b' }));
+      const result = await run(accountsToSync('open'), { closing: [closing('a', true), closing('b', true)], keptOpen: [] });
+      expect(syncAccount.mock.calls.map(([params]) => [params.account.accountId, params.finalSync])).toEqual([['open', false], ['a', true], ['b', true]]);
+      expect(closedIds()).toEqual(['a']);
+      expect(dialog.updateStepStatus).toHaveBeenCalledWith('b', 'closeAccount', 'skipped', 'Left open: the final sync failed');
+      expect(result).toMatchObject({ success: 1, failed: 1, closed: 1 });
+      expect(dialog.showSummary).toHaveBeenCalledWith({ success: 1, failed: 1, skipped: 0, closed: 1 });
+    });
+
+    it('closes without a final sync where there is none, in the same dialog', async () => {
+      await run(accountsToSync('open'), { closing: [closing('a', false)], keptOpen: [{ accountId: 'kept', displayName: 'Kept' }] });
+      expect(prepareAccountForSync).toHaveBeenCalledTimes(1);
+      expect(showProgressDialog.mock.calls[0][0].map(({ key, status }) => [key, status])).toEqual([['open', undefined], ['a', 'closed'], ['kept', undefined]]);
+      expect(dialog.updateProgress).toHaveBeenCalledWith('kept', 'skipped', 'Not listed, left as is');
+      expect(dialog.initSteps).toHaveBeenCalledWith('a', [{ key: 'closeAccount', name: 'Close account' }]);
+      expect(closedIds()).toEqual(['a']);
+    });
+
+    it('counts and reports a refusal by Monarch', async () => {
+      closeAccountWithProgress.mockResolvedValue({ status: 'failed', error: 'x' });
+      expect(await run([], { closing: [closing('a', false)], keptOpen: [] })).toMatchObject({ failed: 1, closed: 0 });
+      expect(reportClosures).toHaveBeenCalledWith([{ status: 'failed', error: 'x' }]);
+    });
+
+    it('closes nothing after a cancelled mapping or sync', async () => {
+      prepareAccountForSync.mockResolvedValueOnce({ cancelled: true, message: 'Cancelled' });
+      await run(accountsToSync('open'), { closing: [closing('a', false)], keptOpen: [] });
+      syncAccount.mockImplementation(async () => { dialog.isCancelled.mockReturnValue(true); return { success: true }; });
+      expect(await run([], { closing: [closing('a', true)], keptOpen: [] })).toMatchObject({ cancelled: true, closed: 0 });
+      expect(closeAccountWithProgress).not.toHaveBeenCalled();
+    });
   });
 
   it('writes a single aggregated summary at the end', async () => {
     const result = await run(accountsToSync('a', 'b'));
     expect(result).toEqual({
-      success: 2, failed: 0, skipped: 0, cancelled: false,
+      success: 2, failed: 0, skipped: 0, closed: 0, cancelled: false,
     });
     expect(dialog.hideCancel).toHaveBeenCalledTimes(1);
     expect(dialog.showSummary).toHaveBeenCalledTimes(1);

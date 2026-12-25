@@ -23,6 +23,8 @@ export interface ClosedAccountsDialogOptions {
   defaultClosedDate: string;
   closedDateHint?: string;
   defaultCloseInMonarch?: boolean;
+  /** False hides the option to close the accounts in Monarch */
+  offerCloseInMonarch?: boolean;
 }
 
 export interface ClosedAccountsDialogResult {
@@ -298,7 +300,7 @@ function buildClosedAccountsDialog(
 
   const hasMonarchMappings = options.accounts.some((acc) => Boolean(acc.monarchAccountName));
   let monarchCheckbox: HTMLInputElement | null = null;
-  if (hasMonarchMappings) {
+  if (hasMonarchMappings && options.offerCloseInMonarch !== false) {
     const monarchOption = createMonarchCloseOption(options.defaultCloseInMonarch !== false);
     monarchCheckbox = monarchOption.checkbox;
     modal.appendChild(monarchOption.container);

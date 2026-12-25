@@ -1,14 +1,14 @@
-/** Generic UI Manager: asking about missing accounts, and uploading from a chosen date. */
+/** Generic UI Manager: closing accounts that are no longer listed, and uploading from a chosen date. */
 
 import toast from '../../../src/ui/toast';
 import { initGenericUI } from '../../../src/ui/generic/uiManager';
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
-import { handleMissingAccounts } from '../../../src/services/common/missingAccounts';
+import { areAllAccountsClosed, planClosures } from '../../../src/services/common/accountClosure';
 import { showDatePickerPromise } from '../../../src/ui/components/datePicker';
 
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 vi.mock('../../../src/services/common/multiAccountSync', () => ({ syncAccountsTogether: vi.fn() }));
-vi.mock('../../../src/services/common/missingAccounts', () => ({ handleMissingAccounts: vi.fn() }));
+vi.mock('../../../src/services/common/accountClosure', () => ({ planClosures: vi.fn(), areAllAccountsClosed: vi.fn(() => false) }));
 vi.mock('../../../src/ui/components/datePicker', () => ({ showDatePickerPromise: vi.fn() }));
 vi.mock('../../../src/ui/components/settingsModal', () => ({ showSettingsModal: vi.fn() }));
 vi.mock('../../../src/services/auth', () => ({
@@ -18,17 +18,17 @@ vi.mock('../../../src/services/auth', () => ({
 const ACCOUNTS = [{ accountId: 'a', displayName: 'A' }];
 let nextId = 0;
 
-async function show({ accounts = ACCOUNTS, uiExtensions, syncHooks = {} } = {}) {
+async function show({ accounts = ACCOUNTS, uiExtensions, syncHooks = {}, accountClosure, mode = {} } = {}) {
   nextId += 1;
   const id = `missing-${nextId}`;
   const api = { getAccountsSummary: vi.fn().mockResolvedValue(accounts), checkConnection: vi.fn().mockResolvedValue() };
   await initGenericUI({
-    manifest: { id, displayName: 'Test Bank', accountKeyName: 'testAccount', uiExtensions },
+    manifest: { id, displayName: 'Test Bank', accountKeyName: 'testAccount', uiExtensions, accountClosure },
     injectionPoint: {
       containerId: `monarch-uploader-${id}`,
       selectors: [{ selector: '#content', insertMethod: 'prepend' }],
       isSPA: true,
-      pageModes: [{ id: 'all', urlPattern: /\//, uiType: 'all-accounts' }],
+      pageModes: [{ id: 'all', urlPattern: /\//, uiType: 'all-accounts', ...mode }],
       skipPatterns: [],
     },
     api,
@@ -43,50 +43,68 @@ const idle = () => vi.waitFor(() => expect(button().disabled).toBe(false));
 beforeEach(() => {
   document.body.innerHTML = '<div id="content"></div>';
   vi.clearAllMocks();
-  handleMissingAccounts.mockResolvedValue(false);
-  syncAccountsTogether.mockResolvedValue({ success: 1, failed: 0, skipped: 0, cancelled: false });
+  planClosures.mockResolvedValue({ closing: [], keptOpen: [] });
+  areAllAccountsClosed.mockReturnValue(false);
+  syncAccountsTogether.mockResolvedValue({ success: 1, failed: 0, skipped: 0, closed: 0, cancelled: false });
 });
 
-describe('missing accounts', () => {
-  const describeMissingAccounts = vi.fn().mockResolvedValue({ title: 'T' });
-  const syncHooks = { describeMissingAccounts };
-
-  it('asks about them from a fresh account list before every upload', async () => {
-    const { api, id } = await show({ syncHooks });
+describe('account closure', () => {
+  const accountClosure = { finalSync: false, confirm: true, closeInMonarch: 'offer' };
+  const upload = async (options) => {
+    const shown = await show({ accountClosure, ...options });
     button().click();
-    await vi.waitFor(() => expect(syncAccountsTogether).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(shown.api.getAccountsSummary).toHaveBeenCalled());
     await idle();
+    return shown;
+  };
+
+  it('plans closures from a fresh account list before every upload', async () => {
+    const describeMissingAccounts = vi.fn().mockResolvedValue({ title: 'T' });
+    const plan = { closing: [{ accountId: 'gone' }], keptOpen: [] };
+    planClosures.mockResolvedValue(plan);
+    const { api, id } = await upload({ syncHooks: { describeMissingAccounts } });
     button().click();
     await vi.waitFor(() => expect(syncAccountsTogether).toHaveBeenCalledTimes(2));
 
     expect(api.getAccountsSummary).toHaveBeenCalledTimes(2);
-    const params = handleMissingAccounts.mock.calls[0][0];
-    expect(params).toMatchObject({ integrationId: id, accountKeyName: 'testAccount', listed: ACCOUNTS });
+    expect(syncAccountsTogether.mock.calls[0][0].closures).toBe(plan);
+    const params = planClosures.mock.calls[0][0];
+    expect(params).toMatchObject({
+      integrationId: id, displayName: 'Test Bank', accountKeyName: 'testAccount', policy: accountClosure, listed: ACCOUNTS,
+    });
     await params.describe();
     expect(describeMissingAccounts).toHaveBeenCalledWith(api, ACCOUNTS);
   });
 
-  it('finishes quietly when the user was asked and no account is left', async () => {
-    handleMissingAccounts.mockResolvedValue(true);
-    await show({ accounts: [], syncHooks });
-    button().click();
-    await vi.waitFor(() => expect(handleMissingAccounts).toHaveBeenCalled());
-    await idle();
+  it('treats accounts listed as closed like unlisted ones', async () => {
+    await upload({ accounts: [...ACCOUNTS, { accountId: 'c', state: 'CLOSED' }], syncHooks: { isAccountClosed: (account) => account.state === 'CLOSED' } });
+    expect(planClosures.mock.calls[0][0]).toMatchObject({ listed: ACCOUNTS, describe: undefined });
+    expect(syncAccountsTogether.mock.calls[0][0].accounts.map(({ account }) => account.accountId)).toEqual(['a']);
+  });
+
+  it('still closes accounts when no open one is left', async () => {
+    planClosures.mockResolvedValue({ closing: [{ accountId: 'gone' }], keptOpen: [] });
+    await upload({ accounts: [] });
+    expect(syncAccountsTogether).toHaveBeenCalledWith(expect.objectContaining({ accounts: [] }));
+  });
+
+  it.each([
+    [{ keptOpen: [{ accountId: 'gone' }] }, false, 'No active Test Bank accounts to sync.', 'info'],
+    [{ keptOpen: [] }, true, 'All Test Bank accounts are marked as closed. Nothing to sync.', 'info'],
+    [{ keptOpen: [] }, false, 'No Test Bank accounts found.', 'error'],
+  ])('says why there is nothing to sync, case %#', async (plan, allClosed, message, type) => {
+    planClosures.mockResolvedValue({ closing: [], ...plan });
+    areAllAccountsClosed.mockReturnValue(allClosed);
+    await upload({ accounts: [] });
+    expect(toast.show).toHaveBeenCalledWith(message, type);
     expect(syncAccountsTogether).not.toHaveBeenCalled();
-    expect(toast.show).not.toHaveBeenCalledWith(expect.anything(), 'error');
   });
 
-  it('says so when there are no accounts at all', async () => {
-    await show({ accounts: [], syncHooks });
-    button().click();
-    await vi.waitFor(() => expect(toast.show).toHaveBeenCalledWith('No Test Bank accounts found.', 'error'));
-  });
-
-  it('is left out for integrations without the hook', async () => {
-    await show();
-    button().click();
-    await vi.waitFor(() => expect(syncAccountsTogether).toHaveBeenCalled());
-    expect(handleMissingAccounts).not.toHaveBeenCalled();
+  it('is left out without a policy and on a single-account page', async () => {
+    await upload({ accountClosure: undefined });
+    await upload({ mode: { selectAccounts: (accounts) => accounts } });
+    expect(planClosures).not.toHaveBeenCalled();
+    expect(syncAccountsTogether).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -119,7 +137,7 @@ describe('upload from a date', () => {
     button().click();
     await vi.waitFor(() => expect(syncAccountsTogether).toHaveBeenCalled());
     expect(fromDateButton().disabled).toBe(true);
-    finish({ success: 1, failed: 0, skipped: 0, cancelled: false });
+    finish({ success: 1, failed: 0, skipped: 0, closed: 0, cancelled: false });
     await vi.waitFor(() => expect(fromDateButton().disabled).toBe(false));
   });
 });

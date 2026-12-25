@@ -1,4 +1,5 @@
 import { createApi, QuestradeAuthError } from '../../../src/integrations/questrade/source/api';
+import { SourceNoDataError } from '../../../src/core/sourceErrors';
 import { createMockHttpClient } from '../../../src/core/httpClient';
 import { ALL_SCOPES, activity, addSession } from './helpers';
 
@@ -50,6 +51,11 @@ describe('Questrade API', () => {
     const { api } = setup(() => ({ status, responseText: '' }));
     await expect(api.getAccounts()).rejects.toThrow(type);
     await expect(api.getAccounts()).rejects.toThrow(message);
+  });
+
+  it.each([404, 410])('tells an unknown account (%i) from a failed request', async (status) => {
+    await expect(setup(() => ({ status, responseText: '' })).api.getBalance('a')).rejects.toThrow(SourceNoDataError);
+    await expect(setup(() => ({ status: 500, responseText: '' })).api.getBalance('a')).rejects.not.toThrow(SourceNoDataError);
   });
 
   it('reads the combined CAD balance, zero included', async () => {

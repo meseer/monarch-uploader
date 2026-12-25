@@ -1,18 +1,13 @@
-/**
- * Generic UI Manager on a site that renders inside open shadow roots, and
- * accounts the institution no longer lists.
- */
+/** Generic UI Manager on a site that renders inside open shadow roots. */
 
 import toast from '../../../src/ui/toast';
 import { initGenericUI } from '../../../src/ui/generic/uiManager';
 import { queryAllDeep } from '../../../src/ui/generic/shadowDom';
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
-import { findAccountsToClose, reopenListedAccounts } from '../../../src/services/common/accountClosure';
 
 vi.mock('../../../src/core/utils', () => ({ debugLog: vi.fn() }));
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 vi.mock('../../../src/services/common/multiAccountSync', () => ({ syncAccountsTogether: vi.fn() }));
-vi.mock('../../../src/services/common/accountClosure', () => ({ findAccountsToClose: vi.fn(() => []), reopenListedAccounts: vi.fn() }));
 vi.mock('../../../src/ui/components/settingsModal', () => ({ showSettingsModal: vi.fn() }));
 vi.mock('../../../src/services/auth', () => ({ default: { getMonarchCredentials: vi.fn(() => ({ csrfToken: 'test' })) } }));
 
@@ -49,7 +44,7 @@ describe('generic UI inside shadow roots', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
-    syncAccountsTogether.mockResolvedValue({ success: 1, failed: 0, skipped: 0, cancelled: false });
+    syncAccountsTogether.mockResolvedValue({ success: 1, failed: 0, skipped: 0, closed: 0, cancelled: false });
   });
   afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
@@ -115,22 +110,8 @@ describe('generic UI inside shadow roots', () => {
     await flush();
   }
 
-  it('adds accounts that are no longer listed when syncing everything', async () => {
-    findAccountsToClose.mockReturnValueOnce([{ accountId: 'gone', displayName: 'Gone', pendingClose: true }]);
-    await upload(buildEntry({ manifest: { finalSyncForMissingAccounts: true, accountKeyName: 'srcAccount' } }));
-    expect(reopenListedAccounts).toHaveBeenCalledTimes(1);
-    expect(syncAccountsTogether.mock.calls[0][0].accounts.map((item) => item.account.accountId)).toEqual(['a', 'gone']);
-  });
-
-  it('leaves them out on a single-account page, and for integrations that do not opt in', async () => {
-    await upload(buildEntry({ manifest: { finalSyncForMissingAccounts: true, accountKeyName: 'srcAccount' }, mode: { selectAccounts: (all) => all } }));
-    await upload(buildEntry());
-    expect(findAccountsToClose).not.toHaveBeenCalled();
-    expect(reopenListedAccounts).toHaveBeenCalledTimes(1);
-  });
-
   it('says why nothing happened when every account is turned off', async () => {
-    syncAccountsTogether.mockResolvedValue({ success: 0, failed: 0, skipped: 1, cancelled: false });
+    syncAccountsTogether.mockResolvedValue({ success: 0, failed: 0, skipped: 1, closed: 0, cancelled: false });
     await upload(buildEntry());
     expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('sync is turned off'), 'info');
   });

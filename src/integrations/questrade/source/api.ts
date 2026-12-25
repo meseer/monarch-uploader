@@ -9,6 +9,7 @@
 
 import type { HttpClient } from '../../../core/httpClient';
 import { parseJsonBody } from '../../../core/httpResponse';
+import { SourceNoDataError } from '../../../core/sourceErrors';
 import { debugLog } from '../../../core/utils';
 import { SCOPES, waitForAuthorization } from './auth';
 import type {
@@ -47,7 +48,7 @@ export interface QuestradeApi {
 
 /** The `data` list of a response; a body without one is an error, not "no data". */
 function requireList<T>(body: { data?: T[] } | null, what: string): T[] {
-  if (!Array.isArray(body?.data)) throw new Error(`Questrade returned no ${what} list`);
+  if (!Array.isArray(body?.data)) throw new SourceNoDataError(`Questrade returned no ${what} list`);
   return body.data;
 }
 
@@ -70,6 +71,9 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
       throw new QuestradeAuthError('Your Questrade session has expired. Please refresh the page.');
     }
     const endpoint = path.split('?')[0];
+    if (response.status === 404 || response.status === 410) {
+      throw new SourceNoDataError(`Questrade API error: status ${response.status} from ${endpoint}`);
+    }
     if (response.status < 200 || response.status >= 300) {
       throw new Error(`Questrade API error: status ${response.status} from ${endpoint}`);
     }
@@ -133,7 +137,7 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
       // `combined` is the whole account converted to each currency
       const amount = body?.totalEquity?.combined?.find((entry) => entry.currencyCode === 'CAD')?.amount;
       const currentBalance = Number(amount ?? NaN);
-      if (!Number.isFinite(currentBalance)) throw new Error('Questrade returned no CAD balance for the account');
+      if (!Number.isFinite(currentBalance)) throw new SourceNoDataError('Questrade returned no CAD balance for the account');
       return { currentBalance };
     },
 

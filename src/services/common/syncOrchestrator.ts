@@ -29,6 +29,7 @@ import stateManager from '../../core/state';
 import accountService from './accountService';
 import { resolveAccountMapping } from './accountMappingResolver';
 import { syncCreditLimit } from './creditLimitSync';
+import { CLOSE_STEP } from './accountClosure';
 import { executeBalanceStep } from './balanceStep';
 import type { BalanceUploadResult } from './balanceUpload';
 import { acquireSyncLock, type SyncLock } from './syncLock';
@@ -51,6 +52,7 @@ import {
   type StoredTransaction,
 } from '../../utils/transactionStorage';
 import { convertToCSV, MONARCH_CSV_COLUMNS, MONARCH_CSV_COLUMNS_WITHOUT_ID, buildMonarchTags } from '../../utils/csv';
+import { SourceNoDataError } from '../../core/sourceErrors';
 import { resolveNotesTransactionId } from '../../core/markerTags';
 import { resolveMonarchTransactionId } from '../../core/transactionIds';
 import { showProgressDialog } from '../../ui/components/progressDialog';
@@ -75,11 +77,12 @@ import type { InvalidSourceTransaction } from '../../integrations/types';
  * @param {boolean} options.includePending - Whether to include pending reconciliation step
  * @param {boolean} options.includeOwnerSync - Whether to include the post-upload owner sync step
  * @param {boolean} options.includeHoldings - Whether to include the holdings step
+ * @param {boolean} options.includeClose - Whether the account is closed after this sync
  * @returns {Array<{key: string, name: string}>} Step definitions
  */
 function buildSyncSteps({
   hasCreditLimit = false, includeTransactions = true, includePending = true, includeOwnerSync = false,
-  includeHoldings = false,
+  includeHoldings = false, includeClose = false,
 }) {
   const steps = [];
 
@@ -108,6 +111,9 @@ function buildSyncSteps({
   if (includeHoldings) {
     steps.push({ key: HOLDINGS_STEP_KEY, name: 'Holdings sync' });
   }
+
+  // Run by the caller, once the final sync worked
+  if (includeClose) steps.push(CLOSE_STEP);
 
   return steps;
 }
@@ -310,13 +316,14 @@ async function executeCreditLimitStep({ integrationId, accountId, monarchAccount
  */
 async function fetchAndSeparateTransactions({
   integrationId, accountId, api, fromDate, txIdPrefix, hooks,
-  abortController, onProgress,
+  abortController, onProgress, finalSync,
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
 
   const fetchResult = await hooks.fetchTransactions(api, accountId, fromDate, {
     onProgress: onProgress ?? (() => {}),
     signal: abortController.signal,
+    finalSync,
   });
 
   const { settled: rawSettled, pending: rawPending, metadata } = fetchResult;
@@ -698,6 +705,8 @@ async function executePhase2Reconciliation({
  * @param {string} params.fromDate - Start date
  * @param {boolean} [params.reconstructBalance=false] - Whether to reconstruct balance history
  * @param {boolean} [params.firstSync=false] - Whether this is the first sync
+ * @param {boolean} [params.finalSync=false] - Last sync of a closed account: a source that
+ *   has nothing left for it (`SourceNoDataError`) is not a failure
  * @param {Object} params.progressDialog - Progress dialog instance
  * @param {boolean} [params.finalize=true] - Whether to hide Cancel and write the summary when done.
  *   Pass false when several accounts share one dialog; the caller then finalizes it.
@@ -714,6 +723,7 @@ export async function syncAccount({
   fromDate,
   reconstructBalance = false,
   firstSync = false,
+  finalSync = false,
   progressDialog,
   finalize = true,
 }) {
@@ -746,6 +756,7 @@ export async function syncAccount({
     includePending: pendingEnabled,
     includeOwnerSync: ownerSyncEnabled,
     includeHoldings: holdingsEnabled,
+    includeClose: finalSync,
   }));
 
   const abortController = new AbortController();
@@ -758,6 +769,10 @@ export async function syncAccount({
   const failures: string[] = [];
   const recordFailure = (step: 'balance' | 'transactions', error: Error) => {
     if (abortController.signal.aborted || error.message === 'Cancelled') throw error;
+    if (finalSync && error instanceof SourceNoDataError) {
+      progressDialog.updateStepStatus(accountId, step, 'skipped', 'No data for the closed account');
+      return;
+    }
     debugLog(`[orchestrator] ${step} step failed for ${integrationId}/${accountId}:`, error);
     failures.push(`${step === 'balance' ? 'Balance' : 'Transactions'}: ${error.message}`);
     progressDialog.updateStepStatus(accountId, step, 'error', `${error.message}\nWill retry on the next sync`);
@@ -826,6 +841,7 @@ export async function syncAccount({
           txIdPrefix,
           hooks,
           abortController,
+          finalSync,
           onProgress: pendingEnabled
             ? undefined
             : (message) => progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message),
@@ -871,7 +887,7 @@ export async function syncAccount({
     try {
       balanceResult = await executeBalanceStep({
         integrationId, manifest, hooks, api, account, accountDisplayName, monarchAccountId,
-        fromDate, firstSync, reconstructBalance, fetchData, progressDialog, abortController,
+        fromDate, firstSync, reconstructBalance, fetchData, finalSync, progressDialog, abortController,
       });
       if (!balanceResult.success) throw new Error(balanceResult.message);
     } catch (error) {
