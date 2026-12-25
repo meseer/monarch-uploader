@@ -104,6 +104,13 @@ describe('Fistful offer during a sync', () => {
       expect(toast.show).toHaveBeenCalledWith('Signed in as Sam Maple', 'info');
     });
 
+    it('also says on the page that an update is needed', async () => {
+      dialog.close();
+      fail(new fistful.FistfulUpdateNeededError());
+      await settle();
+      expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('Update Monarch Uploader'), 'error');
+    });
+
     it('offers again after Cancel, without counting it as "Not now"', async () => {
       byId('fistful-offer-cancel').click();
       await settle();

@@ -16,7 +16,7 @@ import { createSection } from './settingsModalHelpers';
 function createPrivacyNote(): HTMLElement {
   const note = document.createElement('p');
   note.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); margin: 10px 0 0 0; line-height: 1.4;';
-  note.appendChild(createPrivacyLink());
+  note.appendChild(createPrivacyLink('fistful-privacy-link'));
   return note;
 }
 

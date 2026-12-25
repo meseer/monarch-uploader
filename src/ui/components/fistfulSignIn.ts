@@ -52,8 +52,9 @@ export function createStatus(text: string, kind: 'success' | 'error' | 'neutral'
   return status;
 }
 
-export function createPrivacyLink(): HTMLAnchorElement {
+export function createPrivacyLink(id: string): HTMLAnchorElement {
   const link = document.createElement('a');
+  link.id = id;
   link.href = `${API.FISTFUL_URL}/privacy`;
   link.target = '_blank';
   link.rel = 'noopener';

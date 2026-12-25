@@ -23,6 +23,8 @@ describe('Fistful service', () => {
     api.deleteFistfulConnection.mockResolvedValue(undefined);
   });
 
+  afterEach(() => { vi.useRealTimers(); });
+
   it('leaves the user alone with the offer for 30 days after "Not now"', () => {
     vi.useFakeTimers();
     expect(isFistfulOfferSnoozed()).toBe(false);
@@ -31,7 +33,6 @@ describe('Fistful service', () => {
     expect(isFistfulOfferSnoozed()).toBe(true);
     vi.advanceTimersByTime(1);
     expect(isFistfulOfferSnoozed()).toBe(false);
-    vi.useRealTimers();
   });
 
   describe('on and off', () => {

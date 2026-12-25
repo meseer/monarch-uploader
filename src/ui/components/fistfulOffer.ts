@@ -31,7 +31,7 @@ function showOffer(card: HTMLElement): void {
   const title = createText('div', 'Coming soon: your setup on all your devices', 'font-weight: 600;');
   title.insertAdjacentHTML('afterbegin', `${FISTFUL_LOGO} `);
 
-  const privacyLink = createPrivacyLink();
+  const privacyLink = createPrivacyLink('fistful-offer-privacy-link');
   privacyLink.style.fontSize = '13px';
   const buttons = document.createElement('div');
   buttons.style.cssText = 'display: flex; flex-wrap: wrap; align-items: center; gap: 10px;';
@@ -58,16 +58,16 @@ async function signIn(card: HTMLElement): Promise<void> {
     createButton('fistful-offer-cancel', 'Cancel', '#6c757d', () => wait.abort()),
   ));
 
-  if (result.outcome === 'updateNeeded') {
-    showState(card, 'Update Monarch Uploader to use Fistful', 'error');
-  } else if (result.outcome === 'notSignedIn') {
+  if (result.outcome === 'notSignedIn') {
     showOffer(card);
-  } else {
-    const message = `Signed in as ${result.connection.personName}`;
-    showState(card, message, 'success');
-    // The dialog can be closed before the user has finished signing in
-    if (!card.isConnected) toast.show(message, 'info');
+    return;
   }
+  const [message, kind] = result.outcome === 'signedIn'
+    ? [`Signed in as ${result.connection.personName}`, 'success'] as const
+    : ['Update Monarch Uploader to use Fistful', 'error'] as const;
+  showState(card, message, kind);
+  // The dialog can be closed before the user has finished signing in
+  if (!card.isConnected) toast.show(message, kind === 'error' ? 'error' : 'info');
 }
 
 /**
