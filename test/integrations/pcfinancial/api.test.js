@@ -1,3 +1,4 @@
+import { withReadCache } from '../../../src/core/readCache';
 import {
   createApi, parseTransactionPage, validateTransactions, LATE_POSTING_BUFFER_DAYS,
 } from '../../../src/integrations/pcfinancial/source/api';
@@ -109,13 +110,9 @@ describe('PC Financial API client', () => {
       },
     ]);
 
-    // Subsequent balance, credit limit, and dateOpened calls reuse cached details from discovery
+    // The opening date is known from discovery
     await expect(api.getAccountOpenedDate(accountId)).resolves.toBe('2026-11-14');
     await expect(api.getAccountOpenedDate('s1d-money-9876')).resolves.toBeNull();
-    await expect(api.getBalance(accountId)).resolves.toEqual({ currentBalance: 142.75, currency: 'CAD' });
-    await expect(api.getCreditLimit(accountId)).resolves.toBe(15000);
-    await expect(api.getBalance('s1d-money-9876')).resolves.toEqual({ currentBalance: 850.25, currency: 'CAD' });
-    await expect(api.getCreditLimit('s1d-money-9876')).resolves.toBeNull();
     expect(httpClient.request).toHaveBeenCalledTimes(4);
   });
 
@@ -185,9 +182,6 @@ describe('PC Financial API client', () => {
     ]);
 
     await expect(api.getAccountOpenedDate(ledgerCreditId)).resolves.toBe('2026-11-14');
-    await expect(api.getBalance(ledgerCreditId)).resolves.toEqual({ currentBalance: 142.75, currency: 'CAD' });
-    await expect(api.getCreditLimit(ledgerCreditId)).resolves.toBe(15000);
-    await expect(api.getBalance(ledgerMoneyId)).resolves.toEqual({ currentBalance: 850.25, currency: 'CAD' });
 
     const { transactions, invalid } = await api.getPostedTransactions(ledgerCreditId, '2026-09-01');
     expect(transactions).toHaveLength(1);
@@ -196,19 +190,37 @@ describe('PC Financial API client', () => {
     expect(httpClient.request.mock.calls[4][0].url).toContain(`/${accountId}/posted-transactions?`);
   });
 
-  it('fetches balance and credit limit directly when not yet cached', async () => {
-    httpClient.request.mockResolvedValueOnce(jsonResponse({
-      accountId,
-      productType: 'CREDIT-CARD',
-      maskedCardNumber: '5570',
-      balance: 0,
-      currency: 'CAD',
-      creditLimit: 15000,
-    }));
+  it('reads the balance and credit limit again for every sync, once per sync', async () => {
+    let balance = 10;
+    let creditLimit = 5000;
+    httpClient.request.mockImplementation(async ({ url }) => {
+      if (url.endsWith('/config')) return jsonResponse({ accountConfigurationList: [{ accountId }] });
+      if (url.endsWith('/cards')) return jsonResponse({ cards: [] });
+      return jsonResponse({ accountId, productType: 'CREDIT-CARD', maskedCardNumber: '5570', balance, currency: 'CAD', creditLimit });
+    });
+    const sync = () => withReadCache(async () => [
+      await api.getCreditLimit(accountId), (await api.getBalance(accountId)).currentBalance,
+    ]);
+    // The page loads the account list, and its tab stays open
+    await api.getAccountsSummary();
+    httpClient.request.mockClear();
 
-    await expect(api.getBalance(accountId)).resolves.toEqual({ currentBalance: 0, currency: 'CAD' });
-    await expect(api.getCreditLimit(accountId)).resolves.toBe(15000);
+    balance = 20;
+    creditLimit = 6000;
+    expect(await sync()).toEqual([6000, 20]);
     expect(httpClient.request).toHaveBeenCalledTimes(1);
+
+    balance = 0;
+    expect(await sync()).toEqual([6000, 0]);
+    expect(httpClient.request).toHaveBeenCalledTimes(2);
+  });
+
+  it('has no credit limit for an account that is not a card, and looks up an unknown opening date', async () => {
+    httpClient.request.mockResolvedValue(jsonResponse({
+      accountId, productType: 'PC-MONEY', balance: 5, currency: 'CAD', dateOpened: '2026-11-14',
+    }));
+    await expect(api.getCreditLimit(accountId)).resolves.toBeNull();
+    await expect(createApi(httpClient).getAccountOpenedDate(accountId)).resolves.toBe('2026-11-14');
   });
 
   it('sends required sessionStorage headers and fresh per-request identifiers', async () => {
