@@ -5,6 +5,7 @@
  * own fetch, with the same headers the bank page sends.
  */
 
+import { withReadCache } from '../../../src/core/readCache';
 import { createApi } from '../../../src/integrations/rogersbank/source/api';
 import { clearRogersBankCredentials, installRogersBankNetworkHooks } from '../../../src/integrations/rogersbank/source/credentialCapture';
 import { readAccountNameFromPage, DEFAULT_ACCOUNT_NAME } from '../../../src/integrations/rogersbank/source/accountName';
@@ -86,6 +87,18 @@ describe('Rogers Bank API', () => {
   });
 
   describe('getAccountDetails', () => {
+    test('is requested once per sync for the credit limit and the balance', async () => {
+      const apiFetch = connect();
+      apiFetch.mockResolvedValue(jsonResponse({
+        statusCode: '200', accountDetail: { currentBalance: { value: '100' }, creditLimit: { value: '5000' } },
+      }));
+      await withReadCache(async () => {
+        expect(await api.getCreditLimit(ACCOUNT_ID)).toBe(5000);
+        expect(await api.getBalance(ACCOUNT_ID)).toEqual({ currentBalance: 100 });
+      });
+      expect(apiFetch).toHaveBeenCalledTimes(1);
+    });
+
     test('sends the bank page headers to the account details endpoint', async () => {
       const apiFetch = connect();
       apiFetch.mockResolvedValue(jsonResponse({

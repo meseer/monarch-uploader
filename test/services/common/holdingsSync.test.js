@@ -738,13 +738,10 @@ describe('processAccountPositions', () => {
       resolveSecurityMapping: vi.fn().mockResolvedValue('monarch-sec-aapl'),
     });
 
-    // First call for initial fetch, second call for deletion detection
-    monarchApi.getHoldings
-      .mockResolvedValueOnce({ aggregateHoldings: { edges: [] } })
-      .mockResolvedValueOnce(buildHoldings([
-        { securityId: 'sec-aapl', holdings: [{ id: 'h-aapl', ticker: 'AAPL' }] },
-        { securityId: 'sec-orphan', holdings: [{ id: 'h-orphan', ticker: 'ORPHAN' }] },
-      ]));
+    monarchApi.getHoldings.mockClear();
+    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
+      { securityId: 'sec-orphan', holdings: [{ id: 'h-orphan', ticker: 'ORPHAN' }] },
+    ]));
 
     monarchApi.createManualHolding.mockResolvedValue({ id: 'h-new' });
     monarchApi.updateHolding.mockResolvedValue(true);
@@ -756,11 +753,16 @@ describe('processAccountPositions', () => {
 
     await processAccountPositions('int', 'acc', 'macc', positions, hooks, progress);
 
+    // The holdings loaded at the start also serve the deletion check
+    expect(monarchApi.getHoldings).toHaveBeenCalledTimes(1);
+    expect(monarchApi.deleteHolding).toHaveBeenCalledWith('h-orphan');
+
     // Final status should mention synced count, repaired, and deleted
     const successCalls = progress.updateStatus.mock.calls.filter(([s]) => s === 'success');
     expect(successCalls.length).toBe(1);
     const statusMsg = successCalls[0][1];
     expect(statusMsg).toContain('1 synced');
+    expect(statusMsg).toContain('1 deleted');
   });
 
   test('sets error status when getHoldings fails', async () => {

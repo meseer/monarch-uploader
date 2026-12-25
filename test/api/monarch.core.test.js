@@ -6,6 +6,7 @@
  * checkTokenStatus, getToken, Error Handling, searchSecurities, createManualHolding, updateHolding
  */
 
+import { withReadCache } from '../../src/core/readCache';
 import '../setup';
 import {
   callGraphQL,
@@ -673,6 +674,23 @@ describe('Monarch API - Core', () => {
 
 
   describe('getMonarchCategoriesAndGroups', () => {
+    test('reuses the list of the same sync only when asked to', async () => {
+      let name = 'Old';
+      mockGMXmlHttpRequest.mockImplementation((options) => {
+        options.onload({ status: 200, responseText: JSON.stringify({ data: { categories: [{ name }] } }) });
+      });
+      const load = async (options) => (await getMonarchCategoriesAndGroups(options)).categories[0].name;
+
+      await withReadCache(async () => {
+        await load({ reuse: true });
+        name = 'New';
+        expect(await load({ reuse: true })).toBe('Old');
+        expect(await load()).toBe('New'); // a category picker
+        expect(await load({ reuse: true })).toBe('New');
+      });
+      expect(mockGMXmlHttpRequest).toHaveBeenCalledTimes(2);
+    });
+
     test('retrieves categories and groups successfully', async () => {
       const mockData = {
         categoryGroups: [{ id: 'group1', name: 'Group 1' }],

@@ -2,6 +2,7 @@
  * Tests for MBNA API Client
  */
 
+import { withReadCache } from '../../../src/core/readCache';
 import { createApi } from '../../../src/integrations/mbna/source/api';
 
 // Sample response matching the real MBNA /accounts/summary endpoint
@@ -103,6 +104,20 @@ describe('MBNA API Client', () => {
     mockAuth = createMockAuth();
     mockHttpClient = createMockHttpClient();
     api = createApi(mockHttpClient, mockAuth);
+  });
+
+  it('requests the snapshot of an account once per sync', async () => {
+    const body = { accountBalances: { currentBalance: 100 }, accountSnapshotBalances: { creditLimit: 5000 } };
+    mockHttpClient = createMockHttpClient({ status: 200, responseText: JSON.stringify(body) });
+    api = createApi(mockHttpClient, mockAuth);
+    await withReadCache(async () => {
+      expect(await api.getCreditLimit('acc-1')).toBe(5000);
+      await api.getCurrentCycleTransactions('acc-1');
+      expect((await api.getBalance('acc-1')).currentBalance).toBe(100);
+      expect(mockHttpClient.request).toHaveBeenCalledTimes(1);
+      await api.getBalance('acc-2');
+    });
+    expect(mockHttpClient.request).toHaveBeenCalledTimes(2);
   });
 
   describe('mbnaGet (via getAccountInfo)', () => {

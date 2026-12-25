@@ -206,7 +206,7 @@ export async function resolveCategoriesForTransactions(
   let availableCategories: MonarchCategory[] = [];
   try {
     debugLog('Fetching categories from Monarch for similarity scoring');
-    const categoryData = await monarchApi.getCategoriesAndGroups();
+    const categoryData = await monarchApi.getCategoriesAndGroups({ reuse: true });
     availableCategories = categoryData.categories || [];
     debugLog(`Fetched ${availableCategories.length} categories from Monarch`);
   } catch (error) {

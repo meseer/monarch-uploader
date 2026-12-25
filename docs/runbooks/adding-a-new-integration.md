@@ -741,6 +741,11 @@ async getCreditLimit(accountId) {
 
 The orchestrator's Step 1 calls `api.getCreditLimit(accountId)` automatically. No syncHook needed. If this data comes from the same endpoint as balance, consider consolidating into a single snapshot method to avoid duplicate requests (see MBNA's `getAccountSnapshot()`).
 
+When one response holds both the credit limit and the balance, wrap the request in
+`readOnce(key, load)` from `src/core/readCache.ts`. It is then sent once per sync.
+Include the account ID in the key. Nothing is kept after the sync or stored.
+For Monarch's categories, pass `{ reuse: true }` to `getCategoriesAndGroups()`.
+
 ### ✅ Milestone 5 validation
 
 1. Run an upload

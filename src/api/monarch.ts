@@ -8,6 +8,7 @@ import { debugLog } from '../core/utils';
 import { extractResponseErrorDetail, parseJsonBody, unwrapGraphQLData } from '../core/httpResponse';
 import { buildMonarchColumnMapping, extractCSVHeaderColumns } from '../utils/csv';
 import stateManager from '../core/state';
+import { readOnce } from '../core/readCache';
 import authService from '../services/auth';
 import {
   getTransactionsList,
@@ -831,9 +832,10 @@ export async function uploadTransactionsToMonarch(
 
 /**
  * Get categories and category groups from Monarch Money
+ * @param options - `reuse` accepts the list loaded earlier in the same sync
  * @returns Object containing categoryGroups and categories arrays
  */
-export async function getMonarchCategoriesAndGroups(): Promise<CategoriesAndGroupsResult> {
+export async function getMonarchCategoriesAndGroups({ reuse = false }: { reuse?: boolean } = {}): Promise<CategoriesAndGroupsResult> {
   const query = `query ManageGetCategoryGroups {
     categoryGroups {
       id
@@ -860,7 +862,9 @@ export async function getMonarchCategoriesAndGroups(): Promise<CategoriesAndGrou
     }
   }`;
 
-  return callMonarchGraphQL('ManageGetCategoryGroups', query, {});
+  return readOnce<CategoriesAndGroupsResult>(
+    'monarch-categories', () => callMonarchGraphQL('ManageGetCategoryGroups', query, {}), () => reuse,
+  );
 }
 
 /**

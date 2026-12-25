@@ -4,7 +4,8 @@
  * @module integrations/wealthsimple/sinks/monarch/syncHooks
  */
 
-import { getLookbackForInstitution, getTodayLocal } from '../../../../core/utils';
+import { formatDate, getLookbackForInstitution, getTodayLocal } from '../../../../core/utils';
+import { readOnce } from '../../../../core/readCache';
 import accountService from '../../../../services/common/accountService';
 import type { IntegrationApi, SyncHooks } from '../../../types';
 import { needsBalanceReconstruction } from '../../accountTypes';
@@ -58,9 +59,26 @@ function toUploadedTransaction(tx: ProcessedTransaction): Record<string, unknown
   };
 }
 
+/**
+ * The activity feed since `fromDate`, newest first. The transactions and the
+ * rebuilt balances both need it, so one that goes back far enough is reused.
+ */
+async function loadFeed(accountId: string, fromDate: string): Promise<WealthsimpleTransaction[]> {
+  const { since, feed } = await readOnce(
+    `wealthsimple-feed:${accountId}`,
+    async () => ({
+      since: fromDate,
+      feed: await wealthsimpleApi.fetchTransactions(accountId, fromDate) as unknown as WealthsimpleTransaction[],
+    }),
+    (earlier) => earlier.since <= fromDate,
+  );
+  if (since === fromDate) return feed;
+  return feed.filter(({ occurredAt }) => formatDate(new Date(occurredAt as string)) >= fromDate);
+}
+
 /** Dates and signed amounts of a credit card's or line of credit's transactions */
 async function loadAmounts(account: ConsolidatedAccountBase, fromDate: string): Promise<BalancePoint[]> {
-  const transactions = await wealthsimpleApi.fetchTransactions(account.wealthsimpleAccount.id, fromDate) as unknown as WealthsimpleTransaction[];
+  const transactions = await loadFeed(account.wealthsimpleAccount.id, fromDate);
   return filterSyncableTransactions(transactions, account.includePendingTransactions !== false)
     .map((transaction) => processCreditCardTransaction(transaction));
 }
@@ -81,7 +99,7 @@ async function rebuildBalances(account: ConsolidatedAccountBase, fromDate: strin
 
 const syncHooks: SyncHooks = {
   async fetchTransactions(_api: IntegrationApi, accountId: string, fromDate: string) {
-    const feed = await wealthsimpleApi.fetchTransactions(accountId, fromDate) as unknown as WealthsimpleTransaction[];
+    const feed = await loadFeed(accountId, fromDate);
     // The feed is newest first. It does not say what is pending in one way for
     // all account types, so that is decided when transactions are processed.
     return { settled: [...feed].reverse(), pending: [], metadata: { feed } };

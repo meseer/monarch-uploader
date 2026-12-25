@@ -5,6 +5,7 @@
  * getCreditLimit, getTransactionsList, getHouseholdTransactionTags, getTagByName
  */
 
+import { withReadCache } from '../../src/core/readCache';
 import '../setup';
 import {
   setAccountLogo,
@@ -1208,6 +1209,23 @@ describe('Monarch API - Accounts', () => {
         },
       ],
     };
+
+    test('loads the tags once per sync, and again while a tag is missing', async () => {
+      const [tax, , pending] = mockTagsResponse.householdTransactionTags;
+      let tags = [tax];
+      mockGMXmlHttpRequest.mockImplementation((options) => {
+        options.onload({ status: 200, responseText: JSON.stringify({ data: { householdTransactionTags: tags } }) });
+      });
+
+      await withReadCache(async () => {
+        expect(await getTagByName('Pending')).toBeNull();
+        tags = [tax, pending]; // an upload created it
+        expect((await getTagByName('Pending')).id).toBe(pending.id);
+        expect((await getTagByName('Pending')).id).toBe(pending.id);
+        expect((await getTagByName('Tax')).id).toBe(tax.id);
+      });
+      expect(mockGMXmlHttpRequest).toHaveBeenCalledTimes(2);
+    });
 
     test('finds tag by exact name', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {

@@ -4,6 +4,7 @@
  */
 
 import { debugLog } from '../core/utils';
+import { readOnce } from '../core/readCache';
 import { callMonarchGraphQL } from './monarch';
 
 // ============================================================
@@ -384,12 +385,15 @@ export async function getTagByName(tagName: string): Promise<HouseholdTransactio
 
   debugLog(`Looking up tag by name: ${tagName}`);
 
-  const tags = await getHouseholdTransactionTags();
   const normalizedSearchName = tagName.toLowerCase().trim();
-
-  const matchingTag = tags.find(
+  const findTag = (tags: HouseholdTransactionTag[]) => tags.find(
     (tag) => tag.name.toLowerCase().trim() === normalizedSearchName,
   );
+
+  // An upload can create the tag during a sync, so a list without it is loaded again
+  const matchingTag = findTag(await readOnce(
+    'monarch-tags', () => getHouseholdTransactionTags(), (tags) => findTag(tags) !== undefined,
+  ));
 
   if (matchingTag) {
     debugLog(`Found tag: ${matchingTag.name} (ID: ${matchingTag.id})`);

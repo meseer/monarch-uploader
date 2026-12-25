@@ -1,3 +1,4 @@
+import { withReadCache } from '../../../src/core/readCache';
 import { createApi, parseAccountId } from '../../../src/integrations/ia/source/api';
 import { EN_HEADER, buildWorkbook, contributionRows } from './helpers/xlsxFixture';
 
@@ -210,6 +211,20 @@ describe('iA API — transactions', () => {
     const call = client.request.mock.calls.map(([o]) => o).find((o) => o.url.includes('TelechargerExcel'));
     expect(call.url).toContain(`/Participant/${PID}/${NO}/PART/0/Transaction/TelechargerExcel?dateDebut=2020-01-01&dateFin=`);
     expect(call.responseType).toBe('arraybuffer');
+  });
+
+  it('loads the pages of a contract once per sync for all its contribution types', async () => {
+    const rows = [...contributionRows('2025-01-15', 'Regular account'), ...contributionRows('2025-01-15', 'Employer account')];
+    const client = routedClient(standardRoutes({ '/Transaction/TelechargerExcel': exportRoute(rows) }));
+    const api = createApi(client);
+    await withReadCache(async () => {
+      for (const [subKey, currentBalance] of [['regular', 100], ['employer', 200]]) {
+        const accountId = `${NO}-PART-${subKey}`;
+        expect((await api.getTransactions(accountId, '2020-01-01')).rows).toHaveLength(3);
+        expect(await api.getBalance(accountId)).toMatchObject({ currentBalance });
+      }
+    });
+    expect(client.request).toHaveBeenCalledTimes(3); // the portal, the export and the balance page
   });
 
   it('accepts an ArrayBuffer response body', async () => {

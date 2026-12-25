@@ -75,7 +75,7 @@ function findAutoMatch(label: string, categories: MonarchCategoryItem[]): string
 /** Fetch Monarch categories, tolerating failure (everything becomes Uncategorized). */
 async function fetchMonarchCategories(): Promise<MonarchCategoryItem[]> {
   try {
-    const data = await monarchApi.getCategoriesAndGroups();
+    const data = await monarchApi.getCategoriesAndGroups({ reuse: true });
     return (data.categories || []) as MonarchCategoryItem[];
   } catch (error) {
     debugLog('PC Financial: failed to fetch Monarch categories:', error);

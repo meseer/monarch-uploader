@@ -42,7 +42,7 @@ interface SessionSelections {
 /** Monarch categories for matching and the selector; empty if they cannot be loaded */
 async function loadMonarchCategories(): Promise<MonarchCategoryList> {
   try {
-    const categoryData = await monarchApi.getCategoriesAndGroups();
+    const categoryData = await monarchApi.getCategoriesAndGroups({ reuse: true });
     return (categoryData.categories || []) as unknown as MonarchCategoryList;
   } catch (error) {
     debugLog('[rogersbank] Failed to fetch categories from Monarch:', error);
