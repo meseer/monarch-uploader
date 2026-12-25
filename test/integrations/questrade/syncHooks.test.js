@@ -43,6 +43,25 @@ describe('fetchTransactions', () => {
     expect(result).toMatchObject({ pending: [], invalid: [] });
   });
 
+  it('loads details in parallel and gives each transaction its own', async () => {
+    const rows = ['1', '2'].map((n) => activity({ transactionUuid: n, transactionUrl: `/v3/tx/${n}`, transactionType: 'FX conversion' }));
+    const waiting = {};
+    const api = makeApi({
+      getOrders: vi.fn(async () => []),
+      getActivity: vi.fn(async () => rows),
+      // The second is answered first, and the first cannot be loaded
+      getActivityDetails: vi.fn((url) => new Promise((resolve, reject) => {
+        waiting[url] = { resolve, reject };
+        if (!waiting['/v3/tx/2']) return;
+        waiting['/v3/tx/2'].resolve({ ...rows[1], fx: { rate: 1 } });
+        waiting['/v3/tx/1'].reject(new Error('down'));
+      })),
+    });
+    const result = await fetch(api);
+    expect(result.settled.map((tx) => tx.referenceNumber)).toEqual(['2']);
+    expect(result.invalid.map(({ id }) => id)).toEqual(['1']);
+  });
+
   it('leaves out the trade of an order that was uploaded before', async () => {
     accountService.getAccountData.mockReturnValue({ uploadedTransactions: [{ id: 'order-1', date: '2026-03-05' }] });
     const trade = activity({ transactionUuid: 'trade', transactionType: 'Trades', action: 'Buy', symbol: 'AAA', transactionDate: '2026-03-05' });

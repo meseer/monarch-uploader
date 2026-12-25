@@ -3,6 +3,7 @@
  * Common utility functions used across transaction processing modules
  */
 
+import { mapInParallel } from '../../../../core/parallel';
 import { debugLog, formatDate } from '../../../../core/utils';
 import { applyMerchantMapping } from '../../../../mappers/merchant';
 import { applyWealthsimpleCategoryMapping, saveUserWealthsimpleCategorySelection, calculateAllCategorySimilarities, type MonarchCategory, type ManualSelectionResult } from '../../../../mappers/category';
@@ -402,4 +403,19 @@ export async function resolveCategoriesForTransactions(
 
   debugLog('Category resolution completed for all transactions');
   return resolvedTransactions;
+}
+
+/**
+ * Load the details of each item, a few at a time, reporting how far it is.
+ *
+ * @param label - What is loading, shown before the count
+ * @param load - Loads and stores the details of one item
+ */
+export async function loadEach<T>(
+  items: readonly T[], label: string, onProgress: ((message: string) => void) | undefined, load: (item: T) => Promise<void>,
+): Promise<void> {
+  await mapInParallel(items, async (item, index) => {
+    onProgress?.(`${label} (${index + 1}/${items.length})`);
+    await load(item);
+  });
 }
