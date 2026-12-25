@@ -8,7 +8,7 @@
  * @module services/common/transactionUpload
  */
 
-import { getTodayLocal, saveLastUploadDate } from '../../core/utils';
+import { getTodayLocal } from '../../core/utils';
 import monarchApi, { type UploadProcessingUpdate } from '../../api/monarch';
 import accountService from './accountService';
 import {
@@ -34,7 +34,8 @@ import {
  *   oldest-first, matching the oldest-first `uploadedTransactions` storage invariant.
  * @param {Array} params.transactions - Transactions (used to determine the fallback date)
  * @param {Function} [params.onProcessingUpdate] - Progress callback while Monarch processes the upload
- * @returns {Promise<boolean>} True if upload succeeded
+ * @returns {Promise<boolean>} True if upload succeeded. `lastSyncDate` is left
+ *   to the caller, which knows whether the other steps succeeded too.
  */
 interface UploadTransactionsParams {
   integrationId: string;
@@ -88,8 +89,6 @@ export async function uploadTransactionsAndSaveRefs({
       uploadedTransactions: updatedTransactions,
     });
   }
-
-  saveLastUploadDate(sourceAccountId, getTodayLocal(), integrationId);
 
   return true;
 }

@@ -12,7 +12,6 @@ import {
 vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),
   getTodayLocal: vi.fn(() => '2025-02-17'),
-  saveLastUploadDate: vi.fn(),
 }));
 
 vi.mock('../../../src/api/monarch', () => ({
@@ -41,7 +40,6 @@ vi.mock('../../../src/utils/transactionStorage', () => ({
 
 import monarchApi from '../../../src/api/monarch';
 import accountService from '../../../src/services/common/accountService';
-import { saveLastUploadDate } from '../../../src/core/utils';
 import { mergeAndRetainTransactions } from '../../../src/utils/transactionStorage';
 
 describe('Transaction Upload Service', () => {
@@ -105,7 +103,6 @@ describe('Transaction Upload Service', () => {
 
       expect(result).toBe(false);
       expect(accountService.updateAccountInList).not.toHaveBeenCalled();
-      expect(saveLastUploadDate).not.toHaveBeenCalled();
     });
 
     it('should merge new refs with existing uploaded transactions', async () => {
@@ -227,24 +224,6 @@ describe('Transaction Upload Service', () => {
       });
 
       expect(mergeAndRetainTransactions).not.toHaveBeenCalled();
-      // Should still save upload date
-      expect(saveLastUploadDate).toHaveBeenCalled();
-    });
-
-    it('should save last upload date after successful upload', async () => {
-      monarchApi.uploadTransactions.mockResolvedValue(true);
-
-      await uploadTransactionsAndSaveRefs({
-        integrationId: 'rogersbank',
-        sourceAccountId: 'rb-1',
-        monarchAccountId: 'monarch-1',
-        csvData: 'csv',
-        filename: 'test.csv',
-        transactionRefs: [],
-        transactions: [],
-      });
-
-      expect(saveLastUploadDate).toHaveBeenCalledWith('rb-1', '2025-02-17', 'rogersbank');
     });
 
     it('should handle empty existing uploadedTransactions', async () => {

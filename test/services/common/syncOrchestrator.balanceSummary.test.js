@@ -208,11 +208,8 @@ describe('orchestrator balance change summary', () => {
     expect(waiting).toBeLessThan(balanceStarts);
   });
 
-  it('uploads no balance when the source balance cannot be fetched', async () => {
-    const params = await run({
-      manifest: {}, api: { getBalance: vi.fn(() => Promise.reject(new Error('Network down'))) },
-    });
-
+  it('uploads no balance when the source has none', async () => {
+    const params = await run({ manifest: {}, api: { getBalance: vi.fn(async () => ({ currentBalance: null })) } });
     expect(params.currentBalance).toBeNull();
   });
 

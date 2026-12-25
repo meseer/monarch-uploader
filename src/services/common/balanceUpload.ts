@@ -142,10 +142,12 @@ interface ExecuteBalanceUploadParams {
   balanceHistory?: Array<{ date: string; amount: number }> | null;
   fromDate?: string;
   summaryAccountType?: BalanceSummaryType;
+  /** Leave the stored baseline alone: the next sync still has to fill the days since it */
+  keepBaseline?: boolean;
   progressDialog?: { updateStepStatus: (...args: unknown[]) => void; updateBalanceChange: (...args: unknown[]) => void } | null;
 }
 
-interface BalanceUploadResult {
+export interface BalanceUploadResult {
   success: boolean;
   message: string;
   monarchBalance: number | null;
@@ -164,6 +166,7 @@ export async function executeBalanceUploadStep({
   balanceHistory = null,
   fromDate,
   summaryAccountType,
+  keepBaseline = false,
   progressDialog,
 }: ExecuteBalanceUploadParams): Promise<BalanceUploadResult> {
   const todayFormatted = getTodayLocal();
@@ -248,11 +251,13 @@ export async function executeBalanceUploadStep({
 
   if (success) {
     const formatted = `$${Math.abs(currentBalance).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
-    // Persist current balance for next sync's diff display
-    accountService.updateAccountInList(integrationId, sourceAccountId, {
-      lastSyncBalance: monarchBalance,
-      lastSyncBalanceDate: todayFormatted,
-    });
+    if (!keepBaseline) {
+      // Persist current balance for next sync's diff display
+      accountService.updateAccountInList(integrationId, sourceAccountId, {
+        lastSyncBalance: monarchBalance,
+        lastSyncBalanceDate: todayFormatted,
+      });
+    }
     if (progressDialog) {
       progressDialog.updateStepStatus(sourceAccountId, 'balance', 'success', formatted);
     }
