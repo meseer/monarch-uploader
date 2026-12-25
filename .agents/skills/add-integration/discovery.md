@@ -58,6 +58,25 @@ For an export, download it inside the page (`fetch` → `arrayBuffer`) and parse
 it in page JS to learn its columns, types, date and number formats. Note the
 request it needs (query parameters, date range limits, `responseType`).
 
+## Request map
+
+A sync has several steps (balance, credit limit, transactions, pending,
+holdings) and runs them for every account. Each step fetching for itself is
+how the same request ends up sent once per step or once per account. While
+exploring, record for every request:
+
+- **What else its response holds.** One card summary often carries the
+  balance, the credit limit and recent transactions.
+- **Its scope:** one account, or everything the user has (account list, all
+  orders, exchange rates, categories). A request without an account ID in it
+  usually returns the same answer for every account.
+- **How long it takes** (`performance.getEntriesByType('resource')` gives
+  durations), so the slow ones are known before the code is written.
+
+Then list which steps need which response. A response needed twice is fetched
+once and shared; see
+[Load shared data once](live-testing.md#load-shared-data-once).
+
 ## Auth
 
 Find what authenticates the data requests, then pick the source in this order
@@ -192,6 +211,7 @@ Ask the user where they want the uploader. For each place:
 
 ## Done when
 
-The plan doc has: sources per need (with parity table if relevant), auth
-source and minimal headers, signed-out behaviour, stable ID fields, sign and
-date rules, injection points with URL patterns, and open questions.
+The plan doc has: sources per need (with parity table if relevant), the
+request map (scope, sharing, slow requests), auth source and minimal headers,
+signed-out behaviour, stable ID fields, sign and date rules, injection points
+with URL patterns, and open questions.

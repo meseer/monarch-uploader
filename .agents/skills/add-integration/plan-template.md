@@ -23,7 +23,7 @@ it to `docs/README.md`, and keep it current. Real values never go in it.
 ## 2. Discovery
 
 ### 2.1 Pages and endpoints
-| Purpose | Request | Returns |
+| Purpose | Request | Returns | Scope (account / user) | Steps that need it | Typical time |
 
 ### 2.2 Sources and parity
 | Field | API / export | HTML | Chosen |
