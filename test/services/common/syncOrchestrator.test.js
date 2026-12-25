@@ -1151,6 +1151,14 @@ describe('prepareAccountForSync', () => {
     expect(showDatePickerWithOptionsPromise).toHaveBeenCalledWith('2021-06-01', expect.stringContaining('Test Card'), expect.any(Object));
   });
 
+  it('does not ask for a date the integration is sure about', async () => {
+    const hooks = { ...createMockHooks(), suggestStartDate: vi.fn().mockResolvedValue({ date: '2021-06-01', confirmed: true }) };
+    expect((await prepareAccountForSync(params(hooks))).prepared).toMatchObject({
+      fromDate: '2021-06-01', reconstructBalance: true, firstSync: true,
+    });
+    expect(showDatePickerWithOptionsPromise).not.toHaveBeenCalled();
+  });
+
   it('reports skipped and cancelled mappings and a cancelled date picker', async () => {
     resolveAccountMapping.mockResolvedValueOnce({ skipped: true });
     expect(await prepareAccountForSync(params(createMockHooks()))).toEqual({ skipped: true });

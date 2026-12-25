@@ -20,16 +20,18 @@ import toast from '../toast';
 import { showSettingsModal } from '../components/settingsModal';
 import { createConnectionStatus, updateInstitutionStatus, updateMonarchStatus } from './components/connectionStatus';
 import { createUploadButton, UPLOAD_BUTTON_LABEL } from './components/uploadButton';
-import { createMonarchLoginLink } from '../components/monarchLoginLink';
+import { withBusyOverlay } from '../components/busyOverlay';
+import { createMonarchLoginLink, ensureMonarchAuthentication } from '../components/monarchLoginLink';
 import { createVersionBadge } from '../components/versionBadge';
 import { syncAccountsTogether } from '../../services/common/multiAccountSync';
 import authService from '../../services/auth';
-import { insertElement } from './injection';
-import { queryAllDeep } from './shadowDom';
+import { createExpiryLabel } from './components/sessionExpiry';
+import { findTarget, insertElement, type InjectionTarget } from './injection';
+import { addStylesheet, ensureLayoutStyles } from './layoutStyles';
 import { areAllAccountsClosed, planClosures, type ClosurePlan } from '../../services/common/accountClosure';
 import { showDatePickerPromise } from '../components/datePicker';
 import type {
-  AccountClosurePolicy, DescribeMissingAccountsHook, IsAccountClosedHook, InjectionContainerStyle, InjectionInsertMethod, IntegrationUIExtensions,
+  AccountClosurePolicy, AccountGroup, DescribeMissingAccountsHook, IsAccountClosedHook, InjectionContainerStyle, InjectionSelector, IntegrationUIExtensions,
 } from '../../integrations/types';
 
 // ──────────────────────────────────────────────────────────────
@@ -39,30 +41,22 @@ import type {
 interface PageMode {
   id: string;
   urlPattern: RegExp;
-  selectors?: SelectorEntry[];
+  selectors?: InjectionSelector[];
   containerStyle?: InjectionContainerStyle;
   layout?: 'stacked' | 'bar' | 'compact' | 'inline';
+  uploadLabel?: string;
   selectAccounts?: (accounts: AccountSummary[], url: string) => AccountSummary[];
-}
-
-interface SelectorEntry {
-  selector: string;
-  insertMethod: InjectionInsertMethod;
-}
-
-interface InjectionTarget {
-  element: HTMLElement;
-  insertMethod: InjectionInsertMethod;
 }
 
 interface InjectionPoint {
   containerId: string;
-  selectors: SelectorEntry[];
+  selectors: InjectionSelector[];
   pageModes?: PageMode[];
   skipPatterns?: RegExp[];
   containerStyle?: InjectionContainerStyle;
   customCss?: string;
   shadowDom?: boolean;
+  restoreWhenRemoved?: boolean;
 }
 
 interface Manifest {
@@ -104,7 +98,7 @@ interface RegistryEntry {
   injectionPoint: InjectionPoint;
   api: ApiClient;
   syncHooks: SyncHooks;
-  auth?: { onStatusChange?: (listener: () => void) => () => void } | null;
+  auth?: { onStatusChange?: (listener: () => void) => () => void; checkStatus?: () => Record<string, unknown> } | null;
   [key: string]: unknown;
 }
 
@@ -120,6 +114,8 @@ interface UIState {
   uploadButtonWidth: number | null;
   /** Whether the UI listens to the auth handler's status changes */
   authListenerAttached: boolean;
+  /** Whether the UI keeps the session countdown up to date */
+  countdownRunning: boolean;
   /** The injected container; `document.getElementById` cannot reach it inside a shadow root */
   container: HTMLElement | null;
 }
@@ -127,6 +123,9 @@ interface UIState {
 // ──────────────────────────────────────────────────────────────
 // Per-integration UI state
 // ──────────────────────────────────────────────────────────────
+
+/** How often the session countdown is updated */
+const COUNTDOWN_INTERVAL_MS = 10000;
 
 /**
  * Holds per-integration runtime UI state.
@@ -149,11 +148,15 @@ function getUIState(integrationId: string): UIState {
       uploadBusyLabel: null,
       uploadButtonWidth: null,
       authListenerAttached: false,
+      countdownRunning: false,
       container: null,
     });
   }
   return uiStateMap.get(integrationId) as UIState;
 }
+
+/** Whether the navigation monitor injects the UI, also again after the site drops it */
+const restoresUI = ({ shadowDom, restoreWhenRemoved }: InjectionPoint): boolean => Boolean(shadowDom || restoreWhenRemoved);
 
 /** The injected container while it is in the page, inside a shadow root or not */
 function getUIContainer(state: UIState, containerId: string): HTMLElement | null {
@@ -217,7 +220,7 @@ class GenericNavigationManager {
       if (newUrl !== this.currentUrl) {
         this.currentUrl = newUrl;
         this.handleNavigation();
-      } else if (this.injectionPoint.shadowDom) {
+      } else if (restoresUI(this.injectionPoint)) {
         this.restoreMissingUI();
       }
     }, 500);
@@ -379,9 +382,6 @@ function getActivePageMode(injectionPoint: InjectionPoint): PageMode | null {
 }
 
 /**
- * Check if an element is visible in the DOM
- */
-/**
  * Container style for the active page: the global style with the page mode's
  * overrides on top.
  */
@@ -389,127 +389,10 @@ function resolveContainerStyle(injectionPoint: InjectionPoint): InjectionContain
   return { ...injectionPoint.containerStyle, ...getActivePageMode(injectionPoint)?.containerStyle };
 }
 
-/**
- * Add a stylesheet once, where it reaches `target`: in <head>, or in the shadow
- * root that holds it (page styles do not reach into shadow roots).
- */
-function addStylesheet(styleId: string, css: string, target: HTMLElement): void {
-  const targetRoot = target.getRootNode();
-  const parent = targetRoot instanceof ShadowRoot ? targetRoot : document.head;
-  if (parent.querySelector(`#${styleId}`)) return;
-  const style = document.createElement('style');
-  style.id = styleId;
-  style.textContent = css;
-  parent.appendChild(style);
-}
-
-/**
- * Add the stylesheet for the `bar`, `compact` and `inline` layouts. It is a
- * stylesheet, not inline styles, because the container's children are rebuilt
- * on every initialization. All layouts hide the "X → Monarch Money" subtitle
- * (the status line already names the institution) to keep the element short.
- */
-function ensureLayoutStyles(
-  containerId: string, integrationId: string, layout: 'bar' | 'compact' | 'inline', target: HTMLElement,
-): void {
-  const root = `#${containerId}`;
-  const status = `${root} > #generic-connection-status`;
-  const shared = `
-    ${root}[data-layout] { display: grid; align-items: center; }
-    ${root}[data-layout] > * { margin: 0 !important; }
-    ${root}[data-layout] > #${integrationId}-ui-header { grid-area: head; }
-    ${root}[data-layout] #${integrationId}-uploader-subtitle { display: none; }
-    ${root}[data-layout] > #generic-upload-button-container { grid-area: btn; }
-    ${root}[data-layout] #generic-upload-button { margin: 0 !important; }
-    ${status} {
-      grid-area: stat; border: none !important; padding: 0 !important;
-      background: none !important; font-size: 12px !important; min-width: 0;
-    }
-    ${status} > * { margin: 0 !important; padding: 0 !important; font-size: 12px !important; }
-  `;
-
-  const barCss = `
-    ${root}[data-layout="bar"] {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "head btn" "stat btn";
-      gap: 4px 20px;
-    }
-    ${root}[data-layout="bar"] > #generic-connection-status {
-      flex-direction: column !important; flex-wrap: nowrap; gap: 2px !important;
-    }
-    @media (max-width: 520px) {
-      ${root}[data-layout="bar"] {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "head" "stat" "btn";
-      }
-    }
-  `;
-
-  const compactCss = `
-    ${root}[data-layout="compact"] {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "head head" "stat btn";
-      gap: 8px 12px;
-    }
-    ${root}[data-layout="compact"] > #generic-connection-status {
-      flex-direction: column !important; flex-wrap: nowrap; gap: 2px !important;
-    }
-    ${root}[data-layout="compact"] #generic-upload-button { padding: 9px 14px !important; font-size: 13px !important; }
-  `;
-
-  // One row sized to its content, for a page's own toolbar or flex row. The
-  // version badge goes too, and long status text is cut rather than wrapped.
-  const inlineCss = `
-    ${root}[data-layout="inline"] {
-      width: auto !important; flex: 0 1 auto; min-width: 0; align-self: center;
-      grid-template-columns: auto minmax(0, auto) auto;
-      grid-template-areas: "head stat btn";
-      gap: 0 10px; white-space: nowrap;
-    }
-    ${root}[data-layout="inline"] #${integrationId}-ui-header [id$="-version-badge"] { display: none !important; }
-    ${root}[data-layout="inline"] #${integrationId}-uploader-title { font-size: 14px !important; }
-    ${root}[data-layout="inline"] #${integrationId}-ui-header > div > div { gap: 4px !important; }
-    ${root}[data-layout="inline"] #${integrationId}-settings-button { padding: 2px 4px !important; font-size: 12px !important; }
-    ${root}[data-layout="inline"] > #generic-connection-status {
-      flex-direction: column !important; flex-wrap: nowrap; gap: 0 !important; overflow: hidden;
-    }
-    ${root}[data-layout="inline"] > #generic-connection-status > * {
-      font-size: 11px !important; line-height: 14px; overflow: hidden; text-overflow: ellipsis;
-    }
-    ${root}[data-layout="inline"] #generic-upload-button { padding: 7px 10px !important; font-size: 13px !important; }
-  `;
-
-  const layoutCss = { bar: barCss, compact: compactCss, inline: inlineCss };
-  addStylesheet(`${containerId}-layout-style`, shared + layoutCss[layout], target);
-}
-
-function isElementVisible(el: HTMLElement): boolean {
-  return el.offsetParent !== null || el.offsetWidth > 0 || el.offsetHeight > 0;
-}
-
-/**
- * Find the injection target element using per-page-mode selectors.
- * Falls back to global selectors if no page mode matches.
- */
+/** The element the UI goes to on the current page, or null while it is not there */
 function findInjectionTarget(injectionPoint: InjectionPoint): InjectionTarget | null {
   const pageMode = getActivePageMode(injectionPoint);
-  const selectors = pageMode?.selectors?.length ? pageMode.selectors : injectionPoint.selectors;
-
-  for (const { selector, insertMethod } of selectors) {
-    const elements = injectionPoint.shadowDom ? queryAllDeep(selector) : document.querySelectorAll(selector);
-    if (elements.length === 0) continue;
-
-    // Prefer the first visible element
-    for (const el of elements) {
-      if (isElementVisible(el as HTMLElement)) {
-        return { element: el as HTMLElement, insertMethod };
-      }
-    }
-
-    // Fallback: return first match even if visibility check fails
-    return { element: elements[0] as HTMLElement, insertMethod };
-  }
-  return null;
+  return findTarget(pageMode?.selectors?.length ? pageMode.selectors : injectionPoint.selectors, injectionPoint.shadowDom);
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -640,12 +523,17 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
 // Upload Flow
 // ──────────────────────────────────────────────────────────────
 
+/** The upload button's label on the current page */
+function getUploadLabel(injectionPoint: InjectionPoint): string {
+  return getActivePageMode(injectionPoint)?.uploadLabel ?? UPLOAD_BUTTON_LABEL;
+}
+
 /**
  * Put the upload button into (or out of) its busy state. Updates the state and
  * whichever button is in the page right now, so it also works after the button
  * was rebuilt.
  */
-function setUploadBusy(state: UIState, label: string | null): void {
+function setUploadBusy(state: UIState, injectionPoint: InjectionPoint, label: string | null): void {
   const button = getUIElement(state, 'generic-upload-button') as HTMLButtonElement | null;
 
   // Remember the idle width the first time we go busy, so the shorter busy
@@ -658,17 +546,18 @@ function setUploadBusy(state: UIState, label: string | null): void {
 
   if (!button) return;
   button.disabled = label !== null;
-  button.textContent = label ?? UPLOAD_BUTTON_LABEL;
+  button.textContent = label ?? getUploadLabel(injectionPoint);
   button.style.minWidth = label !== null && state.uploadButtonWidth ? `${state.uploadButtonWidth}px` : '';
   button.style.opacity = label !== null ? '0.6' : '';
   button.style.cursor = label !== null ? 'not-allowed' : 'pointer';
 
-  const fromDateButton = getUIElement(state, 'generic-upload-from-date-button') as HTMLButtonElement | null;
-  if (fromDateButton) {
-    fromDateButton.disabled = label !== null;
-    fromDateButton.style.opacity = button.style.opacity;
-    fromDateButton.style.cursor = button.style.cursor;
-  }
+  ['generic-upload-from-date-button', 'generic-account-group-toggle'].forEach((id) => {
+    const other = getUIElement(state, id) as HTMLButtonElement | null;
+    if (!other) return;
+    other.disabled = label !== null;
+    other.style.opacity = button.style.opacity;
+    other.style.cursor = button.style.cursor;
+  });
 }
 
 /**
@@ -683,6 +572,11 @@ function selectPageAccounts(injectionPoint: InjectionPoint, accounts: AccountSum
   return selected.length > 0 ? selected : null;
 }
 
+/** Load the account list for an upload, telling the user, who sees no progress dialog yet */
+function loadAccountsForUpload({ manifest, api }: RegistryEntry): Promise<AccountSummary[]> {
+  return withBusyOverlay(`Loading your ${manifest.displayName} accounts...`, () => api.getAccountsSummary());
+}
+
 /**
  * Decide what to do with accounts that are no longer listed as open, for
  * integrations with an `accountClosure` policy. The list is always loaded again:
@@ -692,11 +586,12 @@ function selectPageAccounts(injectionPoint: InjectionPoint, accounts: AccountSum
  * @returns The plan, or undefined when it does not apply
  */
 async function planAccountClosures(
-  { manifest, injectionPoint, api, syncHooks }: RegistryEntry, state: UIState,
+  registryEntry: RegistryEntry, state: UIState,
 ): Promise<ClosurePlan | undefined> {
+  const { manifest, injectionPoint, api, syncHooks } = registryEntry;
   if (!manifest.accountClosure || getActivePageMode(injectionPoint)?.selectAccounts) return undefined;
 
-  const listed = await api.getAccountsSummary();
+  const listed = await loadAccountsForUpload(registryEntry);
   state.cachedAccounts = listed.filter((account) => !syncHooks.isAccountClosed?.(account));
   state.institutionConnected = true;
   const { describeMissingAccounts } = syncHooks;
@@ -706,9 +601,9 @@ async function planAccountClosures(
     accountKeyName: manifest.accountKeyName as string,
     policy: manifest.accountClosure,
     listed: state.cachedAccounts,
-    describe: describeMissingAccounts && (() => describeMissingAccounts(
+    describe: describeMissingAccounts && (() => withBusyOverlay('Looking up accounts that are no longer listed...', async () => describeMissingAccounts(
       api as unknown as Parameters<DescribeMissingAccountsHook>[0], state.cachedAccounts,
-    )),
+    ))),
   });
 }
 
@@ -723,14 +618,23 @@ function reportNothingToSync({ id, displayName }: Manifest, { keptOpen }: Closur
   }
 }
 
-/** Click handlers of the upload buttons */
-function uploadHandlers(registryEntry: RegistryEntry) {
-  return {
-    onUploadClick: (button: HTMLButtonElement) => { handleUploadClick(button, registryEntry); },
-    onUploadFromDateClick: registryEntry.manifest.uiExtensions?.uploadFromDate
-      ? () => { handleUploadFromDateClick(registryEntry); }
-      : undefined,
-  };
+/** The upload buttons for the current page and connection state */
+function buildUploadButton(registryEntry: RegistryEntry): HTMLElement {
+  const { manifest: { id, displayName, uiExtensions }, injectionPoint } = registryEntry;
+  const state = getUIState(id);
+  const isSingleAccountPage = Boolean(getActivePageMode(injectionPoint)?.selectAccounts);
+  return createUploadButton({
+    isAuthenticated: state.institutionConnected,
+    institutionName: displayName,
+    buttonColor: resolveContainerStyle(injectionPoint).buttonColor,
+    label: getUploadLabel(injectionPoint),
+    busyLabel: state.uploadBusyLabel,
+    minWidthPx: state.uploadButtonWidth,
+    onUploadClick: () => { handleUploadClick(registryEntry); },
+    onUploadFromDateClick: uiExtensions?.uploadFromDate ? () => { handleUploadFromDateClick(registryEntry); } : undefined,
+    accountGroups: isSingleAccountPage ? undefined : uiExtensions?.accountGroups,
+    onGroupClick: (group) => { handleUploadClick(registryEntry, { group }); },
+  });
 }
 
 /** Ask for a start date, then upload every account of the page from it. */
@@ -739,7 +643,7 @@ async function handleUploadFromDateClick(registryEntry: RegistryEntry): Promise<
     formatDaysAgoLocal(30),
     'Upload balances and transactions again from this date. Transactions already uploaded are skipped.',
   );
-  if (startDate) await handleUploadClick(null, registryEntry, startDate);
+  if (startDate) await handleUploadClick(registryEntry, { startDate });
 }
 
 /**
@@ -748,9 +652,10 @@ async function handleUploadFromDateClick(registryEntry: RegistryEntry): Promise<
  * page), then syncs them all under one progress dialog.
  */
 async function handleUploadClick(
-  _button: HTMLButtonElement | null, registryEntry: RegistryEntry, startDate?: string,
+  registryEntry: RegistryEntry, { startDate, group }: { startDate?: string; group?: AccountGroup } = {},
 ): Promise<void> {
   const { manifest, api, syncHooks } = registryEntry;
+  const { requireMonarchLogin, refreshAccountsOnUpload } = manifest.uiExtensions ?? {};
   const state = getUIState(manifest.id);
   const logPrefix = `[${manifest.displayName}]`;
 
@@ -762,7 +667,9 @@ async function handleUploadClick(
   }
 
   try {
-    setUploadBusy(state, state.cachedAccounts.length === 0 ? 'Fetching...' : 'Syncing...');
+    if (refreshAccountsOnUpload) state.cachedAccounts = [];
+    setUploadBusy(state, registryEntry.injectionPoint, state.cachedAccounts.length === 0 ? 'Fetching...' : 'Syncing...');
+    if (requireMonarchLogin && !await ensureMonarchAuthentication(null, `sync ${manifest.displayName} accounts`)) return;
 
     const closures = await planAccountClosures(registryEntry, state);
     if (closures && state.cachedAccounts.length === 0 && closures.closing.length === 0) {
@@ -774,7 +681,7 @@ async function handleUploadClick(
     // upload): fetch them now and let a real error (e.g. signed out) reach the user.
     if (state.cachedAccounts.length === 0 && !closures) {
       try {
-        state.cachedAccounts = await api.getAccountsSummary();
+        state.cachedAccounts = await loadAccountsForUpload(registryEntry);
         state.institutionConnected = true;
       } catch (error) {
         state.institutionConnected = false;
@@ -790,16 +697,24 @@ async function handleUploadClick(
     // cached: refresh once before giving up.
     let accounts = selectPageAccounts(registryEntry.injectionPoint, state.cachedAccounts);
     if (!accounts) {
-      state.cachedAccounts = await api.getAccountsSummary();
+      state.cachedAccounts = await loadAccountsForUpload(registryEntry);
       accounts = selectPageAccounts(registryEntry.injectionPoint, state.cachedAccounts);
     }
     if (!accounts) {
       throw new Error(`Could not tell which ${manifest.displayName} account this page shows. Please refresh the page.`);
     }
 
+    if (group) {
+      accounts = accounts.filter(group.includes);
+      if (accounts.length === 0) {
+        toast.show(`No ${group.label} accounts found`, 'info');
+        return;
+      }
+    }
+
     debugLog(`${logPrefix} Processing`, accounts.length, 'of', state.cachedAccounts.length, 'account(s)');
 
-    setUploadBusy(state, 'Syncing...');
+    setUploadBusy(state, registryEntry.injectionPoint, group ? `Syncing ${group.label}...` : 'Syncing...');
     const result = await syncAccountsTogether({
       integrationId: manifest.id,
       manifest,
@@ -823,7 +738,7 @@ async function handleUploadClick(
     debugLog(`${logPrefix} Upload error:`, error);
     toast.show((error as Error).message || 'Failed to start upload', 'error');
   } finally {
-    setUploadBusy(state, null);
+    setUploadBusy(state, registryEntry.injectionPoint, null);
   }
 }
 
@@ -868,15 +783,7 @@ async function initializeUIComponents(container: HTMLElement, registryEntry: Reg
       .forEach((el) => el.remove());
 
     // Upload button
-    const uploadButton = createUploadButton({
-      isAuthenticated: state.institutionConnected,
-      institutionName: manifest.displayName,
-      buttonColor: resolveContainerStyle(registryEntry.injectionPoint).buttonColor,
-      busyLabel: state.uploadBusyLabel,
-      minWidthPx: state.uploadButtonWidth,
-      ...uploadHandlers(registryEntry),
-    });
-    container.appendChild(uploadButton);
+    container.appendChild(buildUploadButton(registryEntry));
 
     if (quickCheck) {
       // Monarch's state is local, so show it now; the institution indicator
@@ -931,6 +838,27 @@ function verifyConnectionInBackground(
   });
 }
 
+/** Refresh the institution indicator, with the time its session has left when the integration shows it */
+function updateInstitutionIndicator(connectionStatus: HTMLElement, { manifest, auth }: RegistryEntry): void {
+  const connected = getUIState(manifest.id).institutionConnected;
+  const expiry = manifest.uiExtensions?.showTokenExpiry ? createExpiryLabel(auth?.checkStatus?.(), connected) : undefined;
+  updateInstitutionStatus(connectionStatus, manifest.shortName ?? manifest.displayName, connected, expiry);
+}
+
+/** Keep the countdown, and with it the Monarch indicator, up to date. Started once per integration. */
+function startCountdown(registryEntry: RegistryEntry): void {
+  const { manifest, injectionPoint } = registryEntry;
+  const state = getUIState(manifest.id);
+  if (state.countdownRunning || !manifest.uiExtensions?.showTokenExpiry) return;
+  state.countdownRunning = true;
+  setInterval(() => {
+    const connectionStatus = getUIContainer(state, injectionPoint.containerId)?.querySelector<HTMLElement>('#generic-connection-status');
+    if (!connectionStatus) return;
+    updateInstitutionIndicator(connectionStatus, registryEntry);
+    updateMonarchStatusOnly(connectionStatus);
+  }, COUNTDOWN_INTERVAL_MS);
+}
+
 /**
  * Refresh all connection status indicators
  */
@@ -944,7 +872,7 @@ function updateConnectionStatusDisplay(connectionStatus: HTMLElement, registryEn
     const monarchCredentials = authService.getMonarchCredentials();
 
     // Update institution indicator
-    updateInstitutionStatus(connectionStatus, manifest.shortName ?? manifest.displayName, state.institutionConnected);
+    updateInstitutionIndicator(connectionStatus, registryEntry);
 
     // Update Monarch indicator with login link
     updateMonarchStatus(connectionStatus, Boolean(monarchCredentials), () => {
@@ -959,15 +887,7 @@ function updateConnectionStatusDisplay(connectionStatus: HTMLElement, registryEn
     // Refresh upload button with current connection state
     const existingUpload = getUIElement(state, 'generic-upload-button-container');
     if (existingUpload) {
-      const newUploadButton = createUploadButton({
-        isAuthenticated: state.institutionConnected,
-        institutionName: manifest.displayName,
-        buttonColor: resolveContainerStyle(registryEntry.injectionPoint).buttonColor,
-        busyLabel: state.uploadBusyLabel,
-        minWidthPx: state.uploadButtonWidth,
-        ...uploadHandlers(registryEntry),
-      });
-      existingUpload.parentNode!.replaceChild(newUploadButton, existingUpload);
+      existingUpload.parentNode!.replaceChild(buildUploadButton(registryEntry), existingUpload);
     }
 
     debugLog(`[${manifest.displayName}] Connection status updated`);
@@ -1115,13 +1035,14 @@ export async function initGenericUI(registryEntry: RegistryEntry): Promise<void>
       state.navigationManager.startMonitoring();
     }
     listenForAuthChanges(registryEntry);
+    startCountdown(registryEntry);
 
     // Try to create container immediately
     const container = createUIContainer(registryEntry);
     if (container) {
       await initializeUIComponents(container, registryEntry);
       state.navigationManager.uiInitialized = true;
-    } else if (registryEntry.injectionPoint.shadowDom) {
+    } else if (restoresUI(registryEntry.injectionPoint)) {
       debugLog(`${logPrefix} Injection target not found yet, the navigation monitor injects the UI once it renders`);
     } else {
       debugLog(`${logPrefix} Injection target not found yet, setting up MutationObserver...`);

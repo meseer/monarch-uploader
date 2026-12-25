@@ -4,23 +4,12 @@
  */
 
 import { debugLog, getDefaultLookbackDays, validateLookbackVsRetention, getMinRetentionForInstitution, getLookbackForInstitution } from '../../core/utils';
-import stateManager from '../../core/state';
 import { getCategoryMappingsConfig, getDisplayName } from '../../core/integrationCapabilities';
 import { getIntegration } from '../../core/integrationRegistry';
 import { setSetting, getCategoryMappings, saveCategoryMappings } from '../../services/common/configStore';
 import { checkMonarchAuth } from '../../services/auth';
 import toast from '../toast';
 import accountService from '../../services/common/accountService';
-import { getMonarchAccountTypeMapping } from '../../mappers/wealthsimple-account-types';
-
-interface WealthsimpleAccountEntry {
-  syncEnabled: boolean;
-  wealthsimpleAccount: {
-    type: string;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
 
 interface LookbackValidation {
   valid: boolean;
@@ -32,10 +21,6 @@ interface LookbackValidation {
  */
 export function checkInstitutionConnection(institutionId: string): boolean {
   switch (institutionId) {
-  case 'wealthsimple':
-    // The Wealthsimple token is read from the page's cookie and never stored,
-    // so this is true only on a Wealthsimple page with a valid token.
-    return stateManager.getState().auth.wealthsimple.authenticated;
   case 'monarch':
     return checkMonarchAuth().authenticated;
   default: {
@@ -205,35 +190,14 @@ export function createLookbackPeriodSection(institutionType: string): HTMLElemen
   return section;
 }
 
-/**
- * Sort Wealthsimple accounts by sync status and account type
- * Priority: Enabled first, then by type (credit > cash > investment)
- */
-export function sortWealthsimpleAccounts(accounts: unknown[]): WealthsimpleAccountEntry[] {
-  const typedAccounts = accounts as WealthsimpleAccountEntry[];
-  return typedAccounts.sort((a, b) => {
-    // First: Sort by enabled status (enabled first)
-    if (a.syncEnabled !== b.syncEnabled) {
-      return (b.syncEnabled ? 1 : 0) - (a.syncEnabled ? 1 : 0);
-    }
-
-    // Second: Sort by account type priority
-    const getTypePriority = (account: WealthsimpleAccountEntry): number => {
-      const accountType = account.wealthsimpleAccount.type;
-      const mapping = getMonarchAccountTypeMapping(accountType as string);
-
-      if (!mapping) return 999;
-
-      switch (mapping.type) {
-      case 'credit': return 1;
-      case 'depository': return 2;
-      case 'brokerage': return 3;
-      default: return 4;
-      }
-    };
-
-    return getTypePriority(a) - getTypePriority(b);
-  });
+/** Accounts in display order: the synced ones first, then as the integration wants them. */
+export function sortAccounts<T extends { syncEnabled?: boolean }>(integrationId: string, accounts: T[]): T[] {
+  const manifest = getIntegration(integrationId)?.manifest;
+  const compare = manifest?.compareAccounts;
+  if (!compare) return accounts;
+  const source = (entry: T) => ((entry as Record<string, unknown>)[manifest.accountKeyName] ?? {}) as Record<string, unknown>;
+  const isOff = ({ syncEnabled }: T) => Number(syncEnabled === false);
+  return [...accounts].sort((a, b) => isOff(a) - isOff(b) || compare(source(a), source(b)));
 }
 
 /**

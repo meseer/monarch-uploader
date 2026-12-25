@@ -17,17 +17,14 @@ import * as pcfinancial from './pcfinancial';
 import * as questrade from './questrade';
 import * as rogersbank from './rogersbank';
 import * as tdwebbroker from './tdwebbroker';
+import * as wealthsimple from './wealthsimple';
 import * as webull from './webull';
 
 /* eslint-disable no-underscore-dangle */
 declare const __ENABLED_INTEGRATIONS__: string[] | undefined;
 /* eslint-enable no-underscore-dangle */
 
-/**
- * All integration modules keyed by ID.
- * As existing integrations are migrated to the module architecture,
- * they will be added here.
- */
+/** All integration modules keyed by ID. */
 const ALL: Record<string, IntegrationModule> = {
   canadalife: canadalife as unknown as IntegrationModule,
   ia: ia as unknown as IntegrationModule,
@@ -37,8 +34,8 @@ const ALL: Record<string, IntegrationModule> = {
   questrade: questrade as unknown as IntegrationModule,
   rogersbank: rogersbank as unknown as IntegrationModule,
   tdwebbroker: tdwebbroker as unknown as IntegrationModule,
+  wealthsimple: wealthsimple as unknown as IntegrationModule,
   webull: webull as unknown as IntegrationModule,
-  // Future: wealthsimple
 };
 
 /**

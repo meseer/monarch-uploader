@@ -25,12 +25,13 @@ import * as accountServiceModule from '../../../src/services/common/accountServi
 import { registerIntegration, clearRegistry } from '../../../src/core/integrationRegistry';
 import canadalifeManifest from '../../../src/integrations/canadalife/manifest';
 import rogersbankManifest from '../../../src/integrations/rogersbank/manifest';
+import wealthsimpleManifest from '../../../src/integrations/wealthsimple/manifest';
 
 describe('Account Service', () => {
   // Rogers Bank is a modular integration: its account key name comes from the
   // registry, where src/index.ts registers it at startup
   beforeAll(() => {
-    [rogersbankManifest, canadalifeManifest].forEach((manifest) => registerIntegration({
+    [rogersbankManifest, canadalifeManifest, wealthsimpleManifest].forEach((manifest) => registerIntegration({
       manifest,
       api: {},
       auth: { checkStatus: vi.fn() },
@@ -70,7 +71,7 @@ describe('Account Service', () => {
 
   describe('getStorageKey', () => {
     test('should return correct storage key for Wealthsimple', () => {
-      expect(getStorageKey(INTEGRATIONS.WEALTHSIMPLE)).toBe(STORAGE.WEALTHSIMPLE_ACCOUNTS_LIST);
+      expect(getStorageKey(INTEGRATIONS.WEALTHSIMPLE)).toBe('wealthsimple_accounts_list');
     });
 
     test('should return correct storage key for Canada Life', () => {
@@ -695,7 +696,7 @@ describe('Account Service', () => {
         monarchAccount: { id: 'monarch-ws', displayName: 'WS TFSA' },
         syncEnabled: true,
       }];
-      GM_setValue(STORAGE.WEALTHSIMPLE_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
+      GM_setValue('wealthsimple_accounts_list', JSON.stringify(consolidatedData));
 
       const mapping = getMonarchAccountMapping(INTEGRATIONS.WEALTHSIMPLE, 'ws-1');
 

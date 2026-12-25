@@ -5,6 +5,7 @@
  * @module services/common/balanceStep
  */
 
+import { getTodayLocal } from '../../core/utils';
 import accountService from './accountService';
 import { applyBalanceSign, executeBalanceUploadStep } from './balanceUpload';
 import { readStoredBalanceBaseline, summaryTypeForMonarchType, type BalanceSummaryType } from '../../utils/balanceChange';
@@ -61,6 +62,7 @@ export async function executeBalanceStep({
 
   let currentBalance;
   let balanceHistory = null;
+  let sourceHistory: Array<{ date: string; amount: number }> | null = null;
   const fetchesHistory = Boolean(hooks.fetchBalanceHistory) && (!firstSync || reconstructBalance);
 
   if (fetchesHistory) {
@@ -70,6 +72,7 @@ export async function executeBalanceStep({
       finalSync,
     });
     if (abortController.signal.aborted) throw new Error('Cancelled');
+    sourceHistory = history;
     currentBalance = history[history.length - 1]?.amount ?? null;
     balanceHistory = history.map(({ date, amount }) => ({ date, amount: applyBalanceSign(amount, invertBalance) }));
   } else {
@@ -100,7 +103,7 @@ export async function executeBalanceStep({
   // rebuilds them from the previous baseline. Moving it to today would skip them.
   const leavesGap = Boolean(hooks.buildBalanceHistory) && manifest.capabilities?.hasTransactions === true && !fetchData;
 
-  return executeBalanceUploadStep({
+  const result = await executeBalanceUploadStep({
     keepBaseline: leavesGap,
     integrationId,
     sourceAccountId: accountId,
@@ -114,4 +117,10 @@ export async function executeBalanceStep({
     summaryAccountType: resolveSummaryAccountType(manifest, account),
     progressDialog,
   });
+  if (result.success) {
+    hooks.onBalanceUploaded?.({
+      accountId, firstSync, balances: sourceHistory ?? [{ date: getTodayLocal(), amount: currentBalance }],
+    });
+  }
+  return result;
 }

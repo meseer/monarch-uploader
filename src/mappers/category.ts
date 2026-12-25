@@ -391,27 +391,6 @@ export function getAllSavedCategoryMappings(): Record<string, string> {
 }
 
 /**
- * Clear all saved Wealthsimple category mappings
- * Clears from configStore — migration completed
- */
-export function clearSavedWealthsimpleCategoryMappings(): void {
-  try {
-    // Clear from configStore only — migration completed
-    saveConfigCategoryMappings(INTEGRATIONS.WEALTHSIMPLE, {});
-    debugLog('Cleared all saved Wealthsimple category mappings');
-  } catch (error) {
-    debugLog('Error clearing Wealthsimple category mappings:', error);
-  }
-}
-
-/**
- * Get all saved Wealthsimple category mappings for display/management
- */
-export function getAllSavedWealthsimpleCategoryMappings(): Record<string, string> {
-  return getSavedWealthsimpleCategoryMappings();
-}
-
-/**
  * Calculate comprehensive similarity data for all categories and groups
  */
 export function calculateAllCategorySimilarities(bankCategory: string, availableCategories: MonarchCategoryObject[] = []): CategorySimilarityData {
@@ -529,8 +508,6 @@ export default {
   // Wealthsimple functions
   applyWealthsimpleCategoryMapping,
   saveUserWealthsimpleCategorySelection,
-  clearSavedWealthsimpleCategoryMappings,
-  getAllSavedWealthsimpleCategoryMappings,
   // Shared utility functions
   isValidMonarchCategory,
   getClosestMonarchCategory,

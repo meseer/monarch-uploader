@@ -64,23 +64,13 @@ export function parseLocalDate(dateString: string): Date {
 
 /**
  * Gets the current lookback period for an institution.
- * Reads from configStore. Rogers Bank still has legacy migrate-on-read;
- * Wealthsimple migration is complete.
+ * Reads from configStore. Rogers Bank still has legacy migrate-on-read.
  */
 export function getLookbackForInstitution(institutionType: string): number {
   const defaultLookback = getDefaultLookbackDays(institutionType);
 
-  // Integration ID mapping for legacy integrations.
-  // Modular integrations (e.g., 'mbna') use their ID directly.
-  const legacyIntegrationIdMap: Record<string, string> = {
-    wealthsimple: INTEGRATIONS.WEALTHSIMPLE,
-    rogersbank: INTEGRATIONS.ROGERSBANK,
-  };
-
-  const integrationId = legacyIntegrationIdMap[institutionType] || institutionType;
-
   // Read from configStore
-  const configValue = getSetting(integrationId, 'lookbackDays', undefined);
+  const configValue = getSetting(institutionType, 'lookbackDays', undefined);
   if (configValue !== undefined) {
     return configValue as number;
   }
@@ -98,7 +88,7 @@ export function getLookbackForInstitution(institutionType: string): number {
   }
 
   // No value found  save default to configStore so the key is created
-  setSetting(integrationId, 'lookbackDays', defaultLookback);
+  setSetting(institutionType, 'lookbackDays', defaultLookback);
   return defaultLookback;
 }
 
@@ -166,8 +156,6 @@ export function getDefaultLookbackDays(institutionType: string): number {
   switch (institutionType) {
   case 'rogersbank':
     return 7; // Current 7 day lookback behavior
-  case 'wealthsimple':
-    return 7; // 7 day lookback for balance checkpoints
   default: {
     // Check registry for modular integrations (e.g. 'mbna').
     const entry = getIntegration(institutionType);
@@ -187,8 +175,6 @@ function getIntegrationIdFromType(institutionType: string): string | null {
   switch (institutionType) {
   case 'rogersbank':
     return 'rogersbank';
-  case 'wealthsimple':
-    return 'wealthsimple';
   default: {
     // Check registry for modular integrations (e.g. 'mbna').
     if (isRegistered(institutionType)) {
@@ -781,17 +767,7 @@ export function validateLookbackVsRetention(lookbackDays: number, retentionDays:
  * Reads from consolidated accounts_list storage for all integrations.
  */
 export function getMinRetentionForInstitution(institutionType: string): number {
-  const storageKeyMap: Record<string, string> = {
-    wealthsimple: STORAGE.WEALTHSIMPLE_ACCOUNTS_LIST,
-    rogersbank: STORAGE.ROGERSBANK_ACCOUNTS_LIST,
-  };
-
-  const accountKeyMap: Record<string, string> = {
-    wealthsimple: 'wealthsimpleAccount',
-    rogersbank: 'rogersbankAccount',
-  };
-
-  const storageKey = storageKeyMap[institutionType];
+  const storageKey = getIntegration(institutionType)?.manifest.storageKeys?.accountsList;
   if (!storageKey) {
     return TRANSACTION_RETENTION_DEFAULTS.DAYS;
   }
@@ -802,20 +778,9 @@ export function getMinRetentionForInstitution(institutionType: string): number {
       return TRANSACTION_RETENTION_DEFAULTS.DAYS;
     }
 
-    const accountKey = accountKeyMap[institutionType];
     let minRetention = Infinity;
-    let hasRelevantAccounts = false;
 
     accounts.forEach((account) => {
-      // For Wealthsimple, only credit card accounts have transaction dedup
-      if (institutionType === 'wealthsimple') {
-        const accountType = ((account[accountKey] as Record<string, unknown>)?.type || '') as string;
-        if (!accountType.includes('CREDIT')) {
-          return;
-        }
-      }
-
-      hasRelevantAccounts = true;
       const retention = (account.transactionRetentionDays as number | undefined) ?? TRANSACTION_RETENTION_DEFAULTS.DAYS;
       // 0 means unlimited, so skip it when finding minimum
       if (retention > 0 && retention < minRetention) {
@@ -823,7 +788,7 @@ export function getMinRetentionForInstitution(institutionType: string): number {
       }
     });
 
-    if (!hasRelevantAccounts || minRetention === Infinity) {
+    if (minRetention === Infinity) {
       return TRANSACTION_RETENTION_DEFAULTS.DAYS;
     }
 

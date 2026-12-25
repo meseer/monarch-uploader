@@ -7,6 +7,9 @@
  * @module ui/generic/components/uploadButton
  */
 
+import type { AccountGroup } from '../../../integrations/types';
+import { createAccountGroupMenu } from './accountGroupMenu';
+
 interface StyledButtonOptions {
   color?: string;
   hoverColor?: string;
@@ -20,6 +23,8 @@ interface UploadButtonParams {
   institutionName: string;
   /** Button color; defaults to the shared green */
   buttonColor?: string;
+  /** Label while idle */
+  label?: string;
   /**
    * When set, the button is created disabled with this label. Used when the
    * button is rebuilt while an upload is already running.
@@ -30,6 +35,9 @@ interface UploadButtonParams {
   onUploadClick?: (button: HTMLButtonElement) => void;
   /** Adds a second button, which uploads from a date the user picks */
   onUploadFromDateClick?: () => void;
+  /** Splits the button: its second half opens a menu to upload one of these groups */
+  accountGroups?: AccountGroup[];
+  onGroupClick?: (group: AccountGroup) => void;
 }
 
 /** Idle label of the upload button. */
@@ -107,7 +115,8 @@ function createStyledButton(text: string, onClick: ((e: Event) => void) | null, 
  * Creates the main upload button for a modular integration
  */
 export function createUploadButton({
-  isAuthenticated, institutionName, buttonColor, busyLabel = null, minWidthPx = null, onUploadClick, onUploadFromDateClick,
+  isAuthenticated, institutionName, buttonColor, label = UPLOAD_BUTTON_LABEL, busyLabel = null, minWidthPx = null,
+  onUploadClick, onUploadFromDateClick, accountGroups, onGroupClick,
 }: UploadButtonParams): HTMLElement {
   const container = document.createElement('div');
   container.className = 'generic-upload-button-container';
@@ -143,7 +152,7 @@ export function createUploadButton({
     return container;
   }
 
-  const uploadButton = createStyledButton(busyLabel ?? UPLOAD_BUTTON_LABEL, () => {
+  const uploadButton = createStyledButton(busyLabel ?? label, () => {
     if (onUploadClick) {
       onUploadClick(uploadButton);
     }
@@ -155,7 +164,18 @@ export function createUploadButton({
   uploadButton.style.whiteSpace = 'nowrap';
   uploadButton.style.textAlign = 'center';
 
-  container.appendChild(uploadButton);
+  if (accountGroups?.length) {
+    const toggle = createAccountGroupMenu(accountGroups, (group) => onGroupClick?.(group));
+    toggle.style.cssText = `${uploadButton.style.cssText} min-width: 0; width: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center;`;
+    toggle.disabled = uploadButton.disabled;
+    const splitButton = document.createElement('div');
+    splitButton.id = 'generic-upload-split-button';
+    splitButton.style.cssText = 'display: inline-flex; align-items: stretch; gap: 2px;';
+    splitButton.append(uploadButton, toggle);
+    container.appendChild(splitButton);
+  } else {
+    container.appendChild(uploadButton);
+  }
 
   if (onUploadFromDateClick) {
     container.appendChild(createStyledButton('Upload from Date…', onUploadFromDateClick, {

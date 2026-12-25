@@ -3,7 +3,7 @@
  *
  * The Wealthsimple access token is read from the page's `_oauth2_access_v2`
  * cookie whenever it is needed and is never stored (see `checkAuth` in
- * `src/api/wealthsimple.ts`). Suites authenticate by setting that cookie, the
+ * `src/integrations/wealthsimple/source/auth.ts`). Suites authenticate by setting that cookie, the
  * way Wealthsimple's own web app does, not by seeding userscript storage.
  *
  * Suites using these helpers must make `document.cookie` a plain writable

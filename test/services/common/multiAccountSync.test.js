@@ -125,6 +125,13 @@ describe('syncAccountsTogether', () => {
     expect(prepareAccountForSync.mock.calls.map(([params]) => params.startDate)).toEqual(['2024-06-01', '2024-06-01']);
   });
 
+  it('shares one lookup of the Monarch accounts between all accounts', async () => {
+    await run(accountsToSync('a', 'b'));
+    const loaders = prepareAccountForSync.mock.calls.map(([params]) => params.loadMonarchAccounts);
+    expect(loaders[0]).toEqual(expect.any(Function));
+    expect(loaders[1]).toBe(loaders[0]);
+  });
+
   it('uses the single-account title for one account', async () => {
     await run(accountsToSync('a'));
     expect(showProgressDialog.mock.calls[0][1]).toBe('Syncing Test Bank Data to Monarch Money');
@@ -136,6 +143,20 @@ describe('syncAccountsTogether', () => {
     expect(result).toMatchObject({ success: 1, skipped: 1 });
     expect(showProgressDialog.mock.calls[0][0].map((item) => item.key)).toEqual(['a']);
     expect(dialog.showSummary).toHaveBeenCalledWith({ success: 1, failed: 0, skipped: 1 });
+  });
+
+  it('lists skipped accounts and account types when the integration asks for it', async () => {
+    prepareAccountForSync.mockImplementation(async ({ account }) => (account.accountId === 'a' ? { skipped: true } : prepared(account.accountId)));
+    await syncAccountsTogether({
+      integrationId: 'test',
+      manifest: { ...manifest, accountTypeLabel: ({ accountId }) => `Type ${accountId}`, uiExtensions: { showSkippedAccounts: true } },
+      hooks: {},
+      api: {},
+      accounts: accountsToSync('a', 'b'),
+    });
+    expect(showProgressDialog.mock.calls[0][0].map(({ key, typeLabel }) => [key, typeLabel])).toEqual([['b', 'Type b'], ['a', 'Type a']]);
+    expect(dialog.updateProgress).toHaveBeenCalledWith('a', 'skipped', 'Sync turned off');
+    expect(syncAccount).toHaveBeenCalledTimes(1);
   });
 
   it('shows no dialog when every account is skipped', async () => {

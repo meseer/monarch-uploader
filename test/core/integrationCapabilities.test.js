@@ -5,29 +5,26 @@
 import {
   INTEGRATIONS,
   ACCOUNT_SETTINGS,
-  INTEGRATION_CAPABILITIES,
   getCapabilities,
   hasCapability,
   hasSetting,
   getSettingDefault,
   getDefaultSettings,
   getAccountKeyName,
-  getIntegrationsWithCapability,
-  getIntegrationsWithSetting,
   getDisplayName,
   getFaviconUrl,
 } from '../../src/core/integrationCapabilities';
 import { TRANSACTION_RETENTION_DEFAULTS } from '../../src/core/config';
 import { registerIntegration, clearRegistry } from '../../src/core/integrationRegistry';
 import canadalifeManifest from '../../src/integrations/canadalife/manifest';
+import wealthsimpleManifest from '../../src/integrations/wealthsimple/manifest';
 import iaManifest from '../../src/integrations/ia/manifest';
 
 describe('Integration Capabilities', () => {
-  // Canada Life stands for the modular integrations, whose answers come from the manifest
   beforeAll(() => {
-    registerIntegration({
-      manifest: canadalifeManifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
-    });
+    [canadalifeManifest, wealthsimpleManifest].forEach((manifest) => registerIntegration({
+      manifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
+    }));
   });
   afterAll(() => clearRegistry());
 
@@ -55,19 +52,10 @@ describe('Integration Capabilities', () => {
     });
   });
 
-  describe('INTEGRATION_CAPABILITIES', () => {
-    test('should define capabilities for all integrations', () => {
-      expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.WEALTHSIMPLE]).toBeDefined();
-    });
-
-    test('should not define capabilities for modular integrations, which declare them in their manifest', () => {
-      expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.ROGERSBANK]).toBeUndefined();
-      expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.MBNA]).toBeUndefined();
-      expect(INTEGRATION_CAPABILITIES.canadalife).toBeUndefined();
-    });
-
+  describe('capabilities from the manifest', () => {
     describe('Wealthsimple capabilities', () => {
-      const ws = INTEGRATION_CAPABILITIES[INTEGRATIONS.WEALTHSIMPLE];
+      let ws;
+      beforeAll(() => { ws = getCapabilities(INTEGRATIONS.WEALTHSIMPLE); });
 
       test('should have correct display name and account key', () => {
         expect(ws.displayName).toBe('Wealthsimple');
@@ -104,7 +92,7 @@ describe('Integration Capabilities', () => {
   });
 
   describe('hasCardholders across integrations', () => {
-    test('should be disabled for legacy integrations, which have no cardholder concept', () => {
+    test('should be disabled for an integration without a cardholder concept', () => {
       expect(hasCapability(INTEGRATIONS.WEALTHSIMPLE, 'hasCardholders')).toBe(false);
     });
 
@@ -217,43 +205,6 @@ describe('Integration Capabilities', () => {
 
     test('should return null for invalid integration', () => {
       expect(getAccountKeyName('invalid')).toBeNull();
-    });
-  });
-
-  describe('getIntegrationsWithCapability', () => {
-    test('should return integrations with transactions', () => {
-      const result = getIntegrationsWithCapability('hasTransactions');
-      expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
-    });
-
-    test('should return integrations with credit limit', () => {
-      const result = getIntegrationsWithCapability('hasCreditLimit');
-      expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
-    });
-
-    test('should return integrations with balance history', () => {
-      const result = getIntegrationsWithCapability('hasBalanceHistory');
-      expect(result).toEqual([INTEGRATIONS.WEALTHSIMPLE]);
-    });
-
-    test('should return empty array for non-existent capability', () => {
-      expect(getIntegrationsWithCapability('hasNonExistent')).toEqual([]);
-    });
-  });
-
-  describe('getIntegrationsWithSetting', () => {
-    test('should return integrations with transaction retention settings', () => {
-      const result = getIntegrationsWithSetting(ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS);
-      expect(result).toContain(INTEGRATIONS.WEALTHSIMPLE);
-    });
-
-    test('should return only Wealthsimple for strip store numbers', () => {
-      const result = getIntegrationsWithSetting(ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS);
-      expect(result).toEqual([INTEGRATIONS.WEALTHSIMPLE]);
-    });
-
-    test('should return empty array for non-existent setting', () => {
-      expect(getIntegrationsWithSetting('nonExistentSetting')).toEqual([]);
     });
   });
 

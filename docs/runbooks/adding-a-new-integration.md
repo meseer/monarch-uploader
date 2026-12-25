@@ -322,13 +322,20 @@ export default injectionPoint;
 
 **Sites that render in shadow roots (`shadowDom`):** If the page's content sits inside open shadow roots (`document.querySelector` finds nothing, DevTools shows `#shadow-root (open)`), set `shadowDom: true`. Selectors then match inside them, and the card is put back when the site re-renders and drops it. See `src/integrations/questrade/`.
 
+**Containers without a stable selector (`ancestorLevels`, `last`):** When only something inside the container has a stable label or test ID, select that and climb with `ancestorLevels`; the selector is skipped if that reaches `<body>`. `last: true` takes the last match instead of the first visible one. See `src/integrations/wealthsimple/`.
+
+**Sites that drop the card when they re-render (`restoreWhenRemoved`):** Set it to have the card put back without `shadowDom`, which implies it.
+
 **Matching native card styling (`containerStyle`):** Use `containerStyle` to override the default white box (`borderRadius`, `border`, `background`, `boxShadow`, `padding`) so the injected card matches adjacent widgets on the page.
 
 **`pageModes`:** Use one mode per place the uploader appears. Patterns are matched against `location.hash || location.pathname`, never the host, so a mode for another host is told apart by its path; never put a person's or account's number in a pattern (use `\d+`). Each mode can set its own:
 
 - `containerStyle` — merged over the global one, for pages that look different (iA's two hosts). It also takes `buttonColor`, for sites whose actions aren't green, and `width` (default `100%`): `width: 'auto'` with `margin: '0 0 0 auto'` puts a card at the right end of a page's flex row.
 - `layout` — `'compact'` for narrow cards (title on top, status left, button right), `'bar'` for a full-width strip (title and status left, button right), or `'inline'` for one short row (title, status, button) that sits inside a page's own flex row or toolbar without making it taller; `inline` sizes to its content and hides the version badge too. All three hide the redundant subtitle. Omit for the default stacked card.
+- `uploadLabel` — the button's text on that page, instead of "Upload to Monarch".
 - `selectAccounts(accounts, url)` — on a page about one account, return only the accounts an upload there should sync (from the discovered list and `location.hash || location.pathname`). An empty result refreshes the account list once, then fails the upload with a message rather than syncing everything. TD WebBroker's account page uses it to sync only the account (currency side) it shows.
+
+**Optional card features (`manifest.uiExtensions`):** `accountGroups` (a menu next to the button that syncs one kind of account), `showTokenExpiry` (counts down `expiresAt` from `auth.checkStatus()`), `refreshAccountsOnUpload`, `requireMonarchLogin`, `showSkippedAccounts` and `uploadFromDate`. All are off by default.
 
 **Match the institution's own design.** Copy the neighbouring cards' background, border, radius, shadow, padding, font and action colour; sites differ completely (Wealthsimple vs iA). Prototype in the live page before writing code, and check a narrow window.
 
@@ -506,7 +513,7 @@ export function createAuth(_storage) {
 
 If the API rejects a token with a 401, remember that rejection in memory until
 the page's value changes, rather than retrying the same token. Wealthsimple
-does this in `src/api/wealthsimple.ts`.
+does this in `src/integrations/wealthsimple/source/auth.ts`.
 
 ### Approach C: Capture from the page's own requests, held in memory
 
@@ -926,7 +933,7 @@ test/integrations/{name}/
 
 ### Manifest tests
 
-Test that the manifest has the correct shape — do **not** assert that the integration appears in `INTEGRATION_CAPABILITIES` or `STORAGE` constants (those are the legacy patterns this architecture eliminates):
+Test that the manifest has the correct shape — do **not** assert that the integration appears in `STORAGE` constants or another static map (this architecture replaces them):
 
 ```js
 import manifest from '../../../src/integrations/mybank/manifest';
@@ -1040,12 +1047,12 @@ The following files must remain unchanged when adding a new modular integration.
 
 | File | Why not to touch |
 |------|-----------------|
-| `src/core/config.ts` | Storage key constants are for legacy integrations only. New integrations declare keys in `manifest.storageKeys`. |
-| `src/core/integrationCapabilities.ts` | The static `INTEGRATION_CAPABILITIES` map is for legacy integrations. Modular integrations are resolved via `getCapabilities()` → registry fallback. |
-| `src/services/common/accountService.ts` | `ACCOUNT_LIST_STORAGE_KEYS` is a legacy static map. Modular integrations resolve their key from `manifest.storageKeys.accountsList`. |
-| `src/services/common/configStore.ts` | `CONFIG_STORAGE_KEYS` is a legacy static map. Modular integrations resolve their config key from `manifest.storageKeys.config`. |
+| `src/core/config.ts` | Its storage keys serve startup migrations and Monarch. New integrations declare keys in `manifest.storageKeys`. |
+| `src/core/integrationCapabilities.ts` | `getCapabilities()` reads the manifest; there is nothing to add. |
+| `src/services/common/accountService.ts` | `ACCOUNT_LIST_STORAGE_KEYS` only serves a startup migration. Integrations get their key from `manifest.storageKeys.accountsList`. |
+| `src/services/common/configStore.ts` | `CONFIG_STORAGE_KEYS` only serves startup migrations. Integrations get their config key from `manifest.storageKeys.config`. |
 | `src/index.ts` | No new `if (siteFlags.isMyBank)` blocks. Modular integrations are detected automatically via `getIntegrationForHostname(window.location.hostname)` using `manifest.matchDomains`. |
-| `src/ui/components/settingsModal.ts` | No new hardcoded tab entries. Modular integration tabs appear automatically via `getAllManifests()` filtered against the legacy tab set. |
+| `src/ui/components/settingsModal.ts` | No new hardcoded tab entries. Modular integration tabs appear automatically via `getAllManifests()`. |
 
 ---
 

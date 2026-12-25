@@ -5,7 +5,6 @@
  * Used by the settings UI to dynamically render appropriate options.
  */
 
-import { STORAGE, TRANSACTION_RETENTION_DEFAULTS } from './config';
 import { getManifest } from './integrationRegistry';
 import type { IntegrationManifest } from '../integrations/types';
 
@@ -17,14 +16,6 @@ export const INTEGRATIONS = {
   ROGERSBANK: 'rogersbank',
   MBNA: 'mbna',
 } as const;
-
-/**
- * Favicon domains for each integration
- * Used to fetch logos via Google Favicon API
- */
-const FAVICON_DOMAINS: Record<string, string> = {
-  [INTEGRATIONS.WEALTHSIMPLE]: 'wealthsimple.com',
-};
 
 /**
  * Available settings keys for per-account configuration
@@ -46,7 +37,7 @@ export const ACCOUNT_SETTINGS = {
 /**
  * Capabilities configuration for each integration
  */
-interface LegacyIntegrationCapabilities {
+interface ResolvedCapabilities {
   id: string;
   displayName: string;
   accountKeyName: string;
@@ -66,49 +57,9 @@ interface LegacyIntegrationCapabilities {
 }
 
 /**
- * Integration capabilities definitions
+ * Flatten a manifest into the capabilities and setting defaults the settings UI reads.
  */
-export const INTEGRATION_CAPABILITIES: Record<string, LegacyIntegrationCapabilities> = {
-  [INTEGRATIONS.WEALTHSIMPLE]: {
-    id: INTEGRATIONS.WEALTHSIMPLE,
-    displayName: 'Wealthsimple',
-    accountKeyName: 'wealthsimpleAccount',
-    configStorageKey: STORAGE.WEALTHSIMPLE_CONFIG,
-    hasTransactions: true,
-    hasDeduplication: true,
-    hasBalanceHistory: true,
-    hasCreditLimit: true, // For credit card accounts
-    hasHoldings: true,
-    hasBalanceReconstruction: true, // For credit cards
-    hasCategorization: true, // Merchant name to Monarch category mappings
-    hasCardholders: false, // No cardholder name in the Wealthsimple activity feed
-    categoryMappingsStorageKey: STORAGE.WEALTHSIMPLE_CONFIG,
-    categorySourceLabel: 'Merchant Name',
-    settings: [
-      ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES,
-      ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
-      ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT,
-      ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS,
-      ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS,
-      ACCOUNT_SETTINGS.SKIP_CATEGORIZATION,
-    ],
-    settingDefaults: {
-      [ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES]: false,
-      [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS]: TRANSACTION_RETENTION_DEFAULTS.DAYS,
-      [ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT]: TRANSACTION_RETENTION_DEFAULTS.COUNT,
-      [ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS]: true,
-      [ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS]: true,
-      [ACCOUNT_SETTINGS.SKIP_CATEGORIZATION]: false,
-    },
-  },
-};
-
-/**
- * Build a legacy-compatible capabilities object from a modular integration manifest.
- * This bridges the gap between the new registry-based manifests and legacy code
- * that expects INTEGRATION_CAPABILITIES entries.
- */
-function buildCapabilitiesFromManifest(manifest: IntegrationManifest): LegacyIntegrationCapabilities {
+function buildCapabilitiesFromManifest(manifest: IntegrationManifest): ResolvedCapabilities {
   const settingKeys = (manifest.settings || []).map((s) => s.key);
   const settingDefaults: Record<string, unknown> = {};
   (manifest.settings || []).forEach((s) => {
@@ -136,25 +87,10 @@ function buildCapabilitiesFromManifest(manifest: IntegrationManifest): LegacyInt
   };
 }
 
-/**
- * Get capabilities for a specific integration.
- * Checks the hardcoded INTEGRATION_CAPABILITIES first, then falls back to
- * building capabilities from the modular integration registry manifest.
- */
-export function getCapabilities(integrationId: string): LegacyIntegrationCapabilities | null {
-  // Check hardcoded legacy capabilities first
-  if (INTEGRATION_CAPABILITIES[integrationId]) {
-    return INTEGRATION_CAPABILITIES[integrationId];
-  }
-
-  // Fall back to modular integration registry manifest (logger.ts keeps
-  // integrationRegistry free of import cycles with capabilities/utils).
+/** Get the capabilities of a registered integration. */
+export function getCapabilities(integrationId: string): ResolvedCapabilities | null {
   const manifest = getManifest(integrationId);
-  if (manifest) {
-    return buildCapabilitiesFromManifest(manifest);
-  }
-
-  return null;
+  return manifest ? buildCapabilitiesFromManifest(manifest) : null;
 }
 
 /**
@@ -202,24 +138,6 @@ export function getAccountKeyName(integrationId: string): string | null {
 }
 
 /**
- * Get all integrations that support a specific capability
- */
-export function getIntegrationsWithCapability(capability: string): string[] {
-  return Object.keys(INTEGRATION_CAPABILITIES).filter(
-    (id) => (INTEGRATION_CAPABILITIES[id] as unknown as Record<string, unknown>)[capability],
-  );
-}
-
-/**
- * Get all integrations that support a specific setting
- */
-export function getIntegrationsWithSetting(settingKey: string): string[] {
-  return Object.keys(INTEGRATION_CAPABILITIES).filter(
-    (id) => INTEGRATION_CAPABILITIES[id].settings.includes(settingKey),
-  );
-}
-
-/**
  * Get display name for an integration
  */
 export function getDisplayName(integrationId: string): string {
@@ -242,28 +160,14 @@ export function getCategoryMappingsConfig(integrationId: string): { storageKey: 
 }
 
 /**
- * Get favicon domain for an integration.
- * Checks hardcoded FAVICON_DOMAINS first, then falls back to registry manifest.
- */
-function getFaviconDomain(integrationId: string): string | null {
-  if (FAVICON_DOMAINS[integrationId]) {
-    return FAVICON_DOMAINS[integrationId];
-  }
-
-  // Fall back to modular integration registry manifest
-  const manifest = getManifest(integrationId);
-  return manifest?.faviconDomain || null;
-}
-
-/**
  * Get the icon URL for an integration: the manifest's high-resolution
  * `logoUrl` when it has one, otherwise the Google Favicon API URL.
  */
 export function getFaviconUrl(integrationId: string, size: number = 128): string | null {
-  const logoUrl = getManifest(integrationId)?.logoUrl;
-  if (logoUrl) return logoUrl;
+  const manifest = getManifest(integrationId);
+  if (manifest?.logoUrl) return manifest.logoUrl;
 
-  const domain = getFaviconDomain(integrationId);
+  const domain = manifest?.faviconDomain;
   if (!domain) return null;
   return `https://www.google.com/s2/favicons?domain=${domain}&sz=${size}`;
 }

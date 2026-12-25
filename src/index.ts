@@ -28,11 +28,9 @@ import type { IntegrationAuth, IntegrationModule } from './integrations/types';
 
 // Import API clients
 import monarchApi from './api/monarch';
-import { setupTokenMonitoring as setupWealthsimpleTokenMonitoring, checkAuth as checkWealthsimpleAuth } from './api/wealthsimple';
 
 // Import UI components
 import { initTheme } from './ui/theme';
-import { initWealthsimpleUI } from './ui/wealthsimple/uiManager';
 import { initGenericUI } from './ui/generic/uiManager';
 
 // Main IIFE - application entry point
@@ -160,18 +158,6 @@ import { initGenericUI } from './ui/generic/uiManager';
       return;
     }
 
-    // When running on Wealthsimple, initialize Wealthsimple application
-    if (isHostnameMatch(window.location.hostname, 'wealthsimple.com')) {
-      debugLog('Running on Wealthsimple site');
-
-      // Initialize Wealthsimple components
-      initializeWealthsimpleApp();
-
-      // Set up periodic status checks
-      setInterval(checkWealthsimpleStatus, 10000); // Check every 10 seconds
-      return;
-    }
-
     debugLog('Running on unsupported site:', window.location.hostname);
   }
 
@@ -199,43 +185,6 @@ import { initGenericUI } from './ui/generic/uiManager';
         .catch((err: unknown) => debugLog(`Error initializing ${integrationId} UI:`, err));
     } catch (error) {
       debugLog(`Error initializing modular integration ${integrationId}:`, error);
-    }
-  }
-
-  /**
-   * Initialize Wealthsimple application components
-   */
-  function initializeWealthsimpleApp(): void {
-    try {
-      debugLog('Initializing Wealthsimple application components...');
-
-      // Set up token monitoring
-      setupWealthsimpleTokenMonitoring();
-
-      // Check auth status immediately
-      checkWealthsimpleStatus();
-
-      // Initialize Wealthsimple UI
-      initWealthsimpleUI()
-        .then(() => debugLog('Wealthsimple UI initialized successfully'))
-        .catch((err) => debugLog('Error initializing Wealthsimple UI:', err));
-    } catch (error) {
-      debugLog('Error initializing Wealthsimple application:', error);
-    }
-  }
-
-  /**
-   * Check auth status for Wealthsimple
-   */
-  function checkWealthsimpleStatus(): void {
-    try {
-      // Check Wealthsimple auth status
-      checkWealthsimpleAuth();
-
-      // Check Monarch session credentials
-      loadMonarchCredentials();
-    } catch (error) {
-      debugLog('Error checking Wealthsimple status:', error);
     }
   }
 

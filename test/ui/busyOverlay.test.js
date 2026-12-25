@@ -1,4 +1,4 @@
-import { showBusyOverlay } from '../../src/ui/components/busyOverlay';
+import { showBusyOverlay, withBusyOverlay } from '../../src/ui/components/busyOverlay';
 
 describe('Busy overlay', () => {
   beforeEach(() => {
@@ -46,5 +46,13 @@ describe('Busy overlay', () => {
     expect(document.getElementById('busy-overlay')).not.toBeNull();
     fresh.close();
     expect(document.getElementById('busy-overlay')).toBeNull();
+  });
+
+  it('stays while work runs, and goes when it succeeds or fails', async () => {
+    const shown = () => document.getElementById('busy-overlay-message')?.textContent;
+    await expect(withBusyOverlay('Loading...', async () => shown())).resolves.toBe('Loading...');
+    expect(shown()).toBeUndefined();
+    await expect(withBusyOverlay('Loading...', async () => { throw new Error('offline'); })).rejects.toThrow('offline');
+    expect(shown()).toBeUndefined();
   });
 });

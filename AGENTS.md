@@ -153,8 +153,7 @@ src/
 ├── types/          # Shared TypeScript type definitions
 ├── ui/             # User interface components
 │   ├── components/ # Reusable UI components
-│   ├── generic/    # Generic integration UI components
-│   └── [institution]/ # Institution-specific UI (wealthsimple)
+│   └── generic/    # The card shown on institution sites
 └── utils/          # General utility functions
 ```
 
@@ -164,7 +163,7 @@ src/
 - Business logic → `src/services/`
 - Reusable UI components → `src/ui/components/`
 - Utility functions → `src/utils/`
-- Institution-specific UI → `src/ui/[institution]/`
+- Institution-specific UI → `injectionPoint.ts` and `uiExtensions` of the integration
 - New modular integrations → `src/integrations/[name]/` (see docs/runbooks/adding-a-new-integration.md)
 - Shared types → `src/types/`
 
@@ -591,8 +590,7 @@ Storage key examples: `wealthsimple_accounts_list`, `questrade_accounts_list`.
 
 ### Integration Capabilities Configuration
 
-- **Modular integrations (`src/integrations/{name}/`)**: Declare `capabilities`, `storageKeys`, `accountKeyName`, `faviconDomain`, `settings`, and `categoryConfig` in `src/integrations/{name}/manifest.ts`. **Do NOT** add new integrations to `src/core/integrationCapabilities.ts`, `src/core/config.ts`, or `src/ui/components/settingsModal.ts` — the integration registry and generic UI discover them automatically from `src/integrations/index.ts`.
-- **Legacy integrations (`wealthsimple`)**: Registered in `src/core/integrationCapabilities.ts` until migrated to `src/integrations/`.
+Declare `capabilities`, `storageKeys`, `accountKeyName`, `faviconDomain`, `settings`, and `categoryConfig` in `src/integrations/{name}/manifest.ts`. **Do NOT** add new integrations to `src/core/integrationCapabilities.ts`, `src/core/config.ts`, or `src/ui/components/settingsModal.ts` — the integration registry and generic UI discover them automatically from `src/integrations/index.ts`.
 
 ### Account Service Usage
 

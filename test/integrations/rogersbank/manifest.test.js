@@ -9,12 +9,11 @@ import manifest from '../../../src/integrations/rogersbank/manifest';
 import injectionPoint from '../../../src/integrations/rogersbank/source/injectionPoint';
 import * as rogersbank from '../../../src/integrations/rogersbank';
 import { AVAILABLE_INTEGRATIONS } from '../../../src/integrations';
-import { INTEGRATIONS, INTEGRATION_CAPABILITIES } from '../../../src/core/integrationCapabilities';
 import { STORAGE } from '../../../src/core/config';
 
 describe('Rogers Bank manifest', () => {
   test('keeps the legacy identity and storage keys', () => {
-    expect(manifest.id).toBe(INTEGRATIONS.ROGERSBANK);
+    expect(manifest.id).toBe('rogersbank');
     expect(manifest.displayName).toBe('Rogers Bank');
     expect(manifest.storageKeys.accountsList).toBe(STORAGE.ROGERSBANK_ACCOUNTS_LIST);
     expect(manifest.storageKeys.config).toBe(STORAGE.ROGERSBANK_CONFIG);
@@ -61,9 +60,8 @@ describe('Rogers Bank manifest', () => {
     expect(manifest.configSchema.auth).toEqual([]);
   });
 
-  test('is registered as a modular integration, not a legacy one', () => {
+  test('is registered', () => {
     expect(AVAILABLE_INTEGRATIONS.map((integration) => integration.manifest.id)).toContain('rogersbank');
-    expect(INTEGRATION_CAPABILITIES[INTEGRATIONS.ROGERSBANK]).toBeUndefined();
   });
 
   test('exports every module part', () => {

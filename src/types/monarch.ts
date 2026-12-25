@@ -102,9 +102,7 @@ export interface BalanceInfo {
  * Non-nullable amount — the balance is always known when fetched from the API.
  *
  * Canonical definition — replaces local CurrentBalance interfaces in:
- * - src/services/wealthsimple/balance.ts
- * - src/services/wealthsimple/account.ts
- * - src/services/wealthsimple-upload.ts
+ * - src/integrations/wealthsimple/sinks/monarch/balance.ts
  */
 export interface CurrentBalance {
   amount: number;
@@ -116,8 +114,7 @@ export interface CurrentBalance {
  * Saved per-account after each successful sync to avoid full history rebuilds.
  *
  * Canonical definition — replaces local BalanceCheckpoint interfaces in:
- * - src/services/wealthsimple/balance.ts
- * - src/services/wealthsimple/account.ts
+ * - src/integrations/wealthsimple/sinks/monarch/balance.ts
  */
 export interface BalanceCheckpoint {
   date: string;

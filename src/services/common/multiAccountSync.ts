@@ -15,6 +15,7 @@ import { ACCOUNT_STATUS } from '../../core/config';
 import {
   CLOSE_STEP, closeAccountWithProgress, reportClosures, type CloseOutcome, type ClosingAccount, type ClosurePlan,
 } from './accountClosure';
+import { createMonarchAccountsLoader } from './accountMappingResolver';
 import { prepareAccountForSync, syncAccount, type PreparedAccount } from './syncOrchestrator';
 
 export interface AccountToSync {
@@ -38,8 +39,12 @@ export interface MultiAccountSyncResult {
 
 interface MultiAccountSyncParams {
   integrationId: string;
-  /** The integration manifest; only `displayName` is read here, the rest is passed through. */
-  manifest: { displayName: string };
+  /** The integration manifest; what is not listed here is passed through. */
+  manifest: {
+    displayName: string;
+    accountTypeLabel?: (account: Record<string, unknown>) => string;
+    uiExtensions?: { showSkippedAccounts?: boolean };
+  };
   hooks: unknown;
   api: unknown;
   accounts: AccountToSync[];
@@ -53,6 +58,8 @@ interface MultiAccountSyncParams {
 interface Task {
   accountId: string;
   accountDisplayName: string;
+  /** What kind of account it is, when the integration says */
+  typeLabel?: string;
   prepared?: PreparedAccount;
   closing?: ClosingAccount;
 }
@@ -63,8 +70,11 @@ interface Task {
  */
 async function prepareTasks({
   integrationId, manifest, hooks, api, accounts, startDate, closures,
-}: MultiAccountSyncParams & { closures: ClosurePlan }, result: MultiAccountSyncResult): Promise<Task[]> {
+}: MultiAccountSyncParams & { closures: ClosurePlan }, result: MultiAccountSyncResult): Promise<{ tasks: Task[]; skippedRows: Task[] }> {
   const tasks: Task[] = [];
+  const skippedRows: Task[] = [];
+  const loadMonarchAccounts = createMonarchAccountsLoader();
+  const typeLabel = (account: Record<string, unknown>) => manifest.accountTypeLabel?.(account);
   const finalSyncs = closures.closing
     .filter(({ closure }) => closure.finalSync)
     .map((closing) => ({ account: closing, accountDisplayName: closing.displayName, closing }));
@@ -76,25 +86,28 @@ async function prepareTasks({
     }
 
     const outcome = await prepareAccountForSync({
-      integrationId, manifest, hooks, api, account, accountDisplayName, startDate,
+      integrationId, manifest, hooks, api, account, accountDisplayName, startDate, loadMonarchAccounts,
     } as Parameters<typeof prepareAccountForSync>[0]);
 
     if ('cancelled' in outcome) {
       debugLog(`[${integrationId}] Preparation cancelled at "${accountDisplayName}": ${outcome.message}`);
       result.cancelled = true;
-      return [];
+      return { tasks: [], skippedRows };
     }
     if ('skipped' in outcome) {
       result.skipped += 1;
+      skippedRows.push({ accountId: account.accountId, accountDisplayName, typeLabel: typeLabel(account) });
       continue;
     }
-    tasks.push({ accountId: account.accountId, accountDisplayName, prepared: outcome.prepared, closing });
+    tasks.push({
+      accountId: account.accountId, accountDisplayName, typeLabel: typeLabel(account), prepared: outcome.prepared, closing,
+    });
   }
 
   tasks.push(...closures.closing
     .filter(({ closure }) => !closure.finalSync)
     .map((closing) => ({ accountId: closing.accountId, accountDisplayName: closing.displayName, closing })));
-  return tasks;
+  return { tasks, skippedRows };
 }
 
 /**
@@ -112,24 +125,31 @@ export async function syncAccountsTogether({
     success: 0, failed: 0, skipped: 0, closed: 0, cancelled: false,
   };
 
-  const tasks = await prepareTasks({
+  const { tasks, skippedRows } = await prepareTasks({
     integrationId, manifest, hooks, api, accounts, startDate, closures,
   }, result);
   if (tasks.length === 0) return result;
 
   // Phase 2: one progress dialog for all accounts
-  const rows = [...tasks, ...closures.keptOpen.map((account) => ({ accountId: account.accountId, accountDisplayName: account.displayName }))];
+  const shownSkipped = manifest.uiExtensions?.showSkippedAccounts ? skippedRows : [];
+  const rows: Task[] = [
+    ...tasks,
+    ...shownSkipped,
+    ...closures.keptOpen.map((account) => ({ accountId: account.accountId, accountDisplayName: account.displayName })),
+  ];
   const progressDialog = showProgressDialog(
     rows.map((row) => ({
       key: row.accountId,
       nickname: row.accountDisplayName,
       name: `${manifest.displayName} Upload`,
-      ...('closing' in row && row.closing ? { status: ACCOUNT_STATUS.CLOSED } : {}),
+      ...(row.typeLabel ? { typeLabel: row.typeLabel } : {}),
+      ...(row.closing ? { status: ACCOUNT_STATUS.CLOSED } : {}),
     })),
     rows.length === 1
       ? `Syncing ${manifest.displayName} Data to Monarch Money`
       : `Syncing ${manifest.displayName} Accounts to Monarch Money`,
   );
+  shownSkipped.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Sync turned off'));
   closures.keptOpen.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'));
 
   const closeOutcomes: CloseOutcome[] = [];

@@ -36,7 +36,8 @@ interface HoldingMappingData {
 // ============================================
 
 /**
- * Storage key for each integration's config
+ * Config storage keys that legacyMigration needs before the integrations are registered.
+ * The others come from the manifests.
  */
 const CONFIG_STORAGE_KEYS = {
   [INTEGRATIONS.WEALTHSIMPLE]: STORAGE.WEALTHSIMPLE_CONFIG,

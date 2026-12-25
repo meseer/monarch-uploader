@@ -7,6 +7,7 @@ import { createSettingsModal, showSettingsModal } from '../../src/ui/components/
 import { registerIntegration, clearRegistry } from '../../src/core/integrationRegistry';
 import canadalifeManifest from '../../src/integrations/canadalife/manifest';
 import rogersbankManifest from '../../src/integrations/rogersbank/manifest';
+import wealthsimpleManifest from '../../src/integrations/wealthsimple/manifest';
 import * as toastModule from '../../src/ui/toast';
 import * as authModule from '../../src/services/auth';
 import * as monarchLoginLinkModule from '../../src/ui/components/monarchLoginLink';
@@ -73,17 +74,6 @@ vi.mock('../../src/ui/toast', () => ({
 
 vi.mock('../../src/ui/components/monarchLoginLink', () => ({
   createMonarchLoginLink: vi.fn(),
-}));
-
-vi.mock('../../src/services/wealthsimple/account', () => ({
-  isAccountSkipped: vi.fn(() => false),
-  markAccountAsSkipped: vi.fn(() => true),
-  getWealthsimpleAccounts: vi.fn(() => []),
-  updateAccountInList: vi.fn(() => true),
-}));
-
-vi.mock('../../src/mappers/wealthsimple-account-types', () => ({
-  getMonarchAccountTypeMapping: vi.fn(() => ({ type: 'credit' })),
 }));
 
 vi.mock('../../src/services/common/accountService', () => ({
@@ -223,6 +213,12 @@ describe('Settings Modal Component', () => {
     canadalifeAuth = { checkStatus: vi.fn(() => ({ authenticated: false })) };
     registerIntegration({
       manifest: canadalifeManifest, api: {}, auth: canadalifeAuth, injectionPoint: { selectors: [], containerId: 'y' },
+    });
+    registerIntegration({
+      manifest: wealthsimpleManifest,
+      api: {},
+      auth: { checkStatus: () => ({ authenticated: false }) },
+      injectionPoint: { selectors: [], containerId: 'z' },
     });
 
     toast = toastModule.default;
@@ -586,6 +582,24 @@ describe('Settings Modal Component', () => {
 
       const tabContent = modal.querySelector('.settings-tab-content');
       expect(tabContent.textContent).toContain('No accounts found');
+    });
+
+    test('lists synced accounts first, then cards before cash before investments', () => {
+      const accountService = accountServiceModule.default;
+      const account = (type, syncEnabled = true) => ({
+        syncEnabled, wealthsimpleAccount: { id: type, nickname: `Nickname ${type}`, type },
+      });
+      accountService.getAccounts.mockReturnValue([
+        account('CREDIT_CARD', false), account('MANAGED_TFSA'), account('CASH'),
+      ]);
+
+      modal = createSettingsModal();
+      Array.from(modal.querySelectorAll('.settings-tab-button'))
+        .find((btn) => btn.textContent.includes('Wealthsimple')).click();
+
+      const names = modal.querySelector('.settings-tab-content').textContent.match(/Nickname (CREDIT_CARD|MANAGED_TFSA|CASH)/g);
+      expect([...new Set(names)]).toEqual(['Nickname CASH', 'Nickname MANAGED_TFSA', 'Nickname CREDIT_CARD']);
+      accountService.getAccounts.mockReturnValue([]);
     });
 
     test('should display Category Mappings section', () => {
