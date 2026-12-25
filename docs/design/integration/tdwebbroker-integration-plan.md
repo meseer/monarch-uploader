@@ -1,7 +1,7 @@
 # TD Direct Investing (WebBroker) Integration Plan
 
 > **Status:** Draft  
-> **Updated:** 2026-12-11  
+> **Updated:** 2026-12-25  
 > **Author:** @meseer  
 > **Note:** Living document. Real account numbers, IDs, balances, quantities, symbols and prices from discovery are deliberately not recorded; placeholders only.  
 
@@ -156,6 +156,7 @@ All stages built in one pass; live verification pending (§9).
 ## Change log
 | Date | Change |
 |---|---|
+| 2026-12-25 | Activity, orders and balance trend load in parallel; orders, exchange rates and positions are requested once per sync |
 | 2026-12-11 | Skeleton created at kickoff |
 | 2026-12-16 | Pending orders keyed by `orderNumber` and kept pending when `FILLED` until settled activity posts; EOD rows supersede REAL_TIME on covered dates and `$0` split-fill legs collapse; paired offsetting security-transfer legs collapse into one row with `Transfer In/Out: SYMBOL (CUR ←/→ CUR)` merchant for matched journals; non-CAD transactions and pending orders tagged with their currency code (e.g. `USD`) via shared `syncOrchestrator` `tx.tags` support |
 | 2026-12-12 | Account page syncs only the selected currency side |

@@ -1,7 +1,7 @@
 # iA Financial Group (Group Savings & Retirement) Integration Plan
 
 > **Status:** Draft  
-> **Updated:** 2026-12-04  
+> **Updated:** 2026-12-25  
 > **Author:** @meseer  
 > **Note:** Living document. Edit in place as discoveries and decisions change; record each change in the [Change log](#change-log). Real account numbers, person IDs and balances from the discovery session are deliberately **not** recorded here — placeholders only.  
 
@@ -386,3 +386,4 @@ Stages 5 (credit limit), 8 (pending) and 9 (category mappings) do not apply.
 | 2026-12-04 | Fixed double-sync and jumping upload button (D15); compact card/bar layouts with vertical short status (D16) |
 | 2026-12-04 | Settings icon switched to the lettermark SVG (D17) |
 | 2026-12-04 | Balance reconstruction from contributions and withdrawals (§4.1, D18); orchestrator records `lastSyncBalanceDate` |
+| 2026-12-25 | Fewer page loads: `{pid}` is kept in memory, so the slow entry page opens once; pages read while listing accounts are reused for up to a minute |

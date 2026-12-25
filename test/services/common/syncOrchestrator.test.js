@@ -2,6 +2,7 @@
  * Tests for the generic sync orchestrator
  */
 
+import { fetchMonarchPendingTransactions } from '../../../src/services/common/pendingReconciliation';
 import { syncAccount, prepareAndSyncAccount, prepareAccountForSync } from '../../../src/services/common/syncOrchestrator';
 
 // ── Mocks ───────────────────────────────────────────────────
@@ -95,6 +96,7 @@ vi.mock('../../../src/services/common/deduplication', () => ({
 
 vi.mock('../../../src/services/common/pendingReconciliation', () => ({
   collectMonarchPendingIds: vi.fn(() => new Set()),
+  fetchMonarchPendingTransactions: vi.fn(() => Promise.reject(new Error('not mocked'))),
   reconcilePendingTransactions: vi.fn(() => Promise.resolve({ success: true, settled: 0, cancelled: 0, failed: 0, noPendingTransactions: true })),
   separateAndDeduplicateTransactions: vi.fn(({ settled, pending }) => Promise.resolve({
     settled,
@@ -869,6 +871,38 @@ describe('syncAccount', () => {
     expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
       'acc-1', 'transactions', 'success', expect.any(String),
     );
+  });
+
+  it('shows the loading on the transactions row while the pending check waits', async () => {
+    const progressDialog = createMockProgressDialog();
+    const hooks = createMockHooks();
+    fetchMonarchPendingTransactions.mockResolvedValueOnce({ noPendingTransactions: true, monarchPendingTransactions: [] });
+    hooks.fetchTransactions = vi.fn(async (_api, _id, _from, { onProgress }) => {
+      onProgress('Loading orders...');
+      return { settled: [], pending: [], metadata: {} };
+    });
+
+    await syncAccount({
+      integrationId: 'test',
+      manifest: defaultManifest,
+      hooks,
+      api: createMockApi(),
+      account: { accountId: 'acc-1' },
+      accountDisplayName: 'Test Account',
+      monarchAccount: { id: 'monarch-1' },
+      fromDate: '2024-01-01',
+      progressDialog,
+    });
+
+    const rows = progressDialog.updateStepStatus.mock.calls.map(([, ...row]) => row).filter(([step]) => step !== 'creditLimit');
+    expect(rows.slice(0, 6)).toEqual([
+      ['pending', 'processing', 'Checking Monarch for pending transactions...'],
+      ['pending', 'pending', 'Waiting for transactions'],
+      ['transactions', 'processing', 'Loading transactions...'],
+      ['transactions', 'processing', 'Loading orders...'],
+      ['transactions', 'pending', ''],
+      ['pending', 'success', 'No pending transactions'],
+    ]);
   });
 
   it('forwards fetchTransactions onProgress to the transactions step when pending is disabled', async () => {

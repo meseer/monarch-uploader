@@ -24,6 +24,8 @@ import { readXlsxRows } from './xlsx';
 
 const PORTAL_ORIGIN = 'https://iac.secureweb.inalco.com';
 const PORTAL_ROOT = `${PORTAL_ORIGIN}/RCMWPV18`;
+/** How long a page the portal just sent can stand in for asking again */
+const RECENT_MS = 60_000;
 const SESSION_MESSAGE = 'Not signed in to the iA Group Savings and Retirement portal. '
   + 'Open the portal from My Client Space, then try again.';
 
@@ -70,6 +72,34 @@ function assertOk(response: HttpResponse, what: string): void {
  * @returns API client
  */
 export function createApi(httpClient: HttpClient): IaApiClient {
+  // Every page takes a second or more, so nothing is asked for twice in a row.
+  // Both live in memory only.
+  let knownPid: string | null = null;
+  const recentLoads = new Map<string, { at: number; value: unknown }>();
+
+  /** Load now and remember the value for `RECENT_MS`. A failure is not remembered. */
+  async function loadAndRemember<T>(key: string, load: () => Promise<T>): Promise<T> {
+    try {
+      const value = await load();
+      recentLoads.set(key, { at: Date.now(), value });
+      return value;
+    } catch (error) {
+      // The session may have changed: resolve the person again next time
+      knownPid = null;
+      recentLoads.delete(key);
+      throw error;
+    }
+  }
+
+  /** Shared for the whole sync, starting from what was loaded just before it. */
+  function loadShared<T>(key: string, load: () => Promise<T>): Promise<T> {
+    return readOnce(`ia:${key}`, async () => {
+      const recent = recentLoads.get(key);
+      if (recent && Date.now() - recent.at < RECENT_MS) return recent.value as T;
+      return loadAndRemember(key, load);
+    });
+  }
+
   async function get(url: string, what: string, binary = false): Promise<HttpResponse> {
     const response = await httpClient.request({
       method: 'GET',
@@ -85,24 +115,52 @@ export function createApi(httpClient: HttpClient): IaApiClient {
   async function openPortal(): Promise<{ pid: string; html: string }> {
     const response = await get(`${PORTAL_ROOT}/participant/acces`, 'entry');
     const pid = parsePid(response.responseText);
+    knownPid = pid;
     if (!pid) throw new Error(SESSION_MESSAGE);
     return { pid, html: response.responseText };
   }
 
-  async function loadContracts(pid: string, entryHtml: string): Promise<IaContract[]> {
-    let contracts: IaContract[] = [];
+  /** `{pid}` from the last visit to the portal entry, its slowest page, else from a new one. */
+  async function getPid(): Promise<string> {
+    return knownPid ?? (await openPortal()).pid;
+  }
+
+  async function loadOverlayContracts(pid: string): Promise<IaContract[]> {
     try {
       const overlay = await get(`${PORTAL_ROOT}/Participant/${pid}/0/TableauBord/OverlayRecuImpot`, 'contracts');
-      contracts = parseContractsFromOverlay(overlay.responseText);
+      return parseContractsFromOverlay(overlay.responseText);
     } catch (error) {
-      debugLog('[iA] Contract overlay unavailable, falling back to sidebar links:', (error as Error).message);
+      debugLog('[iA] Contract overlay unavailable:', (error as Error).message);
+      return [];
     }
-    return contracts.length > 0 ? contracts : parseContractsFromLinks(entryHtml);
+  }
+
+  /** Contracts of the signed-in person; the portal entry is opened only when it is needed. */
+  async function findContracts(): Promise<{ pid: string; contracts: IaContract[] }> {
+    if (knownPid) {
+      const pid = knownPid;
+      const contracts = await loadOverlayContracts(pid);
+      if (contracts.length > 0) return { pid, contracts };
+      debugLog('[iA] No contracts for the known person; opening the portal again');
+    }
+    const { pid, html } = await openPortal();
+    const contracts = await loadOverlayContracts(pid);
+    return { pid, contracts: contracts.length > 0 ? contracts : parseContractsFromLinks(html) };
   }
 
   async function loadBalancePage(pid: string, no: string, type: string) {
     const response = await get(`${PORTAL_ROOT}/Participant/${pid}/${no}/${type}/10110/Solde`, 'balance');
     return parseBalancePage(response.responseText);
+  }
+
+  async function loadExport(url: string): Promise<Uint8Array> {
+    const body = (await get(url, 'transactions export', true)).response as ArrayBuffer | Uint8Array | null;
+    const bytes = body instanceof Uint8Array ? body : body ? new Uint8Array(body) : new Uint8Array(0);
+    if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+      // A zip starts with "PK"; anything else is the login page or an error page.
+      throw new Error(SESSION_MESSAGE);
+    }
+    return bytes;
   }
 
   function accountsForContract(contract: IaContract, subBalances: IaSubBalance[]): IaAccount[] {
@@ -128,15 +186,16 @@ export function createApi(httpClient: HttpClient): IaApiClient {
     },
 
     async getAccountsSummary() {
-      const { pid, html } = await openPortal();
-      const contracts = await loadContracts(pid, html);
+      const { pid, contracts } = await findContracts();
       if (contracts.length === 0) throw new Error('No retirement contracts were found in the iA portal.');
 
       // One request per contract, in parallel (plain GETs); results keep the contract order.
       const results = await Promise.allSettled(
         contracts.map(async (contract) => accountsForContract(
           contract,
-          (await loadBalancePage(pid, contract.no, contract.type)).subBalances,
+          (await loadAndRemember(
+            `balance:${contract.no}:${contract.type}`, () => loadBalancePage(pid, contract.no, contract.type),
+          )).subBalances,
         )),
       );
       const accounts: IaAccount[] = [];
@@ -155,9 +214,9 @@ export function createApi(httpClient: HttpClient): IaApiClient {
 
     async getBalance(accountId) {
       const { no, type, subKey } = parseAccountId(accountId);
-      const { pid } = await readOnce('ia-portal', openPortal);
+      const pid = await getPid();
       // One page and one export cover every contribution type of the contract
-      const page = await readOnce(`ia-balance:${no}:${type}`, () => loadBalancePage(pid, no, type));
+      const page = await loadShared(`balance:${no}:${type}`, () => loadBalancePage(pid, no, type));
 
       if (subKey === ALL_SUB_KEY) {
         return { currentBalance: page.total, currency: 'CAD', raw: { total: page.total } };
@@ -173,17 +232,10 @@ export function createApi(httpClient: HttpClient): IaApiClient {
       const toDate = getTodayLocal();
       if (fromDate > toDate) return { rows: [], invalid: [] };
 
-      const { pid } = await readOnce('ia-portal', openPortal);
+      const pid = await getPid();
       const url = `${PORTAL_ROOT}/Participant/${pid}/${no}/${type}/0/Transaction/TelechargerExcel`
         + `?dateDebut=${fromDate}&dateFin=${toDate}`;
-      const response = await readOnce(url, () => get(url, 'transactions export', true));
-
-      const body = response.response as ArrayBuffer | Uint8Array | null;
-      const bytes = body instanceof Uint8Array ? body : body ? new Uint8Array(body) : new Uint8Array(0);
-      if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
-        // A zip starts with "PK"; anything else is the login page or an error page.
-        throw new Error(SESSION_MESSAGE);
-      }
+      const bytes = await loadShared(url, () => loadExport(url));
 
       const parsed = parseTransactionRows(await readXlsxRows(bytes));
       const rows = subKey === ALL_SUB_KEY ? parsed.rows : parsed.rows.filter((row) => row.subKey === subKey);
@@ -193,8 +245,9 @@ export function createApi(httpClient: HttpClient): IaApiClient {
 
     async getEarliestAvailableDate(accountId) {
       const { no, type } = parseAccountId(accountId);
-      const { pid } = await readOnce('ia-portal', openPortal);
-      const response = await get(`${PORTAL_ROOT}/Participant/${pid}/${no}/${type}/10162/Transaction`, 'transactions page');
+      const pid = await getPid();
+      const url = `${PORTAL_ROOT}/Participant/${pid}/${no}/${type}/10162/Transaction`;
+      const response = await loadShared(url, () => get(url, 'transactions page'));
       const doc = new DOMParser().parseFromString(response.responseText, 'text/html');
       const years = Array.from(doc.querySelectorAll('select[id^="anneeDebut"] option'))
         .map((option) => Number((option as HTMLOptionElement).value))

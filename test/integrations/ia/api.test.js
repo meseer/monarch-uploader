@@ -170,6 +170,82 @@ describe('iA API — connection check', () => {
   });
 });
 
+describe('iA API — repeated pages', () => {
+  const id = `${NO}-PART-regular`;
+  const countOf = (client, part) => client.request.mock.calls.filter(([{ url }]) => url.includes(part)).length;
+  afterEach(() => vi.useRealTimers());
+
+  it('opens the slow entry page once for the check, the accounts and the balance', async () => {
+    const client = routedClient(standardRoutes());
+    const api = createApi(client);
+    await api.checkConnection();
+    await api.getAccountsSummary();
+    expect((await api.getBalance(id)).currentBalance).toBe(100);
+    expect(countOf(client, '/participant/acces')).toBe(1);
+    expect(countOf(client, '/Solde')).toBe(1);
+  });
+
+  it('reads a balance page again after a minute', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let total = '$100.00';
+    const client = routedClient(standardRoutes({
+      [`/${NO}/PART/10110/Solde`]: () => html(balancePage(total, [['Regular', total]])),
+    }));
+    const api = createApi(client);
+    await api.getAccountsSummary();
+    total = '$150.00';
+    vi.advanceTimersByTime(59_000);
+    expect((await api.getBalance(id)).currentBalance).toBe(100);
+    vi.advanceTimersByTime(1_000);
+    expect((await api.getBalance(id)).currentBalance).toBe(150);
+  });
+
+  it('always reads the pages again when the accounts are listed', async () => {
+    const client = routedClient(standardRoutes());
+    const api = createApi(client);
+    await api.getAccountsSummary();
+    await api.getAccountsSummary();
+    expect(countOf(client, '/Solde')).toBe(2);
+  });
+
+  it('opens the entry again when the known person shows no contracts', async () => {
+    const other = '7777777';
+    let pid = PID;
+    const client = routedClient({
+      '/participant/acces': () => html(entryPage.replace(PID, pid)),
+      [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: () => html(pid === PID ? overlay([NO, 'RRSP']) : 'Sign in'),
+      [`/Participant/${other}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'RRSP'])),
+      '/Solde': html(balancePage('$300.00', [])),
+    });
+    const api = createApi(client);
+    await api.checkConnection();
+    pid = other;
+    expect(await api.getAccountsSummary()).toHaveLength(1);
+    expect(countOf(client, `/Participant/${other}/${NO}/PART/10110/Solde`)).toBe(1);
+  });
+
+  it('reports a session that ended after the connection check', async () => {
+    let signedIn = true;
+    const client = routedClient({ '/RCMWPV18': () => html(signedIn ? entryPage : '<html>Sign in</html>') });
+    const api = createApi(client);
+    await api.checkConnection();
+    signedIn = false;
+    await expect(api.getAccountsSummary()).rejects.toThrow(/Not signed in/);
+  });
+
+  it('starts over at the entry page after a failed load', async () => {
+    let fails = true;
+    const client = routedClient(standardRoutes({
+      [`/${NO}/PART/10110/Solde`]: () => (fails ? html('error', 500) : html(balancePage('$300.00', [['Regular', '$100.00']]))),
+    }));
+    const api = createApi(client);
+    await expect(api.getBalance(id)).rejects.toThrow(/having problems/);
+    fails = false;
+    expect((await api.getBalance(id)).currentBalance).toBe(100);
+    expect(countOf(client, '/participant/acces')).toBe(2);
+  });
+});
+
 describe('iA API — balance', () => {
   it('returns the balance of the requested contribution type', async () => {
     const api = createApi(routedClient(standardRoutes()));

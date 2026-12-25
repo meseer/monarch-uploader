@@ -49,6 +49,8 @@ the userscript's own requests, so don't rely on it. Look for:
 |---|---|
 | Same request from several steps of one account (balance, then credit limit) | `readOnce` with the account ID in the key |
 | Same answer for every account (all orders, exchange rates, account list) | `readOnce` with a key that has no account ID; filter per account afterwards |
+| The account list loads a page that the sync needs seconds later | Keep it in the API client for a short, fixed time (iA: one minute), and always reload it when accounts are listed |
+| Independent requests sent one after another | `Promise.all`, after checking on the real site that the institution answers them in parallel |
 | Same request with a different date range | Fetch the widest range first, or reuse a result that goes back far enough (`isUsable`) |
 | Monarch categories | Pass `{ reuse: true }` when resolving them in a sync |
 | A lookup inside a loop over accounts before the dialog opens | Load once before the loop and pass the result in |

@@ -47,6 +47,25 @@ describe('fetchTransactions', () => {
     expect(result.metadata).toEqual({ trendPoints: [{ date: '2026-02-28', marketValue: 50 }], trendRate: 1 });
   });
 
+  it('loads activity, orders and the balance trend at the same time', async () => {
+    const started = [];
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const wait = (name, value) => vi.fn(async () => {
+      started.push(name);
+      if (started.length === 4) release();
+      await gate;
+      return value;
+    });
+    const api = makeApi({
+      searchActivity: wait('activity', []),
+      getOpenOrders: wait('orders', []),
+      getBalanceTrend: wait('trend', { currency: 'CAD', startDate: null, points: [] }),
+    });
+    await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
+    expect(started.sort()).toEqual(['activity', 'activity', 'orders', 'trend']);
+  });
+
   it('starts at the two-year limit for older windows and reports skipped rows', async () => {
     const api = makeApi({ searchActivity: vi.fn(async () => [activity({ action: 'ODD' })]) });
     const result = await syncHooks.fetchTransactions(api, CAD_NO, '2020-01-01', { onProgress });

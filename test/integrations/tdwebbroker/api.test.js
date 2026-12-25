@@ -1,3 +1,4 @@
+import { withReadCache } from '../../../src/core/readCache';
 import { createApi, pickFxRate } from '../../../src/integrations/tdwebbroker/source/api';
 import {
   CAD_NO, USD_NO, fxBody, json, rawAccounts, routedClient, activity,
@@ -147,6 +148,33 @@ describe('tdwebbroker API — orders, positions, trend', () => {
     const orders = await createApi(client).getOpenOrders(CAD_NO);
     expect(orders.map((o) => o.id)).toEqual(['o1', 'o2']);
     expect(orders[0]).toMatchObject({ accountNumber: CAD_NO, orderSubmissionDate: '2026-01-15T09:30:00-0500' });
+  });
+
+  it('asks once per sync for what covers every account, and for the positions of an account', async () => {
+    const terms = [
+      { accountInfo: { accountId: 'api-id-cad' }, order: [{ id: 'cad' }] },
+      { accountInfo: { accountId: 'api-id-usd' }, order: [{ id: 'usd' }] },
+    ];
+    const client = routedClient(standard({
+      '/v3/orders': json({ orderTerms: terms }),
+      '/positions': json({ records: [] }),
+    }));
+    const api = createApi(client);
+    await withReadCache(async () => {
+      for (const [accountId, id] of [[CAD_NO, 'cad'], [USD_NO, 'usd']]) {
+        await api.getAccountsSummary();
+        expect((await api.getOpenOrders(accountId)).map((o) => o.id)).toEqual([id]);
+        expect((await api.getHistoricalOrders(accountId)).map((o) => o.id)).toEqual([id]);
+        expect(await api.getFxRate('USD', 'CAD')).toBe(1.25);
+        await api.getPositions(accountId);
+        await api.getPositions(accountId);
+      }
+    });
+    const paths = client.request.mock.calls.map(([{ url }]) => new URL(url).pathname.split('/rest')[1]);
+    expect(paths.sort()).toEqual([
+      '/v1/fx/rates', '/v2/accountsV2', '/v2/accountsV2/api-id-cad/positions', '/v2/accountsV2/api-id-usd/positions',
+      '/v3/orders', '/v3/orders/historical',
+    ]);
   });
 
   it('tolerates an order list without terms and reads historical orders', async () => {
