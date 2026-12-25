@@ -10,7 +10,7 @@
  */
 
 import '../setup';
-import { uploadTransactionsToMonarch } from '../../src/api/monarch';
+import { uploadBalanceToMonarch, uploadTransactionsToMonarch } from '../../src/api/monarch';
 import authService from '../../src/services/auth';
 
 vi.mock('../../src/services/auth', () => {
@@ -23,10 +23,10 @@ vi.mock('../../src/services/auth', () => {
   return { ...mock, default: mock };
 });
 
-vi.mock('../../src/core/state', () => ({
-  setMonarchAuth: vi.fn(),
-  getState: vi.fn(),
-}));
+vi.mock('../../src/core/state', () => {
+  const mock = { setMonarchAuth: vi.fn(), getState: vi.fn(() => ({ currentAccount: { nickname: 'Example' } })) };
+  return { ...mock, default: mock };
+});
 
 vi.mock('../../src/core/utils', () => ({
   debugLog: vi.fn(),
@@ -61,7 +61,7 @@ describe('Monarch API - upload processing wait', () => {
       }
 
       const { operationName } = JSON.parse(options.data);
-      if (operationName === 'Web_ParseUploadStatementSession') {
+      if (operationName.startsWith('Web_Parse')) {
         options.onload({ status: 200, responseText: JSON.stringify({ data: {} }) });
         return;
       }
@@ -75,7 +75,7 @@ describe('Monarch API - upload processing wait', () => {
       } else {
         options.onload({
           status: 200,
-          responseText: JSON.stringify({ data: { uploadStatementSession: response } }),
+          responseText: JSON.stringify({ data: { uploadStatementSession: response, uploadBalanceHistorySession: response } }),
         });
       }
     });
@@ -175,13 +175,14 @@ describe('Monarch API - upload processing wait', () => {
   });
 
   describe('wait budget', () => {
-    it('polls every 2s for the first minute, then every 5s, for 10 minutes in total', async () => {
+    it('checks often at first, then less and less, for 10 minutes in total', async () => {
       mockMonarch([{ status: 'started' }]);
 
       await expect(uploadTransactionsToMonarch('monarch-1', CSV)).rejects.toThrow(/still processing the upload after 10 minutes/);
 
-      expect(delays.slice(0, 29)).toEqual(Array(29).fill(2000));
-      expect(new Set(delays.slice(29))).toEqual(new Set([5000]));
+      expect(delays.slice(0, 8)).toEqual([500, 500, 500, 500, 1000, 1000, 1000, 2000]);
+      expect(delays.filter((ms) => ms === 2000)).toHaveLength(28);
+      expect(new Set(delays.slice(35))).toEqual(new Set([5000]));
       const totalWait = delays.reduce((sum, ms) => sum + ms, 0);
       expect(totalWait).toBeGreaterThanOrEqual(10 * 60 * 1000);
       expect(totalWait).toBeLessThan(10 * 60 * 1000 + 5000);
@@ -206,6 +207,7 @@ describe('Monarch API - upload processing wait', () => {
 
       await expect(uploadTransactionsToMonarch('monarch-1', CSV)).resolves.toBe(true);
       expect(statusChecks).toBe(3);
+      expect(delays).toEqual([2000, 2000]); // a short outage must not use up the allowed errors
     });
 
     it('gives up after 5 failed checks in a row and says the outcome is unconfirmed', async () => {
@@ -229,6 +231,36 @@ describe('Monarch API - upload processing wait', () => {
 
       await expect(uploadTransactionsToMonarch('monarch-1', CSV)).resolves.toBe(true);
       expect(statusChecks).toBe(10);
+    });
+  });
+
+  describe('balance uploads', () => {
+    const uploadBalance = () => uploadBalanceToMonarch('monarch-1', 'csv', '2026-10-01', '2026-10-01');
+
+    it('checks again soon while Monarch is working', async () => {
+      mockMonarch([{ status: 'started' }, { status: 'pending' }, { status: 'completed' }]);
+      await expect(uploadBalance()).resolves.toBe(true);
+      expect(delays).toEqual([500, 500]);
+    });
+
+    it.each(['failed', 'errored'])('fails immediately on "%s"', async (status) => {
+      mockMonarch([{ status }]);
+      await expect(uploadBalance()).rejects.toThrow('Monarch upload processing failed');
+      expect(statusChecks).toBe(1);
+    });
+
+    it('gives up after a minute', async () => {
+      mockMonarch([{ status: 'started' }]);
+      await expect(uploadBalance()).rejects.toThrow('Upload processing timeout after 60 seconds');
+      expect(delays.reduce((sum, ms) => sum + ms, 0)).toBeLessThan(62000);
+    });
+
+    it('keeps trying for the whole minute when checks fail, then shows the error', async () => {
+      mockMonarch([...Array(10).fill(NETWORK_ERROR), { status: 'completed' }]);
+      await expect(uploadBalance()).resolves.toBe(true);
+
+      mockMonarch([NETWORK_ERROR]);
+      await expect(uploadBalance()).rejects.toThrow('Network down');
     });
   });
 });

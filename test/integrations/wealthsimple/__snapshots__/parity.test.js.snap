@@ -560,12 +560,12 @@ stored:
 exports[`credit card: pending rows settle, stay, vanish and get refused 1`] = `
 "
 Monarch:
+  deleteTransaction m-3
+  deleteTransaction m-4
   updateTransaction m-1 {"notes":"my note\\n\\nAmount: 9 EUR (rate: 1.5)","ownerUserId":"user-1","date":"2026-03-08"}
   updateTransaction m-1 {"name":"Example Shop Final","ownerUserId":"user-1"}
   updateTransaction m-1 {"amount":-12,"ownerUserId":"user-1"}
   setTransactionTags m-1 ["tag-EUR"]
-  deleteTransaction m-3
-  deleteTransaction m-4
   uploadBalance m-acc
     {"Date":"2026-03-10","Total Equity":"-60"}
 steps:
@@ -609,8 +609,8 @@ Monarch:
     {"Date":"2026-03-10","Merchant":"BTC","Category":"Sell","Original Statement":"CRYPTO_SELL:MARKET_ORDER:BTC","Notes":"Market order Sell 0.5 BTC\\nFilled 0.5 @ CAD$20, fees: CAD$0.3 (fee: CAD$0.1, swap: CAD$0.2)\\nTotal CAD$10.1","Amount":"10","Id":"ws-tx:order-crypto-sell"}
     {"Date":"2026-03-10","Merchant":"ETH -> BTC","Category":"Swap","Original Statement":"CRYPTO_BUY:SWAP_MARKET_ORDER:ETH:BTC","Notes":"Swapped 10 ETH for 0.5 BTC\\nFees: CAD$0.1 (0.2 ETH)","Amount":"-10","Id":"ws-tx:order-crypto-swap"}
   createManualHolding m-acc ms-BTC-USD 0.5
-  updateHolding h-new-1 {"quantity":0.5,"costBasis":100,"securityType":"equity"}
   createManualHolding m-acc 207574838264130301 0
+  updateHolding h-new-1 {"quantity":0.5,"costBasis":100,"securityType":"equity"}
   updateHolding h-new-2 {"quantity":10,"costBasis":1,"securityType":"cash"}
 steps:
   balance: "success"
@@ -687,8 +687,8 @@ Monarch:
   uploadTransactions m-acc wealthsimple_transactions_2026-03-01_to_2026-03-10.csv
     {"Date":"2026-03-10","Merchant":"ZZZ","Category":"Buy","Original Statement":"MANAGED_BUY::ZZZ","Notes":"Bought 2 shares of ZZZ at CAD$5 per share\\nTotal CAD$10","Amount":"-10","Id":"ws-tx:order-managed-buy"}
     {"Date":"2026-03-10","Merchant":"ZZZ","Category":"Sell","Original Statement":"MANAGED_SELL::ZZZ","Notes":"Sold 2 shares of ZZZ at CAD$5 per share\\nTotal CAD$10","Amount":"10","Id":"ws-tx:order-managed-sell"}
-  updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
   createManualHolding m-acc 207574838264130301 0
+  updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
   updateHolding h-new-1 {"quantity":10,"costBasis":1,"securityType":"cash"}
   deleteHolding h-gone
 steps:
@@ -870,14 +870,14 @@ Monarch:
     {"Date":"2026-03-10","Merchant":"ETH -> BTC","Category":"Swap","Original Statement":"CRYPTO_BUY:SWAP_MARKET_ORDER:ETH:BTC","Notes":"Swapped 10 ETH for 0.5 BTC\\nFees: CAD$0.1 (0.2 ETH)","Amount":"-10","Id":"ws-tx:order-crypto-swap"}
     {"Date":"2026-03-10","Merchant":"ZZZ","Category":"Buy","Original Statement":"MANAGED_BUY::ZZZ","Notes":"Bought 2 shares of ZZZ at CAD$5 per share\\nTotal CAD$10","Amount":"-10","Id":"ws-tx:order-managed-buy"}
     {"Date":"2026-03-10","Merchant":"ZZZ","Category":"Sell","Original Statement":"MANAGED_SELL::ZZZ","Notes":"Sold 2 shares of ZZZ at CAD$5 per share\\nTotal CAD$10","Amount":"10","Id":"ws-tx:order-managed-sell"}
-  updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
   createManualHolding m-acc ms-BTC-USD 0.5
-  updateHolding h-new-1 {"quantity":0.5,"costBasis":100,"securityType":"equity"}
   createManualHolding m-acc ms-AAA260619C00050000 1
-  updateHolding h-new-2 {"quantity":1,"costBasis":3,"securityType":"option"}
   createManualHolding m-acc 207574838264130301 0
-  updateHolding h-new-3 {"quantity":100,"costBasis":1,"securityType":"cash"}
   createManualHolding m-acc 77359007714940929 0
+  updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
+  updateHolding h-new-1 {"quantity":0.5,"costBasis":100,"securityType":"equity"}
+  updateHolding h-new-2 {"quantity":1,"costBasis":3,"securityType":"option"}
+  updateHolding h-new-3 {"quantity":100,"costBasis":1,"securityType":"cash"}
   updateHolding h-new-4 {"quantity":-5,"costBasis":1,"securityType":"cash"}
   deleteHolding h-gone
 steps:
@@ -979,17 +979,17 @@ stored:
 exports[`self-directed: pending trade settles, dividend is paid 1`] = `
 "
 Monarch:
+  updateTransaction m-2 {"notes":"my note\\n\\nDividend on AAA: CAD$10\\nHoldings on record date: 5 shares\\nGross dividend rate: CAD$0.5 per share\\nWithholding tax: CAD$1\\nPayable date: Mar 8, 2026","ownerUserId":"user-1","date":"2026-03-08"}
+  setTransactionTags m-2 []
   updateTransaction m-1 {"notes":"my note\\n\\nLimit order Limit 5 AAA @ 2.5 Limit DAY\\nFilled 5 @ USD$2, fees: USD$1\\nTotal USD$10","ownerUserId":"user-1"}
   updateTransaction m-1 {"amount":-10,"ownerUserId":"user-1"}
   setTransactionTags m-1 ["tag-USD"]
-  updateTransaction m-2 {"notes":"my note\\n\\nDividend on AAA: CAD$10\\nHoldings on record date: 5 shares\\nGross dividend rate: CAD$0.5 per share\\nWithholding tax: CAD$1\\nPayable date: Mar 8, 2026","ownerUserId":"user-1","date":"2026-03-08"}
-  setTransactionTags m-2 []
   uploadBalance m-acc
     {"Date":"2026-03-08","Total Equity":"900"}
     {"Date":"2026-03-09","Total Equity":"950"}
     {"Date":"2026-03-10","Total Equity":"1000"}
-  updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
   createManualHolding m-acc 207574838264130301 0
+  updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
   updateHolding h-new-1 {"quantity":0,"costBasis":1,"securityType":"cash"}
   deleteHolding h-gone
 steps:
