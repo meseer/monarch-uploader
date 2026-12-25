@@ -15,6 +15,7 @@
 
 import { debugLog } from '../../../core/utils';
 import { parseJsonBody } from '../../../core/httpResponse';
+import { readOnce } from '../../../core/readCache';
 import { getRogersBankCredentials, checkRogersBankAuth, describeEndpoint, ROGERS_API_HOST } from './credentialCapture';
 import { readAccountNameFromPage } from './accountName';
 import type { RogersRawTransaction } from './transactions';
@@ -158,6 +159,9 @@ export function createApi(): RogersBankApi {
     return { balance, creditLimit, openedDate };
   }
 
+  /** The balance and the credit limit are in one response */
+  const readAccountDetails = (accountId: string) => readOnce(`rogersbank-details:${accountId}`, () => getAccountDetails(accountId));
+
   return {
     /** The account this login covers, named as the page shows it */
     async getAccountsSummary(): Promise<RogersAccountSummary[]> {
@@ -178,12 +182,12 @@ export function createApi(): RogersBankApi {
     getAccountDetails,
 
     async getBalance(accountId: string): Promise<{ currentBalance: number }> {
-      const details = await getAccountDetails(accountId);
+      const details = await readAccountDetails(accountId);
       return { currentBalance: details.balance };
     },
 
     async getCreditLimit(accountId: string): Promise<number | null> {
-      const details = await getAccountDetails(accountId);
+      const details = await readAccountDetails(accountId);
       return details.creditLimit;
     },
 

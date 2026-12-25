@@ -11,6 +11,7 @@
 
 import type { HttpClient } from '../../../core/httpClient';
 import { parseJsonBody } from '../../../core/httpResponse';
+import { readOnce } from '../../../core/readCache';
 import type { MbnaRawTransaction } from './balanceReconstruction';
 
 // ── Interfaces ──────────────────────────────────────────────
@@ -263,7 +264,7 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
         throw new Error('Account ID is required');
       }
 
-      return mbnaGet(`/accounts/${accountId}/snapshot`);
+      return readOnce(`mbna-snapshot:${accountId}`, () => mbnaGet(`/accounts/${accountId}/snapshot`));
     },
 
     /**

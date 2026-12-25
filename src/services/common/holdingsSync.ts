@@ -284,6 +284,8 @@ export async function syncPositionToHolding(
  * @param monarchAccountId - Monarch account ID
  * @param currentPositions - Current positions from the institution
  * @param hooks - Integration-specific hooks
+ * @param loadedHoldings - The account's Monarch holdings, when already loaded. Holdings created
+ *   since then have a position, so there is nothing to remove among them
  * @returns Counts of deleted and auto-repaired holdings
  */
 export async function detectAndRemoveDeletedHoldings(
@@ -292,6 +294,7 @@ export async function detectAndRemoveDeletedHoldings(
   monarchAccountId: string,
   currentPositions: Record<string, unknown>[],
   hooks: HoldingsSyncHooks,
+  loadedHoldings?: MonarchHoldingsData | null,
 ): Promise<{ deleted: number; autoRepaired: number }> {
   let deletedCount = 0;
   let autoRepairedCount = 0;
@@ -299,8 +302,7 @@ export async function detectAndRemoveDeletedHoldings(
   try {
     debugLog(`[holdingsSync] Detecting deleted holdings for ${integrationId}/${accountId}`);
 
-    // Fetch current Monarch holdings
-    const portfolio = (await monarchApi.getHoldings([monarchAccountId])) as MonarchHoldingsData | null;
+    const portfolio = loadedHoldings ?? (await monarchApi.getHoldings([monarchAccountId])) as MonarchHoldingsData | null;
 
     if (!portfolio?.aggregateHoldings?.edges) {
       debugLog('[holdingsSync] No holdings found in Monarch');
@@ -506,7 +508,7 @@ export async function processAccountPositions(
       if (progress) progress.updateStatus('processing', 'Checking for deleted positions...');
 
       const deletionResult = await detectAndRemoveDeletedHoldings(
-        integrationId, accountId, monarchAccountId, positions, hooks,
+        integrationId, accountId, monarchAccountId, positions, hooks, holdings,
       );
       result.holdingsRemoved = deletionResult.deleted;
       result.mappingsAutoRepaired = deletionResult.autoRepaired;

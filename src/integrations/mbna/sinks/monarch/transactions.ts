@@ -284,7 +284,7 @@ export async function resolveMbnaCategories(
   // Fetch available Monarch categories for similarity matching and manual selection
   let availableCategories: MonarchCategoryItem[] = [];
   try {
-    const categoryData = await monarchApi.getCategoriesAndGroups();
+    const categoryData = await monarchApi.getCategoriesAndGroups({ reuse: true });
     availableCategories = (categoryData.categories || []) as MonarchCategoryItem[];
   } catch (error) {
     debugLog('MBNA: Failed to fetch Monarch categories:', error);

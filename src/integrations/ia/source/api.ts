@@ -11,6 +11,7 @@
 
 import type { HttpClient, HttpResponse } from '../../../core/httpClient';
 import { debugLog, getTodayLocal } from '../../../core/utils';
+import { readOnce } from '../../../core/readCache';
 import type { InvalidSourceTransaction } from '../../types';
 import { parseBalancePage } from './balanceParser';
 import { parseContractsFromLinks, parseContractsFromOverlay, parsePid } from './contracts';
@@ -154,8 +155,9 @@ export function createApi(httpClient: HttpClient): IaApiClient {
 
     async getBalance(accountId) {
       const { no, type, subKey } = parseAccountId(accountId);
-      const { pid } = await openPortal();
-      const page = await loadBalancePage(pid, no, type);
+      const { pid } = await readOnce('ia-portal', openPortal);
+      // One page and one export cover every contribution type of the contract
+      const page = await readOnce(`ia-balance:${no}:${type}`, () => loadBalancePage(pid, no, type));
 
       if (subKey === ALL_SUB_KEY) {
         return { currentBalance: page.total, currency: 'CAD', raw: { total: page.total } };
@@ -171,10 +173,10 @@ export function createApi(httpClient: HttpClient): IaApiClient {
       const toDate = getTodayLocal();
       if (fromDate > toDate) return { rows: [], invalid: [] };
 
-      const { pid } = await openPortal();
+      const { pid } = await readOnce('ia-portal', openPortal);
       const url = `${PORTAL_ROOT}/Participant/${pid}/${no}/${type}/0/Transaction/TelechargerExcel`
         + `?dateDebut=${fromDate}&dateFin=${toDate}`;
-      const response = await get(url, 'transactions export', true);
+      const response = await readOnce(url, () => get(url, 'transactions export', true));
 
       const body = response.response as ArrayBuffer | Uint8Array | null;
       const bytes = body instanceof Uint8Array ? body : body ? new Uint8Array(body) : new Uint8Array(0);
@@ -191,7 +193,7 @@ export function createApi(httpClient: HttpClient): IaApiClient {
 
     async getEarliestAvailableDate(accountId) {
       const { no, type } = parseAccountId(accountId);
-      const { pid } = await openPortal();
+      const { pid } = await readOnce('ia-portal', openPortal);
       const response = await get(`${PORTAL_ROOT}/Participant/${pid}/${no}/${type}/10162/Transaction`, 'transactions page');
       const doc = new DOMParser().parseFromString(response.responseText, 'text/html');
       const years = Array.from(doc.querySelectorAll('select[id^="anneeDebut"] option'))

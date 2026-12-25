@@ -7,6 +7,7 @@
  */
 
 import { debugLog } from '../../../core/utils';
+import { readOnce } from '../../../core/readCache';
 import { makeGraphQLQuery } from './graphql';
 
 // ── Interfaces ───────────────────────────────────────────────────────────────
@@ -95,7 +96,12 @@ fragment CreditCardAccountSummary on CreditCardAccount {
   __typename
 }`;
 
-    const response = await makeGraphQLQuery('FetchCreditCardAccountSummary', query, { id: accountId });
+    // The credit limit and the balance both come from here
+    const response = await readOnce(
+      `wealthsimple-card:${accountId}`,
+      () => makeGraphQLQuery('FetchCreditCardAccountSummary', query, { id: accountId }),
+      (earlier) => Boolean(earlier?.creditCardAccount),
+    );
 
     if (!response || !response.creditCardAccount) {
       throw new Error('No credit card account data in response');

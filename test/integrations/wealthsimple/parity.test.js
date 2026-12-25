@@ -88,3 +88,13 @@ it.each(Object.keys(SCENARIOS))('%s', async (name) => {
   await syncAll();
   expect(describeOutcome(world)).toMatchSnapshot();
 });
+
+it('asks once for what the credit limit, the balance and the transactions share', async () => {
+  const name = 'credit card: later sync from the checkpoint';
+  const { log } = setUpWorld(SCENARIOS[name]);
+  answerDialogs(SCENARIOS[name], log);
+  await syncAll();
+  const count = (operation) => log.requests.filter((request) => request === operation).length;
+  expect(count('FetchActivityFeedItems')).toBe(1);
+  expect(count('FetchCreditCardAccountSummary')).toBeLessThanOrEqual(2); // naming the card, then the sync
+});

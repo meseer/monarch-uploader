@@ -23,7 +23,7 @@ type ActionCategories = Map<string, string>;
 
 async function loadMonarchCategories(): Promise<MonarchCategoryList> {
   try {
-    const { categories } = await monarchApi.getCategoriesAndGroups();
+    const { categories } = await monarchApi.getCategoriesAndGroups({ reuse: true });
     return (categories || []) as unknown as MonarchCategoryList;
   } catch (error) {
     debugLog('[Questrade] Could not load Monarch categories:', error);

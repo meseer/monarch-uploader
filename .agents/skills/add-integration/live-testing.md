@@ -28,10 +28,49 @@ You can't install the userscript; the user can. Each round:
 | Transactions | Signs and categories right for each row type; dates right for a late-evening transaction; a second sync uploads nothing new; logging out and in again still uploads nothing new (stable IDs) |
 | Pending | Over several days, after each stage (see below) |
 | History | First-sync start date suggestion; balance history shape; a later sync continues from the previous one |
+| Speed | No request sent twice for the same data; no silent wait after a click (see [below](#load-shared-data-once)) |
 | UI polish | See [ui-polish.md](ui-polish.md) |
 
 Ask before anything the user hasn't approved that changes their session or
 settings (logging out, switching language).
+
+## Load shared data once
+
+Repeated requests don't break anything, so tests pass and nobody notices
+except as a slow sync. Check for them before handing over the first build that
+syncs transactions, and again after adding holdings or pending support.
+
+**Count the requests.** In a temporary test, run a sync of at least two
+accounts against a mocked HTTP client and Monarch API, and tally calls by
+method, URL and body. On the real site, `read_network_requests` may not show
+the userscript's own requests, so don't rely on it. Look for:
+
+| Pattern | Fix |
+|---|---|
+| Same request from several steps of one account (balance, then credit limit) | `readOnce` with the account ID in the key |
+| Same answer for every account (all orders, exchange rates, account list) | `readOnce` with a key that has no account ID; filter per account afterwards |
+| Same request with a different date range | Fetch the widest range first, or reuse a result that goes back far enough (`isUsable`) |
+| Monarch categories | Pass `{ reuse: true }` when resolving them in a sync |
+| A lookup inside a loop over accounts before the dialog opens | Load once before the loop and pass the result in |
+
+`readOnce` and `withReadCache` are in `src/core/readCache.ts`. The sync already
+runs inside `withReadCache`; outside one, `readOnce` always loads.
+
+**Don't share:**
+
+- Data the sync itself changes, unless a stale answer is detected and reloaded
+  (a tag that isn't found is looked up again, because an upload may create it).
+- Anything across a dialog the user may leave open, or across syncs. Pickers
+  load fresh.
+- Failed loads. `readOnce` already drops them.
+- Credentials: they are read on demand, never put in the cache.
+
+Keep a regression test asserting the call count for each shared request.
+
+**Show the waiting that is left.** Work between the click and the progress
+dialog needs a visible message (`withBusyOverlay`), and slow requests inside a
+step need their own `onProgress` text. When the user says a step is slow, ask
+which message was showing.
 
 ## Pending transactions, stage by stage
 

@@ -46,6 +46,10 @@ API: HTML balance page + xlsx export, page modes, cash-flow balance history).
 7. **Watch time zones.** Every date can be written in a different zone, and
    differently per stage. Most off-by-one-day bugs come from here
    ([discovery.md](discovery.md#time-zones)).
+8. **Load shared data once per sync.** Map which steps and accounts need the
+   same response during discovery, share it with `readOnce`, and count the
+   requests before handing over a build
+   ([live-testing.md](live-testing.md#load-shared-data-once)).
 
 ## Safety on the institution's site
 

@@ -10,6 +10,7 @@
  */
 
 import { debugLog } from '../../core/utils';
+import { withReadCache } from '../../core/readCache';
 import { showProgressDialog } from '../../ui/components/progressDialog';
 import { ACCOUNT_STATUS } from '../../core/config';
 import {
@@ -110,27 +111,10 @@ async function prepareTasks({
   return { tasks, skippedRows };
 }
 
-/**
- * Map every account first, then sync them all in one progress dialog.
- *
- * Cancelling while mapping stops everything before any upload starts.
- * Cancelling during the sync stops after the current account. A failure in one
- * account never stops the others. Accounts to close come last, each after its
- * final sync if it gets one; when that fails the account stays open.
- */
-export async function syncAccountsTogether({
-  integrationId, manifest, hooks, api, accounts, startDate, closures = { closing: [], keptOpen: [] },
-}: MultiAccountSyncParams): Promise<MultiAccountSyncResult> {
-  const result: MultiAccountSyncResult = {
-    success: 0, failed: 0, skipped: 0, closed: 0, cancelled: false,
-  };
-
-  const { tasks, skippedRows } = await prepareTasks({
-    integrationId, manifest, hooks, api, accounts, startDate, closures,
-  }, result);
-  if (tasks.length === 0) return result;
-
-  // Phase 2: one progress dialog for all accounts
+/** Phase 2: sync and close under one progress dialog for all accounts, counting in `result` */
+async function runTasks({
+  integrationId, manifest, hooks, api, closures,
+}: MultiAccountSyncParams & { closures: ClosurePlan }, { tasks, skippedRows }: { tasks: Task[]; skippedRows: Task[] }, result: MultiAccountSyncResult): Promise<void> {
   const shownSkipped = manifest.uiExtensions?.showSkippedAccounts ? skippedRows : [];
   const rows: Task[] = [
     ...tasks,
@@ -211,7 +195,30 @@ export async function syncAccountsTogether({
     ...(result.closed > 0 ? { closed: result.closed } : {}),
   });
   reportClosures(closeOutcomes);
+}
 
+/**
+ * Map every account first, then sync them all in one progress dialog.
+ *
+ * Cancelling while mapping stops everything before any upload starts.
+ * Cancelling during the sync stops after the current account. A failure in one
+ * account never stops the others. Accounts to close come last, each after its
+ * final sync if it gets one; when that fails the account stays open.
+ */
+export async function syncAccountsTogether({
+  integrationId, manifest, hooks, api, accounts, startDate, closures = { closing: [], keptOpen: [] },
+}: MultiAccountSyncParams): Promise<MultiAccountSyncResult> {
+  const result: MultiAccountSyncResult = {
+    success: 0, failed: 0, skipped: 0, closed: 0, cancelled: false,
+  };
+
+  const params = {
+    integrationId, manifest, hooks, api, accounts, startDate, closures,
+  };
+
+  const prepared = await prepareTasks(params, result);
+  // Data is shared only from here on: the dialogs before can stay open for long
+  if (prepared.tasks.length > 0) await withReadCache(() => runTasks(params, prepared, result));
   return result;
 }
 
