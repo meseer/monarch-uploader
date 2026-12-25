@@ -58,7 +58,7 @@ const CARD_CSS = `
 
 /**
  * Class names on the site are hashes that change with its releases, so the card
- * is placed relative to elements with a stable label or test ID.
+ * is placed relative to elements with a stable label, test ID or picture.
  */
 const injectionPoint: IntegrationInjectionPoint = {
   selectors: [
@@ -70,7 +70,9 @@ const injectionPoint: IntegrationInjectionPoint = {
     { selector: 'button[aria-label="Add money"]', insertMethod: 'insertBefore', ancestorLevels: 2 },
     // Same block, for accounts that offer transfers but no deposits
     { selector: 'button[aria-label="Transfer money"]', insertMethod: 'insertBefore', ancestorLevels: 2 },
-    // Credit card page, which has neither action: above the picture of the card
+    // Credit card page, which has neither action: above the button that shows the card in a wallet
+    { selector: 'button:has(img[src*="/credit-card-wallet"])', insertMethod: 'insertBefore' },
+    // Same button in older layouts, which labelled it
     { selector: 'button[aria-label="View card details"]', insertMethod: 'insertBefore' },
     // Older layouts
     { selector: '.kOjAGq', insertMethod: 'prepend', last: true },
