@@ -48,15 +48,17 @@ describe('Fistful section of the settings', () => {
 
   describe('signing in', () => {
     let finish;
+    let fail;
     let signal;
     let popup;
 
     beforeEach(() => {
       popup = { close: vi.fn() };
       vi.spyOn(window, 'open').mockImplementation(() => popup);
-      fistful.waitForFistfulConnection.mockImplementation((given) => new Promise((resolve) => {
+      fistful.waitForFistfulConnection.mockImplementation((given) => new Promise((resolve, reject) => {
         signal = given;
         finish = resolve;
+        fail = reject;
         given.addEventListener('abort', () => resolve(null));
       }));
       renderFistfulSection(container);
@@ -77,6 +79,14 @@ describe('Fistful section of the settings', () => {
       finish(CONNECTION);
       await settle();
       expect(status()).toBe('Signed in as Sam Maple');
+    });
+
+    it('asks for an update when this version is too old', async () => {
+      fail(new fistful.FistfulUpdateNeededError());
+      await settle();
+      expect(popup.close).toHaveBeenCalled();
+      expect(status()).toBe('Update Monarch Uploader to use Fistful');
+      expect(container.querySelector('button')).toBeNull();
     });
 
     it('stops waiting on Cancel', async () => {

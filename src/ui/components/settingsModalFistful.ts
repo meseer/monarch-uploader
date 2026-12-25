@@ -60,21 +60,18 @@ function createStatus(text: string, kind: 'success' | 'error' | 'neutral'): HTML
   return status;
 }
 
-function createNote(text: string): HTMLElement {
-  const note = document.createElement('p');
-  note.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); margin: 10px 0 0 0; line-height: 1.4;';
-  note.textContent = text;
-  return note;
-}
-
-function createPrivacyLink(): HTMLAnchorElement {
+function createPrivacyNote(): HTMLElement {
   const link = document.createElement('a');
+  link.id = 'fistful-privacy-link';
   link.href = `${API.FISTFUL_URL}/privacy`;
   link.target = '_blank';
   link.rel = 'noopener';
   link.textContent = 'What Fistful keeps about you';
   link.style.cssText = 'color: inherit;';
-  return link;
+  const note = document.createElement('p');
+  note.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); margin: 10px 0 0 0; line-height: 1.4;';
+  note.appendChild(link);
+  return note;
 }
 
 /** Open fistful.app's connect page. Must run inside the click, or the browser blocks the window. */
@@ -102,9 +99,19 @@ function showSignedIn(body: HTMLElement, connection: FistfulConnection): void {
 }
 
 function showSignedOut(body: HTMLElement): void {
-  const note = createNote('New accounts are by invitation for now. ');
-  note.appendChild(createPrivacyLink());
-  body.replaceChildren(createButton('fistful-sign-in-button', 'Sign in with Google', '#0073b1', () => signIn(body)), note);
+  body.replaceChildren(createButton('fistful-sign-in-button', 'Sign in with Google', '#0073b1', () => signIn(body)), createPrivacyNote());
+}
+
+function closeWindow(signInWindow: Window): void {
+  try {
+    signInWindow.close();
+  } catch (error) {
+    debugLog('Could not close the Fistful window:', error);
+  }
+}
+
+function showUpdateNeeded(body: HTMLElement): void {
+  body.replaceChildren(createStatus('Update Monarch Uploader to use Fistful', 'error'));
 }
 
 async function signIn(body: HTMLElement): Promise<void> {
@@ -121,18 +128,23 @@ async function signIn(body: HTMLElement): Promise<void> {
   );
   // Stop asking once the settings are closed or another tab is shown
   const watcher = setInterval(() => { if (!body.isConnected) wait.abort(); }, 1000);
-  const connection = await waitForFistfulConnection(wait.signal);
-  clearInterval(watcher);
+  let connection: FistfulConnection | null;
+  try {
+    connection = await waitForFistfulConnection(wait.signal);
+  } catch (error) {
+    debugLog('Error signing in to Fistful:', error);
+    closeWindow(signInWindow);
+    showUpdateNeeded(body);
+    return;
+  } finally {
+    clearInterval(watcher);
+  }
 
   if (!connection) {
     showSignedOut(body);
     return;
   }
-  try {
-    signInWindow.close();
-  } catch (error) {
-    debugLog('Could not close the Fistful window:', error);
-  }
+  closeWindow(signInWindow);
   showSignedIn(body, connection);
 }
 
@@ -145,7 +157,7 @@ async function showWhoIsSignedIn(body: HTMLElement): Promise<void> {
   } catch (error) {
     debugLog('Error checking the Fistful connection:', error);
     if (error instanceof FistfulUpdateNeededError) {
-      body.replaceChildren(createStatus('Update Monarch Uploader to use Fistful', 'error'));
+      showUpdateNeeded(body);
       return;
     }
     body.replaceChildren(

@@ -75,6 +75,12 @@ describe('Fistful service', () => {
       expect(isFistfulEnabled()).toBe(true);
     });
 
+    it('stops asking when this version is too old', async () => {
+      api.fetchFistfulConnection.mockRejectedValue(new api.FistfulUpdateNeededError());
+      await expect(waitForFistfulConnection(new AbortController().signal)).rejects.toBeInstanceOf(api.FistfulUpdateNeededError);
+      expect(api.fetchFistfulConnection).toHaveBeenCalledTimes(1);
+    });
+
     it('stops asking at once when cancelled', async () => {
       const wait = new AbortController();
       const waiting = waitForFistfulConnection(wait.signal);
