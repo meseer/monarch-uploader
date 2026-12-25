@@ -4,6 +4,7 @@
  * @module integrations/questrade/sinks/monarch/syncHooks
  */
 
+import { mapInParallel } from '../../../../core/parallel';
 import { SourceNoDataError } from '../../../../core/sourceErrors';
 import { debugLog, getTodayLocal } from '../../../../core/utils';
 import { getUploadedTransactionIds } from '../../../../services/common/deduplication';
@@ -44,27 +45,26 @@ async function addDetails(
   { onProgress }: SyncCallbacks,
 ) {
   const uploadedIds = getUploadedTransactionIds('questrade', accountId);
-  const newCount = rows.filter((row) => !uploadedIds.has(getTransactionId(row))).length;
+  const newRows = rows.filter((row) => !uploadedIds.has(getTransactionId(row)));
+  const detailsByRow = new Map(await mapInParallel(newRows, async (row, index) => {
+    onProgress(`Loading transaction details (${index + 1}/${newRows.length})...`);
+    return [row, await fetchDetails(client, row)] as const;
+  }));
   const settled: QuestradeSourceTransaction[] = [];
   const invalid: InvalidSourceTransaction[] = [];
-  let loaded = 0;
 
   for (const row of rows) {
-    const id = getTransactionId(row);
-    if (uploadedIds.has(id)) {
-      settled.push(toActivityTransaction(row));
-      continue;
-    }
-    if (loaded % 5 === 0) onProgress(`Loading transaction details (${loaded + 1}/${newCount})...`);
-    loaded += 1;
-    const details = await fetchDetails(client, row);
-    if (row.transactionType === 'FX conversion' && !details?.fx) {
+    const details = detailsByRow.get(row);
+    if (detailsByRow.has(row) && row.transactionType === 'FX conversion' && !details?.fx) {
       invalid.push({
-        id, date: row.transactionDate, description: row.description, reasons: ['The CAD amount of the currency conversion could not be loaded.'],
+        id: getTransactionId(row),
+        date: row.transactionDate,
+        description: row.description,
+        reasons: ['The CAD amount of the currency conversion could not be loaded.'],
       });
       continue;
     }
-    settled.push(toActivityTransaction(row, details ?? row));
+    settled.push(detailsByRow.has(row) ? toActivityTransaction(row, details ?? row) : toActivityTransaction(row));
   }
   return { settled, invalid };
 }
@@ -90,8 +90,11 @@ const syncHooks: SyncHooks = {
   async fetchTransactions(api: unknown, accountId: string, fromDate: string, callbacks: SyncCallbacks) {
     const client = api as QuestradeApi;
     callbacks.onProgress('Fetching orders and transactions...');
-    const orders = await loadUnlessClosed(() => client.getOrders(accountId, fromDate), callbacks.finalSync);
-    const rows = await loadUnlessClosed(() => client.getActivity(accountId, fromDate), callbacks.finalSync) ?? [];
+    const [orders, activityRows] = await Promise.all([
+      loadUnlessClosed(() => client.getOrders(accountId, fromDate), callbacks.finalSync),
+      loadUnlessClosed(() => client.getActivity(accountId, fromDate), callbacks.finalSync),
+    ]);
+    const rows = activityRows ?? [];
     if (!orders) {
       if (rows.length === 0) throw new SourceNoDataError('Questrade has no transactions for the account');
       throw new Error('Questrade returned transactions without orders, so trades could be uploaded twice');
@@ -126,8 +129,10 @@ const syncHooks: SyncHooks = {
   async fetchBalanceHistory(api: unknown, accountId: string, fromDate: string, { finalSync }: SyncCallbacks) {
     const client = api as QuestradeApi;
     const today = getTodayLocal();
-    const balance = await loadUnlessClosed(() => client.getBalance(accountId), finalSync);
-    const equityHistory = await loadUnlessClosed(() => client.getEquityHistory(accountId, fromDate, today), finalSync);
+    const [balance, equityHistory] = await Promise.all([
+      loadUnlessClosed(() => client.getBalance(accountId), finalSync),
+      loadUnlessClosed(() => client.getEquityHistory(accountId, fromDate, today), finalSync),
+    ]);
     const series = (equityHistory ?? [])
       .filter((point) => point.date && point.date < today && Number.isFinite(point.totalEquity))
       .map((point) => ({ date: point.date as string, amount: point.totalEquity as number }));

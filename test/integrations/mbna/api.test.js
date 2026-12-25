@@ -730,6 +730,31 @@ describe('MBNA API Client', () => {
       expect(result.statements[0].transactions).toHaveLength(3);
     });
 
+    it('loads statements in parallel and keeps them newest first', async () => {
+      const waiting = [];
+      const statement = (closingDate) => ({
+        status: 200,
+        responseText: JSON.stringify({ statement: { statementBalance: 1, statementClosingDate: closingDate, accountTransactions: [] } }),
+      });
+      const routed = createRoutedMockHttpClient({
+        '/snapshot': { accountTransactions: { pendingTransactions: [], recentTransactions: [] } },
+        '/closingdatedropdown': { closingDate: { '2026-01-14': 'Jan', '2025-12-15': 'Dec' } },
+      });
+      api = createApi({
+        request: (options) => {
+          const closingDate = options.url.match(/closingdate\/(.+)$/)?.[1];
+          if (!closingDate) return routed.request(options);
+          return new Promise((resolve) => {
+            waiting.push(() => resolve(statement(closingDate)));
+            if (waiting.length === 2) waiting.reverse().forEach((answer) => answer());
+          });
+        },
+      }, mockAuth);
+
+      const result = await api.getTransactions('00240691635', '2025-11-01');
+      expect(result.statements.map(({ closingDate }) => closingDate)).toEqual(['2026-01-14', '2025-12-15']);
+    });
+
     it('should call onProgress callback for each statement fetched', async () => {
       mockHttpClient = createRoutedMockHttpClient({
         '/snapshot': { accountTransactions: { pendingTransactions: [], recentTransactions: [] } },

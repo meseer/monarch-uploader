@@ -29,6 +29,7 @@ import { isPrepaidCardSpend, type WealthsimpleTransaction } from './transactionR
 import {
   collectEftTransferIds,
   convertToLocalDate,
+  loadEach,
   processCreditCardTransaction,
   filterSyncableTransactions,
   resolveCategoriesForTransactions,
@@ -123,17 +124,10 @@ async function fetchCreditCardPurchaseDetails(
 ): Promise<Map<string, unknown>> {
   const detailsMap = new Map<string, unknown>();
 
-  for (let i = 0; i < purchaseIds.length; i++) {
-    const id = purchaseIds[i];
-    const progressNum = i + 1;
-    debugLog(`Fetching credit card activity (${progressNum}/${purchaseIds.length}): ${id}`);
-    if (onProgress) onProgress(`Card activity details (${progressNum}/${purchaseIds.length})`);
-
+  await loadEach(purchaseIds, 'Card activity details', onProgress, async (id) => {
     const details = await wealthsimpleApi.fetchCreditCardActivity(id);
-    if (details) {
-      detailsMap.set(id, details);
-    }
-  }
+    if (details) detailsMap.set(id, details);
+  });
 
   return detailsMap;
 }
@@ -572,60 +566,40 @@ export async function fetchAndProcessCashTransactions(
     // Fetch FundingIntentStatusSummary for e-transfers (primary source as of 2026-03-06)
     if (eTransferIds.length > 0) {
       debugLog(`Fetching ${eTransferIds.length} status summary(ies) for e-transfer annotations...`);
-      for (let i = 0; i < eTransferIds.length; i++) {
-        const id = eTransferIds[i];
-        const progressNum = i + 1;
-        debugLog(`Fetching e-transfer status summary (${progressNum}/${eTransferIds.length}): ${id}`);
-        if (onProgress) onProgress(`E-transfer annotations (${progressNum}/${eTransferIds.length})`);
+      await loadEach(eTransferIds, 'E-transfer annotations', onProgress, async (id) => {
         const statusSummary = await wealthsimpleApi.fetchFundingIntentStatusSummary(id);
-        if (statusSummary) {
-          enrichmentMap.set(`status-summary:${id}`, statusSummary);
-        }
-      }
+        if (statusSummary) enrichmentMap.set(`status-summary:${id}`, statusSummary);
+      });
       debugLog(`Fetched status summaries for ${eTransferIds.length} e-transfer(s)`);
     }
 
     // Fetch FundingIntentStatusSummary for bill payments (annotations/notes)
     if (billPayFundingIntentIds.length > 0) {
       debugLog(`Fetching ${billPayFundingIntentIds.length} status summary(ies) for bill payment annotations...`);
-      for (let i = 0; i < billPayFundingIntentIds.length; i++) {
-        const id = billPayFundingIntentIds[i];
-        const progressNum = i + 1;
-        debugLog(`Fetching bill payment status summary (${progressNum}/${billPayFundingIntentIds.length}): ${id}`);
-        if (onProgress) onProgress(`Bill payment annotations (${progressNum}/${billPayFundingIntentIds.length})`);
+      await loadEach(billPayFundingIntentIds, 'Bill payment annotations', onProgress, async (id) => {
         const statusSummary = await wealthsimpleApi.fetchFundingIntentStatusSummary(id);
-        if (statusSummary) {
-          enrichmentMap.set(`status-summary:${id}`, statusSummary);
-        }
-      }
+        if (statusSummary) enrichmentMap.set(`status-summary:${id}`, statusSummary);
+      });
       debugLog(`Fetched status summaries for ${billPayFundingIntentIds.length} bill payment(s)`);
     }
 
     // Fetch internal transfer data for annotations
     if (internalTransferIds.length > 0) {
       debugLog(`Fetching ${internalTransferIds.length} internal transfer(s) for annotations...`);
-      for (let i = 0; i < internalTransferIds.length; i++) {
-        const id = internalTransferIds[i];
-        const progressNum = i + 1;
-        debugLog(`Fetching internal transfer details (${progressNum}/${internalTransferIds.length}): ${id}`);
-        if (onProgress) onProgress(`Internal transfers (${progressNum}/${internalTransferIds.length})`);
+      await loadEach(internalTransferIds, 'Internal transfers', onProgress, async (id) => {
         const internalTransfer = await wealthsimpleApi.fetchInternalTransfer(id);
         if (internalTransfer) enrichmentMap.set(id, internalTransfer);
-      }
+      });
       debugLog(`Fetched ${internalTransferIds.length} internal transfer(s)`);
     }
 
     // Fetch EFT funds transfer data for bank account details
     if (eftTransferIds.length > 0) {
       debugLog(`Fetching ${eftTransferIds.length} EFT transfer(s) for bank account details...`);
-      for (let i = 0; i < eftTransferIds.length; i++) {
-        const id = eftTransferIds[i];
-        const progressNum = i + 1;
-        debugLog(`Fetching EFT transfer details (${progressNum}/${eftTransferIds.length}): ${id}`);
-        if (onProgress) onProgress(`EFT transfers (${progressNum}/${eftTransferIds.length})`);
+      await loadEach(eftTransferIds, 'EFT transfers', onProgress, async (id) => {
         const fundsTransfer = await wealthsimpleApi.fetchFundsTransfer(id);
         if (fundsTransfer) enrichmentMap.set(id, fundsTransfer);
-      }
+      });
       debugLog(`Fetched ${eftTransferIds.length} EFT transfer(s)`);
     }
 

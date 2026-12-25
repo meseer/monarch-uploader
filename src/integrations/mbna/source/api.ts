@@ -11,6 +11,7 @@
 
 import type { HttpClient } from '../../../core/httpClient';
 import { parseJsonBody } from '../../../core/httpResponse';
+import { mapInParallel } from '../../../core/parallel';
 import { readOnce } from '../../../core/readCache';
 import type { MbnaRawTransaction } from './balanceReconstruction';
 
@@ -404,22 +405,16 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
         : closingDates;
 
       // Step 4: Fetch each relevant statement
-      const statements: MbnaStatementSummary[] = [];
-      for (let i = 0; i < relevantDates.length; i += 1) {
-        const closingDate = relevantDates[i];
-
-        if (onProgress) {
-          onProgress(i + 1, relevantDates.length, closingDate);
-        }
-
+      const statements = await mapInParallel(relevantDates, async (closingDate, index): Promise<MbnaStatementSummary> => {
+        onProgress?.(index + 1, relevantDates.length, closingDate);
         const statement = await this.getStatementByClosingDate(accountId, closingDate);
-        statements.push({
+        return {
           closingDate,
           statementBalance: statement.statementBalance,
           transactions: statement.transactions,
           raw: statement,
-        });
-      }
+        };
+      });
 
       // Step 5: Merge all settled transactions and deduplicate by referenceNumber
       const seenRefs = new Set<string>();

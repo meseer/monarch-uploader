@@ -25,7 +25,7 @@ import {
   getTransactionId,
 } from './transactionRules';
 import { type WealthsimpleTransaction } from './transactionRulesHelpers';
-import { collectEftTransferIds, convertToLocalDate, type ProcessedTransaction } from './transactionsHelpers';
+import { collectEftTransferIds, convertToLocalDate, loadEach, type ProcessedTransaction } from './transactionsHelpers';
 import { isAlreadyUploaded } from './transactionIdMatching';
 import type { ConsolidatedAccountBase } from '../../types';
 
@@ -502,40 +502,20 @@ export async function fetchAndProcessInvestmentTransactions(
     // Fetch internal transfer data for annotations (individual calls with progress)
     if (internalTransferIds.length > 0) {
       debugLog(`Fetching ${internalTransferIds.length} internal transfer(s) for annotations...`);
-      for (let i = 0; i < internalTransferIds.length; i++) {
-        const id = internalTransferIds[i];
-        const progressNum = i + 1;
-        debugLog(`Fetching internal transfer details (${progressNum}/${internalTransferIds.length}): ${id}`);
-
-        if (onProgress) {
-          onProgress(`Internal transfers (${progressNum}/${internalTransferIds.length})`);
-        }
-
+      await loadEach(internalTransferIds, 'Internal transfers', onProgress, async (id) => {
         const internalTransfer = await wealthsimpleApi.fetchInternalTransfer(id);
-        if (internalTransfer) {
-          enrichmentMap.set(id, internalTransfer);
-        }
-      }
+        if (internalTransfer) enrichmentMap.set(id, internalTransfer);
+      });
       debugLog(`Fetched ${internalTransferIds.length} internal transfer(s)`);
     }
 
     // Fetch EFT transfer data for bank account details (individual calls)
     if (eftTransferIds.length > 0) {
       debugLog(`Fetching ${eftTransferIds.length} EFT transfer(s) for bank account details...`);
-      for (let i = 0; i < eftTransferIds.length; i++) {
-        const eftId = eftTransferIds[i];
-        const progressNum = i + 1;
-        debugLog(`Fetching EFT transfer details (${progressNum}/${eftTransferIds.length}): ${eftId}`);
-
-        if (onProgress) {
-          onProgress(`EFT transfers (${progressNum}/${eftTransferIds.length})`);
-        }
-
-        const fundsTransfer = await wealthsimpleApi.fetchFundsTransfer(eftId);
-        if (fundsTransfer) {
-          enrichmentMap.set(eftId, fundsTransfer);
-        }
-      }
+      await loadEach(eftTransferIds, 'EFT transfers', onProgress, async (id) => {
+        const fundsTransfer = await wealthsimpleApi.fetchFundsTransfer(id);
+        if (fundsTransfer) enrichmentMap.set(id, fundsTransfer);
+      });
       debugLog(`Fetched ${eftTransferIds.length} EFT transfer(s)`);
     }
 
@@ -545,56 +525,22 @@ export async function fetchAndProcessInvestmentTransactions(
 
     if (totalOrderCount > 0) {
       debugLog(`Fetching ${totalOrderCount} order(s) (${managedOrders.length} managed, ${diyOrderIds.length} DIY, ${cryptoOrderIds.length} crypto)...`);
-      let orderProgressNum = 0;
-
-      // Fetch managed orders using FetchActivityByOrdersServiceOrderId API
-      for (let i = 0; i < managedOrders.length; i++) {
-        const { id: orderId, accountId: orderAccountId } = managedOrders[i];
-        orderProgressNum += 1;
-        debugLog(`Fetching managed order details (${orderProgressNum}/${totalOrderCount}): ${orderId}`);
-
-        if (onProgress) {
-          onProgress(`Order details (${orderProgressNum}/${totalOrderCount})`);
-        }
-
-        const activityData = await wealthsimpleApi.fetchActivityByOrdersServiceOrderId(orderAccountId, orderId);
-        if (activityData) {
-          enrichmentMap.set(orderId, { ...(activityData as object), isManagedOrderData: true });
-        }
-      }
-
-      // Fetch DIY orders using FetchSoOrdersExtendedOrder API
-      for (let i = 0; i < diyOrderIds.length; i++) {
-        const orderId = diyOrderIds[i];
-        orderProgressNum += 1;
-        debugLog(`Fetching DIY order details (${orderProgressNum}/${totalOrderCount}): ${orderId}`);
-
-        if (onProgress) {
-          onProgress(`Order details (${orderProgressNum}/${totalOrderCount})`);
-        }
-
-        const extendedOrder = await wealthsimpleApi.fetchExtendedOrder(orderId);
-        if (extendedOrder) {
-          enrichmentMap.set(orderId, extendedOrder);
-        }
-      }
-
-      // Fetch crypto orders using FetchCryptoOrder API
-      for (let i = 0; i < cryptoOrderIds.length; i++) {
-        const orderId = cryptoOrderIds[i];
-        orderProgressNum += 1;
-        debugLog(`Fetching crypto order details (${orderProgressNum}/${totalOrderCount}): ${orderId}`);
-
-        if (onProgress) {
-          onProgress(`Order details (${orderProgressNum}/${totalOrderCount})`);
-        }
-
-        const cryptoOrder = await wealthsimpleApi.fetchCryptoOrder(orderId);
-        if (cryptoOrder) {
-          // Store with isCryptoOrderData marker for the rules engine
-          enrichmentMap.set(orderId, { ...(cryptoOrder as object), isCryptoOrderData: true });
-        }
-      }
+      // Each kind of order has its own request, and the rules tell them apart by the marker
+      const loadOrders = [
+        ...managedOrders.map(({ id, accountId: orderAccountId }) => async () => {
+          const activityData = await wealthsimpleApi.fetchActivityByOrdersServiceOrderId(orderAccountId, id);
+          if (activityData) enrichmentMap.set(id, { ...(activityData as object), isManagedOrderData: true });
+        }),
+        ...diyOrderIds.map((id) => async () => {
+          const extendedOrder = await wealthsimpleApi.fetchExtendedOrder(id);
+          if (extendedOrder) enrichmentMap.set(id, extendedOrder);
+        }),
+        ...cryptoOrderIds.map((id) => async () => {
+          const cryptoOrder = await wealthsimpleApi.fetchCryptoOrder(id);
+          if (cryptoOrder) enrichmentMap.set(id, { ...(cryptoOrder as object), isCryptoOrderData: true });
+        }),
+      ];
+      await loadEach(loadOrders, 'Order details', onProgress, (load) => load());
 
       debugLog(`Fetched ${totalOrderCount} order(s) (${managedOrders.length} managed, ${diyOrderIds.length} DIY, ${cryptoOrderIds.length} crypto)`);
     }
@@ -602,20 +548,10 @@ export async function fetchAndProcessInvestmentTransactions(
     // Fetch corporate action child activities (individual calls with progress)
     if (corporateActionIds.length > 0) {
       debugLog(`Fetching ${corporateActionIds.length} corporate action child activities...`);
-      for (let i = 0; i < corporateActionIds.length; i++) {
-        const canonicalId = corporateActionIds[i];
-        const progressNum = i + 1;
-        debugLog(`Fetching corporate action details (${progressNum}/${corporateActionIds.length}): ${canonicalId}`);
-
-        if (onProgress) {
-          onProgress(`Corporate actions (${progressNum}/${corporateActionIds.length})`);
-        }
-
-        const childActivities = await wealthsimpleApi.fetchCorporateActionChildActivities(canonicalId);
-        if (childActivities && childActivities.length > 0) {
-          enrichmentMap.set(canonicalId, childActivities);
-        }
-      }
+      await loadEach(corporateActionIds, 'Corporate actions', onProgress, async (id) => {
+        const childActivities = await wealthsimpleApi.fetchCorporateActionChildActivities(id);
+        if (childActivities && childActivities.length > 0) enrichmentMap.set(id, childActivities);
+      });
       debugLog(`Fetched ${corporateActionIds.length} corporate action(s)`);
     }
 
@@ -623,15 +559,7 @@ export async function fetchAndProcessInvestmentTransactions(
     const shortOptionExpiryIds = collectShortOptionExpiryIds(transactionsWithRules);
     if (shortOptionExpiryIds.length > 0) {
       debugLog(`Fetching ${shortOptionExpiryIds.length} short option expiry details...`);
-      for (let i = 0; i < shortOptionExpiryIds.length; i++) {
-        const expiryId = shortOptionExpiryIds[i];
-        const progressNum = i + 1;
-        debugLog(`Fetching short option expiry details (${progressNum}/${shortOptionExpiryIds.length}): ${expiryId}`);
-
-        if (onProgress) {
-          onProgress(`Option expiries (${progressNum}/${shortOptionExpiryIds.length})`);
-        }
-
+      await loadEach(shortOptionExpiryIds, 'Option expiries', onProgress, async (expiryId) => {
         const expiryDetail = await wealthsimpleApi.fetchShortOptionPositionExpiryDetail(expiryId);
         if (expiryDetail) {
           // Fetch security names for deliverables
@@ -653,7 +581,7 @@ export async function fetchAndProcessInvestmentTransactions(
           }
           enrichmentMap.set(expiryId, { expiryDetail, securityCache });
         }
-      }
+      });
       debugLog(`Fetched ${shortOptionExpiryIds.length} short option expiry detail(s)`);
     }
 
