@@ -1,10 +1,8 @@
 /**
  * Fistful API client: who this browser is connected to.
  *
- * Authentication is a cookie that fistful.app sets when the user connects this
- * browser there. It is HttpOnly and good only for what the uploader keeps on
- * Fistful, and GM_xmlhttpRequest attaches it from the browser's cookie jar, so
- * the script never sees or stores it (ADR-010, ADR-012).
+ * The user signs in on fistful.app. The script never sees or stores a
+ * credential (ADR-010, ADR-012).
  */
 
 import { API } from '../core/config';
