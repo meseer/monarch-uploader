@@ -12,7 +12,7 @@ import { STORAGE } from '../../core/config';
 import { browserStorage, onSetupChange } from '../../core/storageAdapter';
 import { getFistfulConnection, isFistfulEnabled } from '../fistful';
 import {
-  forgetSetupCopy, hasUnsavedSetup, isSetupCopyOn, noticeLostSetup, OldSetupKeyError, OtherPersonError, startSetupCopy, updateSetupCopy,
+  forgetSetupCopy, hasUnsavedSetup, isSetupCopyOn, OldSetupKeyError, OtherPersonError, startSetupCopy, updateSetupCopy,
 } from './setupCopy';
 import { createHandover, type SetupLock } from './setupLock';
 
@@ -137,7 +137,6 @@ export function dropSetupKey(): void {
 
 /** From now on, save each change of the setup a moment after it was made */
 export function watchSetup(): void {
-  noticeLostSetup();
   let timer: ReturnType<typeof setTimeout> | undefined;
   onSetupChange(() => {
     clearTimeout(timer);

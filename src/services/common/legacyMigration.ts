@@ -27,6 +27,7 @@ import {
   getCategoryMappings,
   saveCategoryMappings,
 } from './configStore';
+import { isSetupCopyOn } from '../setup/setupCopy';
 import { browserStorage, setupStorage, type StorageAdapter } from '../../core/storageAdapter';
 
 /**
@@ -215,11 +216,18 @@ const STANDARD_BALANCE_SIGN = 'standard';
  *
  * The marker is saved even when there are no Rogers Bank accounts yet, so
  * accounts mapped later, already in the standard meaning, are never flipped.
+ *
+ * With a copy of the setup on Fistful, a missing marker means that the storage
+ * lost it: the copy can only have been made after the conversion.
  * @returns {number} Number of accounts converted
  */
 export function migrateRogersBankBalanceSign(): number {
   try {
     if (getSetting(INTEGRATIONS.ROGERSBANK, ROGERSBANK_BALANCE_SIGN_MARKER) === STANDARD_BALANCE_SIGN) return 0;
+    if (isSetupCopyOn()) {
+      setSetting(INTEGRATIONS.ROGERSBANK, ROGERSBANK_BALANCE_SIGN_MARKER, STANDARD_BALANCE_SIGN);
+      return 0;
+    }
 
     const raw = setupStorage.get(STORAGE.ROGERSBANK_ACCOUNTS_LIST, undefined);
     const accounts = typeof raw === 'string' ? JSON.parse(raw) as Array<Record<string, unknown>> : [];
