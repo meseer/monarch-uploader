@@ -87,6 +87,9 @@ export function readParts(): Part[] {
   return parts;
 }
 
+/** What is stored about every account in this browser */
+export const readAccountContents = (): Contents[] => getAllManifests().flatMap(readAccounts);
+
 /** The institution a part belongs to, if this version knows it. A newer one may keep parts for others. */
 function ownerOf(name: string): { manifest: IntegrationManifest; kind: string; accountId: string } | null {
   const [kind, institution, ...rest] = name.split('-');
@@ -94,6 +97,8 @@ function ownerOf(name: string): { manifest: IntegrationManifest; kind: string; a
   const isKnown = rest.length === 0 ? ['settings', 'categories', 'others'].includes(kind) : kind === 'account';
   return manifest && isKnown ? { manifest, kind, accountId: rest.join('-') } : null;
 }
+
+export const isAccountPart = (name: string): boolean => ownerOf(name)?.kind === 'account';
 
 export const isKnownPart = (name: string): boolean => name === GENERAL_PART || ownerOf(name) !== null;
 
@@ -150,6 +155,16 @@ export function writePart(name: string, contents: Contents | null): void {
   if (!owner) return;
   if (owner.kind === 'account') writeAccount(owner.manifest, owner.accountId, contents);
   else writeConfig(owner.manifest, owner.kind, contents);
+}
+
+/** Which institution and which of its accounts a part is about, in words for the user */
+export function describePart(name: string, contents: Contents): { institution: string; kind: string; account: string | null } | null {
+  const owner = ownerOf(name);
+  if (!owner) return null;
+  const { displayName, accountKeyName } = owner.manifest;
+  const source = contents[accountKeyName];
+  const account = isRecord(source) ? source.nickname ?? source.displayName ?? source.name ?? owner.accountId : owner.accountId;
+  return { institution: displayName, kind: owner.kind, account: owner.kind === 'account' ? String(account) : null };
 }
 
 /** The same contents always give the same text, whatever order their fields were set in */

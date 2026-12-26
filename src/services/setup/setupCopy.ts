@@ -13,7 +13,7 @@ import { STORAGE } from '../../core/config';
 import { browserStorage } from '../../core/storageAdapter';
 import type { SetupLock } from './setupLock';
 import {
-  isKnownPart, isOnlyProgress, isPlaceIntact, isSame, mergeContents, readParts, writePart, type Contents, type Part,
+  isAccountPart, isKnownPart, isOnlyProgress, isPlaceIntact, isSame, mergeContents, readParts, writePart, type Contents, type Part,
 } from './setupParts';
 
 /** The shape of the contents that this version writes. It leaves parts in a newer one alone. */
@@ -40,6 +40,15 @@ interface Agreement {
   /** Parts in a newer shape. Only an update helps. */
   newer?: string[];
   savedAt?: string;
+}
+
+/** Where this browser and Fistful had made different choices, before they met for the first time. Fistful's are used. */
+export interface Difference {
+  /** The part they are in */
+  name: string;
+  theirs: Contents;
+  /** The same part, with this browser's choices */
+  mine: Contents;
 }
 
 /** Somebody else signed in to Fistful in this browser. Nothing was sent. */
@@ -148,14 +157,23 @@ async function openParts(stored: StoredPart[], agreement: Agreement, lock: Setup
   return opened.filter(({ name }) => isKnownPart(name));
 }
 
-/** Take in what is new on Fistful. Nothing in here waits, so nobody can change the setup meanwhile. */
-function takeIn(agreement: Agreement, incoming: Array<AgreedPart & { id: string }>): void {
+/**
+ * Take in what is new on Fistful. Nothing in here waits, so nobody can change the setup meanwhile.
+ * @returns Where this browser had chosen something else, for parts that were never the same before
+ */
+function takeIn(agreement: Agreement, incoming: Array<AgreedPart & { id: string }>): Difference[] {
+  const differences: Difference[] = [];
   const here = new Map(readParts().map(({ name, contents }) => [name, contents]));
   for (const { id, name, version, contents: there } of incoming) {
     const before = agreement.parts[id]?.contents;
     const mine = here.get(name) ?? null;
     let result = there;
-    if (mine && there) result = mergeContents(before ?? undefined, mine, there);
+    if (mine && there) {
+      const theirs = mergeContents(before ?? undefined, mine, there);
+      result = theirs;
+      const withMine = mergeContents(undefined, there, mine);
+      if (!before && !isOnlyProgress(theirs, withMine)) differences.push({ name, theirs, mine: withMine });
+    }
     // Removed on one side: that counts, unless the other side changed it since
     else if (mine && !(before && isSame(before, mine))) result = mine;
     else if (there && before && !isSame(before, there)) result = there;
@@ -163,6 +181,7 @@ function takeIn(agreement: Agreement, incoming: Array<AgreedPart & { id: string 
     if (!isSame(result, mine)) writePart(name, result);
     agreement.parts[id] = { name, version, contents: there };
   }
+  return differences;
 }
 
 /** What this browser has that Fistful has not */
@@ -195,41 +214,44 @@ async function collectChanges(agreement: Agreement, here: Part[], lock: SetupLoc
   return changes.slice(0, MOST_CHANGES_PER_SAVE);
 }
 
-async function exchange(personId: string, lock: SetupLock | null): Promise<void> {
+/** What an old key locks must not be saved beside what the new one locked */
+function checkGeneration(lock: SetupLock, generation: number): void {
+  lock.generation ??= generation;
+  if (lock.generation !== generation) throw new OldSetupKeyError();
+}
+
+async function exchange(personId: string, lock: SetupLock | null): Promise<Difference[]> {
+  const differences: Difference[] = [];
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
     const agreement = readAgreement();
-    if (!agreement) return;
+    if (!agreement) return differences;
     if (agreement.personId !== personId) throw new OtherPersonError();
     dropLostParts(agreement);
 
     const stored = await readStoredSetup(agreement.revision);
-    if (lock) {
-      // What an old key locks must not be saved beside what the new one locked
-      lock.generation ??= stored.generation;
-      if (lock.generation !== stored.generation) throw new OldSetupKeyError();
-    }
+    if (lock) checkGeneration(lock, stored.generation);
     if (stored.generation !== agreement.generation) {
       // The locked parts of the old key are gone from Fistful
       agreement.parts = Object.fromEntries(Object.entries(agreement.parts).filter(([id, { name }]) => id === name));
       agreement.generation = stored.generation;
     }
-    takeIn(agreement, await openParts(stored.parts, agreement, lock));
+    differences.push(...takeIn(agreement, await openParts(stored.parts, agreement, lock)));
     // Without the key some of it was left out, so it has to be asked for again
     if (lock) agreement.revision = stored.revision;
 
     const here = readParts();
     const changes = await collectChanges(agreement, here, lock);
     // Turned off meanwhile
-    if (!readAgreement()) return;
+    if (!readAgreement()) return differences;
     if (changes.length === 0) {
       agreement.savedAt = new Date().toISOString();
       writeAgreement(agreement);
-      return;
+      return differences;
     }
     writeAgreement(agreement);
 
     const result = await saveStoredSetup(crypto.randomUUID(), agreement.generation, changes.map(({ change }) => change));
-    if (!readAgreement()) return;
+    if (!readAgreement()) return differences;
     for (const { change, part } of changes) {
       if (result.saved.includes(change.id)) agreement.parts[change.id] = { ...part, version: result.revision };
     }
@@ -241,21 +263,38 @@ async function exchange(personId: string, lock: SetupLock | null): Promise<void>
 }
 
 /** One at a time, so that two never work from the same agreement */
-let working: Promise<void> = Promise.resolve();
+let working: Promise<unknown> = Promise.resolve();
 
 /**
  * Bring both to the same state: take in what is new on Fistful, then save what
  * is new here. Without the key, only what Fistful can read.
  * @throws When Fistful can't be reached or refuses, the key is an old one, or somebody else is signed in. What was not saved is found again the next time.
  */
-export function updateSetupCopy(personId: string, lock: SetupLock | null): Promise<void> {
+export function updateSetupCopy(personId: string, lock: SetupLock | null): Promise<Difference[]> {
   const next = working.catch(() => undefined).then(() => exchange(personId, lock));
   working = next;
   return next;
 }
 
 /** Turn it on. The setup of this browser and an earlier copy are put together. */
-export function startSetupCopy(personId: string, lock: SetupLock): Promise<void> {
+export function startSetupCopy(personId: string, lock: SetupLock): Promise<Difference[]> {
   if (readAgreement()?.personId !== personId) writeAgreement(startOver(personId));
   return updateSetupCopy(personId, lock);
+}
+
+/** Whether another browser has saved a setup already */
+export async function isSetupOnFistful(): Promise<boolean> {
+  return (await readStoredSetup(0)).parts.some(({ open, locked }) => open !== undefined || locked !== undefined);
+}
+
+/** The accounts in the copy on Fistful, without taking anything in */
+export async function readAccountsOnFistful(lock: SetupLock): Promise<Contents[]> {
+  const { parts, generation } = await readStoredSetup(0);
+  checkGeneration(lock, generation);
+  return (await openParts(parts, startOver(''), lock)).flatMap(({ name, contents }) => (isAccountPart(name) && contents ? [contents] : []));
+}
+
+/** Use this browser's choices after all. They count everywhere once they are saved. */
+export function useOwnChoices(differences: Difference[]): void {
+  differences.forEach(({ name, mine }) => writePart(name, mine));
 }

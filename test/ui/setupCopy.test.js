@@ -1,4 +1,5 @@
 import { webcrypto } from 'node:crypto';
+import { getFilteredAccounts } from '../../src/api/monarchAccounts';
 import { STORAGE } from '../../src/core/config';
 import { clearRegistry, registerIntegration } from '../../src/core/integrationRegistry';
 import { setupStorage } from '../../src/core/storageAdapter';
@@ -11,6 +12,7 @@ import {
 import toast from '../../src/ui/toast';
 import { createFakeFistful } from '../helpers/fakeFistful';
 
+vi.mock('../../src/api/monarchAccounts', () => ({ getFilteredAccounts: vi.fn() }));
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 
 const byId = (id) => document.getElementById(id);
@@ -28,6 +30,7 @@ describe('setup copy', () => {
 
   beforeEach(() => {
     toast.show.mockClear();
+    getFilteredAccounts.mockReset().mockResolvedValue([{ id: 'm1' }, { id: 'm2' }]);
     document.body.innerHTML = '';
     clearRegistry();
     registerIntegration({ manifest: questrade, api: {}, auth: {}, injectionPoint: {} });
@@ -137,6 +140,116 @@ describe('setup copy', () => {
     });
   });
 
+  describe('with a setup from another browser', () => {
+    const settings = (days) => JSON.stringify({ settings: { lookbackDays: days }, categoryMappings: { Food: `Food ${days}` }, cardholders: { a: days } });
+    const accounts = (to, more = {}) => JSON.stringify([{ questradeAccount: { id: '1', nickname: 'TFSA' }, monarchAccount: { id: to, displayName: `Account ${to}` }, syncEnabled: true, ...more }]);
+    const mine = { [STORAGE.FISTFUL_ENABLED]: true };
+    const open = (stored) => { document.body.innerHTML = ''; browser = { ...mine, ...stored }; fistful.use(browser); turnOffSetupCopy(); };
+    const lines = () => [...byId('setup-differences-list').children].map(({ textContent }) => textContent);
+    const goesTo = () => JSON.parse(browser.questrade_accounts_list)[0].monarchAccount.id;
+    async function join() {
+      const sync = offerSetupCopyBeforeSync();
+      await wait(() => byId('setup-copy-offer-continue'));
+      press('setup-copy-offer-continue');
+      finishInWindow();
+      return sync;
+    }
+
+    beforeEach(async () => {
+      open({ questrade_config: settings(3), questrade_accounts_list: accounts('m1', { lastSyncDate: '2026-12-01' }) });
+      await turnOnInSettings();
+    });
+
+    it('offers to get it, and asks nothing else in an empty browser', async () => {
+      open({});
+      const sync = offerSetupCopyBeforeSync();
+      await wait(() => byId('setup-copy-offer-title'));
+      expect(byId('setup-copy-offer-title').textContent).toContain('Get your setup from your other browser');
+      press('setup-copy-offer-continue');
+      finishInWindow();
+      await sync;
+      expect(goesTo()).toBe('m1');
+      expect(byId('setup-differences-overlay')).toBeNull();
+    });
+
+    it('asks nothing when only the last syncs differ', async () => {
+      open({ questrade_config: settings(3), questrade_accounts_list: accounts('m1', { lastSyncDate: '2026-12-20' }) });
+      await join();
+      expect(byId('setup-differences-overlay')).toBeNull();
+    });
+
+    it('lists what this browser had chosen differently, and keeps the other choices', async () => {
+      open({ questrade_config: settings(9), questrade_accounts_list: accounts('m2') });
+      const sync = join();
+      await wait(() => byId('setup-differences-keep'));
+      expect(lines()).toEqual([
+        'Questrade: settings', 'Questrade: category choices', 'Questrade: other mappings', 'Questrade, TFSA: goes to Account m1 now, here it went to Account m2',
+      ]);
+      press('setup-differences-keep');
+      await sync;
+      expect([goesTo(), JSON.parse(browser.questrade_config)]).toEqual(['m1', JSON.parse(settings(3))]);
+    });
+
+    it('uses this browser\'s choices everywhere when the user says so', async () => {
+      open({ questrade_config: settings(9), questrade_accounts_list: accounts('m2') });
+      const sync = join();
+      await wait(() => byId('setup-differences-use-mine'));
+      press('setup-differences-use-mine');
+      await sync;
+      expect([goesTo(), JSON.parse(browser.questrade_config)]).toEqual(['m2', JSON.parse(settings(9))]);
+      expect(fistful.parts.get('settings-questrade').open).toContain('9');
+      open({});
+      await join();
+      expect(goesTo()).toBe('m2');
+    });
+
+    it('names an account whose other settings differ', async () => {
+      open({ questrade_config: settings(3), questrade_accounts_list: accounts('m1', { syncEnabled: false }) });
+      await turnOnInSettings();
+      await wait(() => byId('setup-differences-list'));
+      expect(lines()).toEqual(['Questrade, TFSA: its settings']);
+    });
+
+    describe('and another Monarch household', () => {
+      beforeEach(() => {
+        getFilteredAccounts.mockResolvedValue([{ id: 'elsewhere' }]);
+        open({ questrade_config: settings(9) });
+      });
+
+      it('takes nothing in before a sync unless the user says so', async () => {
+        const sync = join();
+        await wait(() => byId('setup-copy-offer-anyway'));
+        expect([browser.questrade_config, browser.questrade_accounts_list, browser[STORAGE.FISTFUL_SETUP_COPY]]).toEqual([settings(9), undefined, undefined]);
+        press('setup-copy-offer-anyway');
+        await wait(() => byId('setup-differences-keep'));
+        press('setup-differences-keep');
+        await sync;
+        expect(goesTo()).toBe('m1');
+      });
+
+      it('can be left off or used from the settings', async () => {
+        const start = async () => { press('setup-copy-turn-on'); finishInWindow(); await wait(() => byId('setup-copy-anyway')); };
+        document.body.appendChild(createSetupCopySetting());
+        await start();
+        press('setup-copy-cancel');
+        expect(byId('setup-copy-turn-on')).not.toBeNull();
+        await start();
+        press('setup-copy-anyway');
+        await wait(() => byId('setup-copy-turn-off'));
+        expect(goesTo()).toBe('m1');
+      });
+    });
+
+    it('says so when Monarch can\'t be reached to find that out', async () => {
+      getFilteredAccounts.mockRejectedValue(new Error('signed out'));
+      open({});
+      join();
+      await wait(() => byId('fistful-status')?.textContent.includes('Monarch can\'t be reached'));
+      expect(browser.questrade_accounts_list).toBeUndefined();
+      press('setup-copy-offer-skip');
+    });
+  });
+
   describe('once it is on', () => {
     beforeEach(turnOnInSettings);
 
@@ -235,6 +348,26 @@ describe('setup copy', () => {
         fistful.state.isDown = false;
         press('setup-sync-retry');
         expect(await sync).toBe(true);
+      });
+
+      it('asks first when Monarch knows none of the accounts, and uploads nothing until then', async () => {
+        browser.questrade_accounts_list = '[{"questradeAccount":{"id":"1"},"monarchAccount":{"id":"m9"},"syncEnabled":true}]';
+        const cancelled = openSetupBeforeSync();
+        await wait(() => byId('setup-sync-anyway'));
+        expect(getSharedSetup()).toBeNull();
+        press('setup-sync-skip');
+        expect(await cancelled).toBe(false);
+        const sync = openSetupBeforeSync();
+        await wait(() => byId('setup-sync-anyway'));
+        press('setup-sync-anyway');
+        expect(await sync).toBe(true);
+        expect(getSharedSetup().owner).toBe('sam');
+      });
+
+      it('leaves it to the sync to say when Monarch can\'t be reached', async () => {
+        getFilteredAccounts.mockRejectedValue(new Error('signed out'));
+        browser.questrade_accounts_list = '[{"questradeAccount":{"id":"1"},"monarchAccount":{"id":"m9"},"syncEnabled":true}]';
+        expect(await openSetupBeforeSync()).toBe(true);
       });
 
       it('goes on alone when Fistful keeps no setups any more', async () => {

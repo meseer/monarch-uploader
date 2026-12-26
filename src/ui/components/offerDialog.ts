@@ -4,7 +4,7 @@
  */
 
 import { addModalKeyboardHandlers } from '../keyboardNavigation';
-import { createButton, createStatus, FISTFUL_LOGO } from './fistfulSignIn';
+import { createPlainButton, createStatus, FISTFUL_LOGO } from './fistfulSignIn';
 
 export function createDialogStatus(text: string, kind: 'error' | 'neutral'): HTMLElement {
   const status = createStatus(text, kind);
@@ -66,11 +66,7 @@ export function showOfferDialog(
 
     start({
       show: (...elements) => body.replaceChildren(...elements),
-      createSkip: (label = 'Skip') => {
-        const skip = createButton(`${id}-skip`, label, 'transparent', finish);
-        skip.style.color = 'inherit';
-        return skip;
-      },
+      createSkip: (label = 'Skip') => createPlainButton(`${id}-skip`, label, finish),
       finish,
       nextWait: () => {
         wait.abort();
