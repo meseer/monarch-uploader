@@ -111,6 +111,14 @@ transaction was already uploaded.**
 - Before this ADR is accepted: confirm that counting handles every
   integration's hash, and that settled collisions stay "all kept" as
   `syncOrchestrator.ts` handles them today.
+- Before this ADR is accepted: decide how a pending row that settles keeps a
+  matching ID. While pending its notes hold the hash; once settled, point 1
+  looks for the bank's reference. Either write the reference into the notes
+  when the row settles, or check a settled transaction by both its reference
+  and its hash.
+- Before this ADR is accepted: apply the count to the GM record too. A hashed ID
+  recorded once locally, with two such purchases at the bank, must still upload
+  the second one; "found in either record" must not drop it.
 
 ## Alternatives Considered
 
