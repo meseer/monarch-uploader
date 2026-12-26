@@ -11,6 +11,7 @@ import { getIntegration, isRegistered } from './integrationRegistry';
 import { getSetting, setSetting } from '../services/common/configStore';
 import toast from '../ui/toast';
 import accountService from '../services/common/accountService';
+import { browserStorage, setupStorage } from './storageAdapter';
 
 /**
  * Gets the current date in local timezone
@@ -77,11 +78,11 @@ export function getLookbackForInstitution(institutionType: string): number {
 
   // Rogers Bank: migrate-on-read from legacy key
   if (institutionType === 'rogersbank') {
-    const legacyValue = GM_getValue(STORAGE.ROGERSBANK_LOOKBACK_DAYS, undefined);
+    const legacyValue = setupStorage.get(STORAGE.ROGERSBANK_LOOKBACK_DAYS, undefined);
     if (legacyValue !== undefined) {
       debugLog(`getLookbackForInstitution: Migrating legacy lookback for rogersbank: ${legacyValue} -> configStore`);
       setSetting(INTEGRATIONS.ROGERSBANK, 'lookbackDays', legacyValue);
-      GM_deleteValue(STORAGE.ROGERSBANK_LOOKBACK_DAYS);
+      setupStorage.delete(STORAGE.ROGERSBANK_LOOKBACK_DAYS);
       debugLog(`getLookbackForInstitution: Deleted legacy key ${STORAGE.ROGERSBANK_LOOKBACK_DAYS}`);
       return legacyValue as number;
     }
@@ -479,7 +480,7 @@ export function stringSimilarity(str1: string, str2: string): number {
   }
 
   // Only log detailed similarity calculations in debug mode
-  const currentLogLevel = GM_getValue('debug_log_level', 'info') as string;
+  const currentLogLevel = browserStorage.get('debug_log_level', 'info') as string;
   if (currentLogLevel === 'debug') {
     debugLog(`Similarity calculation for "${str1}" vs "${str2}":`, {
       words1,
@@ -496,8 +497,9 @@ export function stringSimilarity(str1: string, str2: string): number {
 
 export async function clearAllGmStorage(): Promise<void> {
   try {
-    const keys = await GM_listValues();
-    await Promise.all(keys.map((key) => GM_deleteValue(key)));
+    for (const storage of [setupStorage, browserStorage]) {
+      for (const key of storage.listKeys()) storage.delete(key);
+    }
     debugLog('Cleared all storage and token cache');
     toast.show('All cached data cleared', 'info');
   } catch (error) {
@@ -527,11 +529,11 @@ export function getCurrentInstitution(location: Location = window.location): str
 export async function clearTransactionUploadHistory(location: Location = window.location): Promise<void> {
   try {
     const institution = getCurrentInstitution(location);
-    const keys = await GM_listValues();
+    const keys = setupStorage.listKeys();
     // Currently only Rogers Bank has uploaded transaction references
     if (institution === 'rogersbank') {
       const keysToDelete = keys.filter((key) => key.startsWith(STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX));
-      await Promise.all(keysToDelete.map((key) => GM_deleteValue(key)));
+      await Promise.all(keysToDelete.map((key) => setupStorage.delete(key)));
       debugLog(`Cleared ${keysToDelete.length} Rogers Bank transaction upload history keys`);
       toast.show('Transaction upload history cleared', 'info');
     } else {
@@ -557,7 +559,7 @@ export async function clearCategoryMappings(location: Location = window.location
       // Clear from both configStore and legacy key
       const { saveCategoryMappings: saveRBMappings } = await import('../services/common/configStore');
       saveRBMappings(INTEGRATIONS.ROGERSBANK, {});
-      await GM_deleteValue(STORAGE.ROGERSBANK_CATEGORY_MAPPINGS);
+      await setupStorage.delete(STORAGE.ROGERSBANK_CATEGORY_MAPPINGS);
       institutionName = 'Rogers Bank';
       break;
     }
@@ -588,7 +590,7 @@ export async function clearCategoryMappings(location: Location = window.location
 export async function clearAccountMapping(location: Location = window.location): Promise<void> {
   try {
     const institution = getCurrentInstitution(location);
-    const keys = await GM_listValues();
+    const keys = setupStorage.listKeys();
     let prefix: string | null = null;
     let institutionName = '';
 
@@ -604,7 +606,7 @@ export async function clearAccountMapping(location: Location = window.location):
     }
 
     const keysToDelete = keys.filter((key) => key.startsWith(prefix));
-    await Promise.all(keysToDelete.map((key) => GM_deleteValue(key)));
+    await Promise.all(keysToDelete.map((key) => setupStorage.delete(key)));
 
     debugLog(`Cleared ${keysToDelete.length} ${institutionName} account mapping keys`);
     toast.show(`${institutionName} account mappings cleared`, 'info');
@@ -620,7 +622,7 @@ export async function clearAccountMapping(location: Location = window.location):
 export async function clearLastUploadedDate(location: Location = window.location): Promise<void> {
   try {
     const institution = getCurrentInstitution(location);
-    const keys = await GM_listValues();
+    const keys = setupStorage.listKeys();
     const keysToDelete: string[] = [];
     let institutionName = '';
 
@@ -635,7 +637,7 @@ export async function clearLastUploadedDate(location: Location = window.location
       return;
     }
 
-    await Promise.all(keysToDelete.map((key) => GM_deleteValue(key)));
+    await Promise.all(keysToDelete.map((key) => setupStorage.delete(key)));
 
     debugLog(`Cleared ${keysToDelete.length} ${institutionName} last uploaded date keys`);
     toast.show(`${institutionName} last uploaded dates cleared`, 'info');
@@ -773,7 +775,7 @@ export function getMinRetentionForInstitution(institutionType: string): number {
   }
 
   try {
-    const accounts = JSON.parse(GM_getValue(storageKey, '[]') as string) as Record<string, unknown>[];
+    const accounts = JSON.parse(setupStorage.get(storageKey, '[]') as string) as Record<string, unknown>[];
     if (accounts.length === 0) {
       return TRANSACTION_RETENTION_DEFAULTS.DAYS;
     }

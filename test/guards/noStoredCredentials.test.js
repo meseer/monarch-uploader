@@ -13,7 +13,7 @@
  *   `updateConfigSection(id, 'auth', ...)`, and any `saveConfig` call whose
  *   object literal has an `auth` property;
  * - GM storage writes (`GM_setValue`, `GM.setValue`, `GM_setValues`, and
- *   `storage.set` on the storage adapter) whose key or value looks like a
+ *   `set` on `setupStorage` or `browserStorage`) whose key or value looks like a
  *   credential;
  * - any write to the page's storage or cookies: `localStorage.setItem`,
  *   `sessionStorage.setItem`, `indexedDB`, `document.cookie = ...`,
@@ -60,7 +60,7 @@ const CREDENTIAL_VALUE_PATTERN = /(access|auth|bearer|csrf|session|refresh|id|ap
 const ALLOWLIST = [
   {
     file: 'src/services/auth.ts',
-    sink: 'GM_setValue',
+    sink: 'storage.set',
     key: 'STORAGE.MONARCH_CSRF_TOKEN',
   },
 ];
@@ -271,8 +271,8 @@ describe('guard: credentials are never stored (ADR-010)', () => {
     });
 
     it('matches the Monarch CSRF writes to the allowlist entry', () => {
-      const monarch = scanSource('GM_setValue(STORAGE.MONARCH_CSRF_TOKEN, csrfToken);', 'src/services/auth.ts');
-      const elsewhere = scanSource('GM_setValue(STORAGE.MONARCH_CSRF_TOKEN, csrfToken);', 'src/api/other.ts');
+      const monarch = scanSource('browserStorage.set(STORAGE.MONARCH_CSRF_TOKEN, csrfToken);', 'src/services/auth.ts');
+      const elsewhere = scanSource('browserStorage.set(STORAGE.MONARCH_CSRF_TOKEN, csrfToken);', 'src/api/other.ts');
 
       expect(monarch.filter(isAllowlisted)).toHaveLength(1);
       expect(elsewhere.filter(isAllowlisted)).toEqual([]);

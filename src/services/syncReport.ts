@@ -11,9 +11,7 @@
 import { STORAGE } from '../core/config';
 import { debugLog } from '../core/utils';
 import { sendSyncOutcome } from '../api/fistful';
-
-declare function GM_getValue(key: string, defaultValue?: unknown): unknown;
-declare function GM_setValue(key: string, value: unknown): void;
+import { browserStorage } from '../core/storageAdapter';
 
 /** Where a sync first failed, or that it was for being signed out or offline */
 export type SyncProblem = 'signed_out' | 'network' | 'load_accounts' | 'load_transactions' | 'upload_transactions' | 'balance' | 'other';
@@ -31,20 +29,20 @@ export interface SyncOutcome {
 }
 
 export function isSyncSharingOn(): boolean {
-  return GM_getValue(STORAGE.SYNC_SHARING_OFF, false) !== true;
+  return browserStorage.get(STORAGE.SYNC_SHARING_OFF, false) !== true;
 }
 
 export function setSyncSharing(isOn: boolean): void {
-  GM_setValue(STORAGE.SYNC_SHARING_OFF, !isOn);
+  browserStorage.set(STORAGE.SYNC_SHARING_OFF, !isOn);
 }
 
 /** Whether the user has seen the note about it */
 export function isSyncSharingKnown(): boolean {
-  return GM_getValue(STORAGE.SYNC_SHARING_KNOWN, false) === true;
+  return browserStorage.get(STORAGE.SYNC_SHARING_KNOWN, false) === true;
 }
 
 export function markSyncSharingKnown(): void {
-  GM_setValue(STORAGE.SYNC_SHARING_KNOWN, true);
+  browserStorage.set(STORAGE.SYNC_SHARING_KNOWN, true);
 }
 
 const SIGNED_OUT = /not (signed|logged) in|not authenticated|authentication required|session (has )?expired|session not found|token (expired|not found)|signed in to a different account|sure you are (signed|logged) in|(status|http|code|error)[ :]*40[13]\b/i;

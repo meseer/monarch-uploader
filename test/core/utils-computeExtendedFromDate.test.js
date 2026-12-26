@@ -4,12 +4,6 @@
 
 import { computeExtendedFromDate, formatDate } from '../../src/core/utils';
 
-vi.mock('../../src/core/storageAdapter', () => ({
-  getValue: vi.fn(),
-  setValue: vi.fn(),
-  deleteValue: vi.fn(),
-}));
-
 describe('computeExtendedFromDate', () => {
   it('returns currentFromDate when oldestPendingDate is null', () => {
     expect(computeExtendedFromDate('2024-04-10', null, 91)).toBe('2024-04-10');

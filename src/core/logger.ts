@@ -6,6 +6,8 @@
  * Most code should keep importing `debugLog` from `./utils`, which re-exports it.
  */
 
+import { browserStorage } from './storageAdapter';
+
 /**
  * Formats the current time as a timestamp string
  */
@@ -28,7 +30,7 @@ export function debugLog(...args: unknown[]): void {
     && ['debug', 'info', 'warning', 'error'].includes(args[args.length - 1] as string)
     ? args.pop() as LogLevel : 'debug';
 
-  const currentLogLevel = GM_getValue('debug_log_level', 'info') as string;
+  const currentLogLevel = browserStorage.get('debug_log_level', 'info') as string;
   const logLevels: Record<string, number> = {
     debug: 0, info: 1, warning: 2, error: 3,
   };

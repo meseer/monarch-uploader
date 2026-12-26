@@ -206,6 +206,19 @@ export default [
     },
   },
   
+  // Every stored value goes through src/core/storageAdapter.ts, which knows
+  // whether it is part of the user's setup or belongs to this browser alone
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/core/storageAdapter.ts'],
+    rules: {
+      'no-restricted-globals': ['error', ...['GM_getValue', 'GM_setValue', 'GM_deleteValue', 'GM_listValues'].map((name) => ({
+        name,
+        message: 'Use setupStorage or browserStorage from src/core/storageAdapter.ts.',
+      }))],
+    },
+  },
+
   // TypeScript support — applies only to .ts files
   ...tseslint.configs.recommended.map((config) => ({
     ...config,

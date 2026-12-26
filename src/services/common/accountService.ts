@@ -14,6 +14,7 @@ import {
   getAccountKeyName,
   getDefaultSettings,
 } from '../../core/integrationCapabilities';
+import { setupStorage } from '../../core/storageAdapter';
 
 /**
  * Safely access the source account sub-object from a consolidated account
@@ -94,7 +95,7 @@ export function getAccounts(integrationId: string): Record<string, unknown>[] {
     }
 
     // Try to read from consolidated storage
-    const stored = GM_getValue(storageKey, '[]');
+    const stored = setupStorage.get(storageKey, '[]') as string;
     debugLog(`[accountService.getAccounts] Raw stored value type: ${typeof stored}, length: ${stored?.length || 0}`);
     debugLog('[accountService.getAccounts] Raw stored value (first 500 chars):', stored?.substring?.(0, 500) || stored);
 
@@ -134,12 +135,12 @@ export function getAccounts(integrationId: string): Record<string, unknown>[] {
         }
 
         // Check for legacy transaction data
-        const legacyTransactions = GM_getValue(`${uploadedTransactionsPrefix}${accountId}`, null);
+        const legacyTransactions = setupStorage.get(`${uploadedTransactionsPrefix}${accountId}`, null);
         if (legacyTransactions) {
           try {
             const parsed = Array.isArray(legacyTransactions)
               ? legacyTransactions
-              : JSON.parse(legacyTransactions);
+              : JSON.parse(legacyTransactions as string);
 
             // Normalize to array of objects with id and optional date
             const uploadedTransactions = parsed.map((item) => {
@@ -217,7 +218,7 @@ export function saveAccounts(integrationId: string, accounts: Record<string, unk
       return false;
     }
 
-    GM_setValue(storageKey, JSON.stringify(accounts));
+    setupStorage.set(storageKey, JSON.stringify(accounts));
     debugLog(`Saved ${accounts.length} accounts for ${integrationId}`);
     return true;
   } catch (error) {
@@ -422,7 +423,7 @@ export function hasLegacyData(integrationId: string): boolean {
   }
 
   try {
-    const allKeys = GM_listValues();
+    const allKeys = setupStorage.listKeys();
     return allKeys.some((key) => key.startsWith(prefix));
   } catch (error) {
     debugLog(`Error checking legacy data for ${integrationId}:`, error);
@@ -469,7 +470,7 @@ export function migrateFromLegacyStorage(integrationId: string): Record<string, 
   }
 
   try {
-    const allKeys = GM_listValues();
+    const allKeys = setupStorage.listKeys();
     const accountMappingKeys = allKeys.filter((key) => key.startsWith(prefix));
 
     if (accountMappingKeys.length === 0) {
@@ -484,30 +485,30 @@ export function migrateFromLegacyStorage(integrationId: string): Record<string, 
     for (const key of accountMappingKeys) {
       try {
         const accountId = key.replace(prefix, '');
-        const storedJson = GM_getValue(key, null);
+        const storedJson = setupStorage.get(key, null);
 
         if (!storedJson) {
           continue;
         }
 
-        const storedData = JSON.parse(storedJson);
+        const storedData = JSON.parse(storedJson as string);
 
         // Get last upload date from legacy storage
         let lastSyncDate = null;
         if (lastUploadPrefix) {
-          lastSyncDate = GM_getValue(`${lastUploadPrefix}${accountId}`, null);
+          lastSyncDate = setupStorage.get(`${lastUploadPrefix}${accountId}`, null);
         }
 
         // Get uploaded transactions from legacy storage (for deduplication)
         let uploadedTransactions = [];
         if (uploadedTransactionsPrefix) {
-          const legacyTransactions = GM_getValue(`${uploadedTransactionsPrefix}${accountId}`, null);
+          const legacyTransactions = setupStorage.get(`${uploadedTransactionsPrefix}${accountId}`, null);
           if (legacyTransactions) {
             try {
               // Legacy format could be array of strings or already array of objects
               const parsed = Array.isArray(legacyTransactions)
                 ? legacyTransactions
-                : JSON.parse(legacyTransactions);
+                : JSON.parse(legacyTransactions as string);
 
               // Normalize to array of objects with id and optional date
               uploadedTransactions = parsed.map((item) => {
@@ -610,7 +611,7 @@ export function getMigrationStatus(integrationId: string): { hasConsolidated: bo
 
   if (storageKey) {
     try {
-      const stored = GM_getValue(storageKey, '[]');
+      const stored = setupStorage.get(storageKey, '[]') as string;
       const accounts = JSON.parse(stored);
       hasConsolidated = accounts.length > 0;
     } catch (e) {
@@ -655,7 +656,7 @@ export function getMonarchAccountMapping(integrationId: string, accountId: strin
   const prefix = LEGACY_MAPPING_PREFIXES[integrationId];
   if (prefix) {
     try {
-      const legacyMapping = GM_getValue(`${prefix}${accountId}`, null);
+      const legacyMapping = setupStorage.get(`${prefix}${accountId}`, null);
       if (legacyMapping) {
         const parsed = typeof legacyMapping === 'string'
           ? JSON.parse(legacyMapping)
@@ -765,7 +766,7 @@ function cleanupLegacyStorage(integrationId: string, accountId: string): { clean
     // Check for legacy account mapping key
     if (mappingPrefix) {
       const legacyMappingKey = `${mappingPrefix}${accountId}`;
-      if (GM_getValue(legacyMappingKey, null) !== null) {
+      if (setupStorage.get(legacyMappingKey, null) !== null) {
         keysToDelete.push(legacyMappingKey);
       }
     }
@@ -773,7 +774,7 @@ function cleanupLegacyStorage(integrationId: string, accountId: string): { clean
     // Check for legacy last upload date key
     if (lastUploadPrefix) {
       const legacyDateKey = `${lastUploadPrefix}${accountId}`;
-      if (GM_getValue(legacyDateKey, null) !== null) {
+      if (setupStorage.get(legacyDateKey, null) !== null) {
         keysToDelete.push(legacyDateKey);
       }
     }
@@ -781,7 +782,7 @@ function cleanupLegacyStorage(integrationId: string, accountId: string): { clean
     // Check for legacy uploaded transactions key (for integrations with deduplication)
     if (uploadedTransactionsPrefix) {
       const legacyTransactionsKey = `${uploadedTransactionsPrefix}${accountId}`;
-      if (GM_getValue(legacyTransactionsKey, null) !== null) {
+      if (setupStorage.get(legacyTransactionsKey, null) !== null) {
         keysToDelete.push(legacyTransactionsKey);
       }
     }
@@ -792,10 +793,10 @@ function cleanupLegacyStorage(integrationId: string, accountId: string): { clean
       const creditLimitKey = `${STORAGE.ROGERSBANK_LAST_CREDIT_LIMIT_PREFIX}${accountId}`;
       const balanceCheckpointKey = `${STORAGE.ROGERSBANK_BALANCE_CHECKPOINT_PREFIX}${accountId}`;
 
-      if (GM_getValue(creditLimitKey, null) !== null) {
+      if (setupStorage.get(creditLimitKey, null) !== null) {
         keysToDelete.push(creditLimitKey);
       }
-      if (GM_getValue(balanceCheckpointKey, null) !== null) {
+      if (setupStorage.get(balanceCheckpointKey, null) !== null) {
         keysToDelete.push(balanceCheckpointKey);
       }
     }
@@ -809,7 +810,7 @@ function cleanupLegacyStorage(integrationId: string, accountId: string): { clean
     debugLog(`Cleaning up ${keysToDelete.length} legacy keys for ${integrationId} account ${accountId}:`, keysToDelete);
 
     for (const key of keysToDelete) {
-      GM_deleteValue(key);
+      setupStorage.delete(key);
     }
 
     debugLog(`Successfully cleaned up legacy storage for ${integrationId} account ${accountId}`);
@@ -1062,7 +1063,7 @@ export function clearAllAccounts(integrationId: string, includeLegacy: boolean =
     // Clear consolidated storage
     const storageKey = getStorageKey(integrationId);
     if (storageKey) {
-      GM_setValue(storageKey, '[]');
+      setupStorage.set(storageKey, '[]');
     }
 
     // Optionally clear legacy data
@@ -1071,12 +1072,12 @@ export function clearAllAccounts(integrationId: string, includeLegacy: boolean =
       const lastUploadPrefix = LEGACY_LAST_UPLOAD_PREFIXES[integrationId];
 
       if (prefix || lastUploadPrefix) {
-        const allKeys = GM_listValues();
+        const allKeys = setupStorage.listKeys();
 
         allKeys.forEach((key) => {
           if ((prefix && key.startsWith(prefix))
               || (lastUploadPrefix && key.startsWith(lastUploadPrefix))) {
-            GM_deleteValue(key);
+            setupStorage.delete(key);
           }
         });
       }

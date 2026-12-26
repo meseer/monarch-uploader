@@ -600,7 +600,7 @@ describe('Utility Functions', () => {
 
   describe('clearAllGmStorage', () => {
     it('should clear all GM storage keys', async () => {
-      global.GM_listValues.mockResolvedValue(['key1', 'key2', 'key3']);
+      global.GM_listValues.mockReturnValueOnce(['key1', 'key2', 'key3']).mockReturnValue([]);
       global.GM_deleteValue.mockResolvedValue(undefined);
 
       await clearAllGmStorage();
@@ -612,7 +612,7 @@ describe('Utility Functions', () => {
     });
 
     it('should handle errors gracefully', async () => {
-      global.GM_listValues.mockRejectedValue(new Error('Storage error'));
+      global.GM_listValues.mockImplementationOnce(() => { throw new Error('Storage error'); });
 
       await expect(clearAllGmStorage()).resolves.not.toThrow();
     });
@@ -627,7 +627,7 @@ describe('Utility Functions', () => {
     it('should clear Rogers Bank transaction history', async () => {
       const mockLoc = { hostname: 'online.rogersbank.com' };
 
-      global.GM_listValues.mockResolvedValue([
+      global.GM_listValues.mockReturnValue([
         'rogersbank_uploaded_refs_acc1',
         'rogersbank_uploaded_refs_acc2',
         'other_key',
@@ -741,7 +741,7 @@ describe('Utility Functions', () => {
     it('should clear upload dates for rogersbank', async () => {
       const mockLoc = { hostname: 'online.rogersbank.com' };
 
-      global.GM_listValues.mockResolvedValue([
+      global.GM_listValues.mockReturnValue([
         'rogersbank_last_upload_date_acc1',
         'rogersbank_from_date',
         'other_key',

@@ -26,10 +26,9 @@ import {
   createGenericAccountCards,
 } from './settingsModalAccountCards';
 import { renderFistfulSection } from './settingsModalFistful';
+import { browserStorage } from '../../core/storageAdapter';
 
 declare function GM_addElement(parent: HTMLElement, tagName: string, attributes: Record<string, string>): HTMLElement;
-declare function GM_getValue(key: string, defaultValue?: unknown): unknown;
-declare function GM_setValue(key: string, value: unknown): void;
 
 interface TabDefinition {
   id: string;
@@ -366,7 +365,7 @@ function renderGeneralTab(container: HTMLElement): void {
     { value: 'error', label: 'Error (Show only errors)' },
   ];
 
-  const currentLogLevel = GM_getValue('debug_log_level', 'info') as string;
+  const currentLogLevel = browserStorage.get('debug_log_level', 'info') as string;
 
   logLevels.forEach((level) => {
     const option = document.createElement('option');
@@ -377,7 +376,7 @@ function renderGeneralTab(container: HTMLElement): void {
   });
 
   select.addEventListener('change', () => {
-    GM_setValue('debug_log_level', select.value);
+    browserStorage.set('debug_log_level', select.value);
     toast.show(`Log level set to: ${select.options[select.selectedIndex].text}`, 'info');
     debugLog(`Log level changed to: ${select.value}`);
   });
