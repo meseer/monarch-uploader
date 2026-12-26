@@ -89,12 +89,12 @@ transactions, and that record decides what is uploaded.**
    rows that reconciliation reads anyway stays, as a second safeguard for
    pending transactions only. Nothing reads settled transactions from Monarch.
 
-### Open: a signed-in user when Fistful can't be reached
-
-| Option | Effect |
-|---|---|
-| **A. Skip transaction uploads this time** (recommended) | Balances and other steps still sync; transactions wait for the next sync. No silent duplicates, but it narrows ADR-012: for signed-in users, transaction uploads depend on Fistful being up |
-| **B. Fall back to the GM record** | Uploads always go ahead, but a lost save during an outage brings the duplicate back, and records made during the outage must be sent to Fistful later |
+8. **Signed in and Fistful can't be reached: the sync fails.** It stops with
+   an error before anything is uploaded, and says that Fistful can't be
+   reached. It never falls back to the GM record, because that would silently
+   bring back the risk this decision removes. This narrows ADR-012 for
+   signed-in users: their syncs depend on Fistful being up. Users who aren't
+   signed in are unaffected.
 
 ## Consequences
 
@@ -106,6 +106,7 @@ transactions, and that record decides what is uploaded.**
 
 ### Negative / Trade-offs
 - Users who don't sign in keep today's risk.
+- A Fistful outage stops every signed-in user's syncs until it recovers.
 - Each sync makes two or three more requests to Fistful per account.
 - A transaction left *uploading* after a failure is not uploaded until the user
   forgets it in the settings, or until the next sync confirms it.
