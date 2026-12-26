@@ -17,8 +17,7 @@ import {
 } from './core/utils';
 import { isHostnameMatch } from './core/domainMatch';
 import { clearSavedCategoryMappings } from './mappers/category';
-import { migrateAllLegacyStorage } from './services/common/legacyMigration';
-import { watchSetup } from './services/setup/setupSession';
+import { startSetup } from './services/setup/setupStart';
 import stateManager from './core/state';
 import { registerIntegration, getIntegration, getIntegrationForHostname } from './core/integrationRegistry';
 import { createGMHttpClient } from './core/httpClient';
@@ -98,9 +97,6 @@ import { initGenericUI } from './ui/generic/uiManager';
     GM_registerMenuCommand('Clear Last Uploaded Date', clearLastUploadedDate);
     GM_registerMenuCommand('Clear Category Mappings', clearSavedCategoryMappings);
 
-    // Run eager migration of all legacy storage keys to configStore
-    migrateAllLegacyStorage();
-
     // Register modular integrations in the runtime registry
     // This must happen before any UI renders so settings tabs and
     // connection-status checks can discover registered modules.
@@ -117,8 +113,8 @@ import { initGenericUI } from './ui/generic/uiManager';
       });
     });
 
-    // Needs the registry, and has to come before anything that changes the setup
-    watchSetup();
+    // Migrate all legacy storage keys to configStore, and notice what was lost
+    startSetup();
 
     // Initialize the application once the DOM is ready
 

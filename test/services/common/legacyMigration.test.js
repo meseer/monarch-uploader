@@ -19,7 +19,8 @@ vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),
 }));
 
-vi.mock('../../../src/core/config', () => ({
+vi.mock('../../../src/core/config', async (importOriginal) => ({
+  ...await importOriginal(),
   STORAGE: {
     // Rogers Bank auth
     ROGERSBANK_AUTH_TOKEN: 'rogersbank_auth_token',
