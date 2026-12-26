@@ -23,6 +23,7 @@ import {
 import { createGenericAccountCards } from './settingsModalAccountCards';
 import { renderFistfulSection } from './settingsModalFistful';
 import { browserStorage } from '../../core/storageAdapter';
+import { handleAsync } from '../handleAsync';
 
 declare function GM_addElement(parent: HTMLElement, tagName: string, attributes: Record<string, string>): HTMLElement;
 
@@ -487,7 +488,7 @@ function renderMonarchTab(container: HTMLElement): void {
       transition: background-color 0.2s;
     `;
 
-    removeButton.addEventListener('click', async () => {
+    const onRemoveButtonClick = handleAsync('Could not remove the Monarch session', async () => {
       // MIGRATION: Use dynamic domain in message
       const monarchDomain = API.MONARCH_APP_URL.replace('https://app.', '');
       const confirmed = await showConfirmDialog(
@@ -507,6 +508,7 @@ function renderMonarchTab(container: HTMLElement): void {
         }
       }
     });
+    removeButton.addEventListener('click', onRemoveButtonClick);
 
     removeButton.addEventListener('mouseover', () => {
       removeButton.style.backgroundColor = '#c82333';

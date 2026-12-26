@@ -133,7 +133,7 @@ export async function showFistfulDuringSync(
     // Somebody was signed in here before. That can have ended on fistful.app since
     if (isFistfulEnabled()) connection = await getFistfulConnection();
     // Not awaited, and only once the user could read about it in the first offer
-    if (connection || isFirstFistfulOfferDone()) countDevice(connection !== null);
+    if (connection || isFirstFistfulOfferDone()) void countDevice(connection !== null);
     if (!connection && askedJustNow) return;
     const corner = document.createElement('div');
     corner.id = 'fistful-offer';

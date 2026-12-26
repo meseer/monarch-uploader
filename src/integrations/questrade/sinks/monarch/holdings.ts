@@ -27,8 +27,10 @@ async function resolveSecurity(accountId: string, position: Record<string, unkno
   const existing = accountService.getHoldingMapping('questrade', accountId, key);
   if (existing?.securityId) return existing.securityId;
 
-  const selected = await new Promise<Record<string, unknown> | null>((resolve) => {
-    showMonarchSecuritySelector(position, resolve as (result: unknown) => void, { sourceLabel: 'Questrade' });
+  const selected = await new Promise<Record<string, unknown> | null>((resolve, reject) => {
+    showMonarchSecuritySelector(position, resolve as (result: unknown) => void, { sourceLabel: 'Questrade' }).catch(
+      reject,
+    );
   });
   return selected ? String(selected.id) : null;
 }

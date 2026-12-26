@@ -20,6 +20,7 @@ import { forgetUploads } from '../../services/setup/accountRecord';
 import { type StoredTransaction } from '../../utils/transactionStorage';
 import { showConfirmDialog } from './settingsModalHelpers';
 import { createCollapsibleHeader, setupCollapsible, createSmallButton } from './settingsModalCollapsible';
+import { handleAsync } from '../handleAsync';
 
 /**
  * Account entry fields this section reads.
@@ -487,7 +488,7 @@ function buildTransactionsContent(
   });
 
   // ── Deletion ─────────────────────────────────────────────
-  bulkActions.deleteSelectedBtn.addEventListener('click', async (e: Event) => {
+  const onDeleteSelectedBtnClick = handleAsync('Could not delete the transaction references', async (e: Event) => {
     e.stopPropagation();
     const selectedCheckboxes = Array.from(
       transactionsList.querySelectorAll('input[type="checkbox"]:checked'),
@@ -512,8 +513,9 @@ function buildTransactionsContent(
       toast.show('Error deleting transactions', 'error');
     }
   });
+  bulkActions.deleteSelectedBtn.addEventListener('click', onDeleteSelectedBtnClick);
 
-  bulkActions.deleteAllBtn.addEventListener('click', async (e: Event) => {
+  const onDeleteAllBtnClick = handleAsync('Could not clear the transaction references', async (e: Event) => {
     e.stopPropagation();
     const confirmed = await showConfirmDialog(
       `Are you sure you want to delete ALL ${uploadedTransactions.length} transaction references?\n\nThis will allow all transactions to be re-uploaded.`,
@@ -528,6 +530,7 @@ function buildTransactionsContent(
       toast.show('Error clearing transactions', 'error');
     }
   });
+  bulkActions.deleteAllBtn.addEventListener('click', onDeleteAllBtnClick);
 }
 
 export default { renderTransactionsManagementSection };

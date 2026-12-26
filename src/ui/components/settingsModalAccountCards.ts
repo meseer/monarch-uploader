@@ -29,6 +29,7 @@ import {
 import { renderCardholderMappingsSection } from './settingsModalCardholders';
 import { createCollapsibleHeader, setupCollapsible } from './settingsModalCollapsible';
 import { renderTransactionsManagementSection } from './settingsModalTransactions';
+import { handleAsync } from '../handleAsync';
 
 export { renderTransactionsManagementSection };
 
@@ -433,7 +434,7 @@ export function renderHoldingsMappingsSection(
       deleteBtn.title = 'Delete this mapping (will prompt for re-selection on next sync)';
       deleteBtn.style.cssText =
         'background: transparent; border: none; cursor: pointer; font-size: 16px; padding: 4px 8px; border-radius: 4px; transition: background-color 0.2s;';
-      deleteBtn.addEventListener('click', async (e: Event) => {
+      const onDeleteBtnClick = handleAsync('Could not delete the holdings mapping', async (e: Event) => {
         e.stopPropagation();
         const confirmed = await showConfirmDialog(
           `Delete mapping for "${mappingData.symbol}"?\n\nYou will be prompted to select the Monarch security again on the next sync.`,
@@ -452,6 +453,7 @@ export function renderHoldingsMappingsSection(
           }
         }
       });
+      deleteBtn.addEventListener('click', onDeleteBtnClick);
       deleteBtn.addEventListener('mouseover', () => {
         deleteBtn.style.backgroundColor = '#f8d7da';
       });
@@ -473,7 +475,7 @@ export function renderHoldingsMappingsSection(
     deleteAllBtn.textContent = 'Delete All Mappings';
     deleteAllBtn.style.cssText =
       'padding: 6px 12px; border: none; border-radius: 4px; background: #dc3545; color: white; cursor: pointer; font-size: 12px; font-weight: 500; transition: background-color 0.2s;';
-    deleteAllBtn.addEventListener('click', async (e: Event) => {
+    const onDeleteAllBtnClick = handleAsync('Could not delete the holdings mappings', async (e: Event) => {
       e.stopPropagation();
       const confirmed = await showConfirmDialog(
         `Are you sure you want to delete ALL ${holdingsCount} holdings mapping(s)?\n\nYou will be prompted to re-select Monarch securities on the next sync.`,
@@ -488,6 +490,7 @@ export function renderHoldingsMappingsSection(
         }
       }
     });
+    deleteAllBtn.addEventListener('click', onDeleteAllBtnClick);
     deleteAllBtn.addEventListener('mouseover', () => {
       deleteAllBtn.style.backgroundColor = '#c82333';
     });
@@ -658,7 +661,7 @@ export function createGenericAccountCards(
     deleteButton.textContent = '🗑️';
     deleteButton.style.cssText =
       'margin-left: 10px; background: transparent; color: #dc3545; border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; font-size: 24px; display: flex; align-items: center; justify-content: center; transition: all 0.2s;';
-    deleteButton.addEventListener('click', async (e: Event) => {
+    const onDeleteButtonClick = handleAsync('Could not delete the account', async (e: Event) => {
       e.stopPropagation();
       const accountName = sourceAccount.nickname || sourceAccount.name || accountId;
       const confirmed = await showConfirmDialog(
@@ -674,6 +677,7 @@ export function createGenericAccountCards(
         }
       }
     });
+    deleteButton.addEventListener('click', onDeleteButtonClick);
     deleteButton.addEventListener('mouseover', () => {
       deleteButton.style.backgroundColor = '#f8d7da';
     });

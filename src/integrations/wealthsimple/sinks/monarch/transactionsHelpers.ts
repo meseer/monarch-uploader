@@ -335,13 +335,13 @@ export async function resolveCategoriesForTransactions(
         debugLog('Transaction details for category selector:', transactionDetails);
       }
 
-      const selectedCategory = await new Promise<Record<string, unknown> | null>((resolve) => {
+      const selectedCategory = await new Promise<Record<string, unknown> | null>((resolve, reject) => {
         showMonarchCategorySelector(
           categoryToResolve.bankCategory,
           resolve as (cat: unknown) => void,
           similarityData,
           transactionDetails,
-        );
+        ).catch(reject);
       });
 
       if (!selectedCategory) {

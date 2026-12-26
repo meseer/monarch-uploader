@@ -7,6 +7,7 @@
 import { debugLog, escapeHtml } from '../../core/utils';
 import monarchApi from '../../api/monarch';
 import { addModalKeyboardHandlers, makeItemsKeyboardNavigable } from '../keyboardNavigation';
+import { runAsync } from '../handleAsync';
 
 interface PositionSecurity {
   symbol?: string;
@@ -327,12 +328,12 @@ export async function showMonarchSecuritySelector(
 
     // Debounce search
     searchDebounceTimer = setTimeout(() => {
-      performSearch(term);
+      runAsync(performSearch(term), 'Could not search for securities');
     }, 300);
   });
 
   // Perform initial search (or show prompt when there is no symbol to search)
-  performSearch(searchTerm);
+  runAsync(performSearch(searchTerm), 'Could not search for securities');
 
   // Add cancel button
   const cancelBtn = document.createElement('button');

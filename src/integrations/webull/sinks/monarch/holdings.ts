@@ -148,8 +148,10 @@ export async function resolveWebullSecurity(accountId: string, position: WebullP
   }
   const existing = accountService.getHoldingMapping(INTEGRATION_ID, accountId, position.key);
   if (existing?.securityId) return existing.securityId;
-  const selected = await new Promise<Record<string, unknown> | null>((resolve) => {
-    showMonarchSecuritySelector(position, resolve as (result: unknown) => void, { sourceLabel: 'Webull Canada' });
+  const selected = await new Promise<Record<string, unknown> | null>((resolve, reject) => {
+    showMonarchSecuritySelector(position, resolve as (result: unknown) => void, { sourceLabel: 'Webull Canada' }).catch(
+      reject,
+    );
   });
   return selected ? String(selected.id) : null;
 }

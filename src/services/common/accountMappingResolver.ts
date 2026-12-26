@@ -227,14 +227,14 @@ export async function resolveAccountMapping({
       : {}),
   } as Record<string, unknown>;
 
-  const monarchAccountRaw = await new Promise((resolve) => {
+  const monarchAccountRaw = await new Promise((resolve, reject) => {
     showMonarchAccountSelectorWithCreate(
       [],
       (selectedAccount) => resolve(selectedAccount),
       null,
       (creationDefaults?.accountType as string) || 'credit',
       createDefaults as Parameters<typeof showMonarchAccountSelectorWithCreate>[4],
-    );
+    ).catch(reject);
   });
 
   // 4. Handle cancel

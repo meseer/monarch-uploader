@@ -155,7 +155,8 @@ export async function signInWithGoogle(signal: AbortSignal, onOpened: () => void
     return { outcome: 'updateNeeded' };
   }
   if (!connection) return { outcome: 'notSignedIn' };
-  countDevice(true);
+  // countDevice logs its own failures; its promise never rejects
+  void countDevice(true);
   closeWindow(signInWindow);
   return { outcome: 'signedIn', connection };
 }
