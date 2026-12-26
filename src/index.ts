@@ -18,6 +18,7 @@ import {
 import { isHostnameMatch } from './core/domainMatch';
 import { clearSavedCategoryMappings } from './mappers/category';
 import { startSetup } from './services/setup/setupStart';
+import { openSetupForSettings } from './ui/components/setupHome';
 import stateManager from './core/state';
 import { registerIntegration, getIntegration, getIntegrationForHostname } from './core/integrationRegistry';
 import { createGMHttpClient } from './core/httpClient';
@@ -92,10 +93,12 @@ import { initGenericUI } from './ui/generic/uiManager';
 
     // Register Tampermonkey menu commands
     GM_registerMenuCommand('Clear All Cached Data', clearAllGmStorage);
-    GM_registerMenuCommand('Clear Transaction Upload History', clearTransactionUploadHistory);
-    GM_registerMenuCommand('Clear Account Mapping', clearAccountMapping);
-    GM_registerMenuCommand('Clear Last Uploaded Date', clearLastUploadedDate);
-    GM_registerMenuCommand('Clear Category Mappings', clearSavedCategoryMappings);
+    // They change the setup, so it has to be there first
+    const withSetup = (clear: () => unknown) => async () => { if (await openSetupForSettings()) await clear(); };
+    GM_registerMenuCommand('Clear Transaction Upload History', withSetup(clearTransactionUploadHistory));
+    GM_registerMenuCommand('Clear Account Mapping', withSetup(clearAccountMapping));
+    GM_registerMenuCommand('Clear Last Uploaded Date', withSetup(clearLastUploadedDate));
+    GM_registerMenuCommand('Clear Category Mappings', withSetup(clearSavedCategoryMappings));
 
     // Register modular integrations in the runtime registry
     // This must happen before any UI renders so settings tabs and

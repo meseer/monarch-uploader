@@ -10,10 +10,12 @@
 
 import { readStoredSetup, saveStoredSetup, type PartChange, type StoredPart } from '../../api/fistfulSetup';
 import { STORAGE } from '../../core/config';
-import { browserStorage } from '../../core/storageAdapter';
+import {
+  browserStorage, dropSetupInMemory, getSetupOnlyOnFistful, moveSetupToMemory, moveSetupToStorage, type SetupOwner,
+} from '../../core/storageAdapter';
 import type { SetupLock } from './setupLock';
 import {
-  isAccountPart, isKnownPart, isOnlyProgress, isPlaceIntact, isSame, mergeContents, readParts, writePart, type Contents, type Part,
+  getSetupKeys, isAccountPart, isKnownPart, isOnlyProgress, isPlaceIntact, isSame, mergeContents, readParts, writePart, type Contents, type Part,
 } from './setupParts';
 
 /** The shape of the contents that this version writes. It leaves parts in a newer one alone. */
@@ -73,12 +75,18 @@ const startOver = (personId: string): Agreement => ({
   personId, revision: 0, generation: 0, parts: {},
 });
 
+/** It holds the whole setup, so it is stored in this browser only if the setup is */
+let agreementInMemory: Agreement | null = null;
+
 function readAgreement(): Agreement | null {
-  return browserStorage.get(STORAGE.FISTFUL_SETUP_COPY, null) as Agreement | null;
+  const only = getSetupOnlyOnFistful();
+  if (!only) return browserStorage.get(STORAGE.FISTFUL_SETUP_COPY, null) as Agreement | null;
+  return agreementInMemory?.personId === only.owner ? structuredClone(agreementInMemory) : startOver(only.owner);
 }
 
 function writeAgreement(agreement: Agreement): void {
-  browserStorage.set(STORAGE.FISTFUL_SETUP_COPY, agreement);
+  if (!getSetupOnlyOnFistful()) browserStorage.set(STORAGE.FISTFUL_SETUP_COPY, agreement);
+  else agreementInMemory = structuredClone(agreement);
 }
 
 export const isSetupCopyOn = (): boolean => readAgreement() !== null;
@@ -98,9 +106,57 @@ export function getSetupCopyState(): SetupCopyState | null {
   };
 }
 
+/** Whose setup this browser has, and which of their keys it was locked with last */
+export function getSetupOwner(): SetupOwner | null {
+  const agreement = readAgreement();
+  return agreement && { owner: agreement.personId, generation: agreement.generation };
+}
+
 /** The copy on Fistful stays, and this browser goes on alone */
 export function forgetSetupCopy(): void {
   browserStorage.delete(STORAGE.FISTFUL_SETUP_COPY);
+  if (!getSetupOnlyOnFistful()) return;
+  agreementInMemory = null;
+  dropSetupInMemory();
+}
+
+/** Whether the setup is only on Fistful, and this page has not loaded it yet */
+export const isSetupMissing = (): boolean => getSetupOnlyOnFistful() !== null && readAgreement()?.revision === 0;
+
+/**
+ * Remove the setup from this browser. Fistful has to have all of it, and this page goes on with what it has.
+ * @returns Whether it is removed. Not when this browser fails to store where the setup is.
+ */
+export function keepSetupOnlyOnFistful(): boolean {
+  const agreement = readAgreement();
+  if (!agreement || getSetupOnlyOnFistful()) return false;
+  if (!moveSetupToMemory({ owner: agreement.personId, generation: agreement.generation }, getSetupKeys())) return false;
+  agreementInMemory = structuredClone(agreement);
+  browserStorage.delete(STORAGE.FISTFUL_SETUP_COPY);
+  return true;
+}
+
+/**
+ * Whether the user made a new key since this browser last had the setup. The
+ * record of uploads was locked with the old one, and this browser has no other.
+ */
+export function hasNewSetupKey(): boolean {
+  const only = getSetupOnlyOnFistful();
+  return only !== null && (readAgreement()?.generation ?? only.generation) !== only.generation;
+}
+
+export function acceptNewSetupKey(): void {
+  const agreement = readAgreement();
+  if (agreement && getSetupOnlyOnFistful()) browserStorage.set(STORAGE.FISTFUL_SETUP_ONLY, { owner: agreement.personId, generation: agreement.generation });
+}
+
+/** Store the setup in this browser again, beside the copy on Fistful */
+export function keepSetupHereToo(): void {
+  const agreement = readAgreement();
+  if (!agreement || !getSetupOnlyOnFistful() || isSetupMissing()) return;
+  browserStorage.set(STORAGE.FISTFUL_SETUP_COPY, agreement);
+  moveSetupToStorage();
+  agreementInMemory = null;
 }
 
 /**
@@ -285,6 +341,18 @@ export function updateSetupCopy(personId: string, lock: SetupLock | null): Promi
 export function startSetupCopy(personId: string, lock: SetupLock): Promise<void> {
   if (readAgreement()?.personId !== personId) writeAgreement(startOver(personId));
   return updateSetupCopy(personId, lock);
+}
+
+/**
+ * Whether a browser that gets the setup from Fistful now would have the same as this one
+ * @throws When Fistful can't be reached, or the key is an old one
+ */
+export async function isCopyTheSame(lock: SetupLock): Promise<boolean> {
+  const { parts, generation } = await readStoredSetup(0);
+  checkGeneration(lock, generation);
+  const there = new Map((await openParts(parts, startOver(''), lock)).map(({ name, contents }) => [name, contents]));
+  const here = readParts();
+  return here.length === there.size && here.every(({ name, contents }) => isSame(there.get(name) ?? null, contents));
 }
 
 /** Whether another browser has saved a setup already */

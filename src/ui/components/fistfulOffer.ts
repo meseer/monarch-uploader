@@ -12,8 +12,9 @@ import {
 } from '../../services/fistful';
 import toast from '../toast';
 import { createDialogStatus, showOfferDialog } from './offerDialog';
+import { createAccountMenu } from './fistfulAccount';
 import {
-  createAccountMenu, createButton, createCountNote, createGoogleButton, signInWithGoogle,
+  createButton, createCountNote, createGoogleButton, signInWithGoogle,
 } from './fistfulSignIn';
 
 const TITLE = 'Coming soon: your setup on all your devices';

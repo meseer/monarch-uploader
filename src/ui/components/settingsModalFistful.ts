@@ -7,8 +7,9 @@ import { debugLog } from '../../core/utils';
 import {
   FistfulUpdateNeededError, getFistfulConnection, isFistfulEnabled, type FistfulConnection,
 } from '../../services/fistful';
+import { createAccountLine } from './fistfulAccount';
 import {
-  createAccountLine, createButton, createCountNote, createGoogleButton, createStatus, FISTFUL_LOGO, signInWithGoogle,
+  createButton, createCountNote, createGoogleButton, createStatus, FISTFUL_LOGO, signInWithGoogle,
 } from './fistfulSignIn';
 import { createSetupCopySetting } from './setupCopy';
 import { createSection } from './settingsModalHelpers';

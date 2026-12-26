@@ -18,6 +18,7 @@ import {
   changeRecordState, keepUntil, mergeUploads, readRecordState, readUploads, startAnewIfOther, writeUploads,
   type BatchContents, type OpenedBatch, type RecordState,
 } from './accountRecord';
+import { isSetupMissing } from './setupCopy';
 import { dropSetupKey, getSharedSetup } from './setupSession';
 
 const RENEW_EVERY_MS = 60 * 1000;
@@ -73,6 +74,8 @@ const strip = ({ id, date, merchant }: StoredTransaction): StoredTransaction => 
  * @throws When it is another browser's turn, or Fistful can't be reached
  */
 export async function startAccountTurn(integrationId: string, accountId: string): Promise<AccountTurn | null> {
+  // Another tab removed it after this sync had started. Without its settings a balance could get the wrong sign
+  if (isSetupMissing()) throw new Error('Your setup was removed from this browser in another tab, so nothing was uploaded. Please sync again.');
   const shared = getSharedSetup();
   if (!shared) return null;
   const { lock, owner } = shared;
