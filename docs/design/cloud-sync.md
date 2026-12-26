@@ -4,7 +4,7 @@
 
 **Version:** 1.1  
 **Status:** Superseded  
-**Superseded by:** [ADR-012](../decisions/012-fistful-sign-in.md) (Fistful) and [ADR-013](../decisions/013-duplicate-uploads-when-saves-are-lost.md)  
+**Superseded by:** [ADR-012](../decisions/012-fistful-sign-in.md) (Fistful) and [ADR-013](../decisions/013-fistful-records-what-was-uploaded.md)  
 **Author:** AI Assistant  
 **Date:** February 2026
 
