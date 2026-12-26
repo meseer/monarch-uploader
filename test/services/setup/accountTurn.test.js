@@ -88,6 +88,19 @@ describe('account turn', () => {
     expect(fistful.requests).toEqual([]);
   });
 
+  it('ends the turn when the page goes away, and only once', async () => {
+    await start(laptop);
+    const ends = () => fistful.requests.filter(({ what }) => what === 'DELETE accounts/turns').length;
+
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('pagehide'));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    expect(ends()).toBe(1);
+  });
+
   it('uploads in one browser what the other one has not', async () => {
     await sync(laptop, [upload('a', yesterday)]);
     await sync(desktop, [upload('b'), upload('a', yesterday)]);

@@ -336,6 +336,21 @@ handling — one that carries extra context, like `CanadaLifeTokenExpiredError` 
 - On 401, discard the rejected credential and prompt re-login (credentials are never stored; see [Credentials](#credentials))
 - Use `GM_xmlhttpRequest` `onerror` for network failures
 
+### Async Work Nothing Waits For
+
+Every promise is awaited or handled; the linter enforces it
+(`no-floating-promises`, `no-misused-promises`, `await-thenable`).
+
+- **UI handlers and tasks the user started** (clicks, menu commands, dialogs):
+  wrap with `handleAsync(message, handler)` or `runAsync(task, message)` from
+  `src/ui/handleAsync.ts`. A failure is logged and shown as a toast.
+- **Background work** (saving after a sync, sharing the outcome):
+  `task.catch((error) => debugLog('Could not …:', error))`.
+- **A callback-style dialog inside `new Promise`**: pass failures on with
+  `showDialog(…, resolve).catch(reject)`, so the caller gets the error instead
+  of waiting forever.
+- **`void task`** only when the task's promise can never reject; say why in a comment.
+
 ### Anti-patterns to Avoid
 
 - **Swallowing errors silently** — empty catch blocks

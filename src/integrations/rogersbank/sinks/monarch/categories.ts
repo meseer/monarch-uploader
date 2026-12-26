@@ -97,8 +97,8 @@ async function promptForCategories(
       date: exampleTransaction.date,
     };
 
-    const selectedCategory = await new Promise<Record<string, unknown> | null>((resolve) => {
-      showMonarchCategorySelector(bankCategory, resolve, similarityData, transactionDetails);
+    const selectedCategory = await new Promise<Record<string, unknown> | null>((resolve, reject) => {
+      showMonarchCategorySelector(bankCategory, resolve, similarityData, transactionDetails).catch(reject);
     });
     if (!selectedCategory) {
       throw new Error(`Category selection cancelled for "${bankCategory}".`);

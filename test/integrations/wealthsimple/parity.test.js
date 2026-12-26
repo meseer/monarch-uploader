@@ -26,7 +26,7 @@ vi.mock('../../../src/api/monarch');
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 vi.mock('../../../src/ui/components/fistfulOffer', () => ({
   offerFistfulBeforeFirstSync: vi.fn(),
-  showFistfulDuringSync: vi.fn(),
+  showFistfulDuringSync: vi.fn(async () => {}),
 }));
 vi.mock('../../../src/ui/components/accountSelectorWithCreate', () => ({
   showMonarchAccountSelectorWithCreate: vi.fn(),
@@ -41,7 +41,7 @@ vi.mock('../../../src/ui/components/securitySelector', () => ({ showMonarchSecur
 
 /** Answer every dialog and note that it was shown */
 function answerDialogs(scenario, log) {
-  showMonarchAccountSelectorWithCreate.mockImplementation((accounts, done, _close, type, defaults) => {
+  showMonarchAccountSelectorWithCreate.mockImplementation(async (accounts, done, _close, type, defaults) => {
     log.prompts.push([
       'pick Monarch account',
       type,
@@ -65,15 +65,15 @@ function answerDialogs(scenario, log) {
     log.prompts.push(['pick start date', date, options]);
     return scenario.picker ?? { date, reconstructBalance: options.reconstructCheckedByDefault };
   });
-  showManualTransactionCategorization.mockImplementation((tx, done) => {
+  showManualTransactionCategorization.mockImplementation(async (tx, done) => {
     log.prompts.push(['categorize by hand', tx.externalCanonicalId]);
     done({ merchant: 'Picked Merchant', category: { name: 'Picked Category' } });
   });
-  showMonarchCategorySelector.mockImplementation((name, done) => {
+  showMonarchCategorySelector.mockImplementation(async (name, done) => {
     log.prompts.push(['pick category', name]);
     done({ name: 'Shopping', assignmentType: 'once' });
   });
-  showMonarchSecuritySelector.mockImplementation((position, done) => {
+  showMonarchSecuritySelector.mockImplementation(async (position, done) => {
     log.prompts.push(['pick security', position.security.symbol]);
     done({ id: `ms-${position.security.symbol}`, name: position.security.symbol });
   });

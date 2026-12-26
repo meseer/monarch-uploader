@@ -712,8 +712,8 @@ export async function fetchAndProcessInvestmentTransactions(
           toast.show(`Manual categorization ${progressNum}/${transactionsWithoutRules.length}`, 'debug');
 
           // Show the manual categorization dialog
-          const manualResult = await new Promise<ManualCategorizationResult | null>((resolve) => {
-            showManualTransactionCategorization(rawTransaction, resolve as (result: unknown) => void);
+          const manualResult = await new Promise<ManualCategorizationResult | null>((resolve, reject) => {
+            showManualTransactionCategorization(rawTransaction, resolve as (result: unknown) => void).catch(reject);
           });
 
           if (!manualResult) {

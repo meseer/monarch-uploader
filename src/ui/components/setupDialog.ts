@@ -9,6 +9,7 @@ import { waitForSetupKey, type Loaded, type SyncQuestion } from '../../services/
 import toast from '../toast';
 import { closeWindow, createButton, createPlainButton, openConnectWindow } from './fistfulSignIn';
 import { createDialogStatus, showOfferDialog } from './offerDialog';
+import { runAsync } from '../handleAsync';
 
 export const FINISH_IN_WINDOW = 'Finish in the window that opened';
 export const GETTING_SETUP = 'Getting your setup';
@@ -124,14 +125,14 @@ export async function waitForSetup(
 
     function unlock(): void {
       const signal = nextWait();
-      waitFor(getKeyFromWindow(signal), signal);
+      runAsync(waitFor(getKeyFromWindow(signal), signal), 'Could not unlock the setup');
     }
 
     if (typeof start === 'string') {
       state = start;
       showState();
     } else {
-      waitFor(start, nextWait());
+      runAsync(waitFor(start, nextWait()), 'Could not unlock the setup');
     }
   });
   return mayGoOn;

@@ -124,7 +124,12 @@
     "no-useless-call": "error",
     "no-useless-concat": "error",
     "no-useless-return": "error",
-    "no-void": "error",
+    "no-void": [
+      "error",
+      {
+        "allowAsStatement": true
+      }
+    ],
     "prefer-promise-reject-errors": "error",
     "radix": "error",
     "vars-on-top": "error",
@@ -184,7 +189,10 @@
     "typescript/triple-slash-reference": "error",
     "no-object-constructor": "error",
     "typescript/consistent-return": "error",
-    "typescript/dot-notation": "error"
+    "typescript/dot-notation": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error"
   },
   "overrides": [
     {

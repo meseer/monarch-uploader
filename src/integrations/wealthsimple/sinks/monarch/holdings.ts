@@ -87,7 +87,7 @@ function askForSecurity(position: WealthsimplePosition): Promise<string | null> 
   const { security } = position;
   const name =
     position.name || security?.stock?.name || security?.optionDetails?.osiSymbol || security?.id || 'Unknown';
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     showMonarchSecuritySelector(
       {
         security: { symbol: getSymbol(position) ?? undefined, name },
@@ -97,7 +97,7 @@ function askForSecurity(position: WealthsimplePosition): Promise<string | null> 
       } as Parameters<typeof showMonarchSecuritySelector>[0],
       (selected) => resolve((selected as { id: string } | null)?.id ?? null),
       { sourceLabel: 'Wealthsimple' },
-    );
+    ).catch(reject);
   });
 }
 

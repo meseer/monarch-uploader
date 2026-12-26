@@ -22,6 +22,7 @@ import {
 import { createSetupCopySetting } from './setupCopy';
 import { createSection } from './settingsModalHelpers';
 import { createSyncSharingSetting } from './syncSharing';
+import { runAsync } from '../handleAsync';
 
 function showSignedIn(body: HTMLElement, connection: FistfulConnection): void {
   body.replaceChildren(
@@ -83,6 +84,6 @@ export function renderFistfulSection(container: HTMLElement): void {
   body.id = 'settings-fistful-container';
   section.append(body, createSyncSharingSetting(), createCountNote());
   container.appendChild(section);
-  if (isFistfulEnabled()) showWhoIsSignedIn(body);
+  if (isFistfulEnabled()) runAsync(showWhoIsSignedIn(body), 'Could not tell who is signed in to Fistful');
   else showSignedOut(body);
 }

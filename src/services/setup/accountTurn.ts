@@ -217,12 +217,16 @@ export async function startAccountTurn(integrationId: string, accountId: string)
   const renewing = setInterval(() => {
     renewTurn(account, turn).catch((error) => debugLog('Could not renew the turn:', error));
   }, RENEW_EVERY_MS);
-  const end = (): Promise<void> => {
+  // end() never rejects: endTurn's failure is logged
+  function onPageHide(): void {
+    void end();
+  }
+  function end(): Promise<void> {
     clearInterval(renewing);
-    window.removeEventListener('pagehide', end);
+    window.removeEventListener('pagehide', onPageHide);
     return endTurn(account, turn).catch((error) => debugLog('The turn ends by itself:', error));
-  };
-  window.addEventListener('pagehide', end);
+  }
+  window.addEventListener('pagehide', onPageHide);
 
   try {
     startAnewIfOther(integrationId, accountId, owner, generation);

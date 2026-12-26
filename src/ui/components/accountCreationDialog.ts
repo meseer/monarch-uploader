@@ -10,6 +10,7 @@ import { CARDHOLDER } from '../../core/config';
 import { isOwnerMappingAvailable } from '../../core/markerTags';
 import toast from '../toast';
 import { addModalKeyboardHandlers } from '../keyboardNavigation';
+import { handleAsync } from '../handleAsync';
 
 interface AccountCreationOptions {
   defaultName?: string;
@@ -327,7 +328,7 @@ export async function showAccountCreationDialog(options: AccountCreationOptions 
     });
 
     // Form validation and submission
-    form.addEventListener('submit', async (e: Event) => {
+    const onFormSubmit = handleAsync('Could not create the account', async (e: Event) => {
       e.preventDefault();
 
       // Clear previous errors
@@ -461,6 +462,7 @@ export async function showAccountCreationDialog(options: AccountCreationOptions 
         createButton.textContent = 'Create';
       }
     });
+    form.addEventListener('submit', onFormSubmit);
 
     // Add keyboard handlers for the modal (Escape to close)
     cleanupKeyboard = addModalKeyboardHandlers(overlay, () => {

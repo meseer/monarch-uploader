@@ -192,7 +192,9 @@ async function runTasks(
       : `Syncing ${manifest.displayName} Accounts to Monarch Money`,
   );
   // Not awaited: the sync goes on whatever the user does there
-  showFistfulDuringSync(progressDialog.addCorner, askedAboutFistful);
+  showFistfulDuringSync(progressDialog.addCorner, askedAboutFistful).catch((error) =>
+    debugLog('Could not offer Fistful during the sync:', error),
+  );
   showSyncSharingNote(progressDialog.addNote);
   shownSkipped.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Sync turned off'));
   closures.keptOpen.forEach(({ accountId }) =>
@@ -319,7 +321,7 @@ export async function syncAccountsTogether({
   const startedAt = Date.now();
   const details = await withReadCache(() => runTasks({ ...params, askedAboutFistful }, prepared, result));
   // Not awaited: the sync is over whatever becomes of this
-  saveSetupAfterSync();
+  saveSetupAfterSync().catch((error) => debugLog('Could not save the setup after the sync:', error));
   if (isShared) {
     // Not awaited: the sync is over whatever becomes of this
     shareSyncOutcome({
@@ -328,7 +330,7 @@ export async function syncAccountsTogether({
       seconds: Math.round((Date.now() - startedAt) / 1000),
       accounts: result.success + result.closed,
       ...details,
-    });
+    }).catch((error) => debugLog('Could not share how the sync went:', error));
   }
   return result;
 }

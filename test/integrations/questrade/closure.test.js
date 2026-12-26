@@ -25,7 +25,7 @@ vi.mock('../../../src/api/monarch', () => ({
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 vi.mock('../../../src/ui/components/fistfulOffer', () => ({
   offerFistfulBeforeFirstSync: vi.fn(),
-  showFistfulDuringSync: vi.fn(),
+  showFistfulDuringSync: vi.fn(async () => {}),
 }));
 vi.mock('../../../src/ui/components/closedAccountsDialog', () => ({ showClosedAccountsDialog: vi.fn() }));
 vi.mock('../../../src/ui/components/progressDialog', () => ({
