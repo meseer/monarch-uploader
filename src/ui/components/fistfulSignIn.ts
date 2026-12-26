@@ -5,7 +5,7 @@
 
 import { API } from '../../core/config';
 import { debugLog } from '../../core/utils';
-import { countDevice, waitForFistfulConnection, type FistfulConnection } from '../../services/fistful';
+import { countDevice, disconnectFistful, waitForFistfulConnection, type FistfulConnection } from '../../services/fistful';
 import toast from '../toast';
 
 declare function GM_addElement(parent: HTMLElement, tagName: string, attributes: Record<string, string>): HTMLElement;
@@ -50,13 +50,15 @@ const GOOGLE_G = `<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="t
   <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
 </svg>`;
 
-export function createGoogleButton(id: string, onClick: () => unknown): HTMLButtonElement {
+/** @param isCompact - A lower button with Google's shorter text, for beside a title */
+export function createGoogleButton(id: string, onClick: () => unknown, isCompact = false): HTMLButtonElement {
   const button = document.createElement('button');
   button.id = id;
   button.type = 'button';
-  button.style.cssText = 'display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; box-sizing: border-box; border: 1px solid #747775; border-radius: 4px; background: #ffffff; color: #1f1f1f; cursor: pointer; font: 500 14px/20px "Google Sans", Roboto, Arial, sans-serif; white-space: nowrap; flex-shrink: 0;';
+  button.style.cssText = `display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: ${isCompact ? 32 : 40}px; padding: 0 12px; box-sizing: border-box; border: 1px solid #747775; border-radius: 4px; background: #ffffff; color: #1f1f1f; cursor: pointer; font: 500 14px/20px "Google Sans", Roboto, Arial, sans-serif; white-space: nowrap; flex-shrink: 0;`;
   button.innerHTML = GOOGLE_G;
-  button.append('Sign in with Google');
+  button.append(isCompact ? 'Sign in' : 'Sign in with Google');
+  if (isCompact) button.setAttribute('aria-label', 'Sign in with Google');
   button.addEventListener('click', onClick);
   return button;
 }
@@ -73,20 +75,19 @@ export function createStatus(text: string, kind: 'success' | 'error' | 'neutral'
   return status;
 }
 
-const AVATAR_STYLE = 'width: 36px; height: 36px; border-radius: 50%;';
-
 /** The person's Google picture, over their initial for when there is none or it does not load */
 function createAvatar({ personName, pictureUrl }: FistfulConnection): HTMLElement {
+  const size = 'width: 32px; height: 32px; border-radius: 50%;';
   const avatar = document.createElement('div');
   avatar.id = 'fistful-avatar';
   avatar.setAttribute('aria-hidden', 'true');
-  avatar.style.cssText = `${AVATAR_STYLE} position: relative; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #35488f; color: white; font-weight: 600;`;
+  avatar.style.cssText = `${size} position: relative; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #35488f; color: white; font-size: 14px; font-weight: 600;`;
   avatar.textContent = [...personName.trim()][0]?.toUpperCase() ?? '';
   if (pictureUrl) {
     try {
       // Not a plain img: the banks' pages refuse pictures from elsewhere. Google is not told which page asks
       const picture = GM_addElement(avatar, 'img', {
-        referrerpolicy: 'no-referrer', alt: '', style: `${AVATAR_STYLE} position: absolute; inset: 0; object-fit: cover;`, src: pictureUrl,
+        referrerpolicy: 'no-referrer', alt: '', style: `${size} position: absolute; inset: 0; object-fit: cover;`, src: pictureUrl,
       });
       picture.addEventListener('error', () => picture.remove());
     } catch (error) {
@@ -96,17 +97,86 @@ function createAvatar({ personName, pictureUrl }: FistfulConnection): HTMLElemen
   return avatar;
 }
 
-/** Who is signed in, with their picture */
-export function createAccount(connection: FistfulConnection): HTMLElement {
+function createSignOutButton(onSignedOut: () => void): HTMLButtonElement {
+  const button = createButton('fistful-sign-out-button', 'Sign out', '#6c757d', async () => {
+    button.disabled = true;
+    try {
+      await disconnectFistful();
+      onSignedOut();
+    } catch (error) {
+      debugLog('Error signing out of Fistful:', error);
+      toast.show('Could not reach Fistful. You are still signed in', 'error');
+      button.disabled = false;
+    }
+  });
+  button.style.padding = '8px 12px';
+  return button;
+}
+
+function createName(connection: FistfulConnection): HTMLElement {
+  const name = document.createElement('div');
+  name.id = 'fistful-status';
+  name.setAttribute('role', 'status');
+  name.style.cssText = 'flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 500;';
+  name.textContent = `Signed in as ${connection.personName}`;
+  return name;
+}
+
+/** Who is signed in, with their picture and the way out, on one line */
+export function createAccountLine(connection: FistfulConnection, onSignedOut: () => void): HTMLElement {
   const account = document.createElement('div');
   account.id = 'fistful-account';
   account.style.cssText = 'display: flex; align-items: center; gap: 10px;';
-  const text = document.createElement('div');
-  text.id = 'fistful-status';
-  text.setAttribute('role', 'status');
-  text.style.fontWeight = '500';
-  text.textContent = `Signed in as ${connection.personName}`;
-  account.append(createAvatar(connection), text);
+  account.append(createAvatar(connection), createName(connection), createSignOutButton(onSignedOut));
+  return account;
+}
+
+/** Only the picture of who is signed in. Pressed, it opens a small menu with the name and the way out. */
+export function createAccountMenu(connection: FistfulConnection, onSignedOut: () => void): HTMLElement {
+  const account = document.createElement('div');
+  account.id = 'fistful-account';
+  account.style.cssText = 'position: relative; flex-shrink: 0;';
+
+  const menu = document.createElement('div');
+  menu.id = 'fistful-account-menu';
+  menu.hidden = true;
+  const content = document.createElement('div');
+  content.style.cssText = 'position: absolute; top: calc(100% + 6px); right: 0; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: max-content; max-width: 240px; padding: 12px 14px; border: 1px solid var(--mu-border, #e0e0e0); border-radius: 6px; background: var(--mu-bg-primary, white); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); font-size: 14px;';
+  content.append(createName(connection), createPrivacyLink('fistful-account-privacy-link'), createSignOutButton(() => {
+    setOpen(false);
+    onSignedOut();
+  }));
+  menu.appendChild(content);
+
+  const button = document.createElement('button');
+  button.id = 'fistful-account-button';
+  button.type = 'button';
+  button.title = `Signed in to Fistful as ${connection.personName}`;
+  button.setAttribute('aria-label', button.title);
+  button.setAttribute('aria-controls', menu.id);
+  button.setAttribute('aria-expanded', 'false');
+  button.style.cssText = 'display: block; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer;';
+  button.appendChild(createAvatar(connection));
+
+  function onPressElsewhere(event: Event): void {
+    if (!account.contains(event.target as Node)) setOpen(false);
+  }
+  let isMenuOpen = false;
+  function setOpen(isOpen: boolean): void {
+    isMenuOpen = isOpen;
+    menu.hidden = !isOpen;
+    button.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) document.addEventListener('click', onPressElsewhere, true);
+    else document.removeEventListener('click', onPressElsewhere, true);
+  }
+  button.addEventListener('click', () => setOpen(!isMenuOpen));
+  account.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !isMenuOpen) return;
+    event.stopPropagation();
+    setOpen(false);
+    button.focus();
+  });
+  account.append(button, menu);
   return account;
 }
 
@@ -114,17 +184,17 @@ export function createAccount(connection: FistfulConnection): HTMLElement {
 export function createCountNote(): HTMLElement {
   const note = document.createElement('p');
   note.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); margin: 12px 0 0 0; line-height: 1.4;';
-  note.textContent = 'To count devices that are not signed in, the uploader sends Fistful a random number once a day. It says nothing about you or your accounts.';
+  note.append('Without signing in, this device sends Fistful a random number once a day, so it can be counted. ', createPrivacyLink('fistful-privacy-link'));
   return note;
 }
 
-export function createPrivacyLink(id: string): HTMLAnchorElement {
+function createPrivacyLink(id: string): HTMLAnchorElement {
   const link = document.createElement('a');
   link.id = id;
   link.href = `${API.FISTFUL_URL}/privacy`;
   link.target = '_blank';
   link.rel = 'noopener';
-  link.textContent = 'What Fistful keeps about you';
+  link.textContent = 'Privacy';
   link.style.cssText = 'color: inherit;';
   return link;
 }

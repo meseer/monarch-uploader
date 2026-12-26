@@ -5,40 +5,19 @@
 
 import { debugLog } from '../../core/utils';
 import {
-  disconnectFistful, FistfulUpdateNeededError, getFistfulConnection, isFistfulEnabled, type FistfulConnection,
+  FistfulUpdateNeededError, getFistfulConnection, isFistfulEnabled, type FistfulConnection,
 } from '../../services/fistful';
-import toast from '../toast';
 import {
-  createAccount, createButton, createCountNote, createGoogleButton, createPrivacyLink, createStatus, FISTFUL_LOGO, signInWithGoogle,
+  createAccountLine, createButton, createCountNote, createGoogleButton, createStatus, FISTFUL_LOGO, signInWithGoogle,
 } from './fistfulSignIn';
 import { createSection } from './settingsModalHelpers';
 
-function createPrivacyNote(): HTMLElement {
-  const note = document.createElement('p');
-  note.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); margin: 10px 0 0 0; line-height: 1.4;';
-  note.appendChild(createPrivacyLink('fistful-privacy-link'));
-  return note;
-}
-
 function showSignedIn(body: HTMLElement, connection: FistfulConnection): void {
-  const button = createButton('fistful-sign-out-button', 'Sign out', '#6c757d', async () => {
-    button.disabled = true;
-    try {
-      await disconnectFistful();
-      showSignedOut(body);
-    } catch (error) {
-      debugLog('Error signing out of Fistful:', error);
-      toast.show('Could not reach Fistful. You are still signed in', 'error');
-      button.disabled = false;
-    }
-  });
-  const account = createAccount(connection);
-  account.style.margin = '15px 0';
-  body.replaceChildren(account, button);
+  body.replaceChildren(createAccountLine(connection, () => showSignedOut(body)));
 }
 
 function showSignedOut(body: HTMLElement): void {
-  body.replaceChildren(createGoogleButton('fistful-sign-in-button', () => signIn(body)), createCountNote(), createPrivacyNote());
+  body.replaceChildren(createGoogleButton('fistful-sign-in-button', () => signIn(body)), createCountNote());
 }
 
 function showUpdateNeeded(body: HTMLElement): void {

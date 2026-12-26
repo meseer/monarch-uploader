@@ -80,8 +80,8 @@ interface UploadStats {
 }
 
 interface ProgressDialogApi {
-  /** Put something above the accounts that is not about the sync */
-  addNotice: (notice: HTMLElement) => void;
+  /** Put something small beside the title that is not about the sync */
+  addCorner: (corner: HTMLElement) => void;
   initSteps: (accountId: string, steps: StepDefinition[]) => void;
   updateStepStatus: (accountId: string, stepKey: string, status: StepStatus, message?: string) => void;
   updateProgress: (accountId: string, status: string, message: string) => void;
@@ -372,11 +372,15 @@ export function showProgressDialog(
     font-family: ${SYSTEM_FONT_FAMILY};
   `;
 
+  const titleRow = document.createElement('div');
+  titleRow.id = `balance-uploader-title-row-${timestamp}`;
+  titleRow.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; flex-shrink: 0;';
   const header = document.createElement('h2');
   header.id = `balance-uploader-header-${timestamp}`;
-  header.style.cssText = 'margin-top: 0; margin-bottom: 15px; font-size: 1.2em;';
+  header.style.cssText = 'margin: 0; font-size: 1.2em;';
   header.textContent = title;
-  modal.appendChild(header);
+  titleRow.appendChild(header);
+  modal.appendChild(titleRow);
 
   const accountList = document.createElement('div');
   accountList.id = `balance-uploader-account-list-${timestamp}`;
@@ -707,7 +711,7 @@ export function showProgressDialog(
   }
 
   const dialog: ProgressDialogApi = {
-    addNotice: (notice: HTMLElement) => modal.insertBefore(notice, accountList),
+    addCorner: (corner: HTMLElement) => titleRow.appendChild(corner),
 
     initSteps: (accountId: string, steps: StepDefinition[]) => {
       const el = accountElements[accountId];
