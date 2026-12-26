@@ -183,8 +183,10 @@ export async function resolveTdSecurity(accountId: string, position: TdPosition)
   if (position.kind === 'cash') return MONARCH_CASH_SECURITY_IDS[position.currency] ?? null;
   const existing = accountService.getHoldingMapping(INTEGRATION_ID, accountId, position.key);
   if (existing?.securityId) return existing.securityId;
-  const selected = await new Promise<Record<string, unknown> | null>((resolve) => {
-    showMonarchSecuritySelector(position, resolve as (result: unknown) => void, { sourceLabel: 'TD Direct Investing' });
+  const selected = await new Promise<Record<string, unknown> | null>((resolve, reject) => {
+    showMonarchSecuritySelector(position, resolve as (result: unknown) => void, {
+      sourceLabel: 'TD Direct Investing',
+    }).catch(reject);
   });
   return selected ? String(selected.id) : null;
 }

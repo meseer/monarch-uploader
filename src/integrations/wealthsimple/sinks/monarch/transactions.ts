@@ -701,8 +701,8 @@ export async function fetchAndProcessCashTransactions(
 
           toast.show(`Manual categorization ${progressNum}/${transactionsWithoutRules.length}`, 'debug');
 
-          const manualResult = await new Promise<ManualCategorizationResult | null>((resolve) => {
-            showManualTransactionCategorization(rawTransaction, resolve as (result: unknown) => void);
+          const manualResult = await new Promise<ManualCategorizationResult | null>((resolve, reject) => {
+            showManualTransactionCategorization(rawTransaction, resolve as (result: unknown) => void).catch(reject);
           });
 
           if (!manualResult) {
@@ -934,8 +934,8 @@ export async function fetchAndProcessLineOfCreditTransactions(
 
           toast.show(`Manual categorization ${progressNum}/${transactionsWithoutRules.length}`, 'debug');
 
-          const manualResult = await new Promise<ManualCategorizationResult | null>((resolve) => {
-            showManualTransactionCategorization(rawTransaction, resolve as (result: unknown) => void);
+          const manualResult = await new Promise<ManualCategorizationResult | null>((resolve, reject) => {
+            showManualTransactionCategorization(rawTransaction, resolve as (result: unknown) => void).catch(reject);
           });
 
           if (!manualResult) {

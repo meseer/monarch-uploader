@@ -562,7 +562,7 @@ export async function clearTransactionUploadHistory(location: Location = window.
     // Currently only Rogers Bank has uploaded transaction references
     if (institution === 'rogersbank') {
       const keysToDelete = keys.filter((key) => key.startsWith(STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX));
-      await Promise.all(keysToDelete.map((key) => setupStorage.delete(key)));
+      keysToDelete.forEach((key) => setupStorage.delete(key));
       debugLog(`Cleared ${keysToDelete.length} Rogers Bank transaction upload history keys`);
       toast.show('Transaction upload history cleared', 'info');
     } else {
@@ -588,7 +588,7 @@ export async function clearCategoryMappings(location: Location = window.location
         // Clear from both configStore and legacy key
         const { saveCategoryMappings: saveRBMappings } = await import('../services/common/configStore');
         saveRBMappings(INTEGRATIONS.ROGERSBANK, {});
-        await setupStorage.delete(STORAGE.ROGERSBANK_CATEGORY_MAPPINGS);
+        setupStorage.delete(STORAGE.ROGERSBANK_CATEGORY_MAPPINGS);
         institutionName = 'Rogers Bank';
         break;
       }
@@ -635,7 +635,7 @@ export async function clearAccountMapping(location: Location = window.location):
     }
 
     const keysToDelete = keys.filter((key) => key.startsWith(prefix));
-    await Promise.all(keysToDelete.map((key) => setupStorage.delete(key)));
+    keysToDelete.forEach((key) => setupStorage.delete(key));
 
     debugLog(`Cleared ${keysToDelete.length} ${institutionName} account mapping keys`);
     toast.show(`${institutionName} account mappings cleared`, 'info');
@@ -666,7 +666,7 @@ export async function clearLastUploadedDate(location: Location = window.location
         return;
     }
 
-    await Promise.all(keysToDelete.map((key) => setupStorage.delete(key)));
+    keysToDelete.forEach((key) => setupStorage.delete(key));
 
     debugLog(`Cleared ${keysToDelete.length} ${institutionName} last uploaded date keys`);
     toast.show(`${institutionName} last uploaded dates cleared`, 'info');

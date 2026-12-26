@@ -1,6 +1,10 @@
 import { clearRegistry, registerIntegration } from '../../src/core/integrationRegistry';
 import mbnaManifest from '../../src/integrations/mbna/manifest';
-import { createGenericAccountCards } from '../../src/ui/components/settingsModalAccountCards';
+import questradeManifest from '../../src/integrations/questrade/manifest';
+import {
+  createGenericAccountCards,
+  renderHoldingsMappingsSection,
+} from '../../src/ui/components/settingsModalAccountCards';
 
 describe('createGenericAccountCards', () => {
   const integrationId = 'mbna';
@@ -23,12 +27,14 @@ describe('createGenericAccountCards', () => {
   };
 
   beforeAll(() => {
-    registerIntegration({
-      manifest: mbnaManifest,
-      api: {},
-      auth: {},
-      injectionPoint: { selectors: [], containerId: 'x' },
-    });
+    [mbnaManifest, questradeManifest].forEach((manifest) =>
+      registerIntegration({
+        manifest,
+        api: {},
+        auth: {},
+        injectionPoint: { selectors: [], containerId: 'x' },
+      }),
+    );
   });
   afterAll(() => clearRegistry());
 
@@ -62,6 +68,24 @@ describe('createGenericAccountCards', () => {
       toggleContainer.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
       expect(content.style.display).toBe(displayBefore);
+    });
+  });
+
+  describe('holdings mappings', () => {
+    it('lists each mapping with its own delete button, and one to delete them all', () => {
+      const entry = {
+        holdingsMappings: {
+          'sec-1': { symbol: 'XYZ', securityId: 'm-1', holdingId: 'h-1' },
+          'sec-2': { symbol: 'ABC', securityId: 'm-2', holdingId: 'h-2' },
+        },
+      };
+
+      const section = renderHoldingsMappingsSection('questrade', entry, 'acc-1', () => {});
+      document.body.appendChild(section);
+
+      expect(document.getElementById('holding-delete-questrade-acc-1-0')).not.toBeNull();
+      expect(document.getElementById('holding-delete-questrade-acc-1-1')).not.toBeNull();
+      expect(document.getElementById('holdings-delete-all-questrade-acc-1').textContent).toBe('Delete All Mappings');
     });
   });
 });

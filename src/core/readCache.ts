@@ -37,7 +37,7 @@ export async function readOnce<T>(
   if (!cache) return load();
 
   const earlier = cache.get(key) as Promise<T> | undefined;
-  if (earlier) {
+  if (earlier !== undefined) {
     const value = await earlier;
     if (isUsable(value)) return value;
   }

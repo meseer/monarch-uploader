@@ -47,12 +47,12 @@ async function askForCategory(
   example: ProcessedQuestradeTransaction,
   categories: MonarchCategoryList,
 ): Promise<Record<string, unknown>> {
-  const selection = await new Promise<Record<string, unknown> | null>((resolve) => {
+  const selection = await new Promise<Record<string, unknown> | null>((resolve, reject) => {
     showMonarchCategorySelector(action, resolve, calculateAllCategorySimilarities(action, categories), {
       merchant: example.merchant,
       amount: Math.abs(example.amount),
       date: example.date,
-    });
+    }).catch(reject);
   });
   if (!selection) throw new Error(`Category selection cancelled for "${action}".`);
   return selection;

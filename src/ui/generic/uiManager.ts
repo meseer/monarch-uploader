@@ -43,6 +43,7 @@ import type {
   InjectionSelector,
   IntegrationUIExtensions,
 } from '../../integrations/types';
+import { handleAsync } from '../handleAsync';
 
 // ──────────────────────────────────────────────────────────────
 // Types
@@ -220,17 +221,22 @@ class GenericNavigationManager {
     debugLog(`${this.logPrefix} Starting navigation monitoring...`);
 
     // Listen for hash changes (Angular SPAs)
-    window.addEventListener('hashchange', () => this.handleNavigation());
+    // handleNavigation catches its own errors; its promise never rejects
+    window.addEventListener('hashchange', () => {
+      void this.handleNavigation();
+    });
 
     // Listen for popstate (React/Vue SPAs)
-    window.addEventListener('popstate', () => this.handleNavigation());
+    window.addEventListener('popstate', () => {
+      void this.handleNavigation();
+    });
 
     // Poll for URL changes (catches programmatic navigation)
     this.pollInterval = setInterval(() => {
       const newUrl = window.location.href;
       if (newUrl !== this.currentUrl) {
         this.currentUrl = newUrl;
-        this.handleNavigation();
+        void this.handleNavigation();
       } else if (restoresUI(this.injectionPoint)) {
         this.restoreMissingUI();
       }
@@ -241,10 +247,10 @@ class GenericNavigationManager {
 
   /** Inject the UI when its target is in the page but the UI is not (first render, or a re-render) */
   restoreMissingUI(): void {
-    if (this.reinitializingPromise || this.hasUIContainer() || !this.shouldShowUI()) return;
+    if (this.reinitializingPromise !== null || this.hasUIContainer() || !this.shouldShowUI()) return;
     if (!findInjectionTarget(this.injectionPoint)) return;
     debugLog(`${this.logPrefix} UI missing from the page, injecting it`);
-    this.reinitializeUI();
+    this.reinitializeUI().catch((error) => debugLog(`${this.logPrefix} Could not inject the UI:`, error));
   }
 
   /** Stop monitoring */
@@ -288,7 +294,7 @@ class GenericNavigationManager {
 
   /** Reinitialize UI after SPA navigation (deduplicated across concurrent triggers) */
   async reinitializeUI(): Promise<void> {
-    if (this.reinitializingPromise) {
+    if (this.reinitializingPromise !== null) {
       debugLog(`${this.logPrefix} Re-initialization already in progress, skipping duplicate trigger`);
       return this.reinitializingPromise;
     }
@@ -504,7 +510,7 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
     color: #666;
     transition: background-color 0.2s;
   `;
-  settingsButton.addEventListener('click', openSettings);
+  settingsButton.addEventListener('click', handleAsync('Could not open the settings', openSettings));
   settingsButton.addEventListener('mouseover', () => {
     settingsButton.style.backgroundColor = '#f0f0f0';
   });
@@ -648,18 +654,14 @@ function buildUploadButton(registryEntry: RegistryEntry): HTMLElement {
     label: getUploadLabel(injectionPoint),
     busyLabel: state.uploadBusyLabel,
     minWidthPx: state.uploadButtonWidth,
-    onUploadClick: () => {
-      handleUploadClick(registryEntry);
-    },
+    onUploadClick: handleAsync('Could not start the upload', () => handleUploadClick(registryEntry)),
     onUploadFromDateClick: uiExtensions?.uploadFromDate
-      ? () => {
-          handleUploadFromDateClick(registryEntry);
-        }
+      ? handleAsync('Could not start the upload', () => handleUploadFromDateClick(registryEntry))
       : undefined,
     accountGroups: isSingleAccountPage ? undefined : uiExtensions?.accountGroups,
-    onGroupClick: (group) => {
-      handleUploadClick(registryEntry, { group });
-    },
+    onGroupClick: handleAsync('Could not start the upload', (group: AccountGroup) =>
+      handleUploadClick(registryEntry, { group }),
+    ),
   });
 }
 
@@ -788,7 +790,7 @@ async function handleUploadClick(
       seconds: Math.round((Date.now() - startedAt) / 1000),
       accounts: 0,
       transactions: 0,
-    });
+    }).catch((shareError) => debugLog(`${logPrefix} Could not share how the sync went:`, shareError));
   } finally {
     setUploadBusy(state, registryEntry.injectionPoint, null);
   }
@@ -1053,7 +1055,9 @@ function waitForTargetElement(registryEntry: RegistryEntry): void {
 
       const container = createUIContainer(registryEntry);
       if (container) {
-        initializeUIComponents(container, registryEntry);
+        initializeUIComponents(container, registryEntry).catch((error) =>
+          debugLog(`[${registryEntry.manifest.displayName}] Could not show the uploader:`, error),
+        );
         if (state.navigationManager) {
           state.navigationManager.uiInitialized = true;
         }

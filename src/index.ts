@@ -32,6 +32,7 @@ import monarchApi from './api/monarch';
 // Import UI components
 import { initTheme } from './ui/theme';
 import { initGenericUI } from './ui/generic/uiManager';
+import { handleAsync } from './ui/handleAsync';
 
 // Main IIFE - application entry point
 (function initMonarchUploader() {
@@ -99,11 +100,12 @@ import { initGenericUI } from './ui/generic/uiManager';
     debugLog('Initializing Monarch uploader...');
 
     // Register Tampermonkey menu commands
-    GM_registerMenuCommand('Clear All Cached Data', clearAllGmStorage);
+    GM_registerMenuCommand('Clear All Cached Data', handleAsync('Could not clear the cached data', clearAllGmStorage));
     // They change the setup, so it has to be there first
-    const withSetup = (clear: () => unknown) => async () => {
-      if (await openSetupForSettings()) await clear();
-    };
+    const withSetup = (clear: () => unknown) =>
+      handleAsync('Could not clear that data', async () => {
+        if (await openSetupForSettings()) await clear();
+      });
     GM_registerMenuCommand('Clear Transaction Upload History', withSetup(clearTransactionUploadHistory));
     GM_registerMenuCommand('Clear Account Mapping', withSetup(clearAccountMapping));
     GM_registerMenuCommand('Clear Last Uploaded Date', withSetup(clearLastUploadedDate));

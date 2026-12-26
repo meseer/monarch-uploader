@@ -16,6 +16,7 @@ import { setSetting, getCategoryMappings, saveCategoryMappings } from '../../ser
 import { checkMonarchAuth } from '../../services/auth';
 import toast from '../toast';
 import accountService from '../../services/common/accountService';
+import { handleAsync } from '../handleAsync';
 
 interface LookbackValidation {
   valid: boolean;
@@ -829,7 +830,7 @@ export function renderCategoryMappingsSection(
         font-size: 12px;
         transition: background-color 0.2s;
       `;
-      deleteBtn.addEventListener('click', async (e: Event) => {
+      const onDeleteBtnClick = handleAsync('Could not delete the category mapping', async (e: Event) => {
         e.stopPropagation();
         const confirmed = await showConfirmDialog(
           `Delete mapping for "${item.sourceKey}"?\n\nMonarch Category: ${item.monarchCategory}`,
@@ -851,6 +852,7 @@ export function renderCategoryMappingsSection(
           }
         }
       });
+      deleteBtn.addEventListener('click', onDeleteBtnClick);
       deleteBtn.addEventListener('mouseover', () => {
         deleteBtn.style.backgroundColor = '#c82333';
       });
@@ -919,7 +921,7 @@ export function renderCategoryMappingsSection(
       font-weight: 500;
       transition: background-color 0.2s;
     `;
-    deleteAllBtn.addEventListener('click', async (e: Event) => {
+    const onDeleteAllBtnClick = handleAsync('Could not delete the category mappings', async (e: Event) => {
       e.stopPropagation();
       const confirmed = await showConfirmDialog(
         `Are you sure you want to delete ALL ${categoryData.length} category mapping(s)?\n\nThis action cannot be undone.`,
@@ -935,6 +937,7 @@ export function renderCategoryMappingsSection(
         onRefresh();
       }
     });
+    deleteAllBtn.addEventListener('click', onDeleteAllBtnClick);
     deleteAllBtn.addEventListener('mouseover', () => {
       deleteAllBtn.style.backgroundColor = '#c82333';
     });

@@ -96,8 +96,8 @@ async function promptForCategory(
     amount: example.amount,
     date: example.date,
   };
-  const selection = await new Promise<CategorySelection | null>((resolve) => {
-    showMonarchCategorySelector(label, resolve, similarity, details);
+  const selection = await new Promise<CategorySelection | null>((resolve, reject) => {
+    showMonarchCategorySelector(label, resolve, similarity, details).catch(reject);
   });
   if (!selection) throw new Error(`Category selection cancelled for "${label}" (${code}).`);
   return selection;

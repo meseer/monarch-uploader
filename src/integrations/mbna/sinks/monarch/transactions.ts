@@ -370,8 +370,8 @@ export async function resolveMbnaCategories(
         }
       }
 
-      const selectedCategory = await new Promise<CategorySelectionResult | null>((resolve) => {
-        showMonarchCategorySelector(merchant, resolve, similarityData, transactionDetails);
+      const selectedCategory = await new Promise<CategorySelectionResult | null>((resolve, reject) => {
+        showMonarchCategorySelector(merchant, resolve, similarityData, transactionDetails).catch(reject);
       });
 
       if (!selectedCategory) {
