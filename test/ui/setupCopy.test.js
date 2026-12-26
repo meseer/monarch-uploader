@@ -4,6 +4,7 @@ import { STORAGE } from '../../src/core/config';
 import { clearRegistry, registerIntegration } from '../../src/core/integrationRegistry';
 import { setupStorage } from '../../src/core/storageAdapter';
 import questrade from '../../src/integrations/questrade/manifest';
+import rogersbank from '../../src/integrations/rogersbank/manifest';
 import { setSetting } from '../../src/services/common/configStore';
 import { getSharedSetup, loadSetupForSync, turnOffSetupCopy, watchSetup } from '../../src/services/setup/setupSession';
 import {
@@ -33,7 +34,7 @@ describe('setup copy', () => {
     getFilteredAccounts.mockReset().mockResolvedValue([{ id: 'm1' }, { id: 'm2' }]);
     document.body.innerHTML = '';
     clearRegistry();
-    registerIntegration({ manifest: questrade, api: {}, auth: {}, injectionPoint: {} });
+    [questrade, rogersbank].forEach((manifest) => registerIntegration({ manifest, api: {}, auth: {}, injectionPoint: {} }));
     fistful = createFakeFistful();
     fistful.state.connection = structuredClone(CONNECTION);
     browser = {
@@ -147,12 +148,13 @@ describe('setup copy', () => {
     const open = (stored) => { document.body.innerHTML = ''; browser = { ...mine, ...stored }; fistful.use(browser); turnOffSetupCopy(); };
     const lines = () => [...byId('setup-differences-list').children].map(({ textContent }) => textContent);
     const goesTo = () => JSON.parse(browser.questrade_accounts_list)[0].monarchAccount.id;
+    /** What a sync does first, until it may start */
     async function join() {
-      const sync = offerSetupCopyBeforeSync();
+      const start = offerSetupCopyBeforeSync().then(openSetupBeforeSync);
       await wait(() => byId('setup-copy-offer-continue'));
       press('setup-copy-offer-continue');
       finishInWindow();
-      return sync;
+      return start;
     }
 
     beforeEach(async () => {
@@ -201,6 +203,44 @@ describe('setup copy', () => {
       open({});
       await join();
       expect(goesTo()).toBe('m2');
+    });
+
+    it.each([
+      ['the save fails', async (sync) => {
+        await wait(() => byId('fistful-status')?.textContent.includes('could not be saved'));
+        fistful.state.before = null;
+        press('setup-copy-offer-continue');
+        finishInWindow();
+        return sync;
+      }],
+      ['the page is closed before the answer', async () => {
+        await wait(() => byId('setup-differences-keep'));
+        document.body.innerHTML = '';
+        fistful.use(browser);
+        return openSetupBeforeSync();
+      }],
+    ])('asks again whose choices to use when %s', async (what, goOn) => {
+      open({ questrade_accounts_list: accounts('m2') });
+      if (what === 'the save fails') fistful.state.before = (call) => { if (call === 'PUT setup') throw new Error('lost'); };
+      // Something that only this browser has, so that there is something to save
+      browser.rogersbank_config = '{"settings":{"lookbackDays":2}}';
+      const started = goOn(join());
+      await wait(() => byId('setup-differences-use-mine'));
+      press('setup-differences-use-mine');
+      expect(await started).toBe(true);
+      expect(goesTo()).toBe('m2');
+      expect(byId('setup-differences-overlay')).toBeNull();
+      expect(await openSetupBeforeSync()).toBe(true);
+    });
+
+    it('keeps what a sync changed before the answer', async () => {
+      open({ questrade_config: settings(3), questrade_accounts_list: accounts('m2') });
+      join();
+      await wait(() => byId('setup-differences-use-mine'));
+      browser.questrade_accounts_list = accounts('m1', { lastSyncDate: '2026-12-25' });
+      press('setup-differences-use-mine');
+      await wait(() => goesTo() === 'm2');
+      expect(JSON.parse(browser.questrade_accounts_list)[0].lastSyncDate).toBe('2026-12-25');
     });
 
     it('names an account whose other settings differ', async () => {

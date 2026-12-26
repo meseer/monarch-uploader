@@ -40,6 +40,8 @@ interface Agreement {
   /** Parts in a newer shape. Only an update helps. */
   newer?: string[];
   savedAt?: string;
+  /** Kept until the user has said whose choices to use, because this browser's are nowhere else by then */
+  differences?: Difference[];
 }
 
 /** Where this browser and Fistful had made different choices, before they met for the first time. Fistful's are used. */
@@ -220,11 +222,10 @@ function checkGeneration(lock: SetupLock, generation: number): void {
   if (lock.generation !== generation) throw new OldSetupKeyError();
 }
 
-async function exchange(personId: string, lock: SetupLock | null): Promise<Difference[]> {
-  const differences: Difference[] = [];
+async function exchange(personId: string, lock: SetupLock | null): Promise<void> {
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
     const agreement = readAgreement();
-    if (!agreement) return differences;
+    if (!agreement) return;
     if (agreement.personId !== personId) throw new OtherPersonError();
     dropLostParts(agreement);
 
@@ -235,23 +236,27 @@ async function exchange(personId: string, lock: SetupLock | null): Promise<Diffe
       agreement.parts = Object.fromEntries(Object.entries(agreement.parts).filter(([id, { name }]) => id === name));
       agreement.generation = stored.generation;
     }
-    differences.push(...takeIn(agreement, await openParts(stored.parts, agreement, lock)));
+    const incoming = await openParts(stored.parts, agreement, lock);
+    // Turned off meanwhile
+    if (!readAgreement()) return;
+    const known = agreement.differences ?? [];
+    agreement.differences = [...known, ...takeIn(agreement, incoming).filter(({ name }) => !known.some((one) => one.name === name))];
     // Without the key some of it was left out, so it has to be asked for again
     if (lock) agreement.revision = stored.revision;
+    // Before anything waits: what was taken in has replaced this browser's choices
+    writeAgreement(agreement);
 
     const here = readParts();
     const changes = await collectChanges(agreement, here, lock);
-    // Turned off meanwhile
-    if (!readAgreement()) return differences;
+    if (!readAgreement()) return;
     if (changes.length === 0) {
       agreement.savedAt = new Date().toISOString();
       writeAgreement(agreement);
-      return differences;
+      return;
     }
-    writeAgreement(agreement);
 
     const result = await saveStoredSetup(crypto.randomUUID(), agreement.generation, changes.map(({ change }) => change));
-    if (!readAgreement()) return differences;
+    if (!readAgreement()) return;
     for (const { change, part } of changes) {
       if (result.saved.includes(change.id)) agreement.parts[change.id] = { ...part, version: result.revision };
     }
@@ -270,14 +275,14 @@ let working: Promise<unknown> = Promise.resolve();
  * is new here. Without the key, only what Fistful can read.
  * @throws When Fistful can't be reached or refuses, the key is an old one, or somebody else is signed in. What was not saved is found again the next time.
  */
-export function updateSetupCopy(personId: string, lock: SetupLock | null): Promise<Difference[]> {
+export function updateSetupCopy(personId: string, lock: SetupLock | null): Promise<void> {
   const next = working.catch(() => undefined).then(() => exchange(personId, lock));
   working = next;
   return next;
 }
 
 /** Turn it on. The setup of this browser and an earlier copy are put together. */
-export function startSetupCopy(personId: string, lock: SetupLock): Promise<Difference[]> {
+export function startSetupCopy(personId: string, lock: SetupLock): Promise<void> {
   if (readAgreement()?.personId !== personId) writeAgreement(startOver(personId));
   return updateSetupCopy(personId, lock);
 }
@@ -294,7 +299,20 @@ export async function readAccountsOnFistful(lock: SetupLock): Promise<Contents[]
   return (await openParts(parts, startOver(''), lock)).flatMap(({ name, contents }) => (isAccountPart(name) && contents ? [contents] : []));
 }
 
-/** Use this browser's choices after all. They count everywhere once they are saved. */
-export function useOwnChoices(differences: Difference[]): void {
-  differences.forEach(({ name, mine }) => writePart(name, mine));
+/** Where the user still has to say whose choices to use */
+export const getDifferences = (): Difference[] => readAgreement()?.differences ?? [];
+
+/**
+ * The user has decided about the differences
+ * @param useMine - This browser's choices after all. They count everywhere once they are saved.
+ */
+export function settleDifferences(useMine: boolean): void {
+  const agreement = readAgreement();
+  if (!agreement) return;
+  if (useMine) {
+    const here = new Map(readParts().map(({ name, contents }) => [name, contents]));
+    // What changed since, such as the date of the last sync, stays
+    getDifferences().forEach(({ name, theirs, mine }) => writePart(name, mergeContents(theirs, mine, here.get(name) ?? theirs)));
+  }
+  writeAgreement({ ...agreement, differences: [] });
 }

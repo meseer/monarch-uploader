@@ -13,7 +13,7 @@ import { browserStorage, onSetupChange } from '../../core/storageAdapter';
 import { getFistfulConnection, isFistfulEnabled } from '../fistful';
 import { isFromThisHousehold } from './household';
 import {
-  forgetSetupCopy, hasUnsavedSetup, isSetupCopyOn, OldSetupKeyError, OtherPersonError, readAccountsOnFistful, startSetupCopy, updateSetupCopy, type Difference,
+  forgetSetupCopy, hasUnsavedSetup, isSetupCopyOn, OldSetupKeyError, OtherPersonError, readAccountsOnFistful, startSetupCopy, updateSetupCopy,
 } from './setupCopy';
 import { readAccountContents } from './setupParts';
 import { createHandover, type SetupLock } from './setupLock';
@@ -27,6 +27,8 @@ const WINDOW_TIMEOUT_MS = 10 * 60 * 1000;
 const SAVE_DELAY_MS = 2000;
 
 let lock: SetupLock | null = null;
+/** The user said that the setup is right for the Monarch household, so this page does not ask again */
+let isAnyHouseholdFine = false;
 
 /** Whether the next sync should open the window that gives the key */
 export const needsSetupKey = (): boolean => isSetupCopyOn() && lock === null;
@@ -79,7 +81,7 @@ async function run<T>(update: (personId: string) => Promise<T>): Promise<T | nul
  * Unless it is on, nothing was taken in or saved. otherHousehold: the user has
  * to say whether to go on. noMonarch: Monarch has to be open to find that out.
  */
-export type TurnedOn = { state: 'on'; differences: Difference[] } | { state: 'otherHousehold' | 'noMonarch' | 'failed' };
+export type TurnedOn = 'on' | 'otherHousehold' | 'noMonarch' | 'failed';
 
 /**
  * Turn it on, with the key that has just come
@@ -87,15 +89,17 @@ export type TurnedOn = { state: 'on'; differences: Difference[] } | { state: 'ot
  */
 export async function turnOnSetupCopy(anyway = false): Promise<TurnedOn> {
   const key = lock;
-  if (!key) return { state: 'failed' };
+  if (!key) return 'failed';
+  isAnyHouseholdFine ||= anyway;
   return await run(async (personId): Promise<TurnedOn> => {
-    if (!anyway) {
+    if (!isAnyHouseholdFine) {
       const accounts = await readAccountsOnFistful(key);
       const isKnown = await isFromThisHousehold(accounts).catch(() => null);
-      if (!isKnown) return { state: isKnown === null ? 'noMonarch' : 'otherHousehold' };
+      if (!isKnown) return isKnown === null ? 'noMonarch' : 'otherHousehold';
     }
-    return { state: 'on', differences: await startSetupCopy(personId, key) };
-  }) ?? { state: 'failed' };
+    await startSetupCopy(personId, key);
+    return 'on';
+  }) ?? 'failed';
 }
 
 /** Stop, and leave the copy on Fistful as it is. Signing in again asks anew. */
@@ -103,11 +107,12 @@ export function turnOffSetupCopy(): void {
   forgetSetupCopy();
   browserStorage.delete(STORAGE.FISTFUL_SETUP_OFFER_DONE);
   lock = null;
+  isAnyHouseholdFine = false;
 }
 
 /** Save what changed, and take in what is new. Without the key, only what Fistful can read. */
 export async function saveSetup(): Promise<boolean> {
-  return isFistfulEnabled() && isSetupCopyOn() && await run((personId) => updateSetupCopy(personId, lock)) !== null;
+  return isFistfulEnabled() && isSetupCopyOn() && await run((personId) => updateSetupCopy(personId, lock).then(() => true)) !== null;
 }
 
 /** What a sync needs to share its record of uploads with the user's other browsers */
@@ -129,6 +134,7 @@ export const getSharedSetup = (): SharedSetup | null => shared;
  */
 export async function loadSetupForSync(anyHousehold = false): Promise<'ready' | 'otherHousehold' | 'locked' | 'unreachable'> {
   shared = null;
+  isAnyHouseholdFine ||= anyHousehold;
   if (!isSetupCopyOn()) return 'ready';
   try {
     const connection = await getFistfulConnection();
@@ -139,7 +145,7 @@ export async function loadSetupForSync(anyHousehold = false): Promise<'ready' | 
     const next = { lock, owner: connection.setupOwner };
     await updateSetupCopy(next.owner, next.lock);
     // Without an answer the sync goes on, and says itself what is wrong with Monarch
-    if (!anyHousehold && !await isFromThisHousehold(readAccountContents()).catch(() => true)) return 'otherHousehold';
+    if (!isAnyHouseholdFine && !await isFromThisHousehold(readAccountContents()).catch(() => true)) return 'otherHousehold';
     shared = next;
     return 'ready';
   } catch (error) {
