@@ -11,9 +11,11 @@ import { debugLog } from '../../core/utils';
 import { STORAGE } from '../../core/config';
 import { browserStorage, onSetupChange } from '../../core/storageAdapter';
 import { getFistfulConnection, isFistfulEnabled } from '../fistful';
+import { isFromThisHousehold } from './household';
 import {
-  forgetSetupCopy, hasUnsavedSetup, isSetupCopyOn, OldSetupKeyError, OtherPersonError, startSetupCopy, updateSetupCopy,
+  forgetSetupCopy, hasUnsavedSetup, isSetupCopyOn, OldSetupKeyError, OtherPersonError, readAccountsOnFistful, startSetupCopy, updateSetupCopy,
 } from './setupCopy';
+import { readAccountContents } from './setupParts';
 import { createHandover, type SetupLock } from './setupLock';
 
 /** The window is mostly done at once. Later the user is reading or signing in there. */
@@ -25,6 +27,8 @@ const WINDOW_TIMEOUT_MS = 10 * 60 * 1000;
 const SAVE_DELAY_MS = 2000;
 
 let lock: SetupLock | null = null;
+/** The user said that the setup is right for the Monarch household, so this page does not ask again */
+let isAnyHouseholdFine = false;
 
 /** Whether the next sync should open the window that gives the key */
 export const needsSetupKey = (): boolean => isSetupCopyOn() && lock === null;
@@ -61,23 +65,41 @@ function reactTo(error: unknown): void {
   if (error instanceof OldSetupKeyError || (error instanceof FistfulRefusedError && error.type === 'key_changed')) lock = null;
 }
 
-async function run(update: (personId: string) => Promise<void>): Promise<boolean> {
+/** @returns What the update gave, or null when it failed */
+async function run<T>(update: (personId: string) => Promise<T>): Promise<T | null> {
   try {
     const connection = await getFistfulConnection();
-    if (!connection?.setupOwner) return false;
-    await update(connection.setupOwner);
-    return true;
+    return connection?.setupOwner ? await update(connection.setupOwner) : null;
   } catch (error) {
     debugLog('Could not save the setup to Fistful:', error);
     reactTo(error);
-    return false;
+    return null;
   }
 }
 
-/** Turn it on, with the key that has just come */
-export function turnOnSetupCopy(): Promise<boolean> {
+/**
+ * Unless it is on, nothing was taken in or saved. otherHousehold: the user has
+ * to say whether to go on. noMonarch: Monarch has to be open to find that out.
+ */
+export type TurnedOn = 'on' | 'otherHousehold' | 'noMonarch' | 'failed';
+
+/**
+ * Turn it on, with the key that has just come
+ * @param anyway - Whichever Monarch household it is from
+ */
+export async function turnOnSetupCopy(anyway = false): Promise<TurnedOn> {
   const key = lock;
-  return key ? run((personId) => startSetupCopy(personId, key)) : Promise.resolve(false);
+  if (!key) return 'failed';
+  isAnyHouseholdFine ||= anyway;
+  return await run(async (personId): Promise<TurnedOn> => {
+    if (!isAnyHouseholdFine) {
+      const accounts = await readAccountsOnFistful(key);
+      const isKnown = await isFromThisHousehold(accounts).catch(() => null);
+      if (!isKnown) return isKnown === null ? 'noMonarch' : 'otherHousehold';
+    }
+    await startSetupCopy(personId, key);
+    return 'on';
+  }) ?? 'failed';
 }
 
 /** Stop, and leave the copy on Fistful as it is. Signing in again asks anew. */
@@ -85,11 +107,12 @@ export function turnOffSetupCopy(): void {
   forgetSetupCopy();
   browserStorage.delete(STORAGE.FISTFUL_SETUP_OFFER_DONE);
   lock = null;
+  isAnyHouseholdFine = false;
 }
 
 /** Save what changed, and take in what is new. Without the key, only what Fistful can read. */
-export function saveSetup(): Promise<boolean> {
-  return isFistfulEnabled() && isSetupCopyOn() ? run((personId) => updateSetupCopy(personId, lock)) : Promise.resolve(false);
+export async function saveSetup(): Promise<boolean> {
+  return isFistfulEnabled() && isSetupCopyOn() && await run((personId) => updateSetupCopy(personId, lock).then(() => true)) !== null;
 }
 
 /** What a sync needs to share its record of uploads with the user's other browsers */
@@ -106,10 +129,12 @@ export const getSharedSetup = (): SharedSetup | null => shared;
 /**
  * Get the newest setup before a sync. With the copy on, no sync may start
  * without it: this browser alone can't tell what another one has uploaded.
- * @returns ready: go on. locked: the window has to give the key, or the user has to sign in there.
+ * @param anyHousehold - The user said that the Monarch household is right
+ * @returns ready: go on. otherHousehold: Monarch knows none of the accounts, so ask before they get mapped anew in every browser. locked: the window has to give the key, or the user has to sign in there.
  */
-export async function loadSetupForSync(): Promise<'ready' | 'locked' | 'unreachable'> {
+export async function loadSetupForSync(anyHousehold = false): Promise<'ready' | 'otherHousehold' | 'locked' | 'unreachable'> {
   shared = null;
+  isAnyHouseholdFine ||= anyHousehold;
   if (!isSetupCopyOn()) return 'ready';
   try {
     const connection = await getFistfulConnection();
@@ -119,6 +144,8 @@ export async function loadSetupForSync(): Promise<'ready' | 'locked' | 'unreacha
     if (!lock || !connection?.setupOwner) return 'locked';
     const next = { lock, owner: connection.setupOwner };
     await updateSetupCopy(next.owner, next.lock);
+    // Without an answer the sync goes on, and says itself what is wrong with Monarch
+    if (!isAnyHouseholdFine && !await isFromThisHousehold(readAccountContents()).catch(() => true)) return 'otherHousehold';
     shared = next;
     return 'ready';
   } catch (error) {

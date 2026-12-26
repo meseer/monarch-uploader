@@ -40,7 +40,13 @@ This follows ADR-010: nothing that opens something is ever stored.
 agreed on last. That tells it which side changed what. When both changed the
 same setting, the later save wins. When two setups meet for the first time,
 gaps are filled from both sides, and Fistful's value wins where they differ. The
-one exception is the choice not to share how syncs go: a no wins.
+one exception is the choice not to share how syncs go: a no wins. The user then
+sees what this browser had chosen differently, and can use that instead.
+
+**A setup belongs to one Monarch household.** Its mappings name Monarch
+accounts, which exist nowhere else. When Monarch knows none of them, the user is
+asked before the setup is used and before a sync. Otherwise the sync would ask to
+map every account again, and that would change it in every browser.
 
 **A lost value is not a removed one.** When the storage loses a value or can't
 be read, its parts come back from Fistful. A user who removes everything leaves
