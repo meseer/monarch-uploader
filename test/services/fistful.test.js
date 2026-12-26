@@ -76,6 +76,24 @@ describe('Fistful service', () => {
       expect(sent()[2][0]).not.toBe(sent()[0][0]);
     });
 
+    it('tells a sign-in during a slow count last, and leaves no number behind', async () => {
+      let answer;
+      api.reportFistfulUse.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+      const counted = countDevice(false);
+      const signedIn = countDevice(true);
+      await vi.waitFor(() => expect(sent()).toHaveLength(1));
+      answer();
+      await Promise.all([counted, signedIn]);
+      expect(sent().map(([, state]) => state)).toEqual([false, true]);
+      expect(store).toEqual({});
+    });
+
+    it('does not bring back a number that another tab removed meanwhile', async () => {
+      api.reportFistfulUse.mockImplementationOnce(async () => { store = {}; });
+      await countDevice(false);
+      expect(store).toEqual({});
+    });
+
     it('does not throw when the storage fails', async () => {
       global.GM_setValue = vi.fn(() => { throw new Error('no storage'); });
       await expect(countDevice(false)).resolves.toBeUndefined();

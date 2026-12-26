@@ -64,7 +64,7 @@ function askInDialog(): Promise<void> {
     let wait = new AbortController();
 
     const overlay = document.createElement('div');
-    overlay.id = 'fistful-first-offer';
+    overlay.id = 'fistful-first-offer-overlay';
     overlay.style.cssText = 'position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; background: var(--mu-overlay-bg, rgba(0, 0, 0, 0.7));';
     const modal = document.createElement('div');
     modal.setAttribute('role', 'dialog');

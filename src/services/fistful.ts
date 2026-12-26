@@ -40,6 +40,9 @@ export function finishFirstFistfulOffer(): void {
   GM_setValue(STORAGE.FISTFUL_FIRST_OFFER_DONE, true);
 }
 
+/** Counting runs one at a time, so signing in during a slow count is always told last */
+let counting: Promise<void> = Promise.resolve();
+
 /**
  * Count this device among those that are not signed in, at most once a day, and
  * take it out of the count once somebody is. The number is made for this alone,
@@ -48,25 +51,31 @@ export function finishFirstFistfulOffer(): void {
  * Never throws: nothing in the script depends on it. What did not get through
  * is sent again the next time.
  */
-export async function countDevice(signedIn: boolean): Promise<void> {
-  try {
-    const { id, sentOn } = GM_getValue(STORAGE.FISTFUL_DEVICE, {}) as { id?: string; sentOn?: string };
-    if (signedIn) {
-      if (!id) return;
-      await reportFistfulUse(id, true);
-      GM_deleteValue(STORAGE.FISTFUL_DEVICE);
-      return;
-    }
-    const today = new Date().toISOString().slice(0, 10);
-    if (sentOn === today) return;
-    const device = id ?? crypto.randomUUID();
-    // Kept before it is sent, so a lost answer does not make this device count twice
-    if (!id) GM_setValue(STORAGE.FISTFUL_DEVICE, { id: device });
-    await reportFistfulUse(device, false);
-    GM_setValue(STORAGE.FISTFUL_DEVICE, { id: device, sentOn: today });
-  } catch (error) {
-    debugLog('Could not count this device:', error);
+export function countDevice(signedIn: boolean): Promise<void> {
+  counting = counting.then(() => sendCount(signedIn)).catch((error) => debugLog('Could not count this device:', error));
+  return counting;
+}
+
+function readDevice(): { id?: string; sentOn?: string } {
+  return GM_getValue(STORAGE.FISTFUL_DEVICE, {}) as { id?: string; sentOn?: string };
+}
+
+async function sendCount(signedIn: boolean): Promise<void> {
+  const { id, sentOn } = readDevice();
+  if (signedIn) {
+    if (!id) return;
+    await reportFistfulUse(id, true);
+    GM_deleteValue(STORAGE.FISTFUL_DEVICE);
+    return;
   }
+  const today = new Date().toISOString().slice(0, 10);
+  if (sentOn === today) return;
+  const device = id ?? crypto.randomUUID();
+  // Kept before it is sent, so a lost answer does not make this device count twice
+  if (!id) GM_setValue(STORAGE.FISTFUL_DEVICE, { id: device });
+  await reportFistfulUse(device, false);
+  // Another tab may have signed in meanwhile and removed the number: it stays removed
+  if (readDevice().id === device) GM_setValue(STORAGE.FISTFUL_DEVICE, { id: device, sentOn: today });
 }
 
 /** Who this browser is connected to, or null */

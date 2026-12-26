@@ -227,20 +227,20 @@ describe('Fistful offer before the first sync', () => {
 
   it('holds the sync until the user skips', async () => {
     await ask();
-    expect(byId('fistful-first-offer')).not.toBeNull();
-    expect(byId('fistful-first-offer').querySelector('a').href).toBe('https://fistful.app/privacy');
-    expect(byId('fistful-first-offer').textContent).toContain('sends Fistful a random number once a day');
+    expect(byId('fistful-first-offer-overlay')).not.toBeNull();
+    expect(byId('fistful-first-offer-overlay').querySelector('a').href).toBe('https://fistful.app/privacy');
+    expect(byId('fistful-first-offer-overlay').textContent).toContain('sends Fistful a random number once a day');
     expect(answered).not.toHaveBeenCalled();
     expect(fistful.finishFirstFistfulOffer).not.toHaveBeenCalled();
     await press('fistful-first-offer-skip');
     expect(answered).toHaveBeenCalledWith(true);
-    expect(byId('fistful-first-offer')).toBeNull();
+    expect(byId('fistful-first-offer-overlay')).toBeNull();
     expect(fistful.finishFirstFistfulOffer).toHaveBeenCalledTimes(1);
   });
 
   it('takes Escape for Skip', async () => {
     await ask();
-    byId('fistful-first-offer').firstChild.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    byId('fistful-first-offer-overlay').firstChild.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle();
     expect(answered).toHaveBeenCalledWith(true);
   });
@@ -314,7 +314,7 @@ describe('Fistful offer before the first sync', () => {
     expect(fistful.finishFirstFistfulOffer).not.toHaveBeenCalled();
     fistful.getFistfulConnection.mockResolvedValue(null);
     await ask();
-    expect(byId('fistful-first-offer')).not.toBeNull();
+    expect(byId('fistful-first-offer-overlay')).not.toBeNull();
   });
 
   it('does not hold the sync for more than 3 seconds when Fistful does not answer', async () => {
