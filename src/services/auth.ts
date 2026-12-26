@@ -16,6 +16,7 @@ import { isHostnameMatch } from '../core/domainMatch';
 import { STORAGE } from '../core/config';
 import stateManager from '../core/state';
 import toast from '../ui/toast';
+import { browserStorage } from '../core/storageAdapter';
 
 /**
  * Custom authentication error class
@@ -88,8 +89,8 @@ export function isSessionExpired(expiresAt: string | null): boolean {
  * @returns Credentials object or null if not available
  */
 export function getMonarchCredentials(): MonarchCredentials | null {
-  const csrfToken = GM_getValue(STORAGE.MONARCH_CSRF_TOKEN) as string | undefined;
-  const sessionExpiresAt = GM_getValue(STORAGE.MONARCH_SESSION_EXPIRES_AT) as string | undefined;
+  const csrfToken = browserStorage.get(STORAGE.MONARCH_CSRF_TOKEN) as string | undefined;
+  const sessionExpiresAt = browserStorage.get(STORAGE.MONARCH_SESSION_EXPIRES_AT) as string | undefined;
 
   if (!csrfToken) {
     return null;
@@ -177,16 +178,16 @@ function captureMonarchCredentials(): void {
       return;
     }
 
-    const storedCsrf = GM_getValue(STORAGE.MONARCH_CSRF_TOKEN) as string | undefined;
-    const storedExpiry = GM_getValue(STORAGE.MONARCH_SESSION_EXPIRES_AT) as string | undefined;
+    const storedCsrf = browserStorage.get(STORAGE.MONARCH_CSRF_TOKEN) as string | undefined;
+    const storedExpiry = browserStorage.get(STORAGE.MONARCH_SESSION_EXPIRES_AT) as string | undefined;
 
     const csrfChanged = csrfToken !== storedCsrf;
     const expiryChanged = sessionExpiresAt !== storedExpiry;
 
     if (csrfChanged || expiryChanged) {
-      GM_setValue(STORAGE.MONARCH_CSRF_TOKEN, csrfToken);
+      browserStorage.set(STORAGE.MONARCH_CSRF_TOKEN, csrfToken);
       if (sessionExpiresAt) {
-        GM_setValue(STORAGE.MONARCH_SESSION_EXPIRES_AT, sessionExpiresAt);
+        browserStorage.set(STORAGE.MONARCH_SESSION_EXPIRES_AT, sessionExpiresAt);
       }
 
       stateManager.setMonarchAuth({
@@ -213,9 +214,9 @@ function saveMonarchCredentials(csrfToken: string, sessionExpiresAt?: string | n
   if (!csrfToken) return;
 
   try {
-    GM_setValue(STORAGE.MONARCH_CSRF_TOKEN, csrfToken);
+    browserStorage.set(STORAGE.MONARCH_CSRF_TOKEN, csrfToken);
     if (sessionExpiresAt) {
-      GM_setValue(STORAGE.MONARCH_SESSION_EXPIRES_AT, sessionExpiresAt);
+      browserStorage.set(STORAGE.MONARCH_SESSION_EXPIRES_AT, sessionExpiresAt);
     }
     stateManager.setMonarchAuth({
       csrfToken,
@@ -232,8 +233,8 @@ function saveMonarchCredentials(csrfToken: string, sessionExpiresAt?: string | n
  * Clear stored Monarch credentials (e.g., on 401 response)
  */
 export function clearMonarchCredentials(): void {
-  GM_setValue(STORAGE.MONARCH_CSRF_TOKEN, '');
-  GM_setValue(STORAGE.MONARCH_SESSION_EXPIRES_AT, '');
+  browserStorage.set(STORAGE.MONARCH_CSRF_TOKEN, '');
+  browserStorage.set(STORAGE.MONARCH_SESSION_EXPIRES_AT, '');
   stateManager.setMonarchAuth(null);
   debugLog('Monarch credentials cleared');
 }

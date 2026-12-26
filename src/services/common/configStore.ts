@@ -23,6 +23,7 @@ import { debugLog } from '../../core/utils';
 import { STORAGE } from '../../core/config';
 import { getManifest } from '../../core/integrationRegistry';
 import { INTEGRATIONS } from '../../core/integrationCapabilities';
+import { setupStorage } from '../../core/storageAdapter';
 
 /** Shape of a single holding mapping entry */
 interface HoldingMappingData {
@@ -80,7 +81,7 @@ export function getConfig(integrationId: string): Record<string, unknown> {
   }
 
   try {
-    const stored = GM_getValue(storageKey, '{}');
+    const stored = setupStorage.get(storageKey, '{}') as string;
     return JSON.parse(stored || '{}');
   } catch (error) {
     debugLog(`[configStore.getConfig] Error parsing config for ${integrationId}:`, error);
@@ -102,7 +103,7 @@ export function saveConfig(integrationId: string, config: Record<string, unknown
   }
 
   try {
-    GM_setValue(storageKey, JSON.stringify(config));
+    setupStorage.set(storageKey, JSON.stringify(config));
     return true;
   } catch (error) {
     debugLog(`[configStore.saveConfig] Error saving config for ${integrationId}:`, error);
@@ -355,7 +356,7 @@ export function hasConfig(integrationId: string): boolean {
 export function deleteLegacyKeys(keys: string[]): void {
   for (const key of keys) {
     try {
-      GM_deleteValue(key);
+      setupStorage.delete(key);
     } catch (error) {
       debugLog(`[configStore.deleteLegacyKeys] Error deleting key ${key}:`, error);
     }

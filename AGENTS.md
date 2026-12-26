@@ -551,6 +551,16 @@ used for auth, and encoded account/customer IDs sent as auth headers.
   entry is the Monarch CSRF token, the one documented exception (ADR-007,
   ADR-010). Do not add entries.
 
+### Where Stored Values Go
+
+Never call `GM_getValue`, `GM_setValue`, `GM_deleteValue` or `GM_listValues`
+directly; the linter refuses it. `src/core/storageAdapter.ts` has two stores:
+
+- `setupStorage`: the user's setup (accounts, mappings, settings) and what was
+  uploaded already. Everything here could move to another browser as a whole.
+- `browserStorage`: what belongs to this browser alone, such as Monarch's
+  request token, the sync lock and the log level.
+
 ### Consolidated Account Storage
 
 **All integrations MUST use consolidated account storage:**
@@ -609,7 +619,7 @@ Declare `capabilities`, `storageKeys`, `accountKeyName`, `faviconDomain`, `setti
 
 ### Never Do: Legacy Storage Direct Access
 
-- `GM_getValue(STORAGE.PREFIX + accountId)` — direct legacy access
+- `setupStorage.get(STORAGE.PREFIX + accountId)` — direct legacy access
 - `monarchApi.resolveAccountMapping(...)` — for existing integrations
 - Always use: `accountService.getMonarchAccountMapping(integrationId, accountId)`
 

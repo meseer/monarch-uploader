@@ -16,6 +16,7 @@ import {
 import { resolveNotesTransactionId } from '../core/markerTags';
 // The Id column carries the same string as the notes id; one module owns the rule.
 import { resolveMonarchTransactionId } from '../core/transactionIds';
+import { browserStorage } from '../core/storageAdapter';
 
 // ============================================================================
 // Types
@@ -181,7 +182,7 @@ export const MONARCH_CSV_COLUMNS_WITHOUT_ID = MONARCH_CSV_COLUMNS.filter((column
  */
 function resolveOverridableFieldKey(defaultKey: string, storageKey: string, label: string): string {
   try {
-    const override = GM_getValue(storageKey, undefined) as string | undefined;
+    const override = browserStorage.get(storageKey, undefined) as string | undefined;
     if (override !== undefined) {
       return override;
     }

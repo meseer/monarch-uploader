@@ -14,9 +14,7 @@ import scriptInfo from '../scriptInfo.json';
 import {
   deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError, reportFistfulUse, type FistfulConnection,
 } from '../api/fistful';
-
-declare function GM_getValue(key: string, defaultValue?: unknown): unknown;
-declare function GM_setValue(key: string, value: unknown): void;
+import { browserStorage } from '../core/storageAdapter';
 
 export { FistfulUpdateNeededError, type FistfulConnection };
 
@@ -25,20 +23,20 @@ const CONNECT_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** Whether somebody was signed in the last time Fistful was asked */
 export function isFistfulEnabled(): boolean {
-  return GM_getValue(STORAGE.FISTFUL_ENABLED, false) === true;
+  return browserStorage.get(STORAGE.FISTFUL_ENABLED, false) === true;
 }
 
 function setEnabled(enabled: boolean): void {
-  if (enabled !== isFistfulEnabled()) GM_setValue(STORAGE.FISTFUL_ENABLED, enabled);
+  if (enabled !== isFistfulEnabled()) browserStorage.set(STORAGE.FISTFUL_ENABLED, enabled);
 }
 
 /** Whether the user has answered the offer that the first sync waits for */
 export function isFirstFistfulOfferDone(): boolean {
-  return GM_getValue(STORAGE.FISTFUL_FIRST_OFFER_DONE, false) === true;
+  return browserStorage.get(STORAGE.FISTFUL_FIRST_OFFER_DONE, false) === true;
 }
 
 export function finishFirstFistfulOffer(): void {
-  GM_setValue(STORAGE.FISTFUL_FIRST_OFFER_DONE, true);
+  browserStorage.set(STORAGE.FISTFUL_FIRST_OFFER_DONE, true);
 }
 
 /** Counting runs one at a time, so signing in during a slow count is always told last */
@@ -65,7 +63,7 @@ interface CountedDevice {
 }
 
 function readDevice(): CountedDevice {
-  return GM_getValue(STORAGE.FISTFUL_DEVICE, {}) as CountedDevice;
+  return browserStorage.get(STORAGE.FISTFUL_DEVICE, {}) as CountedDevice;
 }
 
 async function sendCount(signedIn: boolean): Promise<void> {
@@ -74,9 +72,9 @@ async function sendCount(signedIn: boolean): Promise<void> {
   if (last.sentOn === now.sentOn && last.signedIn === signedIn && last.version === now.version) return;
   const id = last.id ?? crypto.randomUUID();
   // Kept before it is sent, so a lost answer does not make this device count twice
-  if (!last.id) GM_setValue(STORAGE.FISTFUL_DEVICE, { id });
+  if (!last.id) browserStorage.set(STORAGE.FISTFUL_DEVICE, { id });
   await reportFistfulUse(id, signedIn);
-  GM_setValue(STORAGE.FISTFUL_DEVICE, { id, ...now });
+  browserStorage.set(STORAGE.FISTFUL_DEVICE, { id, ...now });
 }
 
 /** Who this browser is connected to, or null */

@@ -5,6 +5,7 @@
 
 import { UI } from '../core/config';
 import { debugLog } from '../core/utils';
+import { browserStorage } from '../core/storageAdapter';
 
 type ToastType = 'debug' | 'info' | 'warning' | 'error' | string;
 
@@ -28,7 +29,7 @@ let toastContainer: HTMLElement | null = null;
  * Check whether a toast of the given type should be shown based on the current log level
  */
 function shouldShowToast(type: string): boolean {
-  const currentLevel = GM_getValue('debug_log_level', 'info') as string;
+  const currentLevel = browserStorage.get('debug_log_level', 'info') as string;
   const currentLevelNum = LOG_LEVELS[currentLevel] ?? LOG_LEVELS.info;
   const toastLevelNum = LOG_LEVELS[type] ?? LOG_LEVELS.info;
   return toastLevelNum >= currentLevelNum;

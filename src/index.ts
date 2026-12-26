@@ -5,7 +5,6 @@
  */
 
 declare function GM_registerMenuCommand(name: string, callback: () => void): void;
-declare function GM_getValue(key: string, defaultValue?: unknown): unknown;
 
 // Import core modules
 import authService from './services/auth';
@@ -22,7 +21,7 @@ import { migrateAllLegacyStorage } from './services/common/legacyMigration';
 import stateManager from './core/state';
 import { registerIntegration, getIntegration, getIntegrationForHostname } from './core/integrationRegistry';
 import { createGMHttpClient } from './core/httpClient';
-import { createGMStorageAdapter } from './core/storageAdapter';
+import { browserStorage, setupStorage } from './core/storageAdapter';
 import { AVAILABLE_INTEGRATIONS } from './integrations';
 import type { IntegrationAuth, IntegrationModule } from './integrations/types';
 
@@ -60,7 +59,7 @@ import { initGenericUI } from './ui/generic/uiManager';
    */
   function startSiteAuthMonitoring(integration: IntegrationModule): IntegrationAuth | null {
     try {
-      const auth = integration.createAuth(createGMStorageAdapter());
+      const auth = integration.createAuth(browserStorage);
       if (typeof auth.setupMonitoring === 'function') auth.setupMonitoring();
       return auth;
     } catch (error) {
@@ -105,7 +104,7 @@ import { initGenericUI } from './ui/generic/uiManager';
     // This must happen before any UI renders so settings tabs and
     // connection-status checks can discover registered modules.
     const httpClient = createGMHttpClient();
-    const storage = createGMStorageAdapter();
+    const storage = setupStorage;
     AVAILABLE_INTEGRATIONS.forEach((integration) => {
       registerIntegration({
         manifest: integration.manifest,

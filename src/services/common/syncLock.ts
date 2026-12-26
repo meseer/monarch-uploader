@@ -18,6 +18,7 @@
  */
 
 import { debugLog } from '../../core/utils';
+import { browserStorage } from '../../core/storageAdapter';
 
 /**
  * How often a running sync refreshes its lock.
@@ -60,7 +61,7 @@ function getLockKey(integrationId: string, accountId: string): string {
  * Read a lock record, treating anything unreadable as no lock.
  */
 function readLock(key: string): SyncLockRecord | null {
-  const raw = GM_getValue(key, null) as string | null;
+  const raw = browserStorage.get(key, null) as string | null;
   if (!raw) return null;
 
   try {
@@ -122,7 +123,7 @@ export function acquireSyncLock(integrationId: string, accountId: string): SyncL
   }
 
   const token = `${now}-${Math.random().toString(36).slice(2)}`;
-  GM_setValue(key, JSON.stringify({ token, acquiredAt: now, refreshedAt: now } satisfies SyncLockRecord));
+  browserStorage.set(key, JSON.stringify({ token, acquiredAt: now, refreshedAt: now } satisfies SyncLockRecord));
   debugLog(`[syncLock] Acquired ${key}`);
 
   // Keep the lock fresh while this sync runs. If it was taken over meanwhile
@@ -130,7 +131,7 @@ export function acquireSyncLock(integrationId: string, accountId: string): SyncL
   const refresh = (): void => {
     const current = readLock(key);
     if (current?.token !== token) return;
-    GM_setValue(key, JSON.stringify({ ...current, refreshedAt: Date.now() } satisfies SyncLockRecord));
+    browserStorage.set(key, JSON.stringify({ ...current, refreshedAt: Date.now() } satisfies SyncLockRecord));
   };
   const refreshTimer = setInterval(refresh, SYNC_LOCK_REFRESH_MS);
 
@@ -143,7 +144,7 @@ export function acquireSyncLock(integrationId: string, accountId: string): SyncL
 
     // Only remove our own lock: an abandoned one may have been taken over.
     if (readLock(key)?.token === token) {
-      GM_deleteValue(key);
+      browserStorage.delete(key);
       debugLog(`[syncLock] Released ${key}`);
     }
   };

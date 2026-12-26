@@ -192,7 +192,7 @@ describe('Monarch Login Link Component', () => {
       const result = isMonarchConnected();
 
       expect(result).toBe(true);
-      expect(global.GM_getValue).toHaveBeenCalledWith('monarch_csrf_token');
+      expect(global.GM_getValue).toHaveBeenCalledWith('monarch_csrf_token', undefined);
     });
 
     test('should return false when csrf token is null', () => {

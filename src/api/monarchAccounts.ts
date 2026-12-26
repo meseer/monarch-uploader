@@ -5,6 +5,7 @@
 
 import { debugLog } from '../core/utils';
 import { callMonarchGraphQL, searchSecurities } from './monarch';
+import { setupStorage } from '../core/storageAdapter';
 
 // ============================================================
 // Interfaces
@@ -875,7 +876,7 @@ export async function validateAndRefreshAccountMapping(
     };
     // Only update storage if a storageKey was provided (legacy flow)
     if (storageKey) {
-      GM_setValue(storageKey, JSON.stringify(refreshedMapping));
+      setupStorage.set(storageKey, JSON.stringify(refreshedMapping));
     }
     debugLog(`Account mapping refreshed: ${account.displayName}`);
     return { valid: true, account: refreshedMapping, wasDeleted: false, warningMessage: null };
@@ -883,7 +884,7 @@ export async function validateAndRefreshAccountMapping(
 
   // Account no longer exists - clear mapping if we have a storageKey
   if (storageKey) {
-    GM_deleteValue(storageKey);
+    setupStorage.delete(storageKey);
   }
   const accountDesc = previousAccountName || 'The previously mapped account';
   const warningMessage = `${accountDesc} was not found in Monarch and may have been deleted. Please select or create a new account.`;

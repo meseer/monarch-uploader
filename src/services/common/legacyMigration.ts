@@ -27,6 +27,7 @@ import {
   getCategoryMappings,
   saveCategoryMappings,
 } from './configStore';
+import { browserStorage, setupStorage, type StorageAdapter } from '../../core/storageAdapter';
 
 /**
  * Legacy Rogers Bank credential keys. Rogers Bank credentials are no longer
@@ -74,10 +75,11 @@ const CATEGORY_MAPPINGS_LEGACY_KEYS = [
 /**
  * Safely delete a legacy GM storage key
  * @param {string} key - Storage key to delete
+ * @param storage - Where it is kept
  */
-function safeDelete(key: string): void {
+function safeDelete(key: string, storage: StorageAdapter = setupStorage): void {
   try {
-    GM_deleteValue(key);
+    storage.delete(key);
   } catch (error) {
     debugLog(`[legacyMigration] Error deleting key ${key}:`, error);
   }
@@ -100,8 +102,8 @@ export function purgeStoredRogersBankCredentials(): number {
 
   for (const key of ROGERSBANK_LEGACY_CREDENTIAL_KEYS) {
     try {
-      if (GM_getValue(key, undefined) !== undefined) {
-        safeDelete(key);
+      if (browserStorage.get(key, undefined) !== undefined) {
+        safeDelete(key, browserStorage);
         deleted++;
       }
     } catch (error) {
@@ -126,8 +128,8 @@ export function purgeStoredRogersBankCredentials(): number {
 }
 
 /**
- * Delete each of the given legacy keys that is present
- * @param keys - Legacy GM storage keys
+ * Delete each of the given legacy credential keys that is present
+ * @param keys - Legacy keys that held credentials
  * @param label - Integration name for log messages
  * @returns Number of keys deleted
  */
@@ -136,8 +138,8 @@ function deleteLegacyKeysIfPresent(keys: readonly string[], label: string): numb
 
   for (const key of keys) {
     try {
-      if (GM_getValue(key, undefined) !== undefined) {
-        safeDelete(key);
+      if (browserStorage.get(key, undefined) !== undefined) {
+        safeDelete(key, browserStorage);
         deleted++;
       }
     } catch (error) {
@@ -219,7 +221,7 @@ export function migrateRogersBankBalanceSign(): number {
   try {
     if (getSetting(INTEGRATIONS.ROGERSBANK, ROGERSBANK_BALANCE_SIGN_MARKER) === STANDARD_BALANCE_SIGN) return 0;
 
-    const raw = GM_getValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, undefined);
+    const raw = setupStorage.get(STORAGE.ROGERSBANK_ACCOUNTS_LIST, undefined);
     const accounts = typeof raw === 'string' ? JSON.parse(raw) as Array<Record<string, unknown>> : [];
     if (!Array.isArray(accounts)) {
       debugLog('[legacyMigration] Rogers Bank accounts list is not a list; balance sign not converted');
@@ -238,7 +240,7 @@ export function migrateRogersBankBalanceSign(): number {
     });
 
     if (converted > 0) {
-      GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(migrated));
+      setupStorage.set(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(migrated));
       debugLog(`[legacyMigration] Converted the Rogers Bank invertBalance setting on ${converted} account(s) to the standard meaning`);
     }
     setSetting(INTEGRATIONS.ROGERSBANK, ROGERSBANK_BALANCE_SIGN_MARKER, STANDARD_BALANCE_SIGN);
@@ -258,7 +260,7 @@ export function migrateLookbackDays(): number {
 
   for (const { id, legacyKey } of LOOKBACK_LEGACY_KEYS) {
     try {
-      const legacyValue = GM_getValue(legacyKey, undefined);
+      const legacyValue = setupStorage.get(legacyKey, undefined);
       if (legacyValue === undefined) {
         continue; // No legacy data for this integration
       }
@@ -291,7 +293,7 @@ export function migrateCategoryMappings(): number {
 
   for (const { id, legacyKey } of CATEGORY_MAPPINGS_LEGACY_KEYS) {
     try {
-      const legacyRaw = GM_getValue(legacyKey, undefined);
+      const legacyRaw = setupStorage.get(legacyKey, undefined);
       if (legacyRaw === undefined) {
         continue; // No legacy data for this integration
       }
@@ -299,7 +301,7 @@ export function migrateCategoryMappings(): number {
       // Parse the legacy data
       let legacyMappings;
       try {
-        legacyMappings = JSON.parse(legacyRaw);
+        legacyMappings = JSON.parse(legacyRaw as string);
       } catch {
         debugLog(`[legacyMigration] Invalid JSON in legacy key ${legacyKey}, deleting`);
         safeDelete(legacyKey);

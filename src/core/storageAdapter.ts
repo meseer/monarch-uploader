@@ -31,7 +31,7 @@ export interface StorageAdapter {
  * All GM_* calls are centralized here so that integration modules
  * and other code never reference GM_* functions directly.
  */
-export function createGMStorageAdapter(): StorageAdapter {
+function createGMStorageAdapter(): StorageAdapter {
   return {
     get(key: string, defaultValue?: unknown): unknown {
       return GM_getValue(key, defaultValue);
@@ -50,6 +50,18 @@ export function createGMStorageAdapter(): StorageAdapter {
     },
   };
 }
+
+/**
+ * The user's setup: accounts, mappings, settings, and what was uploaded already.
+ * It could move to another browser as a whole.
+ */
+export const setupStorage: StorageAdapter = createGMStorageAdapter();
+
+/**
+ * What belongs to this browser alone and is never part of the setup, such as
+ * Monarch's request token, the sync lock and the log level.
+ */
+export const browserStorage: StorageAdapter = createGMStorageAdapter();
 
 /**
  * Create an in-memory storage adapter for testing purposes.

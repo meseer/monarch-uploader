@@ -24,6 +24,7 @@ import type {
   CategoryGroupRef,
   SimilarityInfo,
 } from '../types/monarch';
+import { setupStorage } from '../core/storageAdapter';
 
 /** Result returned when manual category selection is needed */
 export interface ManualSelectionResult {
@@ -94,12 +95,12 @@ function getSavedCategoryMappings(): Record<string, string> {
     }
 
     // Migrate-on-read: if configStore is empty, check legacy key and migrate
-    const saved = GM_getValue(STORAGE.ROGERSBANK_CATEGORY_MAPPINGS, '{}') as string;
+    const saved = setupStorage.get(STORAGE.ROGERSBANK_CATEGORY_MAPPINGS, '{}') as string;
     const legacyMappings = JSON.parse(saved) as Record<string, string>;
     if (Object.keys(legacyMappings).length > 0) {
       debugLog('getSavedCategoryMappings: Migrating Rogers Bank legacy category mappings to configStore');
       saveConfigCategoryMappings(INTEGRATIONS.ROGERSBANK, legacyMappings);
-      GM_deleteValue(STORAGE.ROGERSBANK_CATEGORY_MAPPINGS);
+      setupStorage.delete(STORAGE.ROGERSBANK_CATEGORY_MAPPINGS);
       debugLog('getSavedCategoryMappings: Deleted legacy key', STORAGE.ROGERSBANK_CATEGORY_MAPPINGS);
       return legacyMappings;
     }
