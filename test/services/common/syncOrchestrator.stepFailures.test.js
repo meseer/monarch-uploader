@@ -88,7 +88,7 @@ describe('transactions cannot be fetched', () => {
   beforeEach(() => { hooks.fetchTransactions = down(); });
 
   it('still uploads the balance and holdings, and retries the same days next time', async () => {
-    expect(await run()).toEqual({ success: false, message: 'Transactions: down' });
+    expect(await run()).toEqual({ success: false, message: 'Transactions: down', uploadedCount: 0, problem: 'load_transactions' });
     expect(monarchApi.uploadBalance).toHaveBeenCalledTimes(1);
     expect(executeHoldingsStep).toHaveBeenCalledTimes(1);
     expect(monarchApi.uploadTransactions).not.toHaveBeenCalled();
@@ -142,7 +142,7 @@ describe('the balance fails', () => {
     ['is refused by Monarch', () => { monarchApi.uploadBalance.mockResolvedValue(false); }, 'Balance: Upload failed'],
   ])('still uploads transactions without moving the date when it %s', async (_name, arrange, message) => {
     arrange();
-    expect(await run()).toEqual({ success: false, message });
+    expect(await run()).toEqual({ success: false, message, uploadedCount: 1, problem: 'balance' });
     expect(stored.uploadedTransactions).toHaveLength(1);
     expect(stored).toMatchObject({ lastSyncDate: '2026-01-01', lastSyncBalanceDate: '2026-01-01' });
   });

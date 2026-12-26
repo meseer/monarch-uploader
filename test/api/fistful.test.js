@@ -1,5 +1,5 @@
 import scriptInfo from '../../src/scriptInfo.json';
-import { deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError, reportFistfulUse } from '../../src/api/fistful';
+import { deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError, reportFistfulUse, sendSyncOutcome } from '../../src/api/fistful';
 
 const URL = 'https://fistful.app/uploader/v1/connection';
 const SIGNED_OUT = JSON.stringify({ type: 'signed_out', title: 'Sign in on the website to connect this browser', status: 401 });
@@ -112,7 +112,7 @@ describe('Fistful API client', () => {
       const request = global.GM_xmlhttpRequest.mock.calls[0][0];
       expect(request).toMatchObject({ method: 'POST', url: 'https://fistful.app/telemetry/v1/reports', anonymous: true });
       expect(JSON.parse(request.data)).toEqual({
-        program: 'uploader', version: scriptInfo.version, device: 'some-number', events: [{ type: 'used', signedIn: false }],
+        program: 'uploader', version: scriptInfo.version, device: 'some-number', events: [{ type: 'used', signedIn: false, daily: true }],
       });
     });
 
@@ -120,5 +120,16 @@ describe('Fistful API client', () => {
       answerWith(429);
       await expect(reportFistfulUse('some-number', true)).rejects.toThrow('status 429');
     });
+  });
+
+  it('sends how a sync went with a new number each time, and never the number of the device', async () => {
+    answerWith(204);
+    const outcome = { institution: 'neo', result: 'complete', seconds: 4, accounts: 1, transactions: 2 };
+    await sendSyncOutcome(outcome);
+    await sendSyncOutcome(outcome);
+    const [first, second] = global.GM_xmlhttpRequest.mock.calls.map(([request]) => JSON.parse(request.data));
+    expect(first).toEqual({ program: 'uploader', version: scriptInfo.version, events: [{ type: 'synced', id: expect.any(String), ...outcome }] });
+    expect(second.events[0].id).not.toBe(first.events[0].id);
+    expect(global.GM_xmlhttpRequest.mock.calls[0][0].anonymous).toBe(true);
   });
 });

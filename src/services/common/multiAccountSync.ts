@@ -13,7 +13,9 @@ import { debugLog } from '../../core/utils';
 import { withReadCache } from '../../core/readCache';
 import { showProgressDialog } from '../../ui/components/progressDialog';
 import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../ui/components/fistfulOffer';
+import { showSyncSharingNote } from '../../ui/components/syncSharing';
 import { ACCOUNT_STATUS } from '../../core/config';
+import { isSyncSharingKnown, shareSyncOutcome, type SyncProblem } from '../syncReport';
 import {
   CLOSE_STEP, closeAccountWithProgress, reportClosures, type CloseOutcome, type ClosingAccount, type ClosurePlan,
 } from './accountClosure';
@@ -112,11 +114,24 @@ async function prepareTasks({
   return { tasks, skippedRows };
 }
 
+/** What is told about a sync besides its counts */
+interface SyncDetails {
+  transactions: number;
+  problem?: SyncProblem;
+}
+
+function describeResult({ success, closed, failed, cancelled }: MultiAccountSyncResult): 'complete' | 'partial' | 'failed' | 'cancelled' {
+  if (cancelled) return 'cancelled';
+  if (failed === 0) return 'complete';
+  return success + closed > 0 ? 'partial' : 'failed';
+}
+
 /** Phase 2: sync and close under one progress dialog for all accounts, counting in `result` */
 async function runTasks({
   integrationId, manifest, hooks, api, closures,
   askedAboutFistful,
-}: MultiAccountSyncParams & { closures: ClosurePlan; askedAboutFistful: boolean }, { tasks, skippedRows }: { tasks: Task[]; skippedRows: Task[] }, result: MultiAccountSyncResult): Promise<void> {
+}: MultiAccountSyncParams & { closures: ClosurePlan; askedAboutFistful: boolean }, { tasks, skippedRows }: { tasks: Task[]; skippedRows: Task[] }, result: MultiAccountSyncResult): Promise<SyncDetails> {
+  const details: SyncDetails = { transactions: 0 };
   const shownSkipped = manifest.uiExtensions?.showSkippedAccounts ? skippedRows : [];
   const rows: Task[] = [
     ...tasks,
@@ -137,6 +152,7 @@ async function runTasks({
   );
   // Not awaited: the sync goes on whatever the user does there
   showFistfulDuringSync(progressDialog.addCorner, askedAboutFistful);
+  showSyncSharingNote(progressDialog.addNote);
   shownSkipped.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Sync turned off'));
   closures.keptOpen.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'));
 
@@ -164,6 +180,7 @@ async function runTasks({
         finalize: false,
       } as Parameters<typeof syncAccount>[0]);
       debugLog(`[${integrationId}] Sync result for ${accountDisplayName}:`, outcome);
+      details.transactions += outcome.uploadedCount;
 
       if (!outcome.success) {
         if (progressDialog.isCancelled()) {
@@ -171,6 +188,7 @@ async function runTasks({
           break;
         }
         result.failed += 1;
+        details.problem ??= outcome.problem;
         if (closing) progressDialog.updateStepStatus(accountId, CLOSE_STEP.key, 'skipped', 'Left open: the final sync failed');
         continue;
       }
@@ -187,8 +205,12 @@ async function runTasks({
     if (!prepared) progressDialog.initSteps(accountId, [CLOSE_STEP]);
     const outcome = await closeAccountWithProgress(integrationId, closing, progressDialog.updateStepStatus);
     closeOutcomes.push(outcome);
-    if (outcome.status === 'failed') result.failed += 1;
-    else result.closed += 1;
+    if (outcome.status === 'failed') {
+      result.failed += 1;
+      details.problem ??= 'other';
+    } else {
+      result.closed += 1;
+    }
   }
 
   progressDialog.hideCancel();
@@ -199,6 +221,7 @@ async function runTasks({
     ...(result.closed > 0 ? { closed: result.closed } : {}),
   });
   reportClosures(closeOutcomes);
+  return details;
 }
 
 /**
@@ -224,7 +247,21 @@ export async function syncAccountsTogether({
   const askedAboutFistful = await offerFistfulBeforeFirstSync();
   const prepared = await prepareTasks(params, result);
   // Data is shared only from here on: the dialogs before can stay open for long
-  if (prepared.tasks.length > 0) await withReadCache(() => runTasks({ ...params, askedAboutFistful }, prepared, result));
+  if (prepared.tasks.length === 0) return result;
+  // A sync during which the user first reads about it is not shared yet
+  const isShared = isSyncSharingKnown();
+  const startedAt = Date.now();
+  const details = await withReadCache(() => runTasks({ ...params, askedAboutFistful }, prepared, result));
+  if (isShared) {
+    // Not awaited: the sync is over whatever becomes of this
+    shareSyncOutcome({
+      institution: integrationId,
+      result: describeResult(result),
+      seconds: Math.round((Date.now() - startedAt) / 1000),
+      accounts: result.success + result.closed,
+      ...details,
+    });
+  }
   return result;
 }
 

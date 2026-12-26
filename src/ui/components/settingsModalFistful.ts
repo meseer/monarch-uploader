@@ -11,13 +11,14 @@ import {
   createAccountLine, createButton, createCountNote, createGoogleButton, createStatus, FISTFUL_LOGO, signInWithGoogle,
 } from './fistfulSignIn';
 import { createSection } from './settingsModalHelpers';
+import { createSyncSharingSetting } from './syncSharing';
 
 function showSignedIn(body: HTMLElement, connection: FistfulConnection): void {
   body.replaceChildren(createAccountLine(connection, () => showSignedOut(body)));
 }
 
 function showSignedOut(body: HTMLElement): void {
-  body.replaceChildren(createGoogleButton('fistful-sign-in-button', () => signIn(body)), createCountNote());
+  body.replaceChildren(createGoogleButton('fistful-sign-in-button', () => signIn(body)));
 }
 
 function showUpdateNeeded(body: HTMLElement): void {
@@ -63,7 +64,7 @@ export function renderFistfulSection(container: HTMLElement): void {
   const section = createSection('Fistful', FISTFUL_LOGO, 'Optional. Your uploads to Monarch stay as they are');
   const body = document.createElement('div');
   body.id = 'settings-fistful-container';
-  section.appendChild(body);
+  section.append(body, createSyncSharingSetting(), createCountNote());
   container.appendChild(section);
   if (isFistfulEnabled()) showWhoIsSignedIn(body);
   else showSignedOut(body);

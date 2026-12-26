@@ -1,6 +1,6 @@
 /**
- * Fistful API client: who this browser is connected to, and the count of
- * devices that are not signed in.
+ * Fistful API client: who this browser is connected to, and what the
+ * script reports: that it is in use, and how a sync went.
  *
  * The user signs in on fistful.app. The script never sees or stores a
  * credential (ADR-010, ADR-012).
@@ -9,6 +9,7 @@
 import { API } from '../core/config';
 import scriptInfo from '../scriptInfo.json';
 import { createGMHttpClient, type HttpResponse } from '../core/httpClient';
+import type { SyncOutcome } from '../services/syncReport';
 
 const CONNECTION_URL = `${API.FISTFUL_URL}/uploader/v1/connection`;
 const REPORTS_URL = `${API.FISTFUL_URL}/telemetry/v1/reports`;
@@ -106,21 +107,30 @@ export async function deleteFistfulConnection(): Promise<void> {
   throwFailure('disconnect', response);
 }
 
-/**
- * Tell Fistful that this device was used, so that it can count devices
- * @param device - A random number that stands for this device and nothing else
- * @param signedIn - True takes the device out of the count again
- */
-export async function reportFistfulUse(device: string, signedIn: boolean): Promise<void> {
+/** Sent without cookies, so a report never says who is signed in */
+async function sendReport(what: string, report: { device?: string; events: object[] }): Promise<void> {
   const response = await createGMHttpClient().request({
     method: 'POST',
     url: REPORTS_URL,
     headers: { 'Content-Type': 'application/json' },
-    data: JSON.stringify({
-      program: 'uploader', version: scriptInfo.version, device, events: [{ type: 'used', signedIn }],
-    }),
+    data: JSON.stringify({ program: 'uploader', version: scriptInfo.version, ...report }),
     timeout: TIMEOUT_MS,
     anonymous: true,
   });
-  if (response.status !== 204) throwFailure('count', response);
+  if (response.status !== 204) throwFailure(what, response);
+}
+
+/**
+ * Tell Fistful that this device was used, so that it can count devices and
+ * the versions they run
+ * @param device - A random number that stands for this device and nothing else
+ * @param signedIn - Whether somebody is signed in here, never who
+ */
+export function reportFistfulUse(device: string, signedIn: boolean): Promise<void> {
+  return sendReport('count', { device, events: [{ type: 'used', signedIn, daily: true }] });
+}
+
+/** Tell Fistful how a sync went. The device's number stays out, so the two can't be put together. */
+export function sendSyncOutcome(outcome: SyncOutcome): Promise<void> {
+  return sendReport('sync report', { events: [{ type: 'synced', id: crypto.randomUUID(), ...outcome }] });
 }

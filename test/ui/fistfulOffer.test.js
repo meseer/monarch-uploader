@@ -261,7 +261,7 @@ describe('Fistful offer before the first sync', () => {
     await ask();
     expect(byId('fistful-first-offer-overlay')).not.toBeNull();
     expect(byId('fistful-first-offer-overlay').querySelector('a').href).toBe('https://fistful.app/privacy');
-    expect(byId('fistful-first-offer-overlay').textContent).toContain('sends Fistful a random number once a day');
+    expect(byId('fistful-first-offer-overlay').textContent).toContain('Once a day, this device sends Fistful a random number');
     expect(answered).not.toHaveBeenCalled();
     expect(fistful.finishFirstFistfulOffer).not.toHaveBeenCalled();
     await press('fistful-first-offer-skip');

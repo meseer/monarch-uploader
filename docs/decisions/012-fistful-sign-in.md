@@ -17,9 +17,18 @@ banks' pages, and ADR-010 forbids it to store a credential.
 
 **The user signs in on fistful.app, never inside the script.** The script opens
 that page in its own window, and stores only whether somebody is signed in, and
-that the user answered the first offer. Until somebody signs in, all it sends to
-fistful.app is a random number once a day, without cookies, so that devices can
-be counted. The first offer and the settings say so.
+that the user answered the first offer.
+
+**What it sends about its use never says who the user is.** Two things go to
+fistful.app, both without cookies and never in one message:
+
+- Once a day a random number, the script's version, and whether somebody is
+  signed in, so that devices can be counted. The first offer and the settings
+  say so.
+- After a sync the bank, the result, the time, how many accounts and
+  transactions, and a word for where it failed. Never a name, an amount or an
+  error message. It starts with the sync after the one that shows a note about
+  it, and a switch in the settings turns it off.
 
 ## Consequences
 

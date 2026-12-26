@@ -24,6 +24,7 @@ import { withBusyOverlay } from '../components/busyOverlay';
 import { createMonarchLoginLink, ensureMonarchAuthentication } from '../components/monarchLoginLink';
 import { createVersionBadge } from '../components/versionBadge';
 import { syncAccountsTogether } from '../../services/common/multiAccountSync';
+import { describeProblem, shareSyncOutcome } from '../../services/syncReport';
 import authService from '../../services/auth';
 import { createExpiryLabel } from './components/sessionExpiry';
 import { findTarget, insertElement, type InjectionTarget } from './injection';
@@ -658,6 +659,7 @@ async function handleUploadClick(
   const { requireMonarchLogin, refreshAccountsOnUpload } = manifest.uiExtensions ?? {};
   const state = getUIState(manifest.id);
   const logPrefix = `[${manifest.displayName}]`;
+  const startedAt = Date.now();
 
   // One upload at a time. The button can be rebuilt while this runs (status
   // refreshes, SPA navigation), so the guard lives in state, not on the button.
@@ -737,6 +739,10 @@ async function handleUploadClick(
   } catch (error) {
     debugLog(`${logPrefix} Upload error:`, error);
     toast.show((error as Error).message || 'Failed to start upload', 'error');
+    // It stopped before any account was synced, which is all that happens while signed out of the bank
+    shareSyncOutcome({
+      institution: manifest.id, result: 'failed', problem: describeProblem(error, 'load_accounts'), seconds: Math.round((Date.now() - startedAt) / 1000), accounts: 0, transactions: 0,
+    });
   } finally {
     setUploadBusy(state, registryEntry.injectionPoint, null);
   }

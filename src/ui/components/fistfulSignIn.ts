@@ -180,11 +180,11 @@ export function createAccountMenu(connection: FistfulConnection, onSignedOut: ()
   return account;
 }
 
-/** What is sent for people who are not signed in */
+/** What is always sent */
 export function createCountNote(): HTMLElement {
   const note = document.createElement('p');
   note.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); margin: 12px 0 0 0; line-height: 1.4;';
-  note.append('Without signing in, this device sends Fistful a random number once a day, so it can be counted. ', createPrivacyLink('fistful-privacy-link'));
+  note.append('Once a day, this device sends Fistful a random number and the uploader\'s version, so it can be counted. ', createPrivacyLink('fistful-privacy-link'));
   return note;
 }
 
