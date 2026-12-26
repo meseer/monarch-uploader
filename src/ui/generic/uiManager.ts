@@ -16,7 +16,8 @@
  */
 
 import { debugLog, formatDaysAgoLocal } from '../../core/utils';
-import { openSetupForSync } from '../components/setupCopy';
+import { openSetupBeforeSync, openSetupForSync } from '../components/setupCopy';
+import { openSetupForSettings } from '../components/setupHome';
 import toast from '../toast';
 import { showSettingsModal } from '../components/settingsModal';
 import { createConnectionStatus, updateInstitutionStatus, updateMonarchStatus } from './components/connectionStatus';
@@ -25,6 +26,7 @@ import { withBusyOverlay } from '../components/busyOverlay';
 import { createMonarchLoginLink, ensureMonarchAuthentication } from '../components/monarchLoginLink';
 import { createVersionBadge } from '../components/versionBadge';
 import { syncAccountsTogether } from '../../services/common/multiAccountSync';
+import { isSetupMissing } from '../../services/setup/setupCopy';
 import { describeProblem, shareSyncOutcome } from '../../services/syncReport';
 import authService from '../../services/auth';
 import { createExpiryLabel } from './components/sessionExpiry';
@@ -492,7 +494,7 @@ function createUIContainer(registryEntry: RegistryEntry): HTMLElement | null {
     color: #666;
     transition: background-color 0.2s;
   `;
-  settingsButton.addEventListener('click', showSettingsModal);
+  settingsButton.addEventListener('click', openSettings);
   settingsButton.addEventListener('mouseover', () => {
     settingsButton.style.backgroundColor = '#f0f0f0';
   });
@@ -639,6 +641,11 @@ function buildUploadButton(registryEntry: RegistryEntry): HTMLElement {
   });
 }
 
+/** The settings change the setup, so it has to be there first */
+async function openSettings(): Promise<void> {
+  if (await openSetupForSettings()) showSettingsModal();
+}
+
 /** Ask for a start date, then upload every account of the page from it. */
 async function handleUploadFromDateClick(registryEntry: RegistryEntry): Promise<void> {
   const startDate = await showDatePickerPromise(
@@ -674,6 +681,9 @@ async function handleUploadClick(
     if (refreshAccountsOnUpload) state.cachedAccounts = [];
     setUploadBusy(state, registryEntry.injectionPoint, state.cachedAccounts.length === 0 ? 'Fetching...' : 'Syncing...');
     if (requireMonarchLogin && !await ensureMonarchAuthentication(null, `sync ${manifest.displayName} accounts`)) return;
+
+    // Which accounts are closed is told from the setup
+    if (isSetupMissing() && !await openSetupBeforeSync()) return;
 
     const closures = await planAccountClosures(registryEntry, state);
     if (closures && state.cachedAccounts.length === 0 && closures.closing.length === 0) {

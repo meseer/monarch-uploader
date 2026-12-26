@@ -2,6 +2,10 @@ import toast from '../../../src/ui/toast';
 import { initGenericUI } from '../../../src/ui/generic/uiManager';
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
 import { shareSyncOutcome } from '../../../src/services/syncReport';
+import { isSetupMissing } from '../../../src/services/setup/setupCopy';
+import { showSettingsModal } from '../../../src/ui/components/settingsModal';
+import { openSetupBeforeSync } from '../../../src/ui/components/setupCopy';
+import { openSetupForSettings } from '../../../src/ui/components/setupHome';
 
 vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),
@@ -21,6 +25,10 @@ vi.mock('../../../src/services/syncReport', async (original) => ({ ...await orig
 vi.mock('../../../src/ui/components/settingsModal', () => ({
   showSettingsModal: vi.fn(),
 }));
+
+vi.mock('../../../src/ui/components/setupHome', async (original) => ({ ...await original(), openSetupForSettings: vi.fn() }));
+vi.mock('../../../src/ui/components/setupCopy', async (original) => ({ ...await original(), openSetupBeforeSync: vi.fn() }));
+vi.mock('../../../src/services/setup/setupCopy', async (original) => ({ ...await original(), isSetupMissing: vi.fn(() => false) }));
 
 vi.mock('../../../src/services/auth', () => ({
   default: {
@@ -402,3 +410,41 @@ describe('Generic UI Manager upload button while uploading', () => {
   });
 });
 
+describe('Generic UI Manager when this browser stores none of the setup', () => {
+  const entry = {
+    manifest: { id: 'missing-setup', displayName: 'Missing Setup', brandColor: '#333333' },
+    injectionPoint: {
+      containerId: 'monarch-uploader-missing-setup',
+      selectors: [],
+      pageModes: [{ id: 'main', urlPattern: /.*/, uiType: 'all-accounts', selectors: [{ selector: '#content', insertMethod: 'prepend' }] }],
+      skipPatterns: [],
+    },
+    api: { getAccountsSummary: vi.fn(async () => [{ accountId: 'a', displayName: 'A' }]) },
+    syncHooks: {},
+  };
+
+  beforeEach(async () => {
+    document.body.innerHTML = '<div id="content"></div>';
+    vi.clearAllMocks();
+    await initGenericUI(entry);
+  });
+
+  it.each([[true, 1], [false, 0]])('opens the settings only once it is there (%s)', async (isThere, times) => {
+    openSetupForSettings.mockResolvedValue(isThere);
+    document.getElementById('missing-setup-settings-button').click();
+    await vi.waitFor(() => expect(openSetupForSettings).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(showSettingsModal).toHaveBeenCalledTimes(times);
+  });
+
+  it.each([[true, 1], [false, 0]])('gets it before a sync looks at any account (%s)', async (isThere, times) => {
+    isSetupMissing.mockReturnValueOnce(true);
+    openSetupBeforeSync.mockResolvedValue(isThere);
+    syncAccountsTogether.mockResolvedValue({ success: 1, failed: 0, skipped: 0, closed: 0, cancelled: false });
+    const button = () => document.getElementById('generic-upload-button');
+    button().click();
+    await vi.waitFor(() => expect(button().disabled).toBe(false));
+    expect(openSetupBeforeSync).toHaveBeenCalledTimes(1);
+    expect(syncAccountsTogether).toHaveBeenCalledTimes(times);
+  });
+});

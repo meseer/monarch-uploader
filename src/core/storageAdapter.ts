@@ -9,6 +9,8 @@
  * @module core/storageAdapter
  */
 
+import { STORAGE } from './config';
+
 // ============================================================
 // Canonical interface definition
 // ============================================================
@@ -60,19 +62,72 @@ export function onSetupChange(listener: () => void): void {
   setupListener = listener;
 }
 
+/** The setup's values while none of them are stored in this browser. Gone when the page closes. */
+const inMemory = new Map<string, unknown>();
+
+/** Whose setup this browser uses without storing any of it */
+export interface SetupOnlyOnFistful {
+  owner: string;
+  /** Goes up when the user makes a new key. The record of uploads is gone then. */
+  generation: number;
+}
+
+/** null when the setup is stored here. Another tab can change it any time. */
+export function getSetupOnlyOnFistful(): SetupOnlyOnFistful | null {
+  const whose = GM_getValue(STORAGE.FISTFUL_SETUP_ONLY, null) as Partial<SetupOnlyOnFistful> | null;
+  return typeof whose?.owner === 'string' && typeof whose.generation === 'number' ? whose as SetupOnlyOnFistful : null;
+}
+
 function createSetupStorage(): StorageAdapter {
   const stored = createGMStorageAdapter();
+  // A no to sharing has to count before the setup is there
+  const isKeptInMemory = (key: string): boolean => key !== STORAGE.SYNC_SHARING_OFF && getSetupOnlyOnFistful() !== null;
   return {
-    ...stored,
+    get(key: string, defaultValue?: unknown): unknown {
+      if (!isKeptInMemory(key)) return stored.get(key, defaultValue);
+      return inMemory.has(key) ? inMemory.get(key) : defaultValue;
+    },
     set(key: string, value: unknown): void {
-      stored.set(key, value);
+      if (isKeptInMemory(key)) inMemory.set(key, value);
+      else stored.set(key, value);
       setupListener();
     },
     delete(key: string): void {
+      inMemory.delete(key);
       stored.delete(key);
       setupListener();
     },
+    listKeys: () => [...new Set([...stored.listKeys(), ...inMemory.keys()])],
   };
+}
+
+/**
+ * Stop storing these values in this browser. They stay in this page's memory.
+ */
+export function moveSetupToMemory(whose: SetupOnlyOnFistful, keys: string[]): void {
+  const stored = createGMStorageAdapter();
+  inMemory.clear();
+  keys.forEach((key) => {
+    const value = stored.get(key);
+    if (value !== undefined) inMemory.set(key, value);
+  });
+  // First, so that a page closed right here finds a setup to load, and not a part of one
+  stored.set(STORAGE.FISTFUL_SETUP_ONLY, whose);
+  keys.forEach((key) => stored.delete(key));
+}
+
+/** Store the setup in this browser again */
+export function moveSetupToStorage(): void {
+  const stored = createGMStorageAdapter();
+  inMemory.forEach((value, key) => stored.set(key, value));
+  stored.delete(STORAGE.FISTFUL_SETUP_ONLY);
+  inMemory.clear();
+}
+
+/** Forget the setup here. This browser is then like a new one. */
+export function dropSetupInMemory(): void {
+  inMemory.clear();
+  GM_deleteValue(STORAGE.FISTFUL_SETUP_ONLY);
 }
 
 /**

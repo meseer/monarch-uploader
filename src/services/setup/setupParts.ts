@@ -12,7 +12,7 @@
 import { STORAGE } from '../../core/config';
 import { getAllManifests } from '../../core/integrationRegistry';
 import { setupStorage } from '../../core/storageAdapter';
-import { UPLOAD_RECORD_FIELDS } from './accountRecord';
+import { UPLOAD_RECORD_FIELDS, type RecordState } from './accountRecord';
 import type { IntegrationManifest } from '../../integrations/types';
 
 export type Contents = Record<string, unknown>;
@@ -86,6 +86,30 @@ export function readParts(): Part[] {
   add(GENERAL_PART, false, readGeneral());
   return parts;
 }
+
+/** Where the setup is stored, but for the settings that belong to no institution */
+export const getSetupKeys = (): string[] => getAllManifests().flatMap(({ storageKeys }) => [storageKeys?.config, storageKeys?.accountsList]).filter((key) => typeof key === 'string');
+
+export interface AccountRecord {
+  institution: string;
+  accountId: string;
+  /** Whether this browser knows something about its uploads that Fistful does not */
+  isUntold: boolean;
+}
+
+/** The record of uploads of every account */
+export function listRecords(): AccountRecord[] {
+  return getAllManifests().flatMap((manifest) => readAccounts(manifest).flatMap((account) => {
+    const accountId = accountIdOf(manifest, account);
+    if (accountId === null) return [];
+    const uploads = Array.isArray(account.uploadedTransactions) ? account.uploadedTransactions as unknown[] : [];
+    const state = account.uploadRecord as RecordState | undefined;
+    const isUntold = uploads.some((upload) => !isRecord(upload) || !upload.isShared) || (state ? state.toSettle.length + state.toForget.length > 0 : false);
+    return [{ institution: manifest.id, accountId, isUntold }];
+  }));
+}
+
+export const hasUntoldRecords = (): boolean => listRecords().some(({ isUntold }) => isUntold);
 
 /** What is stored about every account in this browser */
 export const readAccountContents = (): Contents[] => getAllManifests().flatMap(readAccounts);

@@ -94,6 +94,14 @@ function describeExpiry(idleMs: number): string {
   return minutes <= 1 ? 'in about a minute' : `in ${minutes} minutes`;
 }
 
+/** Whether an account is being synced in this browser, in any tab */
+export function isSyncRunning(): boolean {
+  return browserStorage.listKeys().filter((key) => key.includes('_sync_lock_')).some((key) => {
+    const record = readLock(key);
+    return record !== null && Date.now() - (record.refreshedAt ?? record.acquiredAt) < SYNC_LOCK_TTL_MS;
+  });
+}
+
 /**
  * Acquire the sync lock for one account.
  *

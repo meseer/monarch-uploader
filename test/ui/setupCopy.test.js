@@ -124,7 +124,7 @@ describe('setup copy', () => {
       expect(isSaved()).toBe(true);
       expect(byId('setup-copy-status').textContent).toMatch(/Fistful keeps your setup.*Last saved/);
       press('setup-copy-turn-off');
-      expect(byId('setup-copy-turn-on')).not.toBeNull();
+      await wait(() => byId('setup-copy-turn-on'));
       expect(browser[STORAGE.FISTFUL_SETUP_COPY]).toBeUndefined();
       expect(isSaved()).toBe(true);
     });
