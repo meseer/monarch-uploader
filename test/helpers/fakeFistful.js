@@ -16,6 +16,8 @@ function lockHandover(code, setupKey) {
   return { id, locked: locked.toString('hex') };
 }
 
+const TURN_SECONDS = 180;
+
 /**
  * A made-up Fistful for one person: keeps the setup in parts with versions,
  * the way the real one does. Browsers are plain objects in place of the
@@ -26,7 +28,10 @@ export function createFakeFistful() {
   const handovers = new Map();
   const requests = [];
   const saves = new Set();
-  const state = { revision: 0, generation: 0, connection: null, isDown: false, before: null };
+  const turns = new Map();
+  const batches = new Map();
+  const state = { revision: 0, generation: 0, connection: null, isDown: false, before: null, now: 0 };
+  const isRunning = (account, turn) => turns.get(account)?.turn === turn && turns.get(account).endsAt > state.now;
 
   const answers = {
     'GET connection': () => (state.connection ? [200, state.connection] : [401, { type: 'signed_out' }]),
@@ -50,21 +55,52 @@ export function createFakeFistful() {
       }
       return [200, { revision: state.revision, saved, changed }];
     },
+    'PUT accounts/turns': ({ account, id: turn }, { renew }) => {
+      const now = turns.get(account);
+      const isOver = !now || now.endsAt <= state.now;
+      const isFree = renew ? now?.turn === turn && now.endsAt > 0 : (now?.turn === turn ? now.endsAt > 0 : isOver);
+      if (isFree) turns.set(account, { turn, endsAt: state.now + TURN_SECONDS });
+      const yours = turns.get(account).turn === turn && isFree;
+      return [200, { yours, secondsLeft: Math.max(0, turns.get(account).endsAt - state.now), ...(yours ? {} : { browser: 'Firefox on Linux' }) }];
+    },
+    'DELETE accounts/turns': ({ account, id: turn }) => {
+      if (turns.get(account)?.turn === turn) turns.set(account, { turn, endsAt: 0 });
+      return [204];
+    },
+    'GET accounts/batches': ({ account }) => [200, { batches: [...batches.values()].filter((batch) => batch.account === account).map(({ id, locked, uploaded }) => ({ id, locked, uploaded })) }],
+    'PUT accounts/batches': ({ account, id }, { turn, generation, locked, keepUntil }) => {
+      if (!isRunning(account, turn)) return [412, { type: 'changed_elsewhere' }];
+      if (generation !== state.generation) return [409, { type: 'key_changed' }];
+      if (batches.has(id)) return batches.get(id).turn === turn ? [204] : [403, { type: 'not_allowed' }];
+      batches.set(id, { account, id, turn, locked, keepUntil, uploaded: false });
+      return [204];
+    },
+    'PUT accounts/outcome': ({ id }, { turn, arrived }) => {
+      const batch = batches.get(id);
+      if (!batch) return arrived ? [404, { type: 'not_found' }] : [204];
+      if (batch.turn !== turn || (batch.uploaded && !arrived)) return [403, { type: 'not_allowed' }];
+      if (arrived) batch.uploaded = true;
+      else batches.delete(id);
+      return [204];
+    },
   };
 
   const answer = ({ method, url, data, onload, onerror }) => {
     const { pathname, searchParams } = new URL(url);
-    const [, , , what, ...rest] = pathname.split('/');
+    const [, , , first, ...rest] = pathname.split('/');
+    // accounts/{account}/batches/{id}/outcome
+    const [account, kind, id, outcome] = rest;
+    const what = first === 'accounts' ? `accounts/${outcome ?? kind}` : first;
     const body = data && JSON.parse(data);
     requests.push({ what: `${method} ${what}`, body });
     if (state.isDown) { onerror({ statusText: 'offline' }); return; }
     state.before?.(`${method} ${what}`);
-    const [status, result] = answers[`${method} ${what}`]?.(rest.at(-1), body, Number(searchParams.get('since'))) ?? [204];
+    const [status, result] = answers[`${method} ${what}`]?.(first === 'accounts' ? { account, id } : rest.at(-1), body, Number(searchParams.get('since'))) ?? [204];
     onload({ status, responseText: result ? JSON.stringify(result) : '', responseHeaders: '' });
   };
 
   return {
-    state, parts, requests, handovers,
+    state, parts, requests, handovers, batches, turns,
     use(stored) {
       global.GM_getValue = (key, fallback) => (key in stored ? structuredClone(stored[key]) : fallback);
       global.GM_setValue = (key, value) => { stored[key] = structuredClone(value); };
@@ -82,6 +118,7 @@ export function createFakeFistful() {
     changeKey() {
       state.generation += 1;
       [...parts.values()].filter(({ locked }) => locked).forEach(({ id }) => parts.delete(id));
+      batches.clear();
     },
   };
 }

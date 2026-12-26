@@ -11,6 +11,7 @@
 import { STORAGE } from '../../core/config';
 import { getAllManifests } from '../../core/integrationRegistry';
 import { setupStorage } from '../../core/storageAdapter';
+import { UPLOAD_RECORD_FIELDS } from './accountRecord';
 import type { IntegrationManifest } from '../../integrations/types';
 
 export type Contents = Record<string, unknown>;
@@ -77,7 +78,7 @@ export function readParts(): Part[] {
     add(`others-${manifest.id}`, true, others);
     for (const account of readAccounts(manifest)) {
       const id = accountIdOf(manifest, account);
-      delete account.uploadedTransactions;
+      UPLOAD_RECORD_FIELDS.forEach((field) => { delete account[field]; });
       if (id !== null) add(`account-${manifest.id}-${id}`, true, account);
     }
   }
@@ -132,8 +133,8 @@ function writeAccount(manifest: IntegrationManifest, accountId: string, contents
     accounts.push(contents);
   } else {
     // The record of what was uploaded stays with the account
-    const { uploadedTransactions } = accounts[index];
-    accounts[index] = { ...contents, ...(uploadedTransactions === undefined ? {} : { uploadedTransactions }) };
+    const kept = UPLOAD_RECORD_FIELDS.filter((field) => field in accounts[index]).map((field) => [field, accounts[index][field]]);
+    accounts[index] = { ...contents, ...Object.fromEntries(kept) };
   }
   setupStorage.set(key, JSON.stringify(accounts));
 }

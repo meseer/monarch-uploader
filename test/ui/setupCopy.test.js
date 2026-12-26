@@ -4,9 +4,9 @@ import { clearRegistry, registerIntegration } from '../../src/core/integrationRe
 import { setupStorage } from '../../src/core/storageAdapter';
 import questrade from '../../src/integrations/questrade/manifest';
 import { setSetting } from '../../src/services/common/configStore';
-import { turnOffSetupCopy, watchSetup } from '../../src/services/setup/setupSession';
+import { getSharedSetup, loadSetupForSync, turnOffSetupCopy, watchSetup } from '../../src/services/setup/setupSession';
 import {
-  createSetupCopySetting, offerSetupCopyBeforeSync, openSetupForSync, saveSetupAfterSync,
+  createSetupCopySetting, offerSetupCopyBeforeSync, openSetupBeforeSync, openSetupForSync, saveSetupAfterSync,
 } from '../../src/ui/components/setupCopy';
 import toast from '../../src/ui/toast';
 import { createFakeFistful } from '../helpers/fakeFistful';
@@ -172,7 +172,7 @@ describe('setup copy', () => {
       openSetupForSync();
       expect(window.open).toHaveBeenCalledTimes(2);
       finishInWindow();
-      await saveSetupAfterSync();
+      expect(await openSetupBeforeSync()).toBe(true);
       expect(fistful.parts.get('settings-questrade').open).toContain('4');
     });
 
@@ -189,10 +189,80 @@ describe('setup copy', () => {
       await sync;
     });
 
+    describe('a sync', () => {
+      const lockAgain = () => { fistful.state.connection = null; return loadSetupForSync().then(() => { fistful.state.connection = structuredClone(CONNECTION); }); };
+
+      it('starts with the newest setup, and shares its record of uploads', async () => {
+        fistful.state.revision += 1;
+        fistful.parts.set('settings-questrade', {
+          id: 'settings-questrade', version: fistful.state.revision, format: 1, open: '{"lookbackDays":7}',
+        });
+        openSetupForSync();
+        expect(await openSetupBeforeSync()).toBe(true);
+        expect(browser.questrade_config).toContain('7');
+        expect(getSharedSetup().owner).toBe('sam');
+        expect(window.open).toHaveBeenCalledTimes(1);
+      });
+
+      it('waits for the key from the window that its click opened', async () => {
+        await lockAgain();
+        openSetupForSync();
+        const sync = openSetupBeforeSync();
+        await wait(() => byId('fistful-status')?.textContent.includes('Your sync starts after that'));
+        press('setup-sync-again');
+        expect(window.open).toHaveBeenCalledTimes(3);
+        finishInWindow();
+        expect(await sync).toBe(true);
+        expect(byId('setup-sync-overlay')).toBeNull();
+      });
+
+      it('does not start when the user cancels it', async () => {
+        await lockAgain();
+        const sync = openSetupBeforeSync();
+        await wait(() => byId('setup-sync-unlock'));
+        window.open.mockReturnValueOnce(null);
+        press('setup-sync-unlock');
+        await wait(() => toast.show.mock.calls.some(([text]) => text.includes('Popup blocked')));
+        press('setup-sync-skip');
+        expect(await sync).toBe(false);
+      });
+
+      it('does not start while Fistful is out of reach, and can be tried again', async () => {
+        fistful.state.isDown = true;
+        const sync = openSetupBeforeSync();
+        await wait(() => byId('fistful-status')?.textContent.includes('Nothing was synced'));
+        expect(getSharedSetup()).toBeNull();
+        fistful.state.isDown = false;
+        press('setup-sync-retry');
+        expect(await sync).toBe(true);
+      });
+
+      it('goes on alone when Fistful keeps no setups any more', async () => {
+        delete fistful.state.connection.setup;
+        expect(await openSetupBeforeSync()).toBe(true);
+        expect(getSharedSetup()).toBeNull();
+      });
+
+      it('goes on alone when somebody else is signed in, who is asked the next time', async () => {
+        fistful.state.connection.person.id = 'robin';
+        expect(await openSetupBeforeSync()).toBe(true);
+        expect([getSharedSetup(), browser[STORAGE.FISTFUL_SETUP_COPY]]).toEqual([null, undefined]);
+      });
+
+      it('asks to unlock when the user made a new key meanwhile', async () => {
+        fistful.changeKey();
+        const sync = openSetupBeforeSync();
+        await wait(() => byId('setup-sync-unlock'));
+        press('setup-sync-unlock');
+        finishInWindow();
+        expect(await sync).toBe(true);
+      });
+    });
   });
 
   it('opens no window for a sync while it is off', async () => {
     openSetupForSync();
+    expect(await openSetupBeforeSync()).toBe(true);
     await saveSetupAfterSync();
     expect(window.open).not.toHaveBeenCalled();
     expect(fistful.requests).toEqual([]);

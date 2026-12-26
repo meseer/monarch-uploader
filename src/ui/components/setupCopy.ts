@@ -11,7 +11,7 @@ import { getFistfulConnection, isFistfulEnabled } from '../../services/fistful';
 import { getSetupCopyState, isSetupCopyOn } from '../../services/setup/setupCopy';
 import { newHandoverCode } from '../../services/setup/setupLock';
 import {
-  needsSetupKey, saveSetup, turnOffSetupCopy, turnOnSetupCopy, waitForSetupKey,
+  loadSetupForSync, needsSetupKey, saveSetup, turnOffSetupCopy, turnOnSetupCopy, waitForSetupKey,
 } from '../../services/setup/setupSession';
 import toast from '../toast';
 import {
@@ -23,6 +23,7 @@ const TITLE = 'Use your setup in all your browsers';
 const TEXT = 'Fistful can keep your settings, accounts and mappings. What is about your accounts is locked with a passkey, so only you can read it.';
 const FINISH_IN_WINDOW = 'Finish in the window that opened';
 const NOT_SAVED = 'Your setup could not be saved to Fistful. Please try again later';
+const POPUP_BLOCKED = 'Popup blocked. Please allow popups for this site and try again.';
 const BLUE = '#0073b1';
 const GRAY = '#6c757d';
 /** How long a sync waits to hear whether there is something to ask */
@@ -44,7 +45,7 @@ async function getKeyFromWindow(signal: AbortSignal): Promise<boolean | null> {
 /** The whole of turning it on. Must run inside the click. */
 async function turnOn(signal: AbortSignal): Promise<'on' | 'stopped' | 'failed'> {
   const hasCome = await getKeyFromWindow(signal);
-  if (hasCome === null) toast.show('Popup blocked. Please allow popups for this site and try again.', 'error', 5000);
+  if (hasCome === null) toast.show(POPUP_BLOCKED, 'error', 5000);
   if (!hasCome || signal.aborted) return 'stopped';
   return await turnOnSetupCopy() ? 'on' : 'failed';
 }
@@ -93,23 +94,78 @@ export async function offerSetupCopyBeforeSync(): Promise<void> {
   }
 }
 
-/** A window that was left alone for this long is not asked about any more. The next sync opens a new one. */
-const SYNC_KEY_TIMEOUT_MS = 2 * 60 * 1000;
+/** The key that a sync's click asked for. It stops when the sync asks again, or does not go on. */
+let clicked: { key: Promise<boolean | null>; stop: () => void } | null = null;
 
-/** The key that a sync's click asked for */
-let comingKey: Promise<unknown> = Promise.resolve();
-
-/** Ask for the key if this page has none yet. Must run inside the click that starts a sync. The sync goes on meanwhile. */
+/** Ask for the key if this page has none yet. Must run inside the click that starts a sync. */
 export function openSetupForSync(): void {
+  clicked?.stop();
+  clicked = null;
   if (!needsSetupKey()) return;
   const wait = new AbortController();
-  setTimeout(() => wait.abort(), SYNC_KEY_TIMEOUT_MS);
-  comingKey = getKeyFromWindow(wait.signal).catch((error) => debugLog('Could not get the setup key:', error));
+  clicked = { key: getKeyFromWindow(wait.signal), stop: () => wait.abort() };
 }
 
-/** Save what the sync changed, once the key is there. Not to be waited for. */
+const SYNC_TITLE = 'Your setup is on Fistful';
+const SYNC_TEXT = 'It also knows what your other browsers have uploaded, so nothing reaches Monarch twice. A sync needs it to start.';
+const OUT_OF_REACH = 'Fistful can\'t be reached. Nothing was synced';
+
+/**
+ * Get the newest setup, and wait for the key if need be. With the copy on, a sync starts only after it.
+ * @returns Whether the sync may start. Not when the user cancelled it.
+ */
+export async function openSetupBeforeSync(): Promise<boolean> {
+  const first = clicked;
+  let state = first ? 'locked' as const : await loadSetupForSync();
+  if (state === 'ready') return true;
+  let mayStart = false;
+  await showOfferDialog({ id: 'setup-sync', title: SYNC_TITLE, text: SYNC_TEXT }, ({ show, createSkip, finish, nextWait }) => {
+    const cancel = (): HTMLElement => createSkip('Cancel the sync');
+
+    async function load(): Promise<void> {
+      const signal = nextWait();
+      show(createDialogStatus('Getting your setup', 'neutral'), cancel());
+      state = await loadSetupForSync();
+      if (signal.aborted) return;
+      if (state === 'ready') {
+        mayStart = true;
+        finish();
+      } else if (state === 'locked') {
+        show(createButton('setup-sync-unlock', 'Unlock', BLUE, unlock), cancel());
+      } else {
+        show(createDialogStatus(OUT_OF_REACH, 'error'), createButton('setup-sync-retry', 'Try again', BLUE, load), cancel());
+      }
+    }
+
+    async function waitFor(key: Promise<boolean | null>, signal: AbortSignal): Promise<void> {
+      show(
+        createDialogStatus(`${FINISH_IN_WINDOW}. Your sync starts after that`, 'neutral'),
+        createButton('setup-sync-again', 'Open the window again', BLUE, unlock),
+        cancel(),
+      );
+      const hasCome = await key;
+      if (signal.aborted) return;
+      if (hasCome === null) toast.show(POPUP_BLOCKED, 'error', 5000);
+      if (hasCome) await load();
+      else show(createButton('setup-sync-unlock', 'Unlock', BLUE, unlock), cancel());
+    }
+
+    function unlock(): void {
+      const signal = nextWait();
+      waitFor(getKeyFromWindow(signal), signal);
+    }
+
+    if (first) waitFor(first.key, nextWait());
+    else if (state === 'locked') show(createButton('setup-sync-unlock', 'Unlock', BLUE, unlock), cancel());
+    else show(createDialogStatus(OUT_OF_REACH, 'error'), createButton('setup-sync-retry', 'Try again', BLUE, load), cancel());
+  });
+  first?.stop();
+  clicked = null;
+  return mayStart;
+}
+
+/** Save what the sync changed. Not to be waited for. */
 export async function saveSetupAfterSync(): Promise<void> {
-  await comingKey;
   await saveSetup();
 }
 

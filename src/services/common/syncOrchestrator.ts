@@ -34,6 +34,7 @@ import { CLOSE_STEP } from './accountClosure';
 import { executeBalanceStep } from './balanceStep';
 import type { BalanceUploadResult } from './balanceUpload';
 import { acquireSyncLock, type SyncLock } from './syncLock';
+import { startAccountTurn, type AccountTurn } from '../setup/accountTurn';
 import { executeHoldingsStep, HOLDINGS_STEP_KEY, isHoldingsStepEnabled } from './holdingsStep';
 import {
   uploadTransactionsAndSaveRefs, formatTransactionUploadMessage, formatMonarchProcessingMessage,
@@ -495,7 +496,7 @@ async function executeTransactionStep({
   integrationId, api, accountId, accountDisplayName, monarchAccountId, fromDate,
   includePendingTransactions, storeTransactionDetailsInNotes, dedupSettled, dedupPending,
   cardholderResolution, hooks, invalid = [], monarchPendingIds = new Set<string>(),
-  progressDialog, abortController,
+  progressDialog, abortController, turn = null as AccountTurn | null,
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
 
@@ -597,6 +598,7 @@ async function executeTransactionStep({
       filename,
       transactionRefs: dedupRefs,
       transactions: allNewTransactions as Array<{ date?: string; [key: string]: unknown }>,
+      turn,
       onProcessingUpdate: (update) => progressDialog.updateStepStatus(
         accountId, 'transactions', 'processing', formatMonarchProcessingMessage(update),
       ),
@@ -668,11 +670,12 @@ function saveLastSyncDate({
  * @param {string} params.txIdPrefix - Pending transaction ID prefix
  * @param {import('../../integrations/types').SyncHooks} params.hooks - Sync hooks
  * @param {Object} params.progressDialog - Progress dialog instance
+ * @param {AccountTurn|null} params.turn - Set when Fistful keeps the record of uploads
  * @returns {Promise<Object>} Reconciliation result (includes settledRefIds)
  */
 async function executePhase2Reconciliation({
   integrationId, accountId, phase1Result, rawPending, rawSettled, metadata, sourceDataComplete,
-  txIdPrefix, hooks, progressDialog,
+  txIdPrefix, hooks, progressDialog, turn,
 }) {
   try {
     const result = hooks.reconcilePending ? await hooks.reconcilePending({
@@ -698,6 +701,7 @@ async function executePhase2Reconciliation({
     if (settledRefIds.length > 0) {
       debugLog(`[orchestrator] Saving ${settledRefIds.length} reconciled settled ref IDs to dedup store`);
       saveRefsToDedupStore(integrationId, accountId, settledRefIds);
+      await turn?.shareKnown();
     }
 
     const msg = formatReconciliationMessage(result);
@@ -807,6 +811,7 @@ export async function syncAccount({
   const abortController = new AbortController();
   progressDialog.onCancel(() => abortController.abort());
   let syncLock: SyncLock | null = null;
+  let turn: AccountTurn | null = null;
 
   // Balance, transactions and holdings do not depend on each other: a failure in
   // one is recorded, the others still run, and the account counts as failed at
@@ -832,6 +837,8 @@ export async function syncAccount({
     // Held for the whole sync: an overlapping sync of this account would read
     // the same dedup store and upload the same transactions a second time.
     syncLock = acquireSyncLock(integrationId, accountId);
+    // The same between browsers, for users who keep their setup on Fistful
+    turn = await startAccountTurn(integrationId, accountId);
 
     // ── STEP 1: Credit Limit Sync ──────────────────────────
     if (capabilities.hasCreditLimit) {
@@ -928,7 +935,7 @@ export async function syncAccount({
           rawSettled: fetchData.rawSettled,
           metadata: fetchData.metadata,
           sourceDataComplete: fetchData.sourceDataComplete,
-          txIdPrefix, hooks, progressDialog,
+          txIdPrefix, hooks, progressDialog, turn,
         }));
       }
     }
@@ -979,7 +986,7 @@ export async function syncAccount({
           cardholderResolution,
           monarchPendingIds: txIdPrefix
             ? collectMonarchPendingIds(txIdPrefix, phase1Result?.monarchPendingTransactions) : undefined,
-          hooks, invalid: fetchData.invalid, progressDialog, abortController,
+          hooks, invalid: fetchData.invalid, progressDialog, abortController, turn,
         }));
       } catch (error) {
         recordFailure('transactions', error, 'upload_transactions');
@@ -1073,6 +1080,7 @@ export async function syncAccount({
       success: false, message: error.message, uploadedCount: uploadedCount(), problem: firstProblem ?? describeProblem(error, 'other'),
     };
   } finally {
+    await turn?.finish();
     syncLock?.release();
     timer.log(`${integrationId} account sync`);
   }

@@ -16,9 +16,14 @@ should not be able to read all of it.
 
 ## Decision
 
-**It is optional, and a sync never waits for Fistful.** Only a user who turned
-it on has a copy. The setup in this browser stays, and every change is saved to
-both.
+**It is optional.** Only a user who turned it on has a copy. The setup in this
+browser stays, and every change is saved to both.
+
+**With it on, a sync starts only once it has the newest setup.** This browser
+alone can't tell what another one has uploaded
+([ADR-013](013-fistful-records-what-was-uploaded.md)). When Fistful can't be
+reached, the user can try again or turn the copy off, and nothing is uploaded
+until then.
 
 **The setup is kept in parts.** Each institution's settings and category
 choices are one part each and readable. Everything about accounts is locked in
@@ -44,11 +49,12 @@ opens, before anything can write over the gap.
 the same browser, nothing is sent, and they are asked first.
 
 **What never leaves the browser:** Monarch's request token, credentials that old
-versions left behind, and, for now, the record of uploaded transactions.
+versions left behind. The record of uploaded transactions is shared, but not as
+part of the setup: it has its own rules (ADR-013).
 
 ## Consequences
 
-- A window opens at the first sync after a page load.
+- A window opens at the first sync after a page load, and the sync waits for it.
 - A version that finds parts in a newer shape leaves them alone and asks for an
   update.
 - `src/core/storageAdapter.ts` decides what belongs to the setup. A new stored
