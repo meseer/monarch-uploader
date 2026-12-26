@@ -1,6 +1,7 @@
 import toast from '../../../src/ui/toast';
 import { initGenericUI } from '../../../src/ui/generic/uiManager';
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
+import { shareSyncOutcome } from '../../../src/services/syncReport';
 
 vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock('../../../src/services/common/multiAccountSync', () => ({
   syncAccountsTogether: vi.fn(),
 }));
 
+vi.mock('../../../src/services/syncReport', async (original) => ({ ...await original(), shareSyncOutcome: vi.fn() }));
 vi.mock('../../../src/ui/components/settingsModal', () => ({
   showSettingsModal: vi.fn(),
 }));
@@ -366,10 +368,14 @@ describe('Generic UI Manager upload button while uploading', () => {
     button().click();
     await vi.waitFor(() => expect(button()?.disabled).toBe(false));
     expect(syncAccountsTogether).not.toHaveBeenCalled();
+    expect(shareSyncOutcome).toHaveBeenCalledWith({
+      institution: 'busy-d', result: 'failed', problem: 'signed_out', seconds: 0, accounts: 0, transactions: 0,
+    });
 
     button().click();
     await vi.waitFor(() => expect(syncAccountsTogether).toHaveBeenCalledTimes(1));
     finishSync();
+    expect(shareSyncOutcome).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the button at its idle width while busy, whatever the label says', async () => {

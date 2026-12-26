@@ -2,6 +2,7 @@ import {
   countDevice, disconnectFistful, finishFirstFistfulOffer, getFistfulConnection, isFirstFistfulOfferDone, isFistfulEnabled, waitForFistfulConnection,
 } from '../../src/services/fistful';
 import * as api from '../../src/api/fistful';
+import scriptInfo from '../../src/scriptInfo.json';
 
 vi.mock('../../src/api/fistful', () => ({
   fetchFistfulConnection: vi.fn(),
@@ -20,7 +21,6 @@ describe('Fistful service', () => {
     store = {};
     global.GM_getValue = vi.fn((key, fallback) => (key in store ? store[key] : fallback));
     global.GM_setValue = vi.fn((key, value) => { store[key] = value; });
-    global.GM_deleteValue = vi.fn((key) => { delete store[key]; });
     api.reportFistfulUse.mockResolvedValue(undefined);
     api.fetchFistfulConnection.mockResolvedValue(null);
     api.deleteFistfulConnection.mockResolvedValue(undefined);
@@ -34,18 +34,42 @@ describe('Fistful service', () => {
     expect(isFirstFistfulOfferDone()).toBe(true);
   });
 
-  describe('counting devices that are not signed in', () => {
+  describe('counting devices', () => {
     const sent = () => api.reportFistfulUse.mock.calls;
+    const at = (time) => vi.setSystemTime(new Date(time));
+    beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-26T10:00:00Z'), toFake: ['Date'] }));
 
-    it('sends one random number, once a day', async () => {
-      vi.useFakeTimers({ now: new Date('2026-12-26T10:00:00Z'), toFake: ['Date'] });
+    it('sends one random number, once a day, signed in or not', async () => {
+      for (const signedIn of [false, true]) {
+        store = {};
+        api.reportFistfulUse.mockClear();
+        at('2026-12-26T10:00:00Z');
+        await countDevice(signedIn);
+        await countDevice(signedIn);
+        expect(sent()).toEqual([[expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/), signedIn]]);
+        at('2026-12-27T10:00:00Z');
+        await countDevice(signedIn);
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1]).toEqual(sent()[0]);
+      }
+    });
+
+    it('says at once when somebody signs in or out, with the same number', async () => {
       await countDevice(false);
+      await countDevice(true);
       await countDevice(false);
-      expect(sent()).toEqual([[expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/), false]]);
-      vi.setSystemTime(new Date('2026-12-27T10:00:00Z'));
+      const [[device]] = sent();
+      expect(sent()).toEqual([[device, false], [device, true], [device, false]]);
+    });
+
+    it('says at once that the script was updated, and keeps the number of an older version', async () => {
+      store = { fistful_device: { id: 'from-before', sentOn: '2026-12-26' } };
+      await countDevice(false);
+      expect(sent()).toEqual([['from-before', false]]);
+      store.fistful_device.version = '12.6.0';
       await countDevice(false);
       expect(sent()).toHaveLength(2);
-      expect(sent()[1]).toEqual(sent()[0]);
+      expect(store.fistful_device).toEqual({ id: 'from-before', sentOn: '2026-12-26', signedIn: false, version: scriptInfo.version });
     });
 
     it('keeps the number and tries again when it did not get through', async () => {
@@ -56,27 +80,7 @@ describe('Fistful service', () => {
       expect(sent()[1]).toEqual(sent()[0]);
     });
 
-    it('takes the device out once somebody signs in, trying until that gets through', async () => {
-      await countDevice(false);
-      const [[device]] = sent();
-      api.reportFistfulUse.mockRejectedValueOnce(new Error('offline'));
-      await countDevice(true);
-      await countDevice(true);
-      await countDevice(true);
-      expect(sent().slice(1)).toEqual([[device, true], [device, true]]);
-      expect(store).toEqual({});
-    });
-
-    it('sends nothing for somebody who was signed in from the start, and a new number after signing out', async () => {
-      await countDevice(true);
-      expect(sent()).toHaveLength(0);
-      await countDevice(false);
-      await countDevice(true);
-      await countDevice(false);
-      expect(sent()[2][0]).not.toBe(sent()[0][0]);
-    });
-
-    it('tells a sign-in during a slow count last, and leaves no number behind', async () => {
+    it('tells a sign-in during a slow count last', async () => {
       let answer;
       api.reportFistfulUse.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
       const counted = countDevice(false);
@@ -85,13 +89,7 @@ describe('Fistful service', () => {
       answer();
       await Promise.all([counted, signedIn]);
       expect(sent().map(([, state]) => state)).toEqual([false, true]);
-      expect(store).toEqual({});
-    });
-
-    it('does not bring back a number that another tab removed meanwhile', async () => {
-      api.reportFistfulUse.mockImplementationOnce(async () => { store = {}; });
-      await countDevice(false);
-      expect(store).toEqual({});
+      expect(store.fistful_device.signedIn).toBe(true);
     });
 
     it('does not throw when the storage fails', async () => {

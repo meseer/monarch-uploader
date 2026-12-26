@@ -37,7 +37,7 @@ describe('Fistful section of the settings', () => {
     await settle();
     const button = byId('fistful-sign-in-button');
     expect(button.textContent.trim()).toBe('Sign in with Google');
-    expect(byId('settings-fistful-container').textContent).toContain('sends Fistful a random number once a day');
+    expect(byId('settings-fistful-container').parentElement.textContent).toContain('Once a day, this device sends Fistful a random number');
     expect(button.compareDocumentPosition(byId('settings-log-level-select')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(fistful.getFistfulConnection).not.toHaveBeenCalled();
   });

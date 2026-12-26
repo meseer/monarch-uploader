@@ -64,6 +64,7 @@ import {
 } from './cardholders';
 import { showCardholderSelector } from '../../ui/components/cardholderSelector';
 import { syncTransactionOwners, buildOwnerResolver, formatOwnerSyncMessage } from './ownerSync';
+import { describeProblem, type SyncProblem } from '../syncReport';
 import {
   formatInvalidTransactionsMessage, logInvalidTransactions, resolveLastSyncDate,
 } from './invalidTransactions';
@@ -747,7 +748,7 @@ function manifestForAccount<T extends Pick<IntegrationManifest, 'capabilitiesFor
  * @param {Object} params.progressDialog - Progress dialog instance
  * @param {boolean} [params.finalize=true] - Whether to hide Cancel and write the summary when done.
  *   Pass false when several accounts share one dialog; the caller then finalizes it.
- * @returns {Promise<{success: boolean, message: string}>} Sync result
+ * @returns {Promise<{success: boolean, message: string, uploadedCount: number, problem?: string}>} Sync result
  */
 export async function syncAccount({
   integrationId,
@@ -811,16 +812,21 @@ export async function syncAccount({
   // one is recorded, the others still run, and the account counts as failed at
   // the end without moving `lastSyncDate`, so the next sync covers it again.
   const failures: string[] = [];
-  const recordFailure = (step: 'balance' | 'transactions', error: Error) => {
+  let firstProblem: SyncProblem | undefined;
+  const recordFailure = (step: 'balance' | 'transactions', error: Error, problem: SyncProblem) => {
     if (abortController.signal.aborted || error.message === 'Cancelled') throw error;
     if (finalSync && error instanceof SourceNoDataError) {
       progressDialog.updateStepStatus(accountId, step, 'skipped', 'No data for the closed account');
       return;
     }
     debugLog(`[orchestrator] ${step} step failed for ${integrationId}/${accountId}:`, error);
+    firstProblem ??= describeProblem(error, problem);
     failures.push(`${step === 'balance' ? 'Balance' : 'Transactions'}: ${error.message}`);
     progressDialog.updateStepStatus(accountId, step, 'error', `${error.message}\nWill retry on the next sync`);
   };
+
+  let txStepResult = null;
+  const uploadedCount = () => txStepResult?.uploadedCount ?? 0;
 
   try {
     // Held for the whole sync: an overlapping sync of this account would read
@@ -873,7 +879,6 @@ export async function syncAccount({
 
     // ── STEP 3: Fetch & Separate Source Transactions ───────
     let fetchData = null;
-    let txStepResult = null;
 
     if (capabilities.hasTransactions) {
       try {
@@ -896,7 +901,7 @@ export async function syncAccount({
         // The upload waits for the balance step, so the step is not running meanwhile
         progressDialog.updateStepStatus(accountId, 'transactions', 'pending', '');
       } catch (error) {
-        recordFailure('transactions', error);
+        recordFailure('transactions', error, 'load_transactions');
         // Without the source's list, nothing in Monarch may be settled or deleted
         if (pendingEnabled && phase1Result) {
           progressDialog.updateStepStatus(accountId, 'pending', 'skipped', 'Transactions not loaded');
@@ -939,7 +944,7 @@ export async function syncAccount({
       }));
       if (!balanceResult.success) throw new Error(balanceResult.message);
     } catch (error) {
-      recordFailure('balance', error);
+      recordFailure('balance', error, 'balance');
     }
 
     // ── STEP 4.5: Cardholder discovery & owner/tag resolution ─
@@ -977,7 +982,7 @@ export async function syncAccount({
           hooks, invalid: fetchData.invalid, progressDialog, abortController,
         }));
       } catch (error) {
-        recordFailure('transactions', error);
+        recordFailure('transactions', error, 'upload_transactions');
       }
     }
 
@@ -1049,7 +1054,7 @@ export async function syncAccount({
     }
     summaryParts.push('Balance uploaded');
 
-    return { success: true, message: summaryParts.join(', ') };
+    return { success: true, message: summaryParts.join(', '), uploadedCount: uploadedCount() };
   } catch (error) {
     debugLog(`[orchestrator] Sync error for ${integrationId}:`, error);
 
@@ -1064,7 +1069,9 @@ export async function syncAccount({
       progressDialog.showSummary({ success: 0, failed: 1, total: 1 });
     }
 
-    return { success: false, message: error.message };
+    return {
+      success: false, message: error.message, uploadedCount: uploadedCount(), problem: firstProblem ?? describeProblem(error, 'other'),
+    };
   } finally {
     syncLock?.release();
     timer.log(`${integrationId} account sync`);

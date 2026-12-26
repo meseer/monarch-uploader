@@ -159,8 +159,7 @@ async function signInFromCorner(corner: HTMLElement): Promise<void> {
 }
 
 /**
- * Show who is signed in, or offer to sign in, and count this device if nobody is
- * signed in.
+ * Show who is signed in, or offer to sign in, and count this device.
  * Returns at once, and no error in here reaches the sync.
  * @param place - Puts it where the user sees it
  * @param askedJustNow - The user has just skipped the offer, so only show who is signed in

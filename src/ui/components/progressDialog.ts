@@ -82,6 +82,8 @@ interface UploadStats {
 interface ProgressDialogApi {
   /** Put something small beside the title that is not about the sync */
   addCorner: (corner: HTMLElement) => void;
+  /** Put a line under the title that is not about the sync */
+  addNote: (note: HTMLElement) => void;
   initSteps: (accountId: string, steps: StepDefinition[]) => void;
   updateStepStatus: (accountId: string, stepKey: string, status: StepStatus, message?: string) => void;
   updateProgress: (accountId: string, status: string, message: string) => void;
@@ -712,6 +714,7 @@ export function showProgressDialog(
 
   const dialog: ProgressDialogApi = {
     addCorner: (corner: HTMLElement) => titleRow.appendChild(corner),
+    addNote: (note: HTMLElement) => titleRow.after(note),
 
     initSteps: (accountId: string, steps: StepDefinition[]) => {
       const el = accountElements[accountId];

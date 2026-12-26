@@ -1,21 +1,22 @@
 /**
  * Fistful connection service.
  *
- * Fistful is optional and off until the user signs in. While it is off, all the
- * script sends to fistful.app is a random number once a day, for counting
- * devices. Only on or off is stored, that number, and that the
- * user answered the first offer; who is signed in is always asked, never remembered (ADR-010, ADR-012).
+ * Fistful is optional and off until the user signs in. Signed in or not, the
+ * script sends a random number and its version once a day, for counting devices,
+ * and how syncs went unless the user turns that off (syncReport.ts). Only on or
+ * off is stored, that number, and that the user answered the first offer; who is
+ * signed in is always asked, never remembered (ADR-010, ADR-012).
  */
 
 import { STORAGE } from '../core/config';
 import { debugLog } from '../core/utils';
+import scriptInfo from '../scriptInfo.json';
 import {
   deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError, reportFistfulUse, type FistfulConnection,
 } from '../api/fistful';
 
 declare function GM_getValue(key: string, defaultValue?: unknown): unknown;
 declare function GM_setValue(key: string, value: unknown): void;
-declare function GM_deleteValue(key: string): void;
 
 export { FistfulUpdateNeededError, type FistfulConnection };
 
@@ -44,9 +45,9 @@ export function finishFirstFistfulOffer(): void {
 let counting: Promise<void> = Promise.resolve();
 
 /**
- * Count this device among those that are not signed in, at most once a day, and
- * take it out of the count once somebody is. The number is made for this alone,
- * and a new one is made when the user signs out again.
+ * Tell Fistful once a day that this device is in use, with the script's version,
+ * and at once when it was updated or somebody signed in or out. The number is
+ * made for this alone.
  *
  * Never throws: nothing in the script depends on it. What did not get through
  * is sent again the next time.
@@ -56,26 +57,26 @@ export function countDevice(signedIn: boolean): Promise<void> {
   return counting;
 }
 
-function readDevice(): { id?: string; sentOn?: string } {
-  return GM_getValue(STORAGE.FISTFUL_DEVICE, {}) as { id?: string; sentOn?: string };
+interface CountedDevice {
+  id?: string;
+  sentOn?: string;
+  signedIn?: boolean;
+  version?: string;
+}
+
+function readDevice(): CountedDevice {
+  return GM_getValue(STORAGE.FISTFUL_DEVICE, {}) as CountedDevice;
 }
 
 async function sendCount(signedIn: boolean): Promise<void> {
-  const { id, sentOn } = readDevice();
-  if (signedIn) {
-    if (!id) return;
-    await reportFistfulUse(id, true);
-    GM_deleteValue(STORAGE.FISTFUL_DEVICE);
-    return;
-  }
-  const today = new Date().toISOString().slice(0, 10);
-  if (sentOn === today) return;
-  const device = id ?? crypto.randomUUID();
+  const last = readDevice();
+  const now = { sentOn: new Date().toISOString().slice(0, 10), signedIn, version: scriptInfo.version };
+  if (last.sentOn === now.sentOn && last.signedIn === signedIn && last.version === now.version) return;
+  const id = last.id ?? crypto.randomUUID();
   // Kept before it is sent, so a lost answer does not make this device count twice
-  if (!id) GM_setValue(STORAGE.FISTFUL_DEVICE, { id: device });
-  await reportFistfulUse(device, false);
-  // Another tab may have signed in meanwhile and removed the number: it stays removed
-  if (readDevice().id === device) GM_setValue(STORAGE.FISTFUL_DEVICE, { id: device, sentOn: today });
+  if (!last.id) GM_setValue(STORAGE.FISTFUL_DEVICE, { id });
+  await reportFistfulUse(id, signedIn);
+  GM_setValue(STORAGE.FISTFUL_DEVICE, { id, ...now });
 }
 
 /** Who this browser is connected to, or null */
