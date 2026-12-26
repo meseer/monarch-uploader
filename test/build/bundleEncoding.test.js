@@ -355,6 +355,14 @@ describe('generated userscript metadata block', () => {
     expect(metadata).toContain('// @match        https://member.neofinancial.com/*');
     expect(metadata).toContain('// @connect      api.production.neofinancial.com');
   });
+
+  it('may call Fistful, but does not run on its pages', () => {
+    const generateMetadata = require('../../src/userscript-metadata.cjs');
+    const metadata = generateMetadata();
+
+    expect(metadata).toContain('// @connect      fistful.app');
+    expect(metadata).not.toMatch(/@match\s+\S*fistful/);
+  });
 });
 
 describe('source file encoding', () => {

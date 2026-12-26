@@ -12,6 +12,7 @@
 import { debugLog } from '../../core/utils';
 import { withReadCache } from '../../core/readCache';
 import { showProgressDialog } from '../../ui/components/progressDialog';
+import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../ui/components/fistfulOffer';
 import { ACCOUNT_STATUS } from '../../core/config';
 import {
   CLOSE_STEP, closeAccountWithProgress, reportClosures, type CloseOutcome, type ClosingAccount, type ClosurePlan,
@@ -114,7 +115,8 @@ async function prepareTasks({
 /** Phase 2: sync and close under one progress dialog for all accounts, counting in `result` */
 async function runTasks({
   integrationId, manifest, hooks, api, closures,
-}: MultiAccountSyncParams & { closures: ClosurePlan }, { tasks, skippedRows }: { tasks: Task[]; skippedRows: Task[] }, result: MultiAccountSyncResult): Promise<void> {
+  askedAboutFistful,
+}: MultiAccountSyncParams & { closures: ClosurePlan; askedAboutFistful: boolean }, { tasks, skippedRows }: { tasks: Task[]; skippedRows: Task[] }, result: MultiAccountSyncResult): Promise<void> {
   const shownSkipped = manifest.uiExtensions?.showSkippedAccounts ? skippedRows : [];
   const rows: Task[] = [
     ...tasks,
@@ -133,6 +135,8 @@ async function runTasks({
       ? `Syncing ${manifest.displayName} Data to Monarch Money`
       : `Syncing ${manifest.displayName} Accounts to Monarch Money`,
   );
+  // Not awaited: the sync goes on whatever the user does there
+  showFistfulDuringSync(progressDialog.addNotice, askedAboutFistful);
   shownSkipped.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Sync turned off'));
   closures.keptOpen.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'));
 
@@ -216,9 +220,11 @@ export async function syncAccountsTogether({
     integrationId, manifest, hooks, api, accounts, startDate, closures,
   };
 
+  // The first sync waits here until the user signs in or skips
+  const askedAboutFistful = await offerFistfulBeforeFirstSync();
   const prepared = await prepareTasks(params, result);
   // Data is shared only from here on: the dialogs before can stay open for long
-  if (prepared.tasks.length > 0) await withReadCache(() => runTasks(params, prepared, result));
+  if (prepared.tasks.length > 0) await withReadCache(() => runTasks({ ...params, askedAboutFistful }, prepared, result));
   return result;
 }
 

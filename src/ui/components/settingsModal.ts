@@ -25,6 +25,7 @@ import {
 import {
   createGenericAccountCards,
 } from './settingsModalAccountCards';
+import { renderFistfulSection } from './settingsModalFistful';
 
 declare function GM_addElement(parent: HTMLElement, tagName: string, attributes: Record<string, string>): HTMLElement;
 declare function GM_getValue(key: string, defaultValue?: unknown): unknown;
@@ -334,6 +335,8 @@ function renderTabContent(container: HTMLElement, tabId: string): void {
 }
 
 function renderGeneralTab(container: HTMLElement): void {
+  renderFistfulSection(container);
+
   // Log Level Section
   const logLevelSection = createSection('Log Level', '🔍', 'Configure application logging level');
 
