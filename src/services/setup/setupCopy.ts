@@ -18,7 +18,7 @@ import {
   moveSetupToStorage,
   type SetupOwner,
 } from '../../core/storageAdapter';
-import type { SetupLock } from './setupLock';
+import { partPlace, type SetupLock } from './setupLock';
 import {
   getSetupKeys,
   isAccountPart,
@@ -236,7 +236,7 @@ async function openParts(
       const name = agreement.parts[id]?.name;
       if (name) opened.push({ id, name, version, contents: null });
     } else if (lock) {
-      const { name, contents } = (await lock.open(id, locked).catch(() => {
+      const { name, contents } = (await lock.open(partPlace(id, format), locked).catch(() => {
         throw new OldSetupKeyError();
       })) as { name: string; contents: Contents };
       opened.push({ id, name, version, contents });
@@ -294,7 +294,7 @@ async function collectChanges(
         replaces: before?.version ?? 0,
         format: FORMAT,
         ...(isLocked && lock
-          ? { locked: await lock.lock(id, { name, contents }) }
+          ? { locked: await lock.lock(partPlace(id, FORMAT), { name, contents }) }
           : { open: JSON.stringify(contents) }),
         ...(before?.contents && isOnlyProgress(before.contents, contents) ? { keepOld: false } : {}),
       },
