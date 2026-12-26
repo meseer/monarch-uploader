@@ -514,6 +514,14 @@ interface UploadStatementSession extends UploadSession {
   uploadedStatement?: { transactionCount?: number } | null;
 }
 
+/** Monarch has none of the transactions, for certain. Any other error leaves that open. */
+export class NothingUploadedError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : 'Monarch could not be reached', { cause });
+    this.name = 'NothingUploadedError';
+  }
+}
+
 /**
  * Error for an upload Monarch accepted but whose outcome could not be confirmed.
  *
@@ -604,7 +612,7 @@ async function waitForStatementProcessing(
   });
   if (outcome.result === 'completed') return outcome.session.uploadedStatement?.transactionCount || 0;
   if (outcome.result === 'failed') {
-    throw new Error(`Monarch transaction upload processing failed: ${outcome.session.errorMessage || 'Unknown error'}`);
+    throw new NothingUploadedError(new Error(`Monarch transaction upload processing failed: ${outcome.session.errorMessage || 'Unknown error'}`));
   }
   if (outcome.result === 'unreachable') {
     throw unconfirmedUploadError(`Could not confirm the upload with Monarch (${outcome.error.message}).`, outcome.error);
@@ -632,6 +640,8 @@ export async function uploadTransactionsToMonarch(
     skipCheckForDuplicates = false,
     onProcessingUpdate,
   } = options;
+  // Until then Monarch has only a file that it does nothing with
+  let isImportRequested = false;
 
   try {
     debugLog('Starting Monarch transactions upload process');
@@ -693,6 +703,7 @@ export async function uploadTransactionsToMonarch(
       ? buildMonarchColumnMapping(csvColumns)
       : buildMonarchColumnMapping();
     debugLog('Parsing uploaded statement (Step 2/3) with columnMapping:', columnMapping);
+    isImportRequested = true;
     const parseResult = await callMonarchGraphQL(
       'Web_ParseUploadStatementSession',
       `mutation Web_ParseUploadStatementSession($input: ParseStatementInput!) {
@@ -757,7 +768,7 @@ export async function uploadTransactionsToMonarch(
     return true;
   } catch (error) {
     debugLog('Monarch transaction upload failed:', error);
-    throw error;
+    throw isImportRequested ? error : new NothingUploadedError(error);
   }
 }
 

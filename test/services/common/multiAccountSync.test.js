@@ -1,3 +1,4 @@
+import { openSetupBeforeSync } from '../../../src/ui/components/setupCopy';
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
 import { prepareAccountForSync, syncAccount } from '../../../src/services/common/syncOrchestrator';
 import { closeAccountWithProgress, reportClosures } from '../../../src/services/common/accountClosure';
@@ -12,6 +13,7 @@ vi.mock('../../../src/services/common/syncOrchestrator', () => ({
 }));
 vi.mock('../../../src/ui/components/progressDialog', () => ({ showProgressDialog: vi.fn() }));
 vi.mock('../../../src/ui/components/fistfulOffer', () => ({ offerFistfulBeforeFirstSync: vi.fn(), showFistfulDuringSync: vi.fn() }));
+vi.mock('../../../src/ui/components/setupCopy', () => ({ offerSetupCopyBeforeSync: vi.fn(), openSetupBeforeSync: vi.fn(() => Promise.resolve(true)), saveSetupAfterSync: vi.fn() }));
 vi.mock('../../../src/ui/components/syncSharing', () => ({ showSyncSharingNote: vi.fn() }));
 vi.mock('../../../src/services/syncReport', () => ({ isSyncSharingKnown: vi.fn(), shareSyncOutcome: vi.fn() }));
 vi.mock('../../../src/services/common/accountClosure', () => ({
@@ -48,6 +50,12 @@ describe('syncAccountsTogether', () => {
     prepareAccountForSync.mockImplementation(async ({ account }) => prepared(account.accountId));
     syncAccount.mockResolvedValue({ success: true, message: 'ok', uploadedCount: 2 });
     isSyncSharingKnown.mockReturnValue(true);
+  });
+
+  it('does nothing when the setup on Fistful was not opened', async () => {
+    openSetupBeforeSync.mockResolvedValueOnce(false);
+    expect(await run(accountsToSync('a'))).toMatchObject({ cancelled: true, success: 0, failed: 0 });
+    expect([prepareAccountForSync, syncAccount, showProgressDialog].map((mock) => mock.mock.calls.length)).toEqual([0, 0, 0]);
   });
 
   describe('sharing how it went', () => {

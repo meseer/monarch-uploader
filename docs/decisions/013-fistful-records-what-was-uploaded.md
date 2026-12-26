@@ -98,22 +98,24 @@ transactions, and that record decides what is uploaded.**
 
 ### Open before this ADR is accepted
 
-1. **Two browsers syncing at once.** Both can read the record, see the same
-   transaction missing, and both record and upload it. The sync lock lives in
-   one browser's storage and can't coordinate them (`syncLock.ts`). Proposed:
-   make step 2 a claim. Fistful accepts the intent only if the account's
-   record hasn't changed since the sync read it; otherwise the sync reads it
-   again and recomputes what to upload.
-2. **Where the key comes from.** Fistful locks data in the browser before it is
-   sent, but the script keeps only whether somebody is signed in (ADR-012) and
-   may not store a credential (ADR-010). A script on a bank's page has no key
-   to unlock the record or derive lookup keys. Decide where a key would come
-   from, or whether this record is kept unlocked, and what that would reveal
-   to the operator. This could change the whole design.
+1. **Two browsers syncing at once.** *Answered.* A browser takes the account's
+   turn before it reads the record, and Fistful accepts an intent only from the
+   browser whose turn it is. Right before the upload it asks once more. A turn
+   ends by itself 3 minutes after it was last renewed, so a closed page is in
+   nobody's way for long, and one that slept through its turn uploads nothing.
+2. **Where the key comes from.** *Answered by
+   [ADR-014](014-setup-kept-on-fistful.md).* The record is locked with the key
+   of the setup, which a window of fistful.app gives to the page. The browser
+   fetches an account's record and checks it locally. So this decision applies
+   to users who keep their setup on Fistful, not to everybody signed in:
+   without the setup there is no key.
 3. **Privacy page.** It says today that Fistful holds no transactions. It needs
    new wording before this ships, describing the record as separate from what
    ADR-012 sends about use, so that "what it sends about its use never says who
    the user is" stays true.
+4. **Counting equal IDs** (point 3). The record keeps equal IDs apart and
+   counts them, but the sync still skips every transaction whose ID it knows.
+   Uploading only the difference comes separately.
 
 ## Consequences
 

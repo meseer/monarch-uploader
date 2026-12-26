@@ -64,6 +64,7 @@ Immutable records of significant architectural decisions and the reasoning behin
 | [ADR-010](decisions/010-credentials-are-never-stored.md) | Credentials Are Never Stored | Accepted | 2026-10-16 |
 | [ADR-012](decisions/012-fistful-sign-in.md) | Fistful Sign-In Leaves No Credential in the Script | Accepted | 2026-12-25 |
 | [ADR-013](decisions/013-fistful-records-what-was-uploaded.md) | Fistful Records What Was Uploaded | Draft | 2026-12-26 |
+| [ADR-014](decisions/014-setup-kept-on-fistful.md) | The Setup Is Kept on Fistful in Parts, and Locked Where It Is About Accounts | Accepted | 2026-12-26 |
 | [ADR-015](decisions/015-oxlint-and-typescript-7.md) | Lint with Oxlint so TypeScript Can Move to 7 | Accepted | 2026-12-26 |
 
 See [`decisions/README.md`](decisions/README.md) for ADR conventions and the template.

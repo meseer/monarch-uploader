@@ -38,6 +38,10 @@ export interface StoredTransaction {
   id: string;
   date: string | null;
   merchant?: string | null;
+  /** Fistful's record has it too */
+  isShared?: true;
+  /** Monarch never said whether it arrived. It counts as uploaded all the same. */
+  isConfirmed?: false;
 }
 
 /** Retention settings for transaction storage */
@@ -257,6 +261,8 @@ export function mergeAndRetainTransactions(
         id: tx.id || String(tx),
         date: tx.date || date,
         merchant: tx.merchant ?? null,
+        ...(tx.isShared ? { isShared: tx.isShared } : {}),
+        ...(tx.isConfirmed === false ? { isConfirmed: tx.isConfirmed } : {}),
       };
     });
 

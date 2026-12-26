@@ -10,7 +10,7 @@
  */
 
 import '../setup';
-import { uploadBalanceToMonarch, uploadTransactionsToMonarch } from '../../src/api/monarch';
+import { NothingUploadedError, uploadBalanceToMonarch, uploadTransactionsToMonarch } from '../../src/api/monarch';
 import authService from '../../src/services/auth';
 
 vi.mock('../../src/services/auth', () => {
@@ -104,6 +104,27 @@ describe('Monarch API - upload processing wait', () => {
 
   afterEach(() => {
     global.setTimeout.mockRestore?.();
+  });
+
+  describe('whether something may have arrived after a failure', () => {
+    const upload = () => uploadTransactionsToMonarch('acc-1', CSV).then(() => null, (error) => error);
+
+    it('rules it out when Monarch never got the file, or refused what was in it', async () => {
+      globalThis.GM_xmlhttpRequest = vi.fn(({ onerror }) => onerror({ statusText: 'offline' }));
+      expect(await upload()).toBeInstanceOf(NothingUploadedError);
+      mockMonarch([{ status: 'failed', errorMessage: 'Not a CSV' }]);
+      const refused = await upload();
+      expect(refused).toBeInstanceOf(NothingUploadedError);
+      expect(refused.message).toContain('Not a CSV');
+    });
+
+    it('leaves it open from the moment Monarch was asked to import it', async () => {
+      mockMonarch([NETWORK_ERROR]);
+      expect(await upload()).not.toBeInstanceOf(NothingUploadedError);
+      globalThis.GM_xmlhttpRequest = vi.fn((options) => (typeof options.data === 'string'
+        ? options.onerror(new Error('Network down')) : options.onload({ status: 200, responseText: '{"session_key":"s"}' })));
+      expect(await upload()).not.toBeInstanceOf(NothingUploadedError);
+    });
   });
 
   describe('progress reporting', () => {

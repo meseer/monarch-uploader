@@ -16,6 +16,7 @@
  */
 
 import { debugLog, formatDaysAgoLocal } from '../../core/utils';
+import { openSetupForSync } from '../components/setupCopy';
 import toast from '../toast';
 import { showSettingsModal } from '../components/settingsModal';
 import { createConnectionStatus, updateInstitutionStatus, updateMonarchStatus } from './components/connectionStatus';
@@ -667,6 +668,7 @@ async function handleUploadClick(
     debugLog(`${logPrefix} Upload already running, ignoring click`);
     return;
   }
+  openSetupForSync();
 
   try {
     if (refreshAccountsOnUpload) state.cachedAccounts = [];

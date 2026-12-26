@@ -10,10 +10,10 @@ import {
   countDevice, finishFirstFistfulOffer, getFistfulConnection, isFirstFistfulOfferDone, isFistfulEnabled,
   type FistfulConnection,
 } from '../../services/fistful';
-import { addModalKeyboardHandlers } from '../keyboardNavigation';
 import toast from '../toast';
+import { createDialogStatus, showOfferDialog } from './offerDialog';
 import {
-  createAccountMenu, createButton, createCountNote, createGoogleButton, createStatus, FISTFUL_LOGO, signInWithGoogle,
+  createAccountMenu, createButton, createCountNote, createGoogleButton, signInWithGoogle,
 } from './fistfulSignIn';
 
 const TITLE = 'Coming soon: your setup on all your devices';
@@ -24,83 +24,29 @@ const GRAY = '#6c757d';
 /** How long the first sync waits to hear whether somebody is signed in already */
 const CHECK_TIMEOUT_MS = 3000;
 
-/** One under the other, each as wide as the dialog */
-function createButtonStack(...buttons: HTMLElement[]): HTMLElement {
-  const stack = document.createElement('div');
-  stack.style.cssText = 'display: flex; flex-direction: column; align-items: stretch; gap: 8px;';
-  stack.append(...buttons);
-  return stack;
-}
-
-function createDialogStatus(text: string, kind: 'error' | 'neutral'): HTMLElement {
-  const status = createStatus(text, kind);
-  status.style.margin = '0 0 12px 0';
-  return status;
-}
-
 // ── Before the first sync ───────────────────────────────────
 
 /** Show the offer, and wait until the user has signed in or skips it */
 function askInDialog(): Promise<void> {
-  return new Promise((resolve) => {
-    let wait = new AbortController();
-
-    const overlay = document.createElement('div');
-    overlay.id = 'fistful-first-offer-overlay';
-    overlay.style.cssText = 'position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; background: var(--mu-overlay-bg, rgba(0, 0, 0, 0.7));';
-    const modal = document.createElement('div');
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-labelledby', 'fistful-first-offer-title');
-    modal.tabIndex = -1;
-    modal.style.cssText = 'width: 90%; max-width: 400px; box-sizing: border-box; padding: 25px; border-radius: 8px; outline: none; background: var(--mu-bg-primary, white); color: var(--mu-text-primary, #333); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;';
-    const title = document.createElement('h2');
-    title.id = 'fistful-first-offer-title';
-    title.style.cssText = 'margin: 0; font-size: 1.2em;';
-    title.textContent = TITLE;
-    title.insertAdjacentHTML('afterbegin', `${FISTFUL_LOGO} `);
-    const text = document.createElement('p');
-    text.style.cssText = 'margin: 10px 0 18px 0; line-height: 1.5;';
-    text.textContent = TEXT;
-    const body = document.createElement('div');
-    modal.append(title, text, body, createCountNote());
-    overlay.appendChild(modal);
-
-    function finish(): void {
-      wait.abort();
-      overlay.remove();
-      resolve();
-    }
-    // Goes away together with the overlay
-    addModalKeyboardHandlers(overlay, finish);
-    function createSkip(label = 'Skip'): HTMLElement {
-      const skip = createButton('fistful-first-offer-skip', label, 'transparent', finish);
-      skip.style.color = 'inherit';
-      return skip;
-    }
-
+  return showOfferDialog({ id: 'fistful-first-offer', title: TITLE, text: TEXT, footer: createCountNote() }, ({ show, createSkip, finish, nextWait }) => {
     function showChoice(): void {
-      body.replaceChildren(createButtonStack(createGoogleButton('fistful-first-offer-sign-in', signIn), createSkip()));
+      show(createGoogleButton('fistful-first-offer-sign-in', signIn), createSkip());
     }
 
     async function signIn(): Promise<void> {
-      // Pressed again, the window opens anew and only the newest wait counts
-      wait.abort();
-      wait = new AbortController();
-      const { signal } = wait;
-      const result = await signInWithGoogle(signal, () => body.replaceChildren(
+      const signal = nextWait();
+      const result = await signInWithGoogle(signal, () => show(
         createDialogStatus('Finish signing in in the window that opened. Your sync starts after that', 'neutral'),
-        createButtonStack(createButton('fistful-first-offer-again', 'Open the window again', BLUE, signIn), createSkip()),
+        createButton('fistful-first-offer-again', 'Open the window again', BLUE, signIn),
+        createSkip(),
       ));
       if (signal.aborted) return;
       if (result.outcome === 'signedIn') finish();
-      else if (result.outcome === 'updateNeeded') body.replaceChildren(createDialogStatus(UPDATE_NEEDED, 'error'), createButtonStack(createSkip('Continue')));
+      else if (result.outcome === 'updateNeeded') show(createDialogStatus(UPDATE_NEEDED, 'error'), createSkip('Continue'));
       else showChoice();
     }
 
     showChoice();
-    document.body.appendChild(overlay);
-    modal.focus();
   });
 }
 

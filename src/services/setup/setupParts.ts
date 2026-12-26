@@ -1,0 +1,197 @@
+/**
+ * Setup Parts
+ *
+ * The user's setup as Fistful keeps it: in parts, so that two browsers can
+ * change different things at the same time.
+ *
+ * Settings are readable. Everything about accounts is locked, and so are
+ * category choices, because some are kept under a shop's name. The record of
+ * uploaded transactions is not part of it.
+ */
+
+import { STORAGE } from '../../core/config';
+import { getAllManifests } from '../../core/integrationRegistry';
+import { setupStorage } from '../../core/storageAdapter';
+import { UPLOAD_RECORD_FIELDS } from './accountRecord';
+import type { IntegrationManifest } from '../../integrations/types';
+
+export type Contents = Record<string, unknown>;
+
+export interface Part {
+  /** Such as settings-questrade. For a locked part it is locked too. */
+  name: string;
+  isLocked: boolean;
+  contents: Contents;
+}
+
+/** What changes with every sync. Earlier copies of these are no use to anybody. */
+const PROGRESS_FIELDS = new Set([
+  'lastSyncDate', 'lastSyncBalance', 'lastSyncBalanceDate', 'lastSyncedCreditLimit', 'successfulSyncCount',
+]);
+
+const isRecord = (value: unknown): value is Contents => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function readJson(key: string): unknown {
+  try {
+    return JSON.parse((setupStorage.get(key, null) as string | null) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+function readConfig({ storageKeys }: IntegrationManifest): Contents {
+  const config = storageKeys?.config ? readJson(storageKeys.config) : null;
+  return isRecord(config) ? config : {};
+}
+
+function readAccounts({ storageKeys }: IntegrationManifest): Contents[] {
+  const accounts = storageKeys?.accountsList ? readJson(storageKeys.accountsList) : null;
+  return Array.isArray(accounts) ? accounts.filter(isRecord) : [];
+}
+
+function accountIdOf(manifest: IntegrationManifest, account: Contents): string | null {
+  const source = account[manifest.accountKeyName];
+  return isRecord(source) && source.id !== undefined ? String(source.id) : null;
+}
+
+/** Settings that belong to no institution */
+const GENERAL_PART = 'settings-uploader';
+
+function readGeneral(): Contents {
+  const isSharingOff = setupStorage.get(STORAGE.SYNC_SHARING_OFF, null);
+  return typeof isSharingOff === 'boolean' ? { isSharingOff } : {};
+}
+
+const isEmpty = (contents: Contents): boolean => Object.keys(contents).length === 0;
+
+/** Everything of the setup that is stored in this browser */
+export function readParts(): Part[] {
+  const parts: Part[] = [];
+  const add = (name: string, isLocked: boolean, contents: Contents): void => {
+    if (!isEmpty(contents)) parts.push({ name, isLocked, contents });
+  };
+  for (const manifest of getAllManifests()) {
+    const { settings, categoryMappings, ...others } = readConfig(manifest);
+    // Left by old versions, and never to leave this browser (ADR-010)
+    delete others.auth;
+    add(`settings-${manifest.id}`, false, isRecord(settings) ? settings : {});
+    add(`categories-${manifest.id}`, true, isRecord(categoryMappings) ? categoryMappings : {});
+    add(`others-${manifest.id}`, true, others);
+    for (const account of readAccounts(manifest)) {
+      const id = accountIdOf(manifest, account);
+      UPLOAD_RECORD_FIELDS.forEach((field) => { delete account[field]; });
+      if (id !== null) add(`account-${manifest.id}-${id}`, true, account);
+    }
+  }
+  add(GENERAL_PART, false, readGeneral());
+  return parts;
+}
+
+/** The institution a part belongs to, if this version knows it. A newer one may keep parts for others. */
+function ownerOf(name: string): { manifest: IntegrationManifest; kind: string; accountId: string } | null {
+  const [kind, institution, ...rest] = name.split('-');
+  const manifest = getAllManifests().find(({ id }) => id === institution);
+  const isKnown = rest.length === 0 ? ['settings', 'categories', 'others'].includes(kind) : kind === 'account';
+  return manifest && isKnown ? { manifest, kind, accountId: rest.join('-') } : null;
+}
+
+export const isKnownPart = (name: string): boolean => name === GENERAL_PART || ownerOf(name) !== null;
+
+/**
+ * Whether the value that holds this part is there and can be read. A part the
+ * user removed leaves one behind, such as an empty list. A storage that lost
+ * the value does not, and then nothing was removed.
+ */
+export function isPlaceIntact(name: string): boolean {
+  if (name === GENERAL_PART) return !isEmpty(readGeneral());
+  const owner = ownerOf(name);
+  if (!owner) return true;
+  const { config, accountsList } = owner.manifest.storageKeys ?? {};
+  if (owner.kind === 'account') return !!accountsList && Array.isArray(readJson(accountsList));
+  return !!config && isRecord(readJson(config));
+}
+
+function writeConfig(manifest: IntegrationManifest, kind: string, contents: Contents | null): void {
+  const key = manifest.storageKeys?.config;
+  if (!key) return;
+  const { settings, categoryMappings, auth, ...others } = readConfig(manifest);
+  setupStorage.set(key, JSON.stringify({
+    settings: kind === 'settings' ? contents ?? {} : settings,
+    categoryMappings: kind === 'categories' ? contents ?? {} : categoryMappings,
+    auth,
+    ...(kind === 'others' ? contents : others),
+  }));
+}
+
+function writeAccount(manifest: IntegrationManifest, accountId: string, contents: Contents | null): void {
+  const key = manifest.storageKeys?.accountsList;
+  if (!key) return;
+  const accounts = readAccounts(manifest);
+  const index = accounts.findIndex((account) => accountIdOf(manifest, account) === accountId);
+  if (!contents) {
+    if (index !== -1) accounts.splice(index, 1);
+  } else if (index === -1) {
+    accounts.push(contents);
+  } else {
+    // The record of what was uploaded stays with the account
+    const kept = UPLOAD_RECORD_FIELDS.filter((field) => field in accounts[index]).map((field) => [field, accounts[index][field]]);
+    accounts[index] = { ...contents, ...Object.fromEntries(kept) };
+  }
+  setupStorage.set(key, JSON.stringify(accounts));
+}
+
+/** @param contents - null removes it */
+export function writePart(name: string, contents: Contents | null): void {
+  if (name === GENERAL_PART) {
+    if (typeof contents?.isSharingOff === 'boolean') setupStorage.set(STORAGE.SYNC_SHARING_OFF, contents.isSharingOff);
+    return;
+  }
+  const owner = ownerOf(name);
+  if (!owner) return;
+  if (owner.kind === 'account') writeAccount(owner.manifest, owner.accountId, contents);
+  else writeConfig(owner.manifest, owner.kind, contents);
+}
+
+/** The same contents always give the same text, whatever order their fields were set in */
+export function toStableText(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(toStableText).join(',')}]`;
+  if (!isRecord(value)) return JSON.stringify(value ?? null);
+  return `{${Object.keys(value).filter((key) => value[key] !== undefined).sort().map((key) => `${JSON.stringify(key)}:${toStableText(value[key])}`).join(',')}}`;
+}
+
+export const isSame = (a: unknown, b: unknown): boolean => toStableText(a) === toStableText(b);
+
+/** Whether only the progress of syncs differs */
+export function isOnlyProgress(before: Contents, after: Contents): boolean {
+  // The Monarch account is stored with its balance
+  const value = (contents: Contents, key: string): unknown => (key === 'monarchAccount' && isRecord(contents[key]) ? contents[key].id : contents[key]);
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .every((key) => PROGRESS_FIELDS.has(key) || isSame(value(before, key), value(after, key)));
+}
+
+/**
+ * Put two changes of the same part together, setting by setting.
+ * Where both changed the same setting, this browser's change is the later one and wins.
+ * @param base - What both started from. Without it, Fistful's value wins where they differ.
+ */
+export function mergeContents(base: Contents | undefined, here: Contents, there: Contents): Contents {
+  const merged: Contents = {};
+  for (const key of new Set([...Object.keys(there), ...Object.keys(here)])) {
+    const value = mergeValue(key, base, here[key], there[key]);
+    if (value !== undefined) merged[key] = value;
+  }
+  return merged;
+}
+
+function mergeValue(key: string, base: Contents | undefined, here: unknown, there: unknown): unknown {
+  if (isSame(here, there)) return here;
+  // A no to sharing counts, wherever it was said
+  if (!base && key === 'isSharingOff') return true;
+  // Each mapping stands for itself. Anything else, such as a Monarch account, stays in one piece
+  if (/mappings$/i.test(key) && isRecord(here) && isRecord(there)) {
+    const before = base && (isRecord(base[key]) ? base[key] : {});
+    return mergeContents(before, here, there);
+  }
+  if (!base) return there === undefined ? here : there;
+  return isSame(base[key], here) ? there : here;
+}
