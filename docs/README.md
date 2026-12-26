@@ -1,7 +1,7 @@
 # Monarch Uploader — Documentation
 
 > **Status:** Active  
-> **Updated:** 2026-12-25  
+> **Updated:** 2026-12-26  
 > **Author:** @meseer  
 
 All project documentation lives here. See the [root README](../README.md) for project setup and installation.
@@ -18,7 +18,7 @@ Architecture reference documents. These explain *how* the system works and *why*
 | [Cardholder → Owner & Tag Mapping](design/cardholder-mapping.md) | **Active** | Mapping institution cardholders to the Monarch Owner column and/or tags |
 | [Native Monarch Transaction IDs](design/monarch-native-transaction-ids.md) | Draft | Replacing notes-embedded `{prefix}:{hash}` ids with Monarch's CSV `id` column. Phase 1 (write ids) shipped; **later phases blocked upstream** — see ADR-008 |
 | [Monarch-Native Pending Status](design/monarch-native-pending-status.md) | Deprecated | Design for setting Monarch's own `pending` field. **Never built** — the field is read-only; see ADR-009. Kept for the reasoning and the probe technique |
-| [Cloud Sync Design](design/cloud-sync.md) | Draft | Cross-device settings sync via Firebase |
+| [Cloud Sync Design](design/cloud-sync.md) | Superseded | Cross-device settings sync via Firebase |
 | [Metrics & Instrumentation](design/metrics-and-instrumentation.md) | Draft | Telemetry and usage analytics design |
 | [Eliminate Upload Services Plan](design/eliminate-upload-services-plan.md) | Draft | Refactoring upload services into the modular architecture |
 | [Settings UI Unification Plan](design/settings-unification-plan.md) | Implemented | Consolidated account storage design (now live) |
@@ -31,7 +31,7 @@ Architecture reference documents. These explain *how* the system works and *why*
 | **Mobile App** | | |
 | [Mobile App Architecture](design/mobile-app/architecture.md) | Draft | High-level design: on-device API calls, WebView auth, background sync, backend, phased roadmap |
 | [Mobile App — WebView Auth](design/mobile-app/webview-auth.md) | Draft | Token/cookie capture mechanics, per-integration strategy, silent re-login, network allowlist |
-| [Mobile App — Backend](design/mobile-app/backend.md) | Draft | Settings/state backend: API surface, data model, multi-device sync, Phase 2 data ownership |
+| [Mobile App — Backend](design/mobile-app/backend.md) | Superseded | Settings/state backend: API surface, data model, multi-device sync, Phase 2 data ownership |
 
 ---
 
@@ -63,6 +63,7 @@ Immutable records of significant architectural decisions and the reasoning behin
 | [ADR-009](decisions/009-monarch-pending-field-is-read-only.md) | Monarch's `pending` Field Is Read-Only; Keep the `Pending` Tag | Accepted | 2026-09-18 |
 | [ADR-010](decisions/010-credentials-are-never-stored.md) | Credentials Are Never Stored | Accepted | 2026-10-16 |
 | [ADR-012](decisions/012-fistful-sign-in.md) | Fistful Sign-In Leaves No Credential in the Script | Accepted | 2026-12-25 |
+| [ADR-013](decisions/013-fistful-records-what-was-uploaded.md) | Fistful Records What Was Uploaded | Draft | 2026-12-26 |
 | [ADR-014](decisions/014-setup-kept-on-fistful.md) | The Setup Is Kept on Fistful in Parts, and Locked Where It Is About Accounts | Accepted | 2026-12-26 |
 
 See [`decisions/README.md`](decisions/README.md) for ADR conventions and the template.

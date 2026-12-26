@@ -30,6 +30,7 @@ ADRs are **immutable once accepted**. If a decision changes, a new ADR is writte
 | [009](009-monarch-pending-field-is-read-only.md) | Monarch's `pending` Field Is Read-Only; Keep the `Pending` Tag | Accepted | 2026-09-18 |
 | [010](010-credentials-are-never-stored.md) | Credentials Are Never Stored | Accepted | 2026-10-16 |
 | [012](012-fistful-sign-in.md) | Fistful Sign-In Leaves No Credential in the Script | Accepted | 2026-12-25 |
+| [013](013-fistful-records-what-was-uploaded.md) | Fistful Records What Was Uploaded | Draft | 2026-12-26 |
 | [014](014-setup-kept-on-fistful.md) | The Setup Is Kept on Fistful in Parts, and Locked Where It Is About Accounts | Accepted | 2026-12-26 |
 
 ## Template
