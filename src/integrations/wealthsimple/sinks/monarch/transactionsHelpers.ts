@@ -6,7 +6,13 @@
 import { mapInParallel } from '../../../../core/parallel';
 import { debugLog, formatDate } from '../../../../core/utils';
 import { applyMerchantMapping } from '../../../../mappers/merchant';
-import { applyWealthsimpleCategoryMapping, saveUserWealthsimpleCategorySelection, calculateAllCategorySimilarities, type MonarchCategory, type ManualSelectionResult } from '../../../../mappers/category';
+import {
+  applyWealthsimpleCategoryMapping,
+  saveUserWealthsimpleCategorySelection,
+  calculateAllCategorySimilarities,
+  type MonarchCategory,
+  type ManualSelectionResult,
+} from '../../../../mappers/category';
 import { showMonarchCategorySelector } from '../../../../ui/components/categorySelector';
 import type { SimilarityInfo } from '../../../../types/monarch';
 import monarchApi from '../../../../api/monarch';
@@ -130,7 +136,9 @@ export function processCreditCardTransaction(
   let notes = '';
   let foreignCurrency: string | null = null;
   if (transaction.subType === 'PURCHASE' && spendDetailsMap) {
-    const spendDetails = spendDetailsMap.get(transaction.externalCanonicalId ?? '') as Parameters<typeof formatSpendNotes>[0];
+    const spendDetails = spendDetailsMap.get(transaction.externalCanonicalId ?? '') as Parameters<
+      typeof formatSpendNotes
+    >[0];
     if (spendDetails) {
       notes = formatSpendNotes(spendDetails);
       foreignCurrency = getForeignCurrencyCode(spendDetails);
@@ -176,14 +184,14 @@ interface AutoMapping {
  */
 export function getAutoMappingForSubType(subType: string | null | undefined): AutoMapping | null {
   switch (subType) {
-  case 'PAYMENT':
-    return { category: 'Credit Card Payment' };
-  case 'CASH_WITHDRAWAL':
-    return { category: 'Cash & ATM' };
-  case 'INTEREST':
-    return { category: 'Financial Fees', merchant: 'Cash Advance Interest' };
-  default:
-    return null;
+    case 'PAYMENT':
+      return { category: 'Credit Card Payment' };
+    case 'CASH_WITHDRAWAL':
+      return { category: 'Cash & ATM' };
+    case 'INTEREST':
+      return { category: 'Financial Fees', merchant: 'Cash Advance Interest' };
+    default:
+      return null;
   }
 }
 
@@ -257,7 +265,11 @@ export async function resolveCategoriesForTransactions(
 
       const mappingResult = applyWealthsimpleCategoryMapping(categoryKey, availableCategories);
 
-      if (mappingResult && typeof mappingResult === 'object' && (mappingResult as ManualSelectionResult).needsManualSelection) {
+      if (
+        mappingResult &&
+        typeof mappingResult === 'object' &&
+        (mappingResult as ManualSelectionResult).needsManualSelection
+      ) {
         const mr = mappingResult as ManualSelectionResult;
         categoriesToResolve.push({
           ...mr,
@@ -298,9 +310,15 @@ export async function resolveCategoriesForTransactions(
       const progressNum = totalCategories - remainingCount + 1;
 
       debugLog(`Showing category selector for: ${categoryToResolve.bankCategory} (${progressNum}/${totalCategories})`);
-      toast.show(`Selecting category ${progressNum} of ${totalCategories}: "${categoryToResolve.bankCategory}"`, 'debug');
+      toast.show(
+        `Selecting category ${progressNum} of ${totalCategories}: "${categoryToResolve.bankCategory}"`,
+        'debug',
+      );
 
-      const similarityData: SimilarityInfo = calculateAllCategorySimilarities(categoryToResolve.bankCategory, availableCategories as unknown as Parameters<typeof calculateAllCategorySimilarities>[1]);
+      const similarityData: SimilarityInfo = calculateAllCategorySimilarities(
+        categoryToResolve.bankCategory,
+        availableCategories as unknown as Parameters<typeof calculateAllCategorySimilarities>[1],
+      );
 
       const transactionDetails: Record<string, unknown> = {};
       if (categoryToResolve.exampleTransaction) {
@@ -318,7 +336,12 @@ export async function resolveCategoriesForTransactions(
       }
 
       const selectedCategory = await new Promise<Record<string, unknown> | null>((resolve) => {
-        showMonarchCategorySelector(categoryToResolve.bankCategory, resolve as (cat: unknown) => void, similarityData, transactionDetails);
+        showMonarchCategorySelector(
+          categoryToResolve.bankCategory,
+          resolve as (cat: unknown) => void,
+          similarityData,
+          transactionDetails,
+        );
       });
 
       if (!selectedCategory) {
@@ -367,7 +390,9 @@ export async function resolveCategoriesForTransactions(
         // Keyed by categoryKey (not a single transaction id) so every transaction that
         // shares the merchant is categorized, while intentionally NOT persisting a rule.
         oneTimeAssignments.set(upperBankCategory, sel.name as string);
-        debugLog(`User selected category mapping (one-time for "${categoryToResolve.bankCategory}"): ${categoryToResolve.bankCategory} -> ${sel.name}`);
+        debugLog(
+          `User selected category mapping (one-time for "${categoryToResolve.bankCategory}"): ${categoryToResolve.bankCategory} -> ${sel.name}`,
+        );
         toast.show(`Assigned once: "${categoryToResolve.bankCategory}" → "${sel.name}"`, 'debug');
       }
 
@@ -412,7 +437,10 @@ export async function resolveCategoriesForTransactions(
  * @param load - Loads and stores the details of one item
  */
 export async function loadEach<T>(
-  items: readonly T[], label: string, onProgress: ((message: string) => void) | undefined, load: (item: T) => Promise<void>,
+  items: readonly T[],
+  label: string,
+  onProgress: ((message: string) => void) | undefined,
+  load: (item: T) => Promise<void>,
 ): Promise<void> {
   await mapInParallel(items, async (item, index) => {
     onProgress?.(`${label} (${index + 1}/${items.length})`);

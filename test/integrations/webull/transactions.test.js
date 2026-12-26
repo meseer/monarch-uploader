@@ -206,68 +206,71 @@ describe('webull transactions', () => {
 
   it('normalizes and processes completed funding transfers (deposits and withdrawals)', () => {
     const t1 = new Date(2026, 4, 2, 10, 0, 0).getTime();
-    const rows = buildFundingRows([
-      null,
-      {
-        transferId: 'tx-1',
-        direction: 'INCOMING',
-        status: 'COMPLETED',
-        amount: '2500.00',
-        currency: 'CAD',
-        transferType: 'EFT',
-        finishTime0: t1,
-      },
-      // Duplicate transferId ignored
-      {
-        transferId: 'tx-1',
-        direction: 'INCOMING',
-        status: 'COMPLETED',
-        amount: '2500.00',
-        finishTime0: t1,
-      },
-      // Non-completed status ignored
-      {
-        id: 'tx-pending',
-        direction: 'INCOMING',
-        status: 'PROCESSING',
-        amount: '100.00',
-        finishTime: '2026-05-03',
-      },
-      // Outgoing USD wire with ISO date string
-      {
-        id: 'tx-2',
-        direction: 'OUTGOING',
-        status: 'SUCCESS',
-        amount: 500,
-        currency: 'USD',
-        type: 'WIRE',
-        finishTime: '2026-05-04T12:00:00Z',
-      },
-      // Older than fromDate
-      {
-        id: 'tx-old',
-        direction: 'INCOMING',
-        status: 'COMPLETED',
-        amount: '100',
-        createTime: '2026-01-01',
-      },
-      // Missing amount/date ignored
-      { id: 'tx-bad', status: 'COMPLETED', amount: 0 },
-      // Numeric finishTime & non-ISO date string & same-day tie-breaker
-      {
-        id: 'tx-3',
-        direction: 'INCOMING',
-        amount: '100',
-        finishTime: t1,
-      },
-      {
-        id: 'tx-4',
-        direction: 'INCOMING',
-        status: 'COMPLETED',
-        amount: '50',
-        createTime: 'May 06, 2026',
-      },
-    ], '2026-05-01');
+    const rows = buildFundingRows(
+      [
+        null,
+        {
+          transferId: 'tx-1',
+          direction: 'INCOMING',
+          status: 'COMPLETED',
+          amount: '2500.00',
+          currency: 'CAD',
+          transferType: 'EFT',
+          finishTime0: t1,
+        },
+        // Duplicate transferId ignored
+        {
+          transferId: 'tx-1',
+          direction: 'INCOMING',
+          status: 'COMPLETED',
+          amount: '2500.00',
+          finishTime0: t1,
+        },
+        // Non-completed status ignored
+        {
+          id: 'tx-pending',
+          direction: 'INCOMING',
+          status: 'PROCESSING',
+          amount: '100.00',
+          finishTime: '2026-05-03',
+        },
+        // Outgoing USD wire with ISO date string
+        {
+          id: 'tx-2',
+          direction: 'OUTGOING',
+          status: 'SUCCESS',
+          amount: 500,
+          currency: 'USD',
+          type: 'WIRE',
+          finishTime: '2026-05-04T12:00:00Z',
+        },
+        // Older than fromDate
+        {
+          id: 'tx-old',
+          direction: 'INCOMING',
+          status: 'COMPLETED',
+          amount: '100',
+          createTime: '2026-01-01',
+        },
+        // Missing amount/date ignored
+        { id: 'tx-bad', status: 'COMPLETED', amount: 0 },
+        // Numeric finishTime & non-ISO date string & same-day tie-breaker
+        {
+          id: 'tx-3',
+          direction: 'INCOMING',
+          amount: '100',
+          finishTime: t1,
+        },
+        {
+          id: 'tx-4',
+          direction: 'INCOMING',
+          status: 'COMPLETED',
+          amount: '50',
+          createTime: 'May 06, 2026',
+        },
+      ],
+      '2026-05-01',
+    );
 
     expect(rows).toHaveLength(4);
     expect(rows[0]).toMatchObject({
@@ -306,22 +309,106 @@ describe('webull transactions', () => {
   });
 
   it('builds and processes non-trade statement activities while skipping trades and zero-amount rows', async () => {
-    const { rows, invalid } = await buildStatementActivityRows([
-      { tradeDate: '2026-05-01', settlementDate: '2026-05-01', activity: 'Interest', description: 'Credit Interest 202604', quantity: 0, price: 0, amount: 2.34, currency: 'CAD' },
-      { tradeDate: '2026-05-03', settlementDate: '2026-05-03', activity: 'Transfer In', description: 'Transfer In', quantity: 0, price: 0, amount: 500, currency: 'CAD' },
-      { tradeDate: '2026-05-04', settlementDate: '2026-05-04', activity: 'Fee', description: 'Account maintenance fee - May', quantity: 0, price: 0, amount: -0.7, currency: 'CAD' },
-      { tradeDate: '2026-05-10', settlementDate: '2026-05-10', activity: 'Dividend', description: 'DIV - SAMPLE ETF', quantity: 100, price: 0, amount: 42.5, currency: 'USD' },
-      // Skipped: trade (handled by order/list)
-      { tradeDate: '2026-05-12', settlementDate: '2026-05-13', activity: 'Bought', description: 'SAMPLE CORP', quantity: 10, price: 25, amount: -250, currency: 'CAD' },
-      // Included: $0 in-kind share transfer (ATON) with share count in notes
-      { tradeDate: '2026-05-15', settlementDate: '2026-05-15', activity: 'Transfer In', description: 'Transfer in from Broker X - SAMPLE CORP', quantity: 10, price: 0, amount: 0, currency: 'USD' },
-      // Skipped: $0 row with 0 quantity
-      { tradeDate: '2026-05-16', settlementDate: '2026-05-16', activity: 'Transfer In', description: 'Zero noop', quantity: 0, price: 0, amount: 0, currency: 'CAD' },
-      // Skipped: older than fromDate
-      { tradeDate: '2026-04-01', settlementDate: '2026-04-01', activity: 'INT', description: 'Old interest', quantity: 0, price: 0, amount: 1.0, currency: 'CAD' },
-      // Unknown non-zero activity -> invalid
-      { tradeDate: '2026-05-20', settlementDate: '2026-05-20', activity: 'MYSTERY', description: 'Unknown item', quantity: 0, price: 0, amount: 12.34, currency: 'CAD' },
-    ], '2026-05-01');
+    const { rows, invalid } = await buildStatementActivityRows(
+      [
+        {
+          tradeDate: '2026-05-01',
+          settlementDate: '2026-05-01',
+          activity: 'Interest',
+          description: 'Credit Interest 202604',
+          quantity: 0,
+          price: 0,
+          amount: 2.34,
+          currency: 'CAD',
+        },
+        {
+          tradeDate: '2026-05-03',
+          settlementDate: '2026-05-03',
+          activity: 'Transfer In',
+          description: 'Transfer In',
+          quantity: 0,
+          price: 0,
+          amount: 500,
+          currency: 'CAD',
+        },
+        {
+          tradeDate: '2026-05-04',
+          settlementDate: '2026-05-04',
+          activity: 'Fee',
+          description: 'Account maintenance fee - May',
+          quantity: 0,
+          price: 0,
+          amount: -0.7,
+          currency: 'CAD',
+        },
+        {
+          tradeDate: '2026-05-10',
+          settlementDate: '2026-05-10',
+          activity: 'Dividend',
+          description: 'DIV - SAMPLE ETF',
+          quantity: 100,
+          price: 0,
+          amount: 42.5,
+          currency: 'USD',
+        },
+        // Skipped: trade (handled by order/list)
+        {
+          tradeDate: '2026-05-12',
+          settlementDate: '2026-05-13',
+          activity: 'Bought',
+          description: 'SAMPLE CORP',
+          quantity: 10,
+          price: 25,
+          amount: -250,
+          currency: 'CAD',
+        },
+        // Included: $0 in-kind share transfer (ATON) with share count in notes
+        {
+          tradeDate: '2026-05-15',
+          settlementDate: '2026-05-15',
+          activity: 'Transfer In',
+          description: 'Transfer in from Broker X - SAMPLE CORP',
+          quantity: 10,
+          price: 0,
+          amount: 0,
+          currency: 'USD',
+        },
+        // Skipped: $0 row with 0 quantity
+        {
+          tradeDate: '2026-05-16',
+          settlementDate: '2026-05-16',
+          activity: 'Transfer In',
+          description: 'Zero noop',
+          quantity: 0,
+          price: 0,
+          amount: 0,
+          currency: 'CAD',
+        },
+        // Skipped: older than fromDate
+        {
+          tradeDate: '2026-04-01',
+          settlementDate: '2026-04-01',
+          activity: 'INT',
+          description: 'Old interest',
+          quantity: 0,
+          price: 0,
+          amount: 1.0,
+          currency: 'CAD',
+        },
+        // Unknown non-zero activity -> invalid
+        {
+          tradeDate: '2026-05-20',
+          settlementDate: '2026-05-20',
+          activity: 'MYSTERY',
+          description: 'Unknown item',
+          quantity: 0,
+          price: 0,
+          amount: 12.34,
+          currency: 'CAD',
+        },
+      ],
+      '2026-05-01',
+    );
 
     expect(rows).toHaveLength(5);
     expect(invalid).toHaveLength(1);
@@ -356,10 +443,46 @@ describe('webull transactions', () => {
 
     // Edge cases: TFO withdrawal, WHT tax fee, empty-description fee/dividend, duplicate same-day rows
     const { rows: edgeRows } = await buildStatementActivityRows([
-      { tradeDate: '2026-05-05', settlementDate: '2026-05-05', activity: 'TFO', description: 'Wire Out', quantity: 0, price: 0, amount: -100, currency: 'CAD' },
-      { tradeDate: '2026-05-05', settlementDate: '2026-05-05', activity: 'TFO', description: 'Wire Out', quantity: 0, price: 0, amount: -100, currency: 'CAD' },
-      { tradeDate: '2026-05-06', settlementDate: '2026-05-06', activity: 'WHT', description: '', quantity: 0, price: 0, amount: -5.25, currency: 'USD' },
-      { tradeDate: '2026-05-07', settlementDate: '2026-05-07', activity: 'DIV', description: '', quantity: 0, price: 0, amount: 12, currency: 'CAD' },
+      {
+        tradeDate: '2026-05-05',
+        settlementDate: '2026-05-05',
+        activity: 'TFO',
+        description: 'Wire Out',
+        quantity: 0,
+        price: 0,
+        amount: -100,
+        currency: 'CAD',
+      },
+      {
+        tradeDate: '2026-05-05',
+        settlementDate: '2026-05-05',
+        activity: 'TFO',
+        description: 'Wire Out',
+        quantity: 0,
+        price: 0,
+        amount: -100,
+        currency: 'CAD',
+      },
+      {
+        tradeDate: '2026-05-06',
+        settlementDate: '2026-05-06',
+        activity: 'WHT',
+        description: '',
+        quantity: 0,
+        price: 0,
+        amount: -5.25,
+        currency: 'USD',
+      },
+      {
+        tradeDate: '2026-05-07',
+        settlementDate: '2026-05-07',
+        activity: 'DIV',
+        description: '',
+        quantity: 0,
+        price: 0,
+        amount: 12,
+        currency: 'CAD',
+      },
     ]);
     expect(edgeRows).toHaveLength(4);
     expect(edgeRows[0].referenceNumber).not.toBe(edgeRows[1].referenceNumber);

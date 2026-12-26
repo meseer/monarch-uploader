@@ -35,9 +35,7 @@ export function showFieldError(inputElement: HTMLElement | null, message: string
   const inputId = el.id || 'input';
 
   // Check if error container already exists
-  let errorContainer = inputElement.parentElement?.querySelector<HTMLElement>(
-    `.${ERROR_CLASS}[data-for="${inputId}"]`,
-  );
+  let errorContainer = inputElement.parentElement?.querySelector<HTMLElement>(`.${ERROR_CLASS}[data-for="${inputId}"]`);
 
   if (!errorContainer) {
     // Create new error container
@@ -80,9 +78,7 @@ export function clearFieldError(inputElement: HTMLElement | null): void {
   }
 
   // Remove error container
-  const errorContainer = inputElement.parentElement?.querySelector(
-    `.${ERROR_CLASS}[data-for="${inputId}"]`,
-  );
+  const errorContainer = inputElement.parentElement?.querySelector(`.${ERROR_CLASS}[data-for="${inputId}"]`);
   if (errorContainer) {
     errorContainer.remove();
   }
@@ -121,10 +117,7 @@ export function clearAllFieldErrors(container: HTMLElement | null): void {
  * @param message - The error message to show if validation fails
  * @returns True if valid, false if invalid
  */
-export function validateRequired(
-  inputElement: HTMLInputElement | null,
-  message = 'This field is required',
-): boolean {
+export function validateRequired(inputElement: HTMLInputElement | null, message = 'This field is required'): boolean {
   if (!inputElement) return false;
 
   const value = inputElement.value?.trim();
@@ -205,11 +198,7 @@ export function validateNumberRange(
  * @param message - The error message to show if validation fails
  * @returns True if valid, false if invalid
  */
-export function validateMinNumber(
-  inputElement: HTMLInputElement | null,
-  min = 0,
-  message?: string,
-): boolean {
+export function validateMinNumber(inputElement: HTMLInputElement | null, min = 0, message?: string): boolean {
   if (!inputElement) return false;
 
   const value = inputElement.value?.trim();
@@ -282,10 +271,7 @@ export function validateDateRange(
  * @param inputElement - The input element to add validation to
  * @param validationFn - The validation function to call
  */
-export function addBlurValidation(
-  inputElement: HTMLElement | null,
-  validationFn: () => void,
-): void {
+export function addBlurValidation(inputElement: HTMLElement | null, validationFn: () => void): void {
   if (!inputElement || !validationFn) return;
 
   inputElement.addEventListener('blur', () => {

@@ -104,9 +104,12 @@ export function renderAccountSettingsSection(
       `setting-tx-details-${accountId}`,
       'Store transaction details in notes',
       'When enabled, transaction details will be included in the Notes field',
-      accountEntry.storeTransactionDetailsInNotes ?? Boolean(getSettingDefault(integrationId, ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES)),
+      accountEntry.storeTransactionDetailsInNotes ??
+        Boolean(getSettingDefault(integrationId, ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES)),
       (isEnabled: boolean) => {
-        const success = accountService.updateAccountInList(integrationId, accountId, { storeTransactionDetailsInNotes: isEnabled });
+        const success = accountService.updateAccountInList(integrationId, accountId, {
+          storeTransactionDetailsInNotes: isEnabled,
+        });
         if (success) {
           toast.show(`Transaction details in notes ${isEnabled ? 'enabled' : 'disabled'}`, 'info');
         } else {
@@ -140,9 +143,12 @@ export function renderAccountSettingsSection(
       `setting-pending-${accountId}`,
       'Include pending transactions',
       'When enabled, authorized (pending) transactions are included with a "Pending" tag',
-      accountEntry.includePendingTransactions ?? Boolean(getSettingDefault(integrationId, ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS)),
+      accountEntry.includePendingTransactions ??
+        Boolean(getSettingDefault(integrationId, ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS)),
       (isEnabled: boolean) => {
-        const success = accountService.updateAccountInList(integrationId, accountId, { includePendingTransactions: isEnabled });
+        const success = accountService.updateAccountInList(integrationId, accountId, {
+          includePendingTransactions: isEnabled,
+        });
         if (success) {
           toast.show(`Pending transactions ${isEnabled ? 'enabled' : 'disabled'}`, 'info');
         } else {
@@ -154,12 +160,16 @@ export function renderAccountSettingsSection(
   }
 
   if (hasSetting(integrationId, ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS)) {
-    const defaultRetentionDays = getSettingDefault(integrationId, ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS) as number;
+    const defaultRetentionDays = getSettingDefault(
+      integrationId,
+      ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
+    ) as number;
     const currentRetentionDays = accountEntry.transactionRetentionDays ?? defaultRetentionDays;
 
     const retentionDaysSetting = document.createElement('div');
     retentionDaysSetting.id = `setting-retention-days-${accountId}`;
-    retentionDaysSetting.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--mu-bg-primary, white); border-radius: 6px; margin-bottom: 8px;';
+    retentionDaysSetting.style.cssText =
+      'display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--mu-bg-primary, white); border-radius: 6px; margin-bottom: 8px;';
 
     const retentionDaysLabel = document.createElement('div');
     retentionDaysLabel.innerHTML = `
@@ -175,7 +185,8 @@ export function renderAccountSettingsSection(
     retentionDaysInput.min = '0';
     retentionDaysInput.max = '3650';
     retentionDaysInput.value = String(currentRetentionDays);
-    retentionDaysInput.style.cssText = 'width: 70px; padding: 4px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
+    retentionDaysInput.style.cssText =
+      'width: 70px; padding: 4px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
 
     retentionDaysInput.addEventListener('change', () => {
       const value = parseInt(retentionDaysInput.value, 10);
@@ -190,7 +201,10 @@ export function renderAccountSettingsSection(
       const validation = validateLookbackVsRetention(currentLookback, value);
       if (!validation.valid) {
         retentionDaysInput.value = String(previousValue);
-        toast.show(`Retention period (${value} days) must be greater than lookback period (${currentLookback} days)`, 'error');
+        toast.show(
+          `Retention period (${value} days) must be greater than lookback period (${currentLookback} days)`,
+          'error',
+        );
         return;
       }
 
@@ -239,7 +253,8 @@ export function renderAccountSettingsSection(
       `setting-skip-categorization-${accountId}`,
       'Skip manual categorization',
       'When enabled, transactions sync without category prompts. Monarch will apply its own categorization rules.',
-      accountEntry.skipCategorization ?? Boolean(getSettingDefault(integrationId, ACCOUNT_SETTINGS.SKIP_CATEGORIZATION)),
+      accountEntry.skipCategorization ??
+        Boolean(getSettingDefault(integrationId, ACCOUNT_SETTINGS.SKIP_CATEGORIZATION)),
       (isEnabled: boolean) => {
         const success = accountService.updateAccountInList(integrationId, accountId, { skipCategorization: isEnabled });
         if (success) {
@@ -253,12 +268,16 @@ export function renderAccountSettingsSection(
   }
 
   if (hasSetting(integrationId, ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT)) {
-    const defaultRetentionCount = getSettingDefault(integrationId, ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT) as number;
+    const defaultRetentionCount = getSettingDefault(
+      integrationId,
+      ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT,
+    ) as number;
     const currentRetentionCount = accountEntry.transactionRetentionCount ?? defaultRetentionCount;
 
     const retentionCountSetting = document.createElement('div');
     retentionCountSetting.id = `setting-retention-count-${accountId}`;
-    retentionCountSetting.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--mu-bg-primary, white); border-radius: 6px; margin-bottom: 8px;';
+    retentionCountSetting.style.cssText =
+      'display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--mu-bg-primary, white); border-radius: 6px; margin-bottom: 8px;';
 
     const retentionCountLabel = document.createElement('div');
     retentionCountLabel.innerHTML = `
@@ -274,7 +293,8 @@ export function renderAccountSettingsSection(
     retentionCountInput.min = '0';
     retentionCountInput.max = '100000';
     retentionCountInput.value = String(currentRetentionCount);
-    retentionCountInput.style.cssText = 'width: 70px; padding: 4px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
+    retentionCountInput.style.cssText =
+      'width: 70px; padding: 4px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
 
     retentionCountInput.addEventListener('change', () => {
       const value = parseInt(retentionCountInput.value, 10);
@@ -284,7 +304,9 @@ export function renderAccountSettingsSection(
         return;
       }
 
-      const success = accountService.updateAccountInList(integrationId, accountId, { transactionRetentionCount: value });
+      const success = accountService.updateAccountInList(integrationId, accountId, {
+        transactionRetentionCount: value,
+      });
       if (success) {
         toast.show(`Transaction retention count set to ${value === 0 ? 'unlimited' : value}`, 'info');
         if (onUpdate) onUpdate();
@@ -321,7 +343,8 @@ function createBooleanSetting(
 ): HTMLElement {
   const setting = document.createElement('div');
   setting.id = id;
-  setting.style.cssText = 'display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--mu-bg-primary, white); border-radius: 6px; margin-bottom: 8px;';
+  setting.style.cssText =
+    'display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--mu-bg-primary, white); border-radius: 6px; margin-bottom: 8px;';
 
   const labelDiv = document.createElement('div');
   labelDiv.innerHTML = `
@@ -375,12 +398,14 @@ export function renderHoldingsMappingsSection(
   if (holdingsCount === 0) {
     const emptyMessage = document.createElement('p');
     emptyMessage.textContent = 'No holdings mappings stored. Mappings will appear here after syncing positions.';
-    emptyMessage.style.cssText = 'color: var(--mu-text-secondary, #666); font-style: italic; margin: 0; font-size: 13px;';
+    emptyMessage.style.cssText =
+      'color: var(--mu-text-secondary, #666); font-style: italic; margin: 0; font-size: 13px;';
     expandableContent.appendChild(emptyMessage);
   } else {
     const holdingsList = document.createElement('div');
     holdingsList.id = `holdings-list-${integrationId}-${accountId}`;
-    holdingsList.style.cssText = 'max-height: 250px; overflow-y: auto; border: 1px solid var(--mu-border, #e0e0e0); border-radius: 4px;';
+    holdingsList.style.cssText =
+      'max-height: 250px; overflow-y: auto; border: 1px solid var(--mu-border, #e0e0e0); border-radius: 4px;';
 
     Object.entries(holdingsMappings).forEach(([securityUuid, mappingData], index) => {
       const holdingRow = document.createElement('div');
@@ -406,14 +431,19 @@ export function renderHoldingsMappingsSection(
       deleteBtn.id = `holding-delete-${integrationId}-${accountId}-${index}`;
       deleteBtn.textContent = '🗑️';
       deleteBtn.title = 'Delete this mapping (will prompt for re-selection on next sync)';
-      deleteBtn.style.cssText = 'background: transparent; border: none; cursor: pointer; font-size: 16px; padding: 4px 8px; border-radius: 4px; transition: background-color 0.2s;';
+      deleteBtn.style.cssText =
+        'background: transparent; border: none; cursor: pointer; font-size: 16px; padding: 4px 8px; border-radius: 4px; transition: background-color 0.2s;';
       deleteBtn.addEventListener('click', async (e: Event) => {
         e.stopPropagation();
-        const confirmed = await showConfirmDialog(`Delete mapping for "${mappingData.symbol}"?\n\nYou will be prompted to select the Monarch security again on the next sync.`);
+        const confirmed = await showConfirmDialog(
+          `Delete mapping for "${mappingData.symbol}"?\n\nYou will be prompted to select the Monarch security again on the next sync.`,
+        );
         if (confirmed) {
           const updatedMappings = { ...holdingsMappings };
           delete updatedMappings[securityUuid];
-          const success = accountService.updateAccountInList(integrationId, accountId, { holdingsMappings: updatedMappings });
+          const success = accountService.updateAccountInList(integrationId, accountId, {
+            holdingsMappings: updatedMappings,
+          });
           if (success) {
             toast.show(`Deleted mapping for ${mappingData.symbol}`, 'info');
             if (onRefresh) setTimeout(onRefresh, 300);
@@ -422,8 +452,12 @@ export function renderHoldingsMappingsSection(
           }
         }
       });
-      deleteBtn.addEventListener('mouseover', () => { deleteBtn.style.backgroundColor = '#f8d7da'; });
-      deleteBtn.addEventListener('mouseout', () => { deleteBtn.style.backgroundColor = 'transparent'; });
+      deleteBtn.addEventListener('mouseover', () => {
+        deleteBtn.style.backgroundColor = '#f8d7da';
+      });
+      deleteBtn.addEventListener('mouseout', () => {
+        deleteBtn.style.backgroundColor = 'transparent';
+      });
 
       holdingRow.appendChild(deleteBtn);
       holdingsList.appendChild(holdingRow);
@@ -437,10 +471,13 @@ export function renderHoldingsMappingsSection(
     const deleteAllBtn = document.createElement('button');
     deleteAllBtn.id = `holdings-delete-all-${integrationId}-${accountId}`;
     deleteAllBtn.textContent = 'Delete All Mappings';
-    deleteAllBtn.style.cssText = 'padding: 6px 12px; border: none; border-radius: 4px; background: #dc3545; color: white; cursor: pointer; font-size: 12px; font-weight: 500; transition: background-color 0.2s;';
+    deleteAllBtn.style.cssText =
+      'padding: 6px 12px; border: none; border-radius: 4px; background: #dc3545; color: white; cursor: pointer; font-size: 12px; font-weight: 500; transition: background-color 0.2s;';
     deleteAllBtn.addEventListener('click', async (e: Event) => {
       e.stopPropagation();
-      const confirmed = await showConfirmDialog(`Are you sure you want to delete ALL ${holdingsCount} holdings mapping(s)?\n\nYou will be prompted to re-select Monarch securities on the next sync.`);
+      const confirmed = await showConfirmDialog(
+        `Are you sure you want to delete ALL ${holdingsCount} holdings mapping(s)?\n\nYou will be prompted to re-select Monarch securities on the next sync.`,
+      );
       if (confirmed) {
         const success = accountService.updateAccountInList(integrationId, accountId, { holdingsMappings: {} });
         if (success) {
@@ -451,8 +488,12 @@ export function renderHoldingsMappingsSection(
         }
       }
     });
-    deleteAllBtn.addEventListener('mouseover', () => { deleteAllBtn.style.backgroundColor = '#c82333'; });
-    deleteAllBtn.addEventListener('mouseout', () => { deleteAllBtn.style.backgroundColor = '#dc3545'; });
+    deleteAllBtn.addEventListener('mouseover', () => {
+      deleteAllBtn.style.backgroundColor = '#c82333';
+    });
+    deleteAllBtn.addEventListener('mouseout', () => {
+      deleteAllBtn.style.backgroundColor = '#dc3545';
+    });
 
     deleteAllContainer.appendChild(deleteAllBtn);
     expandableContent.appendChild(deleteAllContainer);
@@ -495,7 +536,8 @@ export function createGenericAccountCards(
 
     const card = document.createElement('div');
     card.id = `${integrationId}-account-card-${accountId}`;
-    card.style.cssText = 'border: 1px solid var(--mu-border, #e0e0e0); border-radius: 8px; margin-bottom: 15px; overflow: hidden; transition: all 0.2s;';
+    card.style.cssText =
+      'border: 1px solid var(--mu-border, #e0e0e0); border-radius: 8px; margin-bottom: 15px; overflow: hidden; transition: all 0.2s;';
 
     const cardHeader = document.createElement('div');
     cardHeader.id = `${integrationId}-account-header-${accountId}`;
@@ -542,7 +584,8 @@ export function createGenericAccountCards(
       const closedBadge = document.createElement('span');
       closedBadge.id = `${integrationId}-closed-badge-${accountId}`;
       closedBadge.textContent = 'Closed';
-      closedBadge.style.cssText = 'background: var(--mu-closed-badge-bg, #9e9e9e); color: white; font-size: 0.7em; padding: 2px 6px; border-radius: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;';
+      closedBadge.style.cssText =
+        'background: var(--mu-closed-badge-bg, #9e9e9e); color: white; font-size: 0.7em; padding: 2px 6px; border-radius: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;';
       nameRow.appendChild(closedBadge);
     }
 
@@ -596,7 +639,10 @@ export function createGenericAccountCards(
         });
       }
       if (success) {
-        toast.show(`Account ${sourceAccount.nickname || sourceAccount.name} ${isEnabled ? 'enabled' : 'disabled'}`, 'info');
+        toast.show(
+          `Account ${sourceAccount.nickname || sourceAccount.name} ${isEnabled ? 'enabled' : 'disabled'}`,
+          'info',
+        );
         setTimeout(onRefresh, 500);
       } else {
         toast.show('Failed to update account status', 'error');
@@ -610,11 +656,14 @@ export function createGenericAccountCards(
     const deleteButton = document.createElement('button');
     deleteButton.id = `${integrationId}-delete-btn-${accountId}`;
     deleteButton.textContent = '🗑️';
-    deleteButton.style.cssText = 'margin-left: 10px; background: transparent; color: #dc3545; border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; font-size: 24px; display: flex; align-items: center; justify-content: center; transition: all 0.2s;';
+    deleteButton.style.cssText =
+      'margin-left: 10px; background: transparent; color: #dc3545; border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; font-size: 24px; display: flex; align-items: center; justify-content: center; transition: all 0.2s;';
     deleteButton.addEventListener('click', async (e: Event) => {
       e.stopPropagation();
       const accountName = sourceAccount.nickname || sourceAccount.name || accountId;
-      const confirmed = await showConfirmDialog(`Are you sure you want to delete the account "${accountName}"?\n\nThis will remove all mappings and settings for this account.`);
+      const confirmed = await showConfirmDialog(
+        `Are you sure you want to delete the account "${accountName}"?\n\nThis will remove all mappings and settings for this account.`,
+      );
       if (confirmed) {
         const success = accountService.removeAccount(integrationId, accountId);
         if (success) {
@@ -625,26 +674,37 @@ export function createGenericAccountCards(
         }
       }
     });
-    deleteButton.addEventListener('mouseover', () => { deleteButton.style.backgroundColor = '#f8d7da'; });
-    deleteButton.addEventListener('mouseout', () => { deleteButton.style.backgroundColor = 'transparent'; });
+    deleteButton.addEventListener('mouseover', () => {
+      deleteButton.style.backgroundColor = '#f8d7da';
+    });
+    deleteButton.addEventListener('mouseout', () => {
+      deleteButton.style.backgroundColor = 'transparent';
+    });
     cardHeader.appendChild(deleteButton);
 
     const expandableContent = document.createElement('div');
     expandableContent.id = `${integrationId}-expandable-${accountId}`;
-    expandableContent.style.cssText = 'display: none; padding: 15px; background-color: var(--mu-bg-secondary, #f8f9fa); border-top: 1px solid var(--mu-border, #e0e0e0);';
+    expandableContent.style.cssText =
+      'display: none; padding: 15px; background-color: var(--mu-bg-secondary, #f8f9fa); border-top: 1px solid var(--mu-border, #e0e0e0);';
 
     expandableContent.appendChild(renderAccountSettingsSection(integrationId, accountEntry, accountId, onRefresh));
     expandableContent.appendChild(renderCardholderMappingsSection(integrationId, accountEntry, accountId, onRefresh));
-    expandableContent.appendChild(renderTransactionsManagementSection(integrationId, accountEntry, accountId, onRefresh));
+    expandableContent.appendChild(
+      renderTransactionsManagementSection(integrationId, accountEntry, accountId, onRefresh),
+    );
     expandableContent.appendChild(renderHoldingsMappingsSection(integrationId, accountEntry, accountId, onRefresh));
-    expandableContent.appendChild(renderDebugJsonSection(integrationId, accountEntry as Record<string, unknown>, accountId, onRefresh));
+    expandableContent.appendChild(
+      renderDebugJsonSection(integrationId, accountEntry as Record<string, unknown>, accountId, onRefresh),
+    );
 
     card.appendChild(cardHeader);
     card.appendChild(expandableContent);
 
     let isExpanded = false;
     cardHeader.addEventListener('click', (e: Event) => {
-      if ((e.target as HTMLElement) === deleteButton || (e.target as HTMLElement).closest('[id*="toggle-container"]')) return;
+      if ((e.target as HTMLElement) === deleteButton || (e.target as HTMLElement).closest('[id*="toggle-container"]')) {
+        return;
+      }
       isExpanded = !isExpanded;
       expandableContent.style.display = isExpanded ? 'block' : 'none';
       expandIcon.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(270deg)';
@@ -652,12 +712,16 @@ export function createGenericAccountCards(
 
     cardHeader.addEventListener('mouseover', () => {
       if (!isExpanded) {
-        cardHeader.style.backgroundColor = !syncEnabled ? 'var(--mu-hover-bg, #f0f0f0)' : 'var(--mu-bg-secondary, #f8f9fa)';
+        cardHeader.style.backgroundColor = !syncEnabled
+          ? 'var(--mu-hover-bg, #f0f0f0)'
+          : 'var(--mu-bg-secondary, #f8f9fa)';
       }
     });
     cardHeader.addEventListener('mouseout', () => {
       if (!isExpanded) {
-        cardHeader.style.backgroundColor = !syncEnabled ? 'var(--mu-bg-tertiary, #fafafa)' : 'var(--mu-bg-primary, #fff)';
+        cardHeader.style.backgroundColor = !syncEnabled
+          ? 'var(--mu-bg-tertiary, #fafafa)'
+          : 'var(--mu-bg-primary, #fff)';
       }
     });
 

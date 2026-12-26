@@ -4,7 +4,11 @@ const capabilities = (type) => manifest.capabilitiesForAccount({ accountId: 'a',
 
 describe('Wealthsimple manifest', () => {
   it('keeps the storage of older versions', () => {
-    expect(manifest.storageKeys).toEqual({ accountsList: 'wealthsimple_accounts_list', config: 'wealthsimple_config', cache: null });
+    expect(manifest.storageKeys).toEqual({
+      accountsList: 'wealthsimple_accounts_list',
+      config: 'wealthsimple_config',
+      cache: null,
+    });
     expect(manifest.accountKeyName).toBe('wealthsimpleAccount');
     expect(manifest.defaultLookbackDays).toBe(7);
   });
@@ -22,7 +26,9 @@ describe('Wealthsimple manifest', () => {
 
   it('syncs only the balance of an account type it does not know', () => {
     expect(capabilities('NEW_TYPE')).toMatchObject({
-      hasHoldings: false, hasTransactions: false, transactionsUnavailable: 'Unsupported account type: NEW_TYPE',
+      hasHoldings: false,
+      hasTransactions: false,
+      transactionsUnavailable: 'Unsupported account type: NEW_TYPE',
     });
   });
 
@@ -31,6 +37,8 @@ describe('Wealthsimple manifest', () => {
       accountCreateDefaults: { defaultType: 'credit', defaultSubtype: 'credit_card', accountType: 'credit' },
       settings: { invertBalance: true },
     });
-    expect(manifest.accountDefaultsForAccount({ type: 'NEW_TYPE' }).accountCreateDefaults.defaultType).toBe('brokerage');
+    expect(manifest.accountDefaultsForAccount({ type: 'NEW_TYPE' }).accountCreateDefaults.defaultType).toBe(
+      'brokerage',
+    );
   });
 });

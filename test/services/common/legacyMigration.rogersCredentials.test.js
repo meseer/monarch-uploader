@@ -149,7 +149,10 @@ describe('purgeStoredRogersBankCredentials', () => {
   test('runs as part of the eager migration at script load', () => {
     const store = useInMemoryGmStorage({
       rogersbank_auth_token: 'Bearer legacy-token',
-      rogersbank_config: JSON.stringify({ auth: { authToken: 'Bearer stored-token' }, categoryMappings: CATEGORY_MAPPINGS }),
+      rogersbank_config: JSON.stringify({
+        auth: { authToken: 'Bearer stored-token' },
+        categoryMappings: CATEGORY_MAPPINGS,
+      }),
     });
 
     migrateAllLegacyStorage();

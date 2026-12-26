@@ -1,5 +1,10 @@
 import {
-  fetchActivities, generateDateChunks, isPendingActivity, mapActivityToCategory, processActivity, sanitizeInvestmentVehicleName,
+  fetchActivities,
+  generateDateChunks,
+  isPendingActivity,
+  mapActivityToCategory,
+  processActivity,
+  sanitizeInvestmentVehicleName,
 } from '../../../src/integrations/canadalife/sinks/monarch/transactions';
 import { CanadaLifeTokenExpiredError } from '../../../src/integrations/canadalife/source/errors';
 import { PENDING_ACTIVITY, buildActivities } from './fixtures';
@@ -50,7 +55,10 @@ describe('processActivity', () => {
 
   it('keeps sells negative', () => {
     const sell = processActivity({
-      ...ACTIVITY, Activity: 'You switched to another investment', Amount: -100, Units: -0.5,
+      ...ACTIVITY,
+      Activity: 'You switched to another investment',
+      Amount: -100,
+      Units: -0.5,
     });
     expect(sell).toMatchObject({ amount: -100, autoCategory: 'Sell' });
     expect(sell.notes).toContain('Sold 0.500000 of');
@@ -93,9 +101,8 @@ describe('generateDateChunks', () => {
 });
 
 describe('fetchActivities', () => {
-  const load = (loadActivityReport, from, callbacks = {}) => fetchActivities(
-    { loadActivityReport }, 'plan', from, '2026-09-30', { onProgress: vi.fn(), ...callbacks },
-  );
+  const load = (loadActivityReport, from, callbacks = {}) =>
+    fetchActivities({ loadActivityReport }, 'plan', from, '2026-09-30', { onProgress: vi.fn(), ...callbacks });
   const report = (activities) => ({ activities });
 
   it('returns activities oldest first and counts identical ones once', async () => {
@@ -105,12 +112,19 @@ describe('fetchActivities', () => {
   });
 
   it('reports a part that failed, so the sync can load it again', async () => {
-    const loader = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(report([ACTIVITY]));
+    const loader = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValue(report([ACTIVITY]));
     const { activities, invalid } = await load(loader, '2025-08-01');
     expect(activities).toEqual([ACTIVITY]);
-    expect(invalid).toEqual([{
-      date: '2025-08-01', description: 'Activities from 2025-08-01 to 2026-08-01', reasons: ['timeout'],
-    }]);
+    expect(invalid).toEqual([
+      {
+        date: '2025-08-01',
+        description: 'Activities from 2025-08-01 to 2026-08-01',
+        reasons: ['timeout'],
+      },
+    ]);
   });
 
   it('fails when nothing could be loaded', async () => {
@@ -126,7 +140,10 @@ describe('fetchActivities', () => {
 
   it('reports a cancelled sync as such', async () => {
     const controller = new AbortController();
-    const loader = vi.fn(async () => { controller.abort(); throw new Error('aborted'); });
+    const loader = vi.fn(async () => {
+      controller.abort();
+      throw new Error('aborted');
+    });
     await expect(load(loader, '2024-08-01', { signal: controller.signal })).rejects.toThrow(/^Cancelled$/);
     expect(loader).toHaveBeenCalledWith('plan', '2024-08-01', '2025-08-01', controller.signal);
   });

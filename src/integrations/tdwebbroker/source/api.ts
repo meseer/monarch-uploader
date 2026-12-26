@@ -21,8 +21,16 @@ import { debugLog } from '../../../core/utils';
 import { normalizeAccounts } from './accounts';
 import { toTdTimestamp } from './dates';
 import type {
-  TdAccount, TdActivityRecord, TdActivityResponse, TdBalanceTrendPoint, TdChartResponse, TdDetailsResponse,
-  TdFxEntry, TdOpenOrder, TdOrdersResponse, TdPositionsResponse,
+  TdAccount,
+  TdActivityRecord,
+  TdActivityResponse,
+  TdBalanceTrendPoint,
+  TdChartResponse,
+  TdDetailsResponse,
+  TdFxEntry,
+  TdOpenOrder,
+  TdOrdersResponse,
+  TdPositionsResponse,
 } from './types';
 
 export const TD_ORIGIN = 'https://webbroker.td.com';
@@ -113,7 +121,9 @@ function assertOk(response: HttpResponse, what: string, sessionOn403: boolean): 
   if (status === 401 || (status === 403 && sessionOn403)) throw new Error(SESSION_MESSAGE);
   if (status === 403) throw new Error(`TD WebBroker refused access (${what}).`);
   if (status === 404) throw new Error(`TD WebBroker endpoint not found (${what}).`);
-  if (status >= 500) throw new Error(`TD WebBroker is having problems (${what}, HTTP ${status}). Please try again later.`);
+  if (status >= 500) {
+    throw new Error(`TD WebBroker is having problems (${what}, HTTP ${status}). Please try again later.`);
+  }
   if (status < 200 || status >= 300) throw new Error(`TD WebBroker error: HTTP ${status} (${what}).`);
   // A signed-out session answers with the HTML sign-in page instead of JSON.
   if (/^\s*</.test(response.responseText || '')) throw new Error(SESSION_MESSAGE);
@@ -128,7 +138,13 @@ function assertOk(response: HttpResponse, what: string, sessionOn403: boolean): 
 export function createApi(httpClient: HttpClient): TdApiClient {
   let accountCache: TdAccount[] | null = null;
 
-  async function call<T>(method: 'GET' | 'POST', path: string, what: string, body?: object, sessionOn403 = false): Promise<T> {
+  async function call<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    what: string,
+    body?: object,
+    sessionOn403 = false,
+  ): Promise<T> {
     const separator = path.includes('?') ? '&' : '?';
     const response = await httpClient.request({
       method,
@@ -174,24 +190,28 @@ export function createApi(httpClient: HttpClient): TdApiClient {
     };
   }
 
-  async function searchActivity(accountId: string, range?: { startDate: string; endDate: string }): Promise<TdActivityRecord[]> {
+  async function searchActivity(
+    accountId: string,
+    range?: { startDate: string; endDate: string },
+  ): Promise<TdActivityRecord[]> {
     const account = await getAccount(accountId);
     const filter = range
       ? {
-        startDate: toTdTimestamp(range.startDate),
-        endDate: toTdTimestamp(range.endDate, true),
-        dateType: 'TRADE_DATE',
-        sortBy: 'TRADE_DATE',
-        sortDirection: 'DESC',
-      }
+          startDate: toTdTimestamp(range.startDate),
+          endDate: toTdTimestamp(range.endDate, true),
+          dateType: 'TRADE_DATE',
+          sortBy: 'TRADE_DATE',
+          sortDirection: 'DESC',
+        }
       : {};
     const records: TdActivityRecord[] = [];
     let restartToken = '';
     for (let page = 0; page < MAX_ACTIVITY_PAGES; page += 1) {
-      const body = await call<TdActivityResponse>(
-        'POST', '/v2/accountsV2/activity/search-requests', 'activity',
-        { accountId: account.apiId, restartToken, ...filter },
-      );
+      const body = await call<TdActivityResponse>('POST', '/v2/accountsV2/activity/search-requests', 'activity', {
+        accountId: account.apiId,
+        restartToken,
+        ...filter,
+      });
       records.push(...(Array.isArray(body?.records) ? body.records : []));
       restartToken = String(body?.pagination?.restartToken || '');
       if (!restartToken) return records;
@@ -206,11 +226,13 @@ export function createApi(httpClient: HttpClient): TdApiClient {
     const terms = Array.isArray(body?.orderTerms) ? body.orderTerms : [];
     return terms
       .filter((term) => term.accountInfo?.accountId === account.apiId || term.accountInfo?.accountNumber === accountId)
-      .flatMap((term) => (term.order || []).map((order) => ({
-        ...order,
-        accountNumber: accountId,
-        orderSubmissionDate: term.orderSubmissionDate,
-      })));
+      .flatMap((term) =>
+        (term.order || []).map((order) => ({
+          ...order,
+          accountNumber: accountId,
+          orderSubmissionDate: term.orderSubmissionDate,
+        })),
+      );
   }
 
   async function getOpenOrders(accountId: string): Promise<TdOpenOrder[]> {
@@ -255,13 +277,16 @@ export function createApi(httpClient: HttpClient): TdApiClient {
     async getPositions(accountId: string) {
       const account = await getAccount(accountId);
       // Used to look up symbols for transactions and again for holdings
-      const body = await readOnce(`td:positions:${accountId}`, () => call<TdPositionsResponse>(
-        'GET',
-        `/v2/accountsV2/${encodeURIComponent(account.apiId)}/positions?includeQuotes=false&retrieveDataWhenMarketIsClosed=true`,
-        'positions',
-      ));
-      const cash = num(body?.accountDetails?.additionalDetails?.HOLDINGS_BALANCES?.realTimeCashBalance)
-        ?? num(body?.accountDetails?.cashBalance);
+      const body = await readOnce(`td:positions:${accountId}`, () =>
+        call<TdPositionsResponse>(
+          'GET',
+          `/v2/accountsV2/${encodeURIComponent(account.apiId)}/positions?includeQuotes=false&retrieveDataWhenMarketIsClosed=true`,
+          'positions',
+        ),
+      );
+      const cash =
+        num(body?.accountDetails?.additionalDetails?.HOLDINGS_BALANCES?.realTimeCashBalance) ??
+        num(body?.accountDetails?.cashBalance);
       return {
         currency: account.currency,
         records: Array.isArray(body?.records) ? body.records : [],

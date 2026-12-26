@@ -193,7 +193,8 @@ export function showManualCategorizationDialog(
     font-size: 0.9em;
   `;
 
-  let quickInfoHtml = '<div style="font-weight: bold; margin-bottom: 8px; color: var(--mu-text-primary, #333);">Quick Summary:</div>';
+  let quickInfoHtml =
+    '<div style="font-weight: bold; margin-bottom: 8px; color: var(--mu-text-primary, #333);">Quick Summary:</div>';
 
   // Type and SubType
   if (transaction.type || transaction.subType) {
@@ -207,7 +208,8 @@ export function showManualCategorizationDialog(
   if (transaction.amount !== undefined) {
     const isNegative = transaction.amountSign === 'negative';
     const amountValue = isNegative ? -Math.abs(transaction.amount) : Math.abs(transaction.amount);
-    const amountColor = amountValue < 0 ? 'var(--mu-status-error-text, #dc3545)' : 'var(--mu-status-success-text, #28a745)';
+    const amountColor =
+      amountValue < 0 ? 'var(--mu-status-error-text, #dc3545)' : 'var(--mu-status-success-text, #28a745)';
     quickInfoHtml += `<div style="margin-bottom: 4px;">
       <span style="color: var(--mu-text-secondary, #666);">Amount:</span>
       <span style="font-weight: 500; color: ${amountColor};">$${amountValue.toFixed(2)} ${escapeHtml(transaction.currency || 'CAD')}</span>
@@ -242,7 +244,8 @@ export function showManualCategorizationDialog(
 
   const merchantLabel = document.createElement('label');
   merchantLabel.id = 'manual-categorization-merchant-label';
-  merchantLabel.style.cssText = 'display: block; font-weight: bold; margin-bottom: 5px; color: var(--mu-text-primary, #333);';
+  merchantLabel.style.cssText =
+    'display: block; font-weight: bold; margin-bottom: 5px; color: var(--mu-text-primary, #333);';
   merchantLabel.textContent = 'Merchant Name *';
   merchantSection.appendChild(merchantLabel);
 
@@ -269,7 +272,8 @@ export function showManualCategorizationDialog(
 
   const categoryLabel = document.createElement('label');
   categoryLabel.id = 'manual-categorization-category-label';
-  categoryLabel.style.cssText = 'display: block; font-weight: bold; margin-bottom: 5px; color: var(--mu-text-primary, #333);';
+  categoryLabel.style.cssText =
+    'display: block; font-weight: bold; margin-bottom: 5px; color: var(--mu-text-primary, #333);';
   categoryLabel.textContent = 'Category *';
   categorySection.appendChild(categoryLabel);
 

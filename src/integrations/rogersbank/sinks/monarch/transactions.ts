@@ -73,7 +73,7 @@ function processTransaction(tx: RogersRawTransaction, isPending: boolean): Proce
     amount: -(Number(tx.amount?.value) || 0),
     referenceNumber: tx.referenceNumber || '',
     isPending,
-    pendingId: isPending ? ((tx.generatedId as string) || null) : null,
+    pendingId: isPending ? (tx.generatedId as string) || null : null,
     txHashId: (tx.txHashId as string | undefined) ?? null,
     autoCategory: getAutoCategory(tx),
     bankCategory: getBankCategory(tx),
@@ -134,8 +134,8 @@ export function getPendingIdFields(tx: RogersRawTransaction): string[] {
   const hasForeignAmount = Boolean(tx.foreign?.originalAmount?.value);
   return [
     tx.date || '',
-    String(hasForeignAmount ? (tx.foreign?.originalAmount?.value || '') : (tx.amount?.value || '')),
-    hasForeignAmount ? (tx.foreign?.originalAmount?.currency || '') : (tx.amount?.currency || ''),
+    String(hasForeignAmount ? tx.foreign?.originalAmount?.value || '' : tx.amount?.value || ''),
+    hasForeignAmount ? tx.foreign?.originalAmount?.currency || '' : tx.amount?.currency || '',
     (tx.merchant?.name || '').substring(0, MERCHANT_NAME_HASH_LENGTH),
     tx.merchant?.categoryCode || '',
     tx.cardNumber || '',
@@ -152,7 +152,9 @@ export function getSettledAmount(tx: RogersRawTransaction): number {
  * @param rate - Exchange rate to show
  */
 function formatFxLines(foreign: NonNullable<RogersRawTransaction['foreign']>, rate: number): string[] {
-  const lines = [`${foreign.originalAmount?.value} ${foreign.originalAmount?.currency || ''} @ ${rate > 0 ? rate : 'N/A'}`];
+  const lines = [
+    `${foreign.originalAmount?.value} ${foreign.originalAmount?.currency || ''} @ ${rate > 0 ? rate : 'N/A'}`,
+  ];
   if (foreign.exchangeFee?.value) {
     lines.push(`Exchange fee: ${foreign.exchangeFee.value} ${foreign.exchangeFee.currency || 'CAD'}`);
   }
@@ -162,7 +164,7 @@ function formatFxLines(foreign: NonNullable<RogersRawTransaction['foreign']>, ra
 /** The base exchange rate, which Rogers sends as a number or as `{ parsedValue }` */
 function getBaseRate(foreign: NonNullable<RogersRawTransaction['foreign']>): number {
   const rate = foreign.conversionRate;
-  return typeof rate === 'number' ? rate : (rate?.parsedValue || 0);
+  return typeof rate === 'number' ? rate : rate?.parsedValue || 0;
 }
 
 /**
@@ -174,7 +176,9 @@ function getBaseRate(foreign: NonNullable<RogersRawTransaction['foreign']>): num
  */
 export function buildTransactionNotes(
   tx: Record<string, unknown>,
-  { storeTransactionDetailsInNotes = false }: { storeTransactionDetailsInNotes: boolean } = { storeTransactionDetailsInNotes: false },
+  { storeTransactionDetailsInNotes = false }: { storeTransactionDetailsInNotes: boolean } = {
+    storeTransactionDetailsInNotes: false,
+  },
 ): string {
   const processed = tx as ProcessedRogersTransaction;
   const parts: string[] = [];

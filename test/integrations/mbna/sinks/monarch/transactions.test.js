@@ -24,7 +24,10 @@ vi.mock('../../../../../src/mappers/merchant', () => ({
       return desc.substring(0, asteriskIndex);
     }
     // Title case for other descriptions
-    return desc.split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+    return desc
+      .split(' ')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
   }),
 }));
 
@@ -95,7 +98,7 @@ describe('MBNA Transaction Processing', () => {
         transactionDate: '2026-02-17',
         description: 'UBER *EATS HELP.UBER.COM ON',
         referenceNumber: 'TEMP',
-        amount: 25.50,
+        amount: 25.5,
         endingIn: '4201',
         generatedId: 'mbna-tx:abc123def456ab78',
         isPending: true,
@@ -230,9 +233,7 @@ describe('MBNA Transaction Processing', () => {
         return null;
       });
 
-      const transactions = [
-        { merchant: 'Amazon.ca', autoCategory: null, date: '2026-02-15', amount: -50 },
-      ];
+      const transactions = [{ merchant: 'Amazon.ca', autoCategory: null, date: '2026-02-15', amount: -50 }];
 
       const result = await resolveMbnaCategories(transactions, 'acc-123');
 
@@ -246,9 +247,7 @@ describe('MBNA Transaction Processing', () => {
       });
       stringSimilarity.mockReturnValue(0.98);
 
-      const transactions = [
-        { merchant: 'Groceries', autoCategory: null, date: '2026-02-15', amount: -50 },
-      ];
+      const transactions = [{ merchant: 'Groceries', autoCategory: null, date: '2026-02-15', amount: -50 }];
 
       const result = await resolveMbnaCategories(transactions, 'acc-123');
 
@@ -267,7 +266,13 @@ describe('MBNA Transaction Processing', () => {
       });
 
       const transactions = [
-        { merchant: 'Amazon.ca', autoCategory: null, date: '2026-02-15', amount: -50, originalStatement: 'Amazon.ca*RA6HH70U3' },
+        {
+          merchant: 'Amazon.ca',
+          autoCategory: null,
+          date: '2026-02-15',
+          amount: -50,
+          originalStatement: 'Amazon.ca*RA6HH70U3',
+        },
       ];
 
       const result = await resolveMbnaCategories(transactions, 'acc-123');
@@ -338,12 +343,11 @@ describe('MBNA Transaction Processing', () => {
         callback(null); // Cancel
       });
 
-      const transactions = [
-        { merchant: 'Amazon.ca', autoCategory: null, date: '2026-02-15', amount: -50 },
-      ];
+      const transactions = [{ merchant: 'Amazon.ca', autoCategory: null, date: '2026-02-15', amount: -50 }];
 
-      await expect(resolveMbnaCategories(transactions, 'acc-123'))
-        .rejects.toThrow('Category selection cancelled for "Amazon.ca"');
+      await expect(resolveMbnaCategories(transactions, 'acc-123')).rejects.toThrow(
+        'Category selection cancelled for "Amazon.ca"',
+      );
     });
 
     it('should deduplicate merchants — only prompt once per unique merchant', async () => {
@@ -424,9 +428,7 @@ describe('MBNA Transaction Processing', () => {
     it('should read skipCategorization from account data', async () => {
       accountService.getAccountData.mockReturnValue({ skipCategorization: true });
 
-      const transactions = [
-        { merchant: 'Amazon.ca', autoCategory: null, date: '2026-02-15', amount: -50 },
-      ];
+      const transactions = [{ merchant: 'Amazon.ca', autoCategory: null, date: '2026-02-15', amount: -50 }];
 
       await resolveMbnaCategories(transactions, 'acc-123');
 
@@ -436,9 +438,7 @@ describe('MBNA Transaction Processing', () => {
     it('should handle failed Monarch categories fetch gracefully', async () => {
       monarchApi.getCategoriesAndGroups.mockRejectedValue(new Error('Network error'));
 
-      const transactions = [
-        { merchant: 'Amazon.ca', autoCategory: null, date: '2026-02-15', amount: -50 },
-      ];
+      const transactions = [{ merchant: 'Amazon.ca', autoCategory: null, date: '2026-02-15', amount: -50 }];
 
       // Should not throw, just set Uncategorized
       const result = await resolveMbnaCategories(transactions, 'acc-123');

@@ -75,7 +75,9 @@ describe('Wealthsimple Transaction Rules Engine - Cash E-Transfer', () => {
         const result = applyTransactionRule(transaction);
 
         expect(result.merchant).toBe('e-Transfer from john@example.com');
-        expect(result.originalStatement).toBe('DEPOSIT:E_TRANSFER:Interac e-Transfer from john@example.com (john@example.com)');
+        expect(result.originalStatement).toBe(
+          'DEPOSIT:E_TRANSFER:Interac e-Transfer from john@example.com (john@example.com)',
+        );
       });
 
       it('should fall back to Unknown when both name and email are missing', () => {
@@ -138,7 +140,9 @@ describe('Wealthsimple Transaction Rules Engine - Cash E-Transfer', () => {
         expect(result.ruleId).toBe('e-transfer');
         expect(result.category).toBe('Transfer');
         expect(result.merchant).toBe('e-Transfer to Jane Smith');
-        expect(result.originalStatement).toBe('WITHDRAWAL:E_TRANSFER:Interac e-Transfer to Jane Smith (jane@example.com)');
+        expect(result.originalStatement).toBe(
+          'WITHDRAWAL:E_TRANSFER:Interac e-Transfer to Jane Smith (jane@example.com)',
+        );
       });
 
       it('should fall back to email when name is missing', () => {
@@ -153,7 +157,9 @@ describe('Wealthsimple Transaction Rules Engine - Cash E-Transfer', () => {
         const result = applyTransactionRule(transaction);
 
         expect(result.merchant).toBe('e-Transfer to jane@example.com');
-        expect(result.originalStatement).toBe('WITHDRAWAL:E_TRANSFER:Interac e-Transfer to jane@example.com (jane@example.com)');
+        expect(result.originalStatement).toBe(
+          'WITHDRAWAL:E_TRANSFER:Interac e-Transfer to jane@example.com (jane@example.com)',
+        );
       });
 
       it('should fall back to Unknown when both name and email are missing', () => {
@@ -200,7 +206,9 @@ describe('Wealthsimple Transaction Rules Engine - Cash E-Transfer', () => {
 
         // Non-WITHDRAWAL types should be treated as incoming
         expect(result.merchant).toBe('e-Transfer from Bob');
-        expect(result.originalStatement).toBe('SOME_OTHER_TYPE:E_TRANSFER:Interac e-Transfer from Bob (bob@example.com)');
+        expect(result.originalStatement).toBe(
+          'SOME_OTHER_TYPE:E_TRANSFER:Interac e-Transfer from Bob (bob@example.com)',
+        );
       });
     });
   });
@@ -977,11 +985,11 @@ describe('Wealthsimple Transaction Rules Engine - Cash E-Transfer', () => {
     it('should extract annotation from status summary', () => {
       const statusSummary = {
         id: 'funding_intent-XlVAMs38eHXAMyBguEFOdMArAKZ',
-        annotation: 'For mom\'s medical screening',
+        annotation: "For mom's medical screening",
         activityFrequency: 'one_time',
         isCancellable: false,
       };
-      expect(extractStatusSummaryAnnotation(statusSummary)).toBe('For mom\'s medical screening');
+      expect(extractStatusSummaryAnnotation(statusSummary)).toBe("For mom's medical screening");
     });
 
     it('should return annotation when other fields are missing', () => {
@@ -1077,14 +1085,14 @@ describe('Wealthsimple Transaction Rules Engine - Cash E-Transfer', () => {
       const enrichmentMap = new Map();
       enrichmentMap.set('status-summary:funding_intent-abc123', {
         id: 'funding_intent-abc123',
-        annotation: 'For mom\'s medical screening',
+        annotation: "For mom's medical screening",
         activityFrequency: 'one_time',
       });
 
       const result = applyTransactionRule(transaction, enrichmentMap);
 
       expect(result).not.toBeNull();
-      expect(result.notes).toBe('For mom\'s medical screening');
+      expect(result.notes).toBe("For mom's medical screening");
       expect(result.technicalDetails).toBe('');
     });
 

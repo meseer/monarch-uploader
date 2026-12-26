@@ -12,7 +12,8 @@
 import { debugLog } from '../../../core/utils';
 
 /** Fallback hardcoded aura.context — used only if every dynamic strategy fails */
-const FALLBACK_AURA_CONTEXT = '{"mode":"PROD","fwuid":"eE5UbjZPdVlRT3M0d0xtOXc5MzVOQWg5TGxiTHU3MEQ5RnBMM0VzVXc1cmcxMi42MjkxNDU2LjE2Nzc3MjE2","app":"siteforce:communityApp","loaded":{"APPLICATION@markup://siteforce:communityApp":"1304_mrTwQgpga20ubVtg_n_l_A"},"dn":[],"globals":{},"uad":true}';
+const FALLBACK_AURA_CONTEXT =
+  '{"mode":"PROD","fwuid":"eE5UbjZPdVlRT3M0d0xtOXc5MzVOQWg5TGxiTHU3MEQ5RnBMM0VzVXc1cmcxMi42MjkxNDU2LjE2Nzc3MjE2","app":"siteforce:communityApp","loaded":{"APPLICATION@markup://siteforce:communityApp":"1304_mrTwQgpga20ubVtg_n_l_A"},"dn":[],"globals":{},"uad":true}';
 
 /** The Aura application this community runs */
 const AURA_APP = 'siteforce:communityApp';
@@ -146,8 +147,7 @@ function extractContextFromRuntime(): string | null {
 
   // Strategy 2 – build manually from context properties
   if (ctx) {
-    const fwuid = ctx.fwuid
-      || (typeof ctx.getEncodedFwuid === 'function' ? ctx.getEncodedFwuid() : null);
+    const fwuid = ctx.fwuid || (typeof ctx.getEncodedFwuid === 'function' ? ctx.getEncodedFwuid() : null);
 
     if (fwuid) {
       const json = JSON.stringify(buildContextObject(fwuid, ctx.mode, ctx.loaded || {}));
@@ -179,11 +179,9 @@ function extractAuraContextFromPage(): string | null {
         try {
           const config = JSON.parse(match[1]);
           if (config.context?.fwuid) {
-            return JSON.stringify(buildContextObject(
-              config.context.fwuid,
-              config.context.mode,
-              config.context.loaded || {},
-            ));
+            return JSON.stringify(
+              buildContextObject(config.context.fwuid, config.context.mode, config.context.loaded || {}),
+            );
           }
         } catch {
           // JSON parse failed for this match, continue searching
@@ -226,11 +224,7 @@ export function getAuraContext(): string {
       debugLog('Using aura.context fwuid harvested from a previous response', {
         fwuid: harvestedContext.fwuid,
       });
-      return JSON.stringify(buildContextObject(
-        harvestedContext.fwuid,
-        'PROD',
-        harvestedContext.loaded,
-      ));
+      return JSON.stringify(buildContextObject(harvestedContext.fwuid, 'PROD', harvestedContext.loaded));
     }
 
     // Strategy 3 – parse the Aura bootstrap script in the page HTML

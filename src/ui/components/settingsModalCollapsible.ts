@@ -20,11 +20,7 @@ export interface CollapsibleHeader {
  * @param title - Section title text
  * @param countText - Secondary label, typically an item count
  */
-export function createCollapsibleHeader(
-  idPrefix: string,
-  title: string,
-  countText: string,
-): CollapsibleHeader {
+export function createCollapsibleHeader(idPrefix: string, title: string, countText: string): CollapsibleHeader {
   const sectionHeader = document.createElement('div');
   sectionHeader.id = `${idPrefix}-header`;
   sectionHeader.style.cssText = `
@@ -65,10 +61,7 @@ export function createCollapsibleHeader(
  * @param headerResult - Result of `createCollapsibleHeader`
  * @param expandableContent - Element toggled by the header
  */
-export function setupCollapsible(
-  headerResult: CollapsibleHeader,
-  expandableContent: HTMLElement,
-): void {
+export function setupCollapsible(headerResult: CollapsibleHeader, expandableContent: HTMLElement): void {
   let isExpanded = false;
   headerResult.header.addEventListener('click', (e: Event) => {
     e.stopPropagation();
@@ -93,12 +86,7 @@ export function setupCollapsible(
  * @param color - Accent colour; omit for the neutral style
  * @param isOutline - Render the accent colour as an outline rather than a fill
  */
-export function createSmallButton(
-  id: string,
-  text: string,
-  color?: string,
-  isOutline?: boolean,
-): HTMLButtonElement {
+export function createSmallButton(id: string, text: string, color?: string, isOutline?: boolean): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.id = id;
   btn.textContent = text;
@@ -108,7 +96,8 @@ export function createSmallButton(
   } else if (color && isOutline) {
     btn.style.cssText = `padding: 5px 10px; border: 1px solid ${color}; border-radius: 4px; background: var(--mu-bg-primary, white); color: ${color}; cursor: pointer; font-size: 12px;`;
   } else {
-    btn.style.cssText = 'padding: 5px 10px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; background: var(--mu-bg-primary, white); color: var(--mu-text-primary, #333); cursor: pointer; font-size: 12px;';
+    btn.style.cssText =
+      'padding: 5px 10px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; background: var(--mu-bg-primary, white); color: var(--mu-text-primary, #333); cursor: pointer; font-size: 12px;';
   }
 
   return btn;

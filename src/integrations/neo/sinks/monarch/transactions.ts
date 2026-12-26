@@ -26,7 +26,7 @@ export function processNeoTransactions(transactions: NeoTransaction[]): Processe
       date: formatDate(new Date(timestamp)),
       merchant: applyMerchantMapping(description),
       originalStatement: description,
-      amount: transaction.amountCents / 100 * (transaction.type === 'DEBIT' ? -1 : 1),
+      amount: (transaction.amountCents / 100) * (transaction.type === 'DEBIT' ? -1 : 1),
       referenceNumber: transaction.id,
       isPending: false,
       pendingId: null,

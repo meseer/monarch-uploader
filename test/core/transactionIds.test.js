@@ -98,8 +98,7 @@ describe('resolveMonarchTransactionId', () => {
 
   describe('normalization', () => {
     it('trims surrounding whitespace from the chosen id', () => {
-      expect(resolveMonarchTransactionId({ txHashId: '  rb-tx:1111111111111111  ' }))
-        .toBe('rb-tx:1111111111111111');
+      expect(resolveMonarchTransactionId({ txHashId: '  rb-tx:1111111111111111  ' })).toBe('rb-tx:1111111111111111');
     });
 
     it('preserves the prefix and the id verbatim otherwise', () => {

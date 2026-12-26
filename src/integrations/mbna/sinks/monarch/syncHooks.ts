@@ -10,7 +10,11 @@
 
 import { debugLog, formatDate } from '../../../../core/utils';
 import { processMbnaTransactions, resolveMbnaCategories, type ProcessedMbnaTransaction } from './transactions';
-import { buildBalanceHistory, type MbnaRawTransaction, type MbnaStatementData } from '../../source/balanceReconstruction';
+import {
+  buildBalanceHistory,
+  type MbnaRawTransaction,
+  type MbnaStatementData,
+} from '../../source/balanceReconstruction';
 import { extractMbnaCardholder } from '../../source/cardholderExtractor';
 import { formatBalanceHistoryForMonarch, type MonarchBalanceEntry } from './balanceFormatter';
 import type { SyncHooks, SyncCallbacks } from '../../../types';
@@ -167,7 +171,9 @@ async function resolveCategories(
  */
 function buildTransactionNotes(
   tx: Record<string, unknown>,
-  { storeTransactionDetailsInNotes = false }: { storeTransactionDetailsInNotes: boolean } = { storeTransactionDetailsInNotes: false },
+  { storeTransactionDetailsInNotes = false }: { storeTransactionDetailsInNotes: boolean } = {
+    storeTransactionDetailsInNotes: false,
+  },
 ): string {
   const notesParts: string[] = [];
 
@@ -229,7 +235,12 @@ function getSettledAmount(settledTx: Record<string, unknown>): number {
  * from statement data, then formats for Monarch (negates by default
  * for credit card liability convention; skips negation if invertBalance is on).
  */
-function buildBalanceHistoryHook({ currentBalance, metadata, fromDate, invertBalance }: BuildBalanceHistoryParams): MonarchBalanceEntry[] | null {
+function buildBalanceHistoryHook({
+  currentBalance,
+  metadata,
+  fromDate,
+  invertBalance,
+}: BuildBalanceHistoryParams): MonarchBalanceEntry[] | null {
   const typedMetadata = metadata as unknown as FetchMetadata;
   const rawHistory = buildBalanceHistory({
     currentBalance,

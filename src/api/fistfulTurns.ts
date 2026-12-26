@@ -30,7 +30,8 @@ async function askForTurn(account: string, turn: string, renew: boolean): Promis
 export const takeTurn = (account: string, turn: string): Promise<Turn> => askForTurn(account, turn, false);
 
 /** Never takes a new one. A page that slept through somebody else's sync has to learn that its own is over. */
-export const renewTurn = async (account: string, turn: string): Promise<boolean> => (await askForTurn(account, turn, true)).yours;
+export const renewTurn = async (account: string, turn: string): Promise<boolean> =>
+  (await askForTurn(account, turn, true)).yours;
 
 export async function endTurn(account: string, turn: string): Promise<void> {
   await callFistful('DELETE', `accounts/${account}/turns/${turn}`);
@@ -44,9 +45,16 @@ export async function readRecordedBatches(account: string): Promise<RecordedBatc
 }
 
 /** Refused with changed_elsewhere when the turn is over */
-export async function recordBatch(account: string, batch: string, data: {
-  turn: string; generation: number; locked: string; keepUntil: string;
-}): Promise<void> {
+export async function recordBatch(
+  account: string,
+  batch: string,
+  data: {
+    turn: string;
+    generation: number;
+    locked: string;
+    keepUntil: string;
+  },
+): Promise<void> {
   await callFistful('PUT', `accounts/${account}/batches/${batch}`, data);
 }
 

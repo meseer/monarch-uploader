@@ -127,9 +127,7 @@ describe('httpClient', () => {
           throw new Error('Server exploded');
         });
 
-        await expect(
-          client.request({ method: 'GET', url: '/boom' }),
-        ).rejects.toThrow('Server exploded');
+        await expect(client.request({ method: 'GET', url: '/boom' })).rejects.toThrow('Server exploded');
       });
     });
   });

@@ -1,5 +1,8 @@
 import {
-  buildDisplayName, monarchSubtypeFor, normalizeAccounts, typeLabelFor,
+  buildDisplayName,
+  monarchSubtypeFor,
+  normalizeAccounts,
+  typeLabelFor,
 } from '../../../src/integrations/tdwebbroker/source/accounts';
 import { CAD_NO, USD_NO, rawAccounts } from './helpers';
 
@@ -7,9 +10,15 @@ describe('tdwebbroker accounts', () => {
   it('keys each currency side by its printed number and keeps the API id in memory only', () => {
     const accounts = normalizeAccounts(rawAccounts());
     expect(accounts.map((a) => [a.accountId, a.currency, a.apiId])).toEqual([
-      [CAD_NO, 'CAD', 'api-id-cad'], [USD_NO, 'USD', 'api-id-usd'],
+      [CAD_NO, 'CAD', 'api-id-cad'],
+      [USD_NO, 'USD', 'api-id-usd'],
     ]);
-    expect(accounts[0]).toMatchObject({ groupNumber: '12AB34', typeCode: 'SDRSP', status: 'OPEN', nickname: 'Retirement' });
+    expect(accounts[0]).toMatchObject({
+      groupNumber: '12AB34',
+      typeCode: 'SDRSP',
+      status: 'OPEN',
+      nickname: 'Retirement',
+    });
   });
 
   it('names accounts by nickname, else type, always with the currency', () => {
@@ -35,9 +44,25 @@ describe('tdwebbroker accounts', () => {
   });
 
   it('maps type codes to Monarch subtypes and labels', () => {
-    expect(['SDRSP', 'RRSP', 'TFSA', 'FAMILY RESP', 'MARGIN', ''].map(monarchSubtypeFor))
-      .toEqual(['rrsp', 'rrsp', 'tfsa', 'resp', 'brokerage', 'brokerage']);
-    expect(['SDRSP', 'TFSA', 'FHSA', 'RRIF', 'LIRA', 'RESP', 'MARGIN', 'CASH', 'ODD', ''].map(typeLabelFor))
-      .toEqual(['RRSP', 'TFSA', 'FHSA', 'RRIF', 'LIRA', 'RESP', 'Margin', 'Cash', 'ODD', 'Account']);
+    expect(['SDRSP', 'RRSP', 'TFSA', 'FAMILY RESP', 'MARGIN', ''].map(monarchSubtypeFor)).toEqual([
+      'rrsp',
+      'rrsp',
+      'tfsa',
+      'resp',
+      'brokerage',
+      'brokerage',
+    ]);
+    expect(['SDRSP', 'TFSA', 'FHSA', 'RRIF', 'LIRA', 'RESP', 'MARGIN', 'CASH', 'ODD', ''].map(typeLabelFor)).toEqual([
+      'RRSP',
+      'TFSA',
+      'FHSA',
+      'RRIF',
+      'LIRA',
+      'RESP',
+      'Margin',
+      'Cash',
+      'ODD',
+      'Account',
+    ]);
   });
 });

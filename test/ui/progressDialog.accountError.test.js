@@ -20,7 +20,10 @@ describe('Progress Dialog account-level errors', () => {
     Element.prototype.scrollTo = vi.fn();
     document.body.innerHTML = '';
     dialog = showProgressDialog([{ key: 'acc1', nickname: 'Joint' }]);
-    dialog.initSteps('acc1', [{ key: 'transactions', name: 'Transactions' }, { key: 'balance', name: 'Balance' }]);
+    dialog.initSteps('acc1', [
+      { key: 'transactions', name: 'Transactions' },
+      { key: 'balance', name: 'Balance' },
+    ]);
   });
 
   afterEach(() => {

@@ -79,9 +79,16 @@ function createSplitSkipButton(onSkipThis: () => void, onSkipAll: () => void): S
     font-size: 14px;
     line-height: 1;
   `;
-  skipBtn.onmouseover = () => { skipBtn.style.filter = 'brightness(0.85)'; };
-  skipBtn.onmouseout = () => { skipBtn.style.filter = ''; };
-  skipBtn.onclick = (e) => { e.stopPropagation(); onSkipThis(); };
+  skipBtn.onmouseover = () => {
+    skipBtn.style.filter = 'brightness(0.85)';
+  };
+  skipBtn.onmouseout = () => {
+    skipBtn.style.filter = '';
+  };
+  skipBtn.onclick = (e) => {
+    e.stopPropagation();
+    onSkipThis();
+  };
 
   const dropdownBtn = document.createElement('button');
   dropdownBtn.id = 'category-selector-skip-dropdown-btn';
@@ -97,8 +104,12 @@ function createSplitSkipButton(onSkipThis: () => void, onSkipAll: () => void): S
     font-size: 14px;
     line-height: 1;
   `;
-  dropdownBtn.onmouseover = () => { dropdownBtn.style.filter = 'brightness(0.85)'; };
-  dropdownBtn.onmouseout = () => { dropdownBtn.style.filter = ''; };
+  dropdownBtn.onmouseover = () => {
+    dropdownBtn.style.filter = 'brightness(0.85)';
+  };
+  dropdownBtn.onmouseout = () => {
+    dropdownBtn.style.filter = '';
+  };
 
   const dropdownMenu = document.createElement('div');
   dropdownMenu.id = 'category-selector-skip-dropdown-menu';
@@ -125,11 +136,19 @@ function createSplitSkipButton(onSkipThis: () => void, onSkipAll: () => void): S
     color: white;
     white-space: nowrap;
   `;
-  skipAllOption.onmouseover = () => { skipAllOption.style.filter = 'brightness(0.85)'; };
-  skipAllOption.onmouseout = () => { skipAllOption.style.filter = ''; };
+  skipAllOption.onmouseover = () => {
+    skipAllOption.style.filter = 'brightness(0.85)';
+  };
+  skipAllOption.onmouseout = () => {
+    skipAllOption.style.filter = '';
+  };
   skipAllOption.textContent = 'Skip All';
 
-  skipAllOption.onclick = (e) => { e.stopPropagation(); dropdownMenu.style.display = 'none'; onSkipAll(); };
+  skipAllOption.onclick = (e) => {
+    e.stopPropagation();
+    dropdownMenu.style.display = 'none';
+    onSkipAll();
+  };
   dropdownMenu.appendChild(skipAllOption);
 
   dropdownBtn.onclick = (e) => {
@@ -158,7 +177,9 @@ function createSplitSkipButton(onSkipThis: () => void, onSkipAll: () => void): S
   container.appendChild(skipBtn);
   container.appendChild(dropdownBtn);
   container.appendChild(dropdownMenu);
-  container.cleanupFn = () => { document.removeEventListener('click', closeDropdown, true); };
+  container.cleanupFn = () => {
+    document.removeEventListener('click', closeDropdown, true);
+  };
 
   return container;
 }
@@ -170,7 +191,11 @@ function createSplitSkipButton(onSkipThis: () => void, onSkipAll: () => void): S
  * @param onCancel - Callback when "Cancel" is clicked
  * @returns The action bar element
  */
-export function createTopActionBar(onSkipThis: () => void, onSkipAll: () => void, onCancel: () => void): TopActionBarElement {
+export function createTopActionBar(
+  onSkipThis: () => void,
+  onSkipAll: () => void,
+  onCancel: () => void,
+): TopActionBarElement {
   const actionBar = document.createElement('div') as TopActionBarElement;
   actionBar.id = 'category-selector-action-bar';
   actionBar.style.cssText = 'display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;';
@@ -188,15 +213,23 @@ export function createTopActionBar(onSkipThis: () => void, onSkipAll: () => void
     font-size: 14px;
     line-height: 1;
   `;
-  cancelBtn.onmouseover = () => { cancelBtn.style.backgroundColor = 'var(--mu-danger-bg, #dc3545)'; cancelBtn.style.color = 'var(--mu-danger-text, white)'; };
-  cancelBtn.onmouseout = () => { cancelBtn.style.backgroundColor = 'transparent'; cancelBtn.style.color = 'var(--mu-danger-bg, #dc3545)'; };
+  cancelBtn.onmouseover = () => {
+    cancelBtn.style.backgroundColor = 'var(--mu-danger-bg, #dc3545)';
+    cancelBtn.style.color = 'var(--mu-danger-text, white)';
+  };
+  cancelBtn.onmouseout = () => {
+    cancelBtn.style.backgroundColor = 'transparent';
+    cancelBtn.style.color = 'var(--mu-danger-bg, #dc3545)';
+  };
   cancelBtn.onclick = onCancel;
   actionBar.appendChild(cancelBtn);
 
   const splitSkip = createSplitSkipButton(onSkipThis, onSkipAll);
   actionBar.appendChild(splitSkip);
 
-  actionBar.cleanupFn = () => { if (splitSkip.cleanupFn) splitSkip.cleanupFn(); };
+  actionBar.cleanupFn = () => {
+    if (splitSkip.cleanupFn) splitSkip.cleanupFn();
+  };
   return actionBar;
 }
 

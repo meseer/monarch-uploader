@@ -7,15 +7,17 @@
 
 import { debugLog } from '../../core/utils';
 import {
-  countDevice, finishFirstFistfulOffer, getFistfulConnection, isFirstFistfulOfferDone, isFistfulEnabled,
+  countDevice,
+  finishFirstFistfulOffer,
+  getFistfulConnection,
+  isFirstFistfulOfferDone,
+  isFistfulEnabled,
   type FistfulConnection,
 } from '../../services/fistful';
 import toast from '../toast';
 import { createDialogStatus, showOfferDialog } from './offerDialog';
 import { createAccountMenu } from './fistfulAccount';
-import {
-  createButton, createCountNote, createGoogleButton, signInWithGoogle,
-} from './fistfulSignIn';
+import { createButton, createCountNote, createGoogleButton, signInWithGoogle } from './fistfulSignIn';
 
 const TITLE = 'Coming soon: your setup on all your devices';
 const TEXT = 'Sign in now to be ready for it. Your uploads to Monarch stay as they are.';
@@ -29,33 +31,44 @@ const CHECK_TIMEOUT_MS = 3000;
 
 /** Show the offer, and wait until the user has signed in or skips it */
 function askInDialog(): Promise<void> {
-  return showOfferDialog({ id: 'fistful-first-offer', title: TITLE, text: TEXT, footer: createCountNote() }, ({ show, createSkip, finish, nextWait }) => {
-    function showChoice(): void {
-      show(createGoogleButton('fistful-first-offer-sign-in', signIn), createSkip());
-    }
+  return showOfferDialog(
+    { id: 'fistful-first-offer', title: TITLE, text: TEXT, footer: createCountNote() },
+    ({ show, createSkip, finish, nextWait }) => {
+      function showChoice(): void {
+        show(createGoogleButton('fistful-first-offer-sign-in', signIn), createSkip());
+      }
 
-    async function signIn(): Promise<void> {
-      const signal = nextWait();
-      const result = await signInWithGoogle(signal, () => show(
-        createDialogStatus('Finish signing in in the window that opened. Your sync starts after that', 'neutral'),
-        createButton('fistful-first-offer-again', 'Open the window again', BLUE, signIn),
-        createSkip(),
-      ));
-      if (signal.aborted) return;
-      if (result.outcome === 'signedIn') finish();
-      else if (result.outcome === 'updateNeeded') show(createDialogStatus(UPDATE_NEEDED, 'error'), createSkip('Continue'));
-      else showChoice();
-    }
+      async function signIn(): Promise<void> {
+        const signal = nextWait();
+        const result = await signInWithGoogle(signal, () =>
+          show(
+            createDialogStatus('Finish signing in in the window that opened. Your sync starts after that', 'neutral'),
+            createButton('fistful-first-offer-again', 'Open the window again', BLUE, signIn),
+            createSkip(),
+          ),
+        );
+        if (signal.aborted) return;
+        if (result.outcome === 'signedIn') finish();
+        else if (result.outcome === 'updateNeeded') {
+          show(createDialogStatus(UPDATE_NEEDED, 'error'), createSkip('Continue'));
+        } else showChoice();
+      }
 
-    showChoice();
-  });
+      showChoice();
+    },
+  );
 }
 
 /** Whether somebody is signed in already. Without an answer in time, the sync goes on as if so. */
 async function isSignedInAlready(): Promise<boolean> {
   if (!isFistfulEnabled()) return false;
-  const tooLate = new Promise<true>((resolve) => { setTimeout(() => resolve(true), CHECK_TIMEOUT_MS); });
-  const answer = getFistfulConnection().then((connection) => connection !== null, () => true);
+  const tooLate = new Promise<true>((resolve) => {
+    setTimeout(() => resolve(true), CHECK_TIMEOUT_MS);
+  });
+  const answer = getFistfulConnection().then(
+    (connection) => connection !== null,
+    () => true,
+  );
   return Promise.race([answer, tooLate]);
 }
 
@@ -66,7 +79,7 @@ async function isSignedInAlready(): Promise<boolean> {
  */
 export async function offerFistfulBeforeFirstSync(): Promise<boolean> {
   try {
-    if (isFirstFistfulOfferDone() || await isSignedInAlready()) return false;
+    if (isFirstFistfulOfferDone() || (await isSignedInAlready())) return false;
     await askInDialog();
     finishFirstFistfulOffer();
     return true;
@@ -111,7 +124,10 @@ async function signInFromCorner(corner: HTMLElement): Promise<void> {
  * @param place - Puts it where the user sees it
  * @param askedJustNow - The user has just skipped the offer, so only show who is signed in
  */
-export async function showFistfulDuringSync(place: (corner: HTMLElement) => void, askedJustNow: boolean): Promise<void> {
+export async function showFistfulDuringSync(
+  place: (corner: HTMLElement) => void,
+  askedJustNow: boolean,
+): Promise<void> {
   try {
     let connection: FistfulConnection | null = null;
     // Somebody was signed in here before. That can have ended on fistful.app since

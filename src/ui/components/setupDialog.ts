@@ -12,12 +12,14 @@ import { createDialogStatus, showOfferDialog } from './offerDialog';
 
 export const FINISH_IN_WINDOW = 'Finish in the window that opened';
 export const GETTING_SETUP = 'Getting your setup';
-export const OTHER_HOUSEHOLD = 'None of the accounts in your setup are in this Monarch. Is another household signed in there?';
+export const OTHER_HOUSEHOLD =
+  'None of the accounts in your setup are in this Monarch. Is another household signed in there?';
 const POPUP_BLOCKED = 'Popup blocked. Please allow popups for this site and try again.';
 const OTHER_PERSON = 'Somebody else is signed in to Fistful in this browser. Sign in there as yourself first';
 const QUESTIONS: Record<SyncQuestion, string> = {
   otherHousehold: OTHER_HOUSEHOLD,
-  newKey: 'Your setup has a new key, so the record of what was uploaded is gone. This sync could send some transactions to Monarch again',
+  newKey:
+    'Your setup has a new key, so the record of what was uploaded is gone. This sync could send some transactions to Monarch again',
 };
 const BLUE = '#0073b1';
 
@@ -47,7 +49,12 @@ export interface SetupWait {
   cancel: string;
   load: (accepted?: SyncQuestion) => Promise<Loaded | SyncQuestion>;
   /** Another way on, for when the setup does not come */
-  createWayOut?: (dialog: { show: (...elements: HTMLElement[]) => void; goOn: () => void; back: () => void; createCancel: () => HTMLElement }) => HTMLElement;
+  createWayOut?: (dialog: {
+    show: (...elements: HTMLElement[]) => void;
+    goOn: () => void;
+    back: () => void;
+    createCancel: () => HTMLElement;
+  }) => HTMLElement;
 }
 
 /**
@@ -56,9 +63,7 @@ export interface SetupWait {
  * @returns Whether to go on. Not when the user cancelled.
  */
 export async function waitForSetup(
-  {
-    id, title, text, finishInWindow, outOfReach, cancel, load, createWayOut,
-  }: SetupWait,
+  { id, title, text, finishInWindow, outOfReach, cancel, load, createWayOut }: SetupWait,
   start: Exclude<Loaded | SyncQuestion, 'ready'> | Promise<boolean>,
 ): Promise<boolean> {
   let mayGoOn = false;
@@ -69,7 +74,8 @@ export async function waitForSetup(
       mayGoOn = true;
       finish();
     };
-    const wayOut = (): HTMLElement[] => (createWayOut ? [createWayOut({ show, goOn, back: showState, createCancel })] : []);
+    const wayOut = (): HTMLElement[] =>
+      createWayOut ? [createWayOut({ show, goOn, back: showState, createCancel })] : [];
 
     async function loadNow(accepted?: SyncQuestion): Promise<void> {
       const signal = nextWait();

@@ -27,17 +27,13 @@ const injectionPoint: IntegrationInjectionPoint = {
       id: 'dashboard',
       urlPattern: /accountsoverview/,
       uiType: 'all-accounts',
-      selectors: [
-        { selector: 'app-quick-links:not([hidden])', insertMethod: 'insertAfter' },
-      ],
+      selectors: [{ selector: 'app-quick-links:not([hidden])', insertMethod: 'insertAfter' }],
     },
     {
       id: 'snapshot',
       urlPattern: /account\/snapshot/,
       uiType: 'single-account',
-      selectors: [
-        { selector: 'div.snapshot-quick-link-wrapper', insertMethod: 'insertAfter' },
-      ],
+      selectors: [{ selector: 'div.snapshot-quick-link-wrapper', insertMethod: 'insertAfter' }],
     },
   ],
 

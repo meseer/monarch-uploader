@@ -39,7 +39,10 @@ const NUMBER_RE = /^[+-]?\d*\.?\d+$/;
 export async function inflateDeflateStream(bytes: Uint8Array): Promise<string> {
   const ds = new DecompressionStream('deflate');
   const writer = ds.writable.getWriter();
-  const writeDone = writer.write(bytes as BufferSource).then(() => writer.close()).catch(() => {});
+  const writeDone = writer
+    .write(bytes as BufferSource)
+    .then(() => writer.close())
+    .catch(() => {});
 
   const chunks: Uint8Array[] = [];
   const reader = ds.readable.getReader();
@@ -156,8 +159,8 @@ function applyTextOperator(
     state.tl = last.value;
   } else if (token === 'T*') {
     state.ty -= state.tl;
-  } else if ((token === 'Tj' || token === '\'') && last?.type === 'str') {
-    if (token === '\'') state.ty -= state.tl;
+  } else if ((token === 'Tj' || token === "'") && last?.type === 'str') {
+    if (token === "'") state.ty -= state.tl;
     if (last.value.trim().length > 0) {
       items.push({ x: Math.round(state.tx), y: Math.round(state.ty), text: last.value });
     }
@@ -317,7 +320,7 @@ export async function extractPdfPages(buffer: ArrayBuffer): Promise<PdfRow[][]> 
 
       if (!isImage) {
         const text = isFlate ? await tryInflateStream(bytes, start, endIdx) : latin.slice(start, endIdx);
-        if (text && text.includes('BT') && (text.includes('Tj') || text.includes('TJ') || text.includes('\''))) {
+        if (text && text.includes('BT') && (text.includes('Tj') || text.includes('TJ') || text.includes("'"))) {
           const items = tokenizePdfContentStream(text);
           if (items.length > 0) pages.push(groupItemsIntoRows(items));
         }

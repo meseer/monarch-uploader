@@ -9,14 +9,20 @@
  */
 
 import { FistfulRefusedError } from '../../api/fistfulSetup';
-import {
-  endTurn, readRecordedBatches, recordBatch, renewTurn, settleBatch, takeTurn,
-} from '../../api/fistfulTurns';
+import { endTurn, readRecordedBatches, recordBatch, renewTurn, settleBatch, takeTurn } from '../../api/fistfulTurns';
 import { debugLog } from '../../core/utils';
 import type { StoredTransaction } from '../../utils/transactionStorage';
 import {
-  changeRecordState, keepUntil, mergeUploads, readRecordState, readUploads, startAnewIfOther, writeUploads,
-  type BatchContents, type OpenedBatch, type RecordState,
+  changeRecordState,
+  keepUntil,
+  mergeUploads,
+  readRecordState,
+  readUploads,
+  startAnewIfOther,
+  writeUploads,
+  type BatchContents,
+  type OpenedBatch,
+  type RecordState,
 } from './accountRecord';
 import { isSetupMissing } from './setupCopy';
 import { dropSetupKey, getSharedSetup } from './setupSession';
@@ -53,20 +59,32 @@ function describeWait(seconds: number): string {
 function explain(error: unknown): Error {
   const type = error instanceof FistfulRefusedError ? error.type : null;
   const messages: Record<string, string> = {
-    changed_elsewhere: 'Another browser took over this account in the meantime, so nothing was uploaded. Please sync again.',
+    changed_elsewhere:
+      'Another browser took over this account in the meantime, so nothing was uploaded. Please sync again.',
     key_changed: 'Your setup has a new key, so nothing was uploaded. Please sync again to unlock it.',
     signed_out: 'You are signed out of Fistful, so nothing was uploaded. Please sync again to sign in.',
     slow_down: 'Fistful takes no more changes today, so nothing was uploaded. Please try again tomorrow.',
-    version_retired: 'Please update Monarch Uploader. Fistful does not work with this version any more, so nothing was uploaded.',
-    too_large: 'Fistful has no room left for this account\'s record of uploads, so nothing was uploaded.',
+    version_retired:
+      'Please update Monarch Uploader. Fistful does not work with this version any more, so nothing was uploaded.',
+    too_large: "Fistful has no room left for this account's record of uploads, so nothing was uploaded.",
   };
-  return new Error(messages[type ?? ''] ?? 'Fistful can\'t be reached, so nothing was uploaded. Please try again later.', { cause: error });
+  return new Error(
+    messages[type ?? ''] ?? "Fistful can't be reached, so nothing was uploaded. Please try again later.",
+    { cause: error },
+  );
 }
 
-const toChunks = <T>(list: T[]): T[][] => Array.from({ length: Math.ceil(list.length / MOST_PER_BATCH) }, (_, i) => list.slice(i * MOST_PER_BATCH, (i + 1) * MOST_PER_BATCH));
+const toChunks = <T>(list: T[]): T[][] =>
+  Array.from({ length: Math.ceil(list.length / MOST_PER_BATCH) }, (_, i) =>
+    list.slice(i * MOST_PER_BATCH, (i + 1) * MOST_PER_BATCH),
+  );
 
 /** What other browsers need to know of a transaction */
-const strip = ({ id, date, merchant }: StoredTransaction): StoredTransaction => ({ id, date, merchant: merchant ?? null });
+const strip = ({ id, date, merchant }: StoredTransaction): StoredTransaction => ({
+  id,
+  date,
+  merchant: merchant ?? null,
+});
 
 /**
  * Take the account's turn, and bring this browser's record of uploads up to date
@@ -75,7 +93,11 @@ const strip = ({ id, date, merchant }: StoredTransaction): StoredTransaction => 
  */
 export async function startAccountTurn(integrationId: string, accountId: string): Promise<AccountTurn | null> {
   // Another tab removed it after this sync had started. Without its settings a balance could get the wrong sign
-  if (isSetupMissing()) throw new Error('Your setup was removed from this browser in another tab, so nothing was uploaded. Please sync again.');
+  if (isSetupMissing()) {
+    throw new Error(
+      'Your setup was removed from this browser in another tab, so nothing was uploaded. Please sync again.',
+    );
+  }
   const shared = getSharedSetup();
   if (!shared) return null;
   const { lock, owner } = shared;
@@ -84,18 +106,27 @@ export async function startAccountTurn(integrationId: string, accountId: string)
   const turn = crypto.randomUUID();
 
   const readState = (): RecordState => readRecordState(integrationId, accountId, owner, generation);
-  const changeState = (change: Partial<RecordState>): void => changeRecordState(integrationId, accountId, { ...readState(), ...change });
+  const changeState = (change: Partial<RecordState>): void =>
+    changeRecordState(integrationId, accountId, { ...readState(), ...change });
 
-  const write = async (batch: string, contents: BatchContents, dates: Array<string | null>): Promise<void> => recordBatch(account, batch, {
-    turn, generation, locked: await lock.lock(`${account} ${batch}`, contents), keepUntil: keepUntil(integrationId, accountId, dates),
-  });
+  const write = async (batch: string, contents: BatchContents, dates: Array<string | null>): Promise<void> =>
+    recordBatch(account, batch, {
+      turn,
+      generation,
+      locked: await lock.lock(`${account} ${batch}`, contents),
+      keepUntil: keepUntil(integrationId, accountId, dates),
+    });
 
   async function readBatches(): Promise<OpenedBatch[]> {
     const batches = await readRecordedBatches(account);
     try {
-      return await Promise.all(batches.map(async ({ id, locked, uploaded }) => ({
-        id, uploaded, contents: await lock.open(`${account} ${id}`, locked) as BatchContents,
-      })));
+      return await Promise.all(
+        batches.map(async ({ id, locked, uploaded }) => ({
+          id,
+          uploaded,
+          contents: (await lock.open(`${account} ${id}`, locked)) as BatchContents,
+        })),
+      );
     } catch (error) {
       debugLog('Could not open the record of uploads:', error);
       throw new FistfulRefusedError('key_changed', 200);
@@ -125,11 +156,19 @@ export async function startAccountTurn(integrationId: string, accountId: string)
     for (const isOpen of [false, true]) {
       for (const uploads of toChunks(unshared.filter(({ isConfirmed }) => (isConfirmed === false) === isOpen))) {
         const list = uploads.map(strip);
-        await write(crypto.randomUUID(), isOpen ? { uploads: list } : { known: list }, list.map(({ date }) => date));
+        await write(
+          crypto.randomUUID(),
+          isOpen ? { uploads: list } : { known: list },
+          list.map(({ date }) => date),
+        );
       }
     }
     if (unshared.length > 0) {
-      writeUploads(integrationId, accountId, readUploads(integrationId, accountId).map((upload) => ({ ...upload, isShared: true })));
+      writeUploads(
+        integrationId,
+        accountId,
+        readUploads(integrationId, accountId).map((upload) => ({ ...upload, isShared: true })),
+      );
     }
   }
 
@@ -150,9 +189,13 @@ export async function startAccountTurn(integrationId: string, accountId: string)
       for (const chunk of toChunks(uploads)) {
         const batch = crypto.randomUUID();
         written.push(batch);
-        await write(batch, { uploads: chunk.map(strip) }, chunk.map(({ date }) => date));
+        await write(
+          batch,
+          { uploads: chunk.map(strip) },
+          chunk.map(({ date }) => date),
+        );
       }
-      if (!await renewTurn(account, turn)) throw new FistfulRefusedError('changed_elsewhere', 200);
+      if (!(await renewTurn(account, turn))) throw new FistfulRefusedError('changed_elsewhere', 200);
     } catch (error) {
       await settle(written, false);
       throw explain(error);
@@ -160,11 +203,13 @@ export async function startAccountTurn(integrationId: string, accountId: string)
     return { arrived: () => settle(written, true), didNotArrive: () => settle(written, false) };
   }
 
-  const answer = await takeTurn(account, turn).catch((error) => { throw explain(error); });
+  const answer = await takeTurn(account, turn).catch((error) => {
+    throw explain(error);
+  });
   if (!answer.yours) {
     throw new Error(
-      `Another browser${answer.browser ? ` (${answer.browser})` : ''} is syncing this account. `
-      + `Wait for it to finish, or try again ${describeWait(answer.secondsLeft)} if it has stopped.`,
+      `Another browser${answer.browser ? ` (${answer.browser})` : ''} is syncing this account. ` +
+        `Wait for it to finish, or try again ${describeWait(answer.secondsLeft)} if it has stopped.`,
     );
   }
 

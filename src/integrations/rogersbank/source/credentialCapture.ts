@@ -74,7 +74,12 @@ const CREDENTIAL_HEADERS: Record<string, CredentialField> = {
 const ACCOUNT_CUSTOMER_PATH = /\/account\/([^/]+)\/customer\/([^/]+)(?=\/|$)/;
 
 const CAPTURE_FIELDS: CredentialField[] = [
-  'authToken', 'accountId', 'customerId', 'accountIdEncoded', 'customerIdEncoded', 'deviceId',
+  'authToken',
+  'accountId',
+  'customerId',
+  'accountIdEncoded',
+  'customerIdEncoded',
+  'deviceId',
 ];
 
 /** Marks the fetch wrapper so the hooks are installed only once per page */
@@ -126,7 +131,10 @@ export function getRogersBankCredentials(): RogersBankCredentials {
  * @param authoritative - Whether these values may replace captured ones
  * @returns Names of the fields that changed
  */
-function mergeCapturedCredentials(values: Partial<Record<CredentialField, string>>, authoritative: boolean): CredentialField[] {
+function mergeCapturedCredentials(
+  values: Partial<Record<CredentialField, string>>,
+  authoritative: boolean,
+): CredentialField[] {
   const changed: CredentialField[] = [];
   (Object.keys(values) as CredentialField[]).forEach((field) => {
     const value = values[field];
@@ -188,10 +196,7 @@ export function checkRogersBankAuth(): RogersBankAuthStatus {
   const creds = getRogersBankCredentials();
 
   // Check if we have all required credentials
-  const hasAllCredentials = Boolean(creds.authToken
-    && creds.accountId
-    && creds.customerId
-    && creds.deviceId);
+  const hasAllCredentials = Boolean(creds.authToken && creds.accountId && creds.customerId && creds.deviceId);
 
   const currentStatus = hasAllCredentials ? 'connected' : 'not_connected';
 
@@ -374,7 +379,9 @@ function hookXhr(): boolean {
 
       if (isRegenerateTokenUrl(request.url)) {
         this.addEventListener('load', function handleTokenRegeneration(this: XMLHttpRequest) {
-          runSafely('token regeneration capture', () => captureRegeneratedToken(this.getResponseHeader('Accesstoken'), 'xhr'));
+          runSafely('token regeneration capture', () =>
+            captureRegeneratedToken(this.getResponseHeader('Accesstoken'), 'xhr'),
+          );
         });
       }
     }
@@ -391,11 +398,17 @@ function hookXhr(): boolean {
 function addFetchHeaders(headers: HeadersInit | undefined, into: Record<string, string>): void {
   if (!headers) return;
   if (Array.isArray(headers)) {
-    headers.forEach(([key, value]) => { into[String(key).toLowerCase()] = String(value); });
+    headers.forEach(([key, value]) => {
+      into[String(key).toLowerCase()] = String(value);
+    });
   } else if (typeof (headers as Headers).forEach === 'function') {
-    (headers as Headers).forEach((value, key) => { into[key.toLowerCase()] = value; });
+    (headers as Headers).forEach((value, key) => {
+      into[key.toLowerCase()] = value;
+    });
   } else {
-    Object.entries(headers).forEach(([key, value]) => { into[key.toLowerCase()] = String(value); });
+    Object.entries(headers).forEach(([key, value]) => {
+      into[key.toLowerCase()] = String(value);
+    });
   }
 }
 
@@ -404,15 +417,18 @@ function addFetchHeaders(headers: HeadersInit | undefined, into: Record<string, 
  * @returns The request, or null when the URL cannot be determined
  */
 function describeFetchRequest(input: RequestInfo | URL, init?: RequestInit): ObservedRequest | null {
-  const request = typeof input === 'object' && input !== null && 'url' in input ? input as Request : null;
-  const url = typeof input === 'string' ? input : (input instanceof URL ? input.href : request?.url);
+  const request = typeof input === 'object' && input !== null && 'url' in input ? (input as Request) : null;
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : request?.url;
   if (!url) return null;
 
   const headers: Record<string, string> = {};
   addFetchHeaders(request?.headers, headers);
   addFetchHeaders(init?.headers, headers);
   return {
-    url, method: init?.method || request?.method || 'GET', headers, via: 'fetch',
+    url,
+    method: init?.method || request?.method || 'GET',
+    headers,
+    via: 'fetch',
   };
 }
 
@@ -426,7 +442,10 @@ function hookFetch(): boolean {
     return false;
   }
 
-  const fetchWrapper = async function fetchWrapper(this: unknown, ...args: Parameters<typeof fetch>): Promise<Response> {
+  const fetchWrapper = async function fetchWrapper(
+    this: unknown,
+    ...args: Parameters<typeof fetch>
+  ): Promise<Response> {
     const request = describeFetchRequest(...args);
     if (!request || !isRogersBankApiUrl(request.url)) return originalFetch.apply(this, args);
 
@@ -434,7 +453,9 @@ function hookFetch(): boolean {
     if (!isRegenerateTokenUrl(request.url)) return originalFetch.apply(this, args);
 
     const response = await originalFetch.apply(this, args);
-    runSafely('token regeneration capture', () => captureRegeneratedToken(response.headers?.get('Accesstoken'), 'fetch'));
+    runSafely('token regeneration capture', () =>
+      captureRegeneratedToken(response.headers?.get('Accesstoken'), 'fetch'),
+    );
     return response;
   };
   Object.defineProperty(fetchWrapper, FETCH_HOOK_MARK, { value: true });
@@ -450,7 +471,8 @@ function hookFetch(): boolean {
 function logRequestsMadeBeforeHooks(): void {
   if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return;
 
-  const endpoints = performance.getEntriesByType('resource')
+  const endpoints = performance
+    .getEntriesByType('resource')
     .map((entry) => entry.name)
     .filter(isRogersBankApiUrl)
     .map(describeEndpoint);

@@ -5,7 +5,9 @@ import { showMonarchSecuritySelector } from '../../../src/ui/components/security
 import { activity, order } from './helpers';
 
 vi.mock('../../../src/core/utils', () => ({ debugLog: vi.fn(), getTodayLocal: vi.fn(() => '2026-03-10') }));
-vi.mock('../../../src/services/common/accountService', () => ({ default: { getAccountData: vi.fn(), getHoldingMapping: vi.fn() } }));
+vi.mock('../../../src/services/common/accountService', () => ({
+  default: { getAccountData: vi.fn(), getHoldingMapping: vi.fn() },
+}));
 vi.mock('../../../src/ui/components/securitySelector', () => ({ showMonarchSecuritySelector: vi.fn() }));
 vi.mock('../../../src/ui/components/categorySelector', () => ({ showMonarchCategorySelector: vi.fn() }));
 vi.mock('../../../src/api/monarch', () => ({ default: {} }));
@@ -44,18 +46,23 @@ describe('fetchTransactions', () => {
   });
 
   it('loads details in parallel and gives each transaction its own', async () => {
-    const rows = ['1', '2'].map((n) => activity({ transactionUuid: n, transactionUrl: `/v3/tx/${n}`, transactionType: 'FX conversion' }));
+    const rows = ['1', '2'].map((n) =>
+      activity({ transactionUuid: n, transactionUrl: `/v3/tx/${n}`, transactionType: 'FX conversion' }),
+    );
     const waiting = {};
     const api = makeApi({
       getOrders: vi.fn(async () => []),
       getActivity: vi.fn(async () => rows),
       // The second is answered first, and the first cannot be loaded
-      getActivityDetails: vi.fn((url) => new Promise((resolve, reject) => {
-        waiting[url] = { resolve, reject };
-        if (!waiting['/v3/tx/2']) return;
-        waiting['/v3/tx/2'].resolve({ ...rows[1], fx: { rate: 1 } });
-        waiting['/v3/tx/1'].reject(new Error('down'));
-      })),
+      getActivityDetails: vi.fn(
+        (url) =>
+          new Promise((resolve, reject) => {
+            waiting[url] = { resolve, reject };
+            if (!waiting['/v3/tx/2']) return;
+            waiting['/v3/tx/2'].resolve({ ...rows[1], fx: { rate: 1 } });
+            waiting['/v3/tx/1'].reject(new Error('down'));
+          }),
+      ),
     });
     const result = await fetch(api);
     expect(result.settled.map((tx) => tx.referenceNumber)).toEqual(['2']);
@@ -64,7 +71,13 @@ describe('fetchTransactions', () => {
 
   it('leaves out the trade of an order that was uploaded before', async () => {
     accountService.getAccountData.mockReturnValue({ uploadedTransactions: [{ id: 'order-1', date: '2026-03-05' }] });
-    const trade = activity({ transactionUuid: 'trade', transactionType: 'Trades', action: 'Buy', symbol: 'AAA', transactionDate: '2026-03-05' });
+    const trade = activity({
+      transactionUuid: 'trade',
+      transactionType: 'Trades',
+      action: 'Buy',
+      symbol: 'AAA',
+      transactionDate: '2026-03-05',
+    });
     const result = await fetch(makeApi({ getActivity: vi.fn(async () => [trade]) }));
     expect(result.settled.map((tx) => tx.referenceNumber)).toEqual(['order-1']);
   });
@@ -78,7 +91,13 @@ describe('fetchTransactions', () => {
   });
 
   it('falls back to the list row when details fail', async () => {
-    const result = await fetch(makeApi({ getActivityDetails: vi.fn(async () => { throw new Error('down'); }) }));
+    const result = await fetch(
+      makeApi({
+        getActivityDetails: vi.fn(async () => {
+          throw new Error('down');
+        }),
+      }),
+    );
     const { settled } = syncHooks.processTransactions(result.settled, [], { includePending: false });
     expect(settled.find((tx) => tx.referenceNumber === 'tx-1').amount).toBe(5);
   });
@@ -91,9 +110,30 @@ describe('fetchTransactions', () => {
   });
 
   it.each([
-    ['session', { getActivityDetails: vi.fn(async () => { throw new QuestradeAuthError('expired'); }) }],
-    ['activity', { getActivity: vi.fn(async () => { throw new Error('expired'); }) }],
-    ['orders', { getOrders: vi.fn(async () => { throw new Error('expired'); }) }],
+    [
+      'session',
+      {
+        getActivityDetails: vi.fn(async () => {
+          throw new QuestradeAuthError('expired');
+        }),
+      },
+    ],
+    [
+      'activity',
+      {
+        getActivity: vi.fn(async () => {
+          throw new Error('expired');
+        }),
+      },
+    ],
+    [
+      'orders',
+      {
+        getOrders: vi.fn(async () => {
+          throw new Error('expired');
+        }),
+      },
+    ],
   ])('fails as a whole when the %s is unavailable', async (_name, overrides) => {
     await expect(fetch(makeApi(overrides))).rejects.toThrow('expired');
   });
@@ -120,15 +160,23 @@ describe('transaction hooks', () => {
 
 describe('fetchBalanceHistory', () => {
   const load = (api) => syncHooks.fetchBalanceHistory(api, 'a', '2026-03-01', { onProgress });
-  const down = vi.fn(async () => { throw new Error('down'); });
+  const down = vi.fn(async () => {
+    throw new Error('down');
+  });
 
-  it('returns past equity and ends with today\'s balance', async () => {
+  it("returns past equity and ends with today's balance", async () => {
     const api = makeApi({
       getEquityHistory: vi.fn(async () => [
-        { date: '2026-03-08', totalEquity: 80 }, { date: '2026-03-09', totalEquity: null }, { totalEquity: 1 }, { date: '2026-03-10', totalEquity: 95 },
+        { date: '2026-03-08', totalEquity: 80 },
+        { date: '2026-03-09', totalEquity: null },
+        { totalEquity: 1 },
+        { date: '2026-03-10', totalEquity: 95 },
       ]),
     });
-    await expect(load(api)).resolves.toEqual([{ date: '2026-03-08', amount: 80 }, { date: '2026-03-10', amount: 100 }]);
+    await expect(load(api)).resolves.toEqual([
+      { date: '2026-03-08', amount: 80 },
+      { date: '2026-03-10', amount: 100 },
+    ]);
     expect(api.getEquityHistory).toHaveBeenCalledWith('a', '2026-03-01', '2026-03-10');
   });
 
@@ -143,13 +191,30 @@ describe('fetchBalanceHistory', () => {
 
 describe('account hooks', () => {
   it('suggests the account opening date', async () => {
-    await expect(syncHooks.suggestStartDate(makeApi(), 'a')).resolves.toEqual({ date: '2020-05-06', description: 'Account opening date' });
+    await expect(syncHooks.suggestStartDate(makeApi(), 'a')).resolves.toEqual({
+      date: '2020-05-06',
+      description: 'Account opening date',
+    });
     await expect(syncHooks.suggestStartDate(makeApi(), 'unknown')).resolves.toBeNull();
-    await expect(syncHooks.suggestStartDate(makeApi({ getAccounts: async () => { throw new Error('x'); } }), 'a')).resolves.toBeNull();
+    await expect(
+      syncHooks.suggestStartDate(
+        makeApi({
+          getAccounts: async () => {
+            throw new Error('x');
+          },
+        }),
+        'a',
+      ),
+    ).resolves.toBeNull();
   });
 
   it('stores the account under the ID earlier versions used', () => {
-    expect(syncHooks.buildAccountEntry({ accountId: 'a', displayName: 'Mine', number: '1' })).toMatchObject({ id: 'a', key: 'a', nickname: 'Mine', number: '1' });
+    expect(syncHooks.buildAccountEntry({ accountId: 'a', displayName: 'Mine', number: '1' })).toMatchObject({
+      id: 'a',
+      key: 'a',
+      nickname: 'Mine',
+      number: '1',
+    });
   });
 });
 

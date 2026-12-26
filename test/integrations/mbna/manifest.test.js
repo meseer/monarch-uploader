@@ -57,9 +57,7 @@ describe('MBNA Manifest', () => {
     });
 
     it('defines settings fields', () => {
-      expect(manifest.configSchema.settings).toEqual(
-        expect.arrayContaining(['lookbackDays']),
-      );
+      expect(manifest.configSchema.settings).toEqual(expect.arrayContaining(['lookbackDays']));
     });
 
     it('enables category mappings', () => {
@@ -128,7 +126,9 @@ describe('MBNA Manifest', () => {
 
     it('has sensible defaults', () => {
       const defaults = {};
-      manifest.settings.forEach((s) => { defaults[s.key] = s.default; });
+      manifest.settings.forEach((s) => {
+        defaults[s.key] = s.default;
+      });
 
       expect(defaults.storeTransactionDetailsInNotes).toBe(false);
       expect(defaults.transactionRetentionDays).toBe(91);

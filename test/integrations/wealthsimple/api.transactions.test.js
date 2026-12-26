@@ -48,25 +48,21 @@ describe('Wealthsimple API Client - Transactions', () => {
     });
 
     it('should require accountId parameter', async () => {
-      await expect(
-        wealthsimpleApi.fetchTransactions(null, '2025-01-01'),
-      ).rejects.toThrow('Account ID is required');
+      await expect(wealthsimpleApi.fetchTransactions(null, '2025-01-01')).rejects.toThrow('Account ID is required');
     });
 
     it('should require startDate parameter', async () => {
-      await expect(
-        wealthsimpleApi.fetchTransactions('acc-1', null),
-      ).rejects.toThrow('Start date is required');
+      await expect(wealthsimpleApi.fetchTransactions('acc-1', null)).rejects.toThrow('Start date is required');
     });
 
     it('should validate startDate format', async () => {
-      await expect(
-        wealthsimpleApi.fetchTransactions('acc-1', 'invalid-date'),
-      ).rejects.toThrow('Start date must be in YYYY-MM-DD format');
+      await expect(wealthsimpleApi.fetchTransactions('acc-1', 'invalid-date')).rejects.toThrow(
+        'Start date must be in YYYY-MM-DD format',
+      );
 
-      await expect(
-        wealthsimpleApi.fetchTransactions('acc-1', '01/01/2025'),
-      ).rejects.toThrow('Start date must be in YYYY-MM-DD format');
+      await expect(wealthsimpleApi.fetchTransactions('acc-1', '01/01/2025')).rejects.toThrow(
+        'Start date must be in YYYY-MM-DD format',
+      );
     });
 
     it('should fetch single page of transactions', async () => {
@@ -349,9 +345,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         onload({ status: 401 });
       });
 
-      await expect(
-        wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01'),
-      ).rejects.toThrow('Auth token expired');
+      await expect(wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01')).rejects.toThrow('Auth token expired');
     });
 
     it('should handle network errors', async () => {
@@ -359,9 +353,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         onerror(new Error('Network failure'));
       });
 
-      await expect(
-        wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01'),
-      ).rejects.toThrow('Network error');
+      await expect(wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01')).rejects.toThrow('Network error');
     });
 
     it('should include all Activity fragment fields', async () => {
@@ -503,13 +495,9 @@ describe('Wealthsimple API Client - Transactions', () => {
     });
 
     it('should require accountId parameter', async () => {
-      await expect(
-        wealthsimpleApi.fetchCreditCardAccountSummary(null),
-      ).rejects.toThrow('Account ID is required');
+      await expect(wealthsimpleApi.fetchCreditCardAccountSummary(null)).rejects.toThrow('Account ID is required');
 
-      await expect(
-        wealthsimpleApi.fetchCreditCardAccountSummary(''),
-      ).rejects.toThrow('Account ID is required');
+      await expect(wealthsimpleApi.fetchCreditCardAccountSummary('')).rejects.toThrow('Account ID is required');
     });
 
     it('should fetch credit card account summary successfully', async () => {
@@ -517,7 +505,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         creditCardAccount: {
           id: 'ca-credit-card-ABC123',
           balance: {
-            current: 1500.50,
+            current: 1500.5,
             __typename: 'Money',
           },
           creditRegistrationStatus: 'REGISTERED',
@@ -545,7 +533,7 @@ describe('Wealthsimple API Client - Transactions', () => {
 
       expect(result).toEqual(mockResponse.creditCardAccount);
       expect(result.creditLimit).toBe(17000);
-      expect(result.balance.current).toBe(1500.50);
+      expect(result.balance.current).toBe(1500.5);
       expect(result.creditRegistrationStatus).toBe('REGISTERED');
       expect(result.currentCards).toHaveLength(1);
       expect(result.currentCards[0].cardNumberLast4Digits).toBe('1234');
@@ -586,9 +574,9 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      await expect(
-        wealthsimpleApi.fetchCreditCardAccountSummary('ca-credit-card-ABC123'),
-      ).rejects.toThrow('No credit card account data in response');
+      await expect(wealthsimpleApi.fetchCreditCardAccountSummary('ca-credit-card-ABC123')).rejects.toThrow(
+        'No credit card account data in response',
+      );
     });
 
     it('should handle null credit card account in response', async () => {
@@ -603,16 +591,16 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      await expect(
-        wealthsimpleApi.fetchCreditCardAccountSummary('ca-credit-card-ABC123'),
-      ).rejects.toThrow('No credit card account data in response');
+      await expect(wealthsimpleApi.fetchCreditCardAccountSummary('ca-credit-card-ABC123')).rejects.toThrow(
+        'No credit card account data in response',
+      );
     });
 
     it('should handle account with null credit limit', async () => {
       const mockResponse = {
         creditCardAccount: {
           id: 'ca-credit-card-ABC123',
-          balance: { current: 500.00 },
+          balance: { current: 500.0 },
           creditRegistrationStatus: 'PENDING',
           creditLimit: null,
           currentCards: [],
@@ -658,7 +646,7 @@ describe('Wealthsimple API Client - Transactions', () => {
       const mockResponse = {
         creditCardAccount: {
           id: 'ca-credit-card-ABC123',
-          balance: { current: 2000.00 },
+          balance: { current: 2000.0 },
           creditRegistrationStatus: 'REGISTERED',
           creditLimit: 10000,
           currentCards: [
@@ -697,9 +685,9 @@ describe('Wealthsimple API Client - Transactions', () => {
         onload({ status: 401 });
       });
 
-      await expect(
-        wealthsimpleApi.fetchCreditCardAccountSummary('ca-credit-card-ABC123'),
-      ).rejects.toThrow('Auth token expired');
+      await expect(wealthsimpleApi.fetchCreditCardAccountSummary('ca-credit-card-ABC123')).rejects.toThrow(
+        'Auth token expired',
+      );
 
       // The token lives only in the page's cookie: nothing is stored or cleared
       expect(GM_setValue).not.toHaveBeenCalled();
@@ -707,9 +695,7 @@ describe('Wealthsimple API Client - Transactions', () => {
 
     it('should handle GraphQL errors', async () => {
       const errorResponse = {
-        errors: [
-          { message: 'Account not found' },
-        ],
+        errors: [{ message: 'Account not found' }],
       };
 
       GM_xmlhttpRequest.mockImplementation(({ onload }) => {
@@ -719,9 +705,9 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      await expect(
-        wealthsimpleApi.fetchCreditCardAccountSummary('invalid-account'),
-      ).rejects.toThrow('GraphQL Error: Account not found');
+      await expect(wealthsimpleApi.fetchCreditCardAccountSummary('invalid-account')).rejects.toThrow(
+        'GraphQL Error: Account not found',
+      );
     });
 
     it('should handle network errors', async () => {
@@ -729,9 +715,9 @@ describe('Wealthsimple API Client - Transactions', () => {
         onerror(new Error('Network failure'));
       });
 
-      await expect(
-        wealthsimpleApi.fetchCreditCardAccountSummary('ca-credit-card-ABC123'),
-      ).rejects.toThrow('Network error');
+      await expect(wealthsimpleApi.fetchCreditCardAccountSummary('ca-credit-card-ABC123')).rejects.toThrow(
+        'Network error',
+      );
     });
 
     it('should handle server errors', async () => {
@@ -739,9 +725,9 @@ describe('Wealthsimple API Client - Transactions', () => {
         onload({ status: 500 });
       });
 
-      await expect(
-        wealthsimpleApi.fetchCreditCardAccountSummary('ca-credit-card-ABC123'),
-      ).rejects.toThrow('Server error');
+      await expect(wealthsimpleApi.fetchCreditCardAccountSummary('ca-credit-card-ABC123')).rejects.toThrow(
+        'Server error',
+      );
     });
   });
 
@@ -768,10 +754,7 @@ describe('Wealthsimple API Client - Transactions', () => {
     });
 
     it('should filter out non-funding_intent- IDs', async () => {
-      const result = await wealthsimpleApi.fetchFundingIntents([
-        'credit-transaction-123',
-        'some-other-id',
-      ]);
+      const result = await wealthsimpleApi.fetchFundingIntents(['credit-transaction-123', 'some-other-id']);
       expect(result).toBeInstanceOf(Map);
       expect(result.size).toBe(0);
       // Should not make any API call since no valid IDs
@@ -814,9 +797,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchFundingIntents([
-        'funding_intent-abc123',
-      ]);
+      const result = await wealthsimpleApi.fetchFundingIntents(['funding_intent-abc123']);
 
       expect(result).toBeInstanceOf(Map);
       expect(result.size).toBe(1);
@@ -861,10 +842,7 @@ describe('Wealthsimple API Client - Transactions', () => {
       GM_xmlhttpRequest.mockImplementation(({ data, onload }) => {
         const parsedData = JSON.parse(data);
         expect(parsedData.operationName).toBe('FetchFundingIntent');
-        expect(parsedData.variables.ids).toEqual([
-          'funding_intent-abc123',
-          'funding_intent-def456',
-        ]);
+        expect(parsedData.variables.ids).toEqual(['funding_intent-abc123', 'funding_intent-def456']);
 
         onload({
           status: 200,
@@ -872,10 +850,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchFundingIntents([
-        'funding_intent-abc123',
-        'funding_intent-def456',
-      ]);
+      const result = await wealthsimpleApi.fetchFundingIntents(['funding_intent-abc123', 'funding_intent-def456']);
 
       expect(result.size).toBe(2);
       expect(result.get('funding_intent-abc123').transferMetadata.memo).toBe('First memo');
@@ -930,9 +905,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchFundingIntents([
-        'funding_intent-abc123',
-      ]);
+      const result = await wealthsimpleApi.fetchFundingIntents(['funding_intent-abc123']);
 
       expect(result).toBeInstanceOf(Map);
       expect(result.size).toBe(0);
@@ -944,9 +917,7 @@ describe('Wealthsimple API Client - Transactions', () => {
       });
 
       // Should not throw, just return empty map
-      const result = await wealthsimpleApi.fetchFundingIntents([
-        'funding_intent-abc123',
-      ]);
+      const result = await wealthsimpleApi.fetchFundingIntents(['funding_intent-abc123']);
 
       expect(result).toBeInstanceOf(Map);
       expect(result.size).toBe(0);
@@ -958,9 +929,7 @@ describe('Wealthsimple API Client - Transactions', () => {
       });
 
       // Should not throw, just return empty map
-      const result = await wealthsimpleApi.fetchFundingIntents([
-        'funding_intent-abc123',
-      ]);
+      const result = await wealthsimpleApi.fetchFundingIntents(['funding_intent-abc123']);
 
       expect(result).toBeInstanceOf(Map);
       expect(result.size).toBe(0);
@@ -984,9 +953,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchFundingIntents([
-        'funding_intent-abc123',
-      ]);
+      const result = await wealthsimpleApi.fetchFundingIntents(['funding_intent-abc123']);
 
       expect(result.size).toBe(0);
     });
@@ -1052,9 +1019,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchFundingIntents([
-        'funding_intent-l1CpBeHrJabDfHWKDucwgX6LXWV',
-      ]);
+      const result = await wealthsimpleApi.fetchFundingIntents(['funding_intent-l1CpBeHrJabDfHWKDucwgX6LXWV']);
 
       expect(result.size).toBe(1);
       const intent = result.get('funding_intent-l1CpBeHrJabDfHWKDucwgX6LXWV');
@@ -1096,9 +1061,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchFundingIntents([
-        'funding_intent-outgoing123',
-      ]);
+      const result = await wealthsimpleApi.fetchFundingIntents(['funding_intent-outgoing123']);
 
       expect(result.size).toBe(1);
       const intent = result.get('funding_intent-outgoing123');
@@ -1107,5 +1070,4 @@ describe('Wealthsimple API Client - Transactions', () => {
       expect(intent.transferMetadata.message).toBe('Payment for services');
     });
   });
-
 });

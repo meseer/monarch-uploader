@@ -6,11 +6,14 @@ describe('PC Financial auth', () => {
   });
 
   it('reads access token, CSRF token, and correlation ID from sessionStorage', () => {
-    window.sessionStorage.setItem('CREDENTIALS', JSON.stringify({
-      access_token: 'access-123',
-      x_pcf_csrf_token: 'csrf-456',
-      token_type: 'Bearer',
-    }));
+    window.sessionStorage.setItem(
+      'CREDENTIALS',
+      JSON.stringify({
+        access_token: 'access-123',
+        x_pcf_csrf_token: 'csrf-456',
+        token_type: 'Bearer',
+      }),
+    );
     window.sessionStorage.setItem('UVCRLID', '"corr-789"');
 
     expect(readSessionCredentials()).toEqual({
@@ -41,10 +44,13 @@ describe('PC Financial auth', () => {
   });
 
   it('handles missing correlation ID gracefully and keeps clearCredentials as a safe no-op', () => {
-    window.sessionStorage.setItem('CREDENTIALS', JSON.stringify({
-      access_token: 'access-123',
-      x_pcf_csrf_token: 'csrf-456',
-    }));
+    window.sessionStorage.setItem(
+      'CREDENTIALS',
+      JSON.stringify({
+        access_token: 'access-123',
+        x_pcf_csrf_token: 'csrf-456',
+      }),
+    );
 
     expect(readSessionCredentials()).toEqual({
       accessToken: 'access-123',

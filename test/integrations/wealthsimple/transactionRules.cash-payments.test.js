@@ -77,7 +77,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
           externalCanonicalId: 'cc-payment-456',
           type: 'CREDIT_CARD_PAYMENT',
           subType: 'SCHEDULED',
-          amount: 250.00,
+          amount: 250.0,
           amountSign: 'negative',
         };
 
@@ -102,7 +102,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
           externalCanonicalId: 'cc-payment-789',
           type: 'CREDIT_CARD_PAYMENT',
           subType: null,
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'negative',
         };
 
@@ -163,9 +163,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
       });
 
       it('should not require category mapping', () => {
-        setupMockAccountsWithTypes([
-          { id: 'cc-123', nickname: 'Credit Card', type: 'CREDIT_CARD' },
-        ]);
+        setupMockAccountsWithTypes([{ id: 'cc-123', nickname: 'Credit Card', type: 'CREDIT_CARD' }]);
 
         const transaction = {
           externalCanonicalId: 'cc-payment-mapping',
@@ -181,9 +179,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
       });
 
       it('should have empty notes and technicalDetails', () => {
-        setupMockAccountsWithTypes([
-          { id: 'cc-123', nickname: 'Credit Card', type: 'CREDIT_CARD' },
-        ]);
+        setupMockAccountsWithTypes([{ id: 'cc-123', nickname: 'Credit Card', type: 'CREDIT_CARD' }]);
 
         const transaction = {
           externalCanonicalId: 'cc-payment-notes-check',
@@ -223,9 +219,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
       });
 
       it('should ignore fundingIntentMap (not used for CREDIT_CARD_PAYMENT)', () => {
-        setupMockAccountsWithTypes([
-          { id: 'cc-123', nickname: 'My Credit Card', type: 'CREDIT_CARD' },
-        ]);
+        setupMockAccountsWithTypes([{ id: 'cc-123', nickname: 'My Credit Card', type: 'CREDIT_CARD' }]);
 
         const transaction = {
           externalCanonicalId: 'cc-payment-with-map',
@@ -450,7 +444,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
           externalCanonicalId: 'cashback-no-program',
           type: 'REIMBURSEMENT',
           subType: 'CASHBACK',
-          amount: 10.00,
+          amount: 10.0,
           amountSign: 'positive',
           rewardProgram: null,
         };
@@ -468,7 +462,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
           externalCanonicalId: 'cashback-undefined-program',
           type: 'REIMBURSEMENT',
           subType: 'CASHBACK',
-          amount: 5.00,
+          amount: 5.0,
           amountSign: 'positive',
         };
 
@@ -532,7 +526,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
           billPayCompanyName: 'ENBRIDGE GAS',
           billPayPayeeNickname: 'Enbridge Gas',
           redactedExternalAccountNumber: '****1234',
-          amount: 85.50,
+          amount: 85.5,
           amountSign: 'negative',
         };
 
@@ -798,7 +792,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
           subType: 'SEND',
           p2pHandle: '@johndoe',
           p2pMessage: 'Thanks for lunch!',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'negative',
         };
 
@@ -842,7 +836,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
           subType: 'SEND_RECEIVED',
           p2pHandle: '@janedoe',
           p2pMessage: 'For dinner',
-          amount: 30.00,
+          amount: 30.0,
           amountSign: 'positive',
         };
 
@@ -1005,7 +999,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
           externalCanonicalId: 'atm-reimbursement-123',
           type: 'REIMBURSEMENT',
           subType: 'ATM',
-          amount: 3.00,
+          amount: 3.0,
           amountSign: 'positive',
           status: null, // ATM reimbursements have null status
         };
@@ -1043,7 +1037,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
           externalCanonicalId: 'atm-fee-reimbursement-456',
           type: 'REIMBURSEMENT',
           subType: 'ATM',
-          amount: 3.00,
+          amount: 3.0,
           amountSign: 'positive',
           status: null,
           unifiedStatus: 'COMPLETED',
@@ -1064,7 +1058,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
           externalCanonicalId: 'atm-null-status',
           type: 'REIMBURSEMENT',
           subType: 'ATM',
-          amount: 5.00,
+          amount: 5.0,
           amountSign: 'positive',
           status: null,
         };
@@ -1121,9 +1115,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
     };
 
     beforeEach(() => {
-      setupMockAccounts([
-        { id: 'account-cash-123', nickname: 'Wealthsimple Cash' },
-      ]);
+      setupMockAccounts([{ id: 'account-cash-123', nickname: 'Wealthsimple Cash' }]);
     });
 
     describe('rule matching', () => {
@@ -1397,7 +1389,9 @@ describe('Wealthsimple Transaction Rules Engine - Cash Payments', () => {
       };
 
       const result = getTransactionId(transaction);
-      expect(result).toBe('generated:ca-cash-msb-WKYNdSTqrA:2026-01-01T05:00:00.000000+00:00:INTEREST:SAVINGS:3.47:CAD');
+      expect(result).toBe(
+        'generated:ca-cash-msb-WKYNdSTqrA:2026-01-01T05:00:00.000000+00:00:INTEREST:SAVINGS:3.47:CAD',
+      );
     });
 
     it('should generate deterministic ID with empty strings for missing fields', () => {

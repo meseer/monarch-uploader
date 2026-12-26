@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  buildBalanceSeries,
-  cashFlowsFromRows,
-} from '../../../src/integrations/webull/sinks/monarch/balanceHistory';
+import { buildBalanceSeries, cashFlowsFromRows } from '../../../src/integrations/webull/sinks/monarch/balanceHistory';
 
 describe('webull balanceHistory', () => {
   it('extracts transfers and trade fees as external cash flows', () => {
@@ -59,21 +56,25 @@ describe('webull balanceHistory', () => {
   });
 
   it('returns only today when start >= today or fetch window misses baseline gap', () => {
-    expect(buildBalanceSeries({
-      currentBalance: 5000,
-      flows: [],
-      baseline: { date: '2026-05-05', amount: 4900 },
-      fromDate: '2026-05-01',
-      today: '2026-05-05',
-    })).toEqual([{ date: '2026-05-05', amount: 5000 }]);
+    expect(
+      buildBalanceSeries({
+        currentBalance: 5000,
+        flows: [],
+        baseline: { date: '2026-05-05', amount: 4900 },
+        fromDate: '2026-05-01',
+        today: '2026-05-05',
+      }),
+    ).toEqual([{ date: '2026-05-05', amount: 5000 }]);
 
-    expect(buildBalanceSeries({
-      currentBalance: 5000,
-      flows: [],
-      baseline: { date: '2026-05-01', amount: 4900 },
-      fromDate: '2026-05-03',
-      today: '2026-05-05',
-    })).toEqual([{ date: '2026-05-05', amount: 5000 }]);
+    expect(
+      buildBalanceSeries({
+        currentBalance: 5000,
+        flows: [],
+        baseline: { date: '2026-05-01', amount: 4900 },
+        fromDate: '2026-05-03',
+        today: '2026-05-05',
+      }),
+    ).toEqual([{ date: '2026-05-05', amount: 5000 }]);
   });
 
   it('includes interest, dividends, and fees in cashFlowsFromRows', () => {

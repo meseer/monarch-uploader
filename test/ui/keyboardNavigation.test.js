@@ -194,7 +194,9 @@ describe('Keyboard Navigation Utilities', () => {
       cleanup = makeItemsKeyboardNavigable(items, onSelect);
 
       // Wait for the async initial focus
-      await new Promise((resolve) => { setTimeout(resolve, 10); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10);
+      });
 
       expect(items[0].getAttribute('tabindex')).toBe('0');
       expect(items[1].getAttribute('tabindex')).toBe('-1');
@@ -205,7 +207,9 @@ describe('Keyboard Navigation Utilities', () => {
       cleanup = makeItemsKeyboardNavigable(items, onSelect, 1);
 
       // Wait for the async initial focus
-      await new Promise((resolve) => { setTimeout(resolve, 10); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10);
+      });
 
       expect(items[0].getAttribute('tabindex')).toBe('-1');
       expect(items[1].getAttribute('tabindex')).toBe('0');
@@ -216,7 +220,9 @@ describe('Keyboard Navigation Utilities', () => {
       cleanup = makeItemsKeyboardNavigable(items, onSelect, 10);
 
       // Wait for the async initial focus
-      await new Promise((resolve) => { setTimeout(resolve, 10); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10);
+      });
 
       expect(items[2].getAttribute('tabindex')).toBe('0'); // Should focus last item
     });
@@ -225,7 +231,9 @@ describe('Keyboard Navigation Utilities', () => {
       cleanup = makeItemsKeyboardNavigable(items, onSelect, -1);
 
       // Wait for the async initial focus
-      await new Promise((resolve) => { setTimeout(resolve, 10); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10);
+      });
 
       expect(items[0].getAttribute('tabindex')).toBe('0'); // Should focus first item
     });

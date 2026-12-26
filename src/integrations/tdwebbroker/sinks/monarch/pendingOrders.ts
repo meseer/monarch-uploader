@@ -74,7 +74,9 @@ export function normalizeOpenOrders(orders: TdOpenOrder[], currency: string): Td
   for (const order of orders) {
     const side = String(order.extendedTerms?.orderAction || '').toUpperCase();
     const status = String(order.orderStatus || '');
-    const symbol = String(order.security?.symbol || order.security?.displayTicker || '').trim().toUpperCase();
+    const symbol = String(order.security?.symbol || order.security?.displayTicker || '')
+      .trim()
+      .toUpperCase();
     const quantity = Math.abs(Number(order.quantity) || 0);
     const date = tdDate(order.orderSubmissionDate);
     if ((side !== 'BUY' && side !== 'SELL') || DEAD_STATUS.test(status) || !symbol || !quantity || !date || !order.id) {
@@ -86,7 +88,10 @@ export function normalizeOpenOrders(orders: TdOpenOrder[], currency: string): Td
       debugLog('[TD WebBroker] Open order skipped: no amount estimate');
       continue;
     }
-    const orderNumber = String(order.orderNumber || '').trim().toUpperCase() || null;
+    const orderNumber =
+      String(order.orderNumber || '')
+        .trim()
+        .toUpperCase() || null;
     pending.push({
       source: 'order',
       orderId: String(order.id),
@@ -136,12 +141,16 @@ function positiveNumber(value: unknown): number | null {
 
 /** Extract ticker symbol from a raw TD order. */
 function orderSymbolOf(order: TdOpenOrder): string {
-  return String(order.security?.symbol || order.security?.displayTicker || '').trim().toUpperCase();
+  return String(order.security?.symbol || order.security?.displayTicker || '')
+    .trim()
+    .toUpperCase();
 }
 
 /** Extract normalized confirmation/order number from a raw TD order. */
 function orderNumberOf(order: TdOpenOrder): string {
-  return String(order.orderNumber || '').trim().toUpperCase();
+  return String(order.orderNumber || '')
+    .trim()
+    .toUpperCase();
 }
 
 /** Whether a raw TD order matches a settled buy/sell activity row. */
@@ -155,8 +164,7 @@ function orderMatchesActivity(order: TdOpenOrder, row: TdActivityRow): boolean {
   if (orderSide !== row.kind.toUpperCase() || orderQty !== Math.abs(row.quantity ?? 0)) {
     return false;
   }
-  return tdDate(order.orderSubmissionDate) === row.date
-    || tdDate(order.details?.lastUpdatedTimestamp) === row.date;
+  return tdDate(order.orderSubmissionDate) === row.date || tdDate(order.details?.lastUpdatedTimestamp) === row.date;
 }
 
 /**
@@ -201,7 +209,9 @@ export function processPendingOrder(order: TdPendingOrder): Record<string, unkno
   const price = order.limitPrice !== null ? ` @ ${order.limitPrice}` : '';
   const head = `${order.side} ${order.quantity} ${order.symbol} (${order.orderType || 'order'}${price}, ${order.status || 'open'})`;
   const summary = order.orderNumber ? `${head}, order ${order.orderNumber}` : head;
-  const currency = String(order.currency || '').trim().toUpperCase();
+  const currency = String(order.currency || '')
+    .trim()
+    .toUpperCase();
   return {
     date: order.date,
     merchant: order.symbol,

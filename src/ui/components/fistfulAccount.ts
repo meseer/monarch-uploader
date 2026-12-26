@@ -24,7 +24,10 @@ function createAvatar({ personName, pictureUrl }: FistfulConnection): HTMLElemen
     try {
       // Not a plain img: the banks' pages refuse pictures from elsewhere. Google is not told which page asks
       const picture = GM_addElement(avatar, 'img', {
-        referrerpolicy: 'no-referrer', alt: '', style: `${size} position: absolute; inset: 0; object-fit: cover;`, src: pictureUrl,
+        referrerpolicy: 'no-referrer',
+        alt: '',
+        style: `${size} position: absolute; inset: 0; object-fit: cover;`,
+        src: pictureUrl,
       });
       picture.addEventListener('error', () => picture.remove());
     } catch (error) {
@@ -37,7 +40,7 @@ function createAvatar({ personName, pictureUrl }: FistfulConnection): HTMLElemen
 function createSignOutButton(onSignedOut: () => void): HTMLButtonElement {
   const button = createButton('fistful-sign-out-button', 'Sign out', '#6c757d', async () => {
     button.disabled = true;
-    if (!await leaveSetupCopy()) {
+    if (!(await leaveSetupCopy())) {
       button.disabled = false;
       return;
     }
@@ -83,11 +86,16 @@ export function createAccountMenu(connection: FistfulConnection, onSignedOut: ()
   menu.id = 'fistful-account-menu';
   menu.hidden = true;
   const content = document.createElement('div');
-  content.style.cssText = 'position: absolute; top: calc(100% + 6px); right: 0; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: max-content; max-width: 240px; padding: 12px 14px; border: 1px solid var(--mu-border, #e0e0e0); border-radius: 6px; background: var(--mu-bg-primary, white); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); font-size: 14px;';
-  content.append(createName(connection), createPrivacyLink('fistful-account-privacy-link'), createSignOutButton(() => {
-    setOpen(false);
-    onSignedOut();
-  }));
+  content.style.cssText =
+    'position: absolute; top: calc(100% + 6px); right: 0; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: max-content; max-width: 240px; padding: 12px 14px; border: 1px solid var(--mu-border, #e0e0e0); border-radius: 6px; background: var(--mu-bg-primary, white); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2); font-size: 14px;';
+  content.append(
+    createName(connection),
+    createPrivacyLink('fistful-account-privacy-link'),
+    createSignOutButton(() => {
+      setOpen(false);
+      onSignedOut();
+    }),
+  );
   menu.appendChild(content);
 
   const button = document.createElement('button');
@@ -97,7 +105,8 @@ export function createAccountMenu(connection: FistfulConnection, onSignedOut: ()
   button.setAttribute('aria-label', button.title);
   button.setAttribute('aria-controls', menu.id);
   button.setAttribute('aria-expanded', 'false');
-  button.style.cssText = 'display: block; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer;';
+  button.style.cssText =
+    'display: block; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer;';
   button.appendChild(createAvatar(connection));
 
   function onPressElsewhere(event: Event): void {

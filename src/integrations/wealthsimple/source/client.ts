@@ -24,7 +24,11 @@ export function createApi(): WealthsimpleClient {
   async function getAccounts(): Promise<WealthsimpleSourceAccount[]> {
     const accounts = await wealthsimpleApi.fetchNamedAccounts();
     rememberAccounts(accounts);
-    return accounts.map((account) => ({ ...account, accountId: account.id, displayName: account.nickname || account.id }));
+    return accounts.map((account) => ({
+      ...account,
+      accountId: account.id,
+      displayName: account.nickname || account.id,
+    }));
   }
 
   return {
@@ -37,7 +41,11 @@ export function createApi(): WealthsimpleClient {
 
     async getBalance(accountId) {
       const account = findKnownAccount(({ id }) => id === accountId);
-      const { amount, currency } = await wealthsimpleApi.fetchAccountBalance(accountId, account?.type, account?.currency);
+      const { amount, currency } = await wealthsimpleApi.fetchAccountBalance(
+        accountId,
+        account?.type,
+        account?.currency,
+      );
       return { currentBalance: amount, currency };
     },
 

@@ -367,10 +367,7 @@ export interface IntegrationApi {
 }
 
 /** Factory function for creating an API client. */
-export type CreateApiFunction = (
-  httpClient: HttpClient,
-  storage: StorageAdapter,
-) => IntegrationApi;
+export type CreateApiFunction = (httpClient: HttpClient, storage: StorageAdapter) => IntegrationApi;
 
 // ============================================================
 // AUTH HANDLER
@@ -398,9 +395,7 @@ export interface IntegrationAuth {
 }
 
 /** Factory function for creating an auth handler. */
-export type CreateAuthFunction = (
-  storage: StorageAdapter,
-) => IntegrationAuth;
+export type CreateAuthFunction = (storage: StorageAdapter) => IntegrationAuth;
 
 // ============================================================
 // ENRICHMENT FETCHER
@@ -422,9 +417,7 @@ export interface IntegrationEnrichment {
 }
 
 /** Factory function for creating an enrichment fetcher. */
-export type CreateEnrichmentFunction = (
-  api: IntegrationApi,
-) => IntegrationEnrichment;
+export type CreateEnrichmentFunction = (api: IntegrationApi) => IntegrationEnrichment;
 
 // ============================================================
 // MONARCH MAPPER (sink-specific data transformation)
@@ -700,10 +693,7 @@ export type GetSettledRefIdHook = (tx: Record<string, unknown>) => string;
 export type GetPendingRefIdHook = (tx: Record<string, unknown>) => string;
 
 /** Resolve Monarch categories for transactions. */
-export type ResolveCategoriesHook = (
-  transactions: unknown[],
-  accountId: string,
-) => Promise<unknown[]>;
+export type ResolveCategoriesHook = (transactions: unknown[], accountId: string) => Promise<unknown[]>;
 
 /** Build the notes string for a single transaction's CSV row. */
 export type BuildTransactionNotesHook = (
@@ -821,9 +811,7 @@ export type SuggestStartDateHook = (
 ) => Promise<{ date: string; description: string; confirmed?: boolean } | null>;
 
 /** Build the institution-specific portion of the account storage entry. */
-export type BuildAccountEntryHook = (
-  account: Record<string, unknown>,
-) => Record<string, unknown>;
+export type BuildAccountEntryHook = (account: Record<string, unknown>) => Record<string, unknown>;
 
 // ============================================================
 // HOLDINGS SYNC HOOKS (holdings orchestrator contract)
@@ -913,10 +901,7 @@ export interface HoldingsSyncHooks {
    * Handles existing mappings, auto-mapping (crypto, cash), and user prompts.
    * Returns null if user cancels or mapping cannot be resolved.
    */
-  resolveSecurityMapping: (
-    accountId: string,
-    position: Record<string, unknown>,
-  ) => Promise<string | null>;
+  resolveSecurityMapping: (accountId: string, position: Record<string, unknown>) => Promise<string | null>;
 
   // ── Optional hooks ─────────────────────────────────────────
 

@@ -2,7 +2,10 @@ import { readOnce, withReadCache } from '../../src/core/readCache';
 
 const counter = () => {
   let calls = 0;
-  return vi.fn(async () => { calls += 1; return calls; });
+  return vi.fn(async () => {
+    calls += 1;
+    return calls;
+  });
 };
 
 describe('readOnce', () => {
@@ -23,7 +26,12 @@ describe('readOnce', () => {
   it('forgets everything when the sync ends, also when it fails', async () => {
     const load = counter();
     await withReadCache(() => readOnce('a', load));
-    await expect(withReadCache(async () => { await readOnce('a', load); throw new Error('stop'); })).rejects.toThrow('stop');
+    await expect(
+      withReadCache(async () => {
+        await readOnce('a', load);
+        throw new Error('stop');
+      }),
+    ).rejects.toThrow('stop');
     expect(await readOnce('a', load)).toBe(3);
   });
 

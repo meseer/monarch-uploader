@@ -43,9 +43,11 @@ const MESSAGE_FIELDS = ['message', 'errorMessage', 'error', 'errorMsg'];
  * @returns Actionable message for the toast
  */
 function formatLicenseExceptionMessage(apexMessage: string): string {
-  return 'Canada Life changed their portal API and the endpoint this script uses is no longer '
-    + 'available. A script update is required — please report this. '
-    + `(Details: ${apexMessage})`;
+  return (
+    'Canada Life changed their portal API and the endpoint this script uses is no longer ' +
+    'available. A script update is required — please report this. ' +
+    `(Details: ${apexMessage})`
+  );
 }
 
 /**
@@ -87,9 +89,7 @@ function findErroredAction(responseData: any): Record<string, unknown> | null {
     return null;
   }
 
-  return responseData.actions.find(
-    (action: Record<string, unknown>) => action?.state === 'ERROR',
-  ) || null;
+  return responseData.actions.find((action: Record<string, unknown>) => action?.state === 'ERROR') || null;
 }
 
 /**
@@ -123,8 +123,9 @@ function checkAuraActionErrors(responseData: any, currentToken: string): void {
 
   // Expired session — recoverable if a fresh token is already available
   const eventDescriptor = ((firstError.event as Record<string, unknown>)?.descriptor as string) || '';
-  const isInvalidSession = erroredAction.exceptionEvent === true
-    || INVALID_SESSION_MARKERS.some((marker) => eventDescriptor.includes(marker) || exceptionType.includes(marker));
+  const isInvalidSession =
+    erroredAction.exceptionEvent === true ||
+    INVALID_SESSION_MARKERS.some((marker) => eventDescriptor.includes(marker) || exceptionType.includes(marker));
 
   if (isInvalidSession) {
     throwTokenExpired(apexMessage, firstError, currentToken);
@@ -192,9 +193,7 @@ function checkEnvelopeFailureFlags(responseData: any): void {
     }
   }
 
-  const failed = candidates.filter(
-    (candidate) => candidate.isSuccess === false || candidate.success === false,
-  );
+  const failed = candidates.filter((candidate) => candidate.isSuccess === false || candidate.success === false);
 
   if (failed.length === 0) {
     return;
@@ -208,8 +207,7 @@ function checkEnvelopeFailureFlags(responseData: any): void {
     .find((entry) => entry.message !== null);
 
   const envelope = withMessage?.candidate ?? failed[0];
-  const message = withMessage?.message
-    ?? 'Canada Life reported the request was unsuccessful but gave no reason';
+  const message = withMessage?.message ?? 'Canada Life reported the request was unsuccessful but gave no reason';
 
   debugLog('Canada Life response envelope reported failure:', message);
   throw new CanadaLifeApiError(`Canada Life API error: ${message}`, envelope);
@@ -279,11 +277,7 @@ function checkLegacyIPResultErrors(responseData: any, currentToken: string): voi
     const tokenError = errors.find((error) => error.errorId === '004' && error.httpCode === '401');
     if (tokenError) {
       debugLog('Token expired error detected:', tokenError);
-      throwTokenExpired(
-        tokenError.detail || tokenError.summary || 'Access token is invalid',
-        tokenError,
-        currentToken,
-      );
+      throwTokenExpired(tokenError.detail || tokenError.summary || 'Access token is invalid', tokenError, currentToken);
     }
 
     const firstError = errors[0];
@@ -314,9 +308,7 @@ function logCooseWarning(responseData: any, hasApexError: boolean): void {
     return;
   }
 
-  const cooseAction = responseData.actions.find(
-    (action: Record<string, unknown>) => action?.id === 'COOSE',
-  );
+  const cooseAction = responseData.actions.find((action: Record<string, unknown>) => action?.id === 'COOSE');
   if (!cooseAction) {
     return;
   }
@@ -324,8 +316,10 @@ function logCooseWarning(responseData: any, hasApexError: boolean): void {
   debugLog('COOSE (Client Out Of Sync Error) detected in response:', cooseAction);
 
   if (!hasApexError) {
-    debugLog('The Salesforce framework version (fwuid) may be out of sync. '
-      + 'Dynamic context extraction should resolve this on retry.');
+    debugLog(
+      'The Salesforce framework version (fwuid) may be out of sync. ' +
+        'Dynamic context extraction should resolve this on retry.',
+    );
   }
 }
 

@@ -16,7 +16,10 @@ import {
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import monarchApi from '../../../src/api/monarch';
 import { applyWealthsimpleCategoryMapping } from '../../../src/mappers/category';
-import { showManualTransactionCategorization, showMonarchCategorySelector } from '../../../src/ui/components/categorySelector';
+import {
+  showManualTransactionCategorization,
+  showMonarchCategorySelector,
+} from '../../../src/ui/components/categorySelector';
 
 // Mock dependencies
 vi.mock('../../../src/integrations/wealthsimple/source/api');
@@ -50,15 +53,17 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
 
     beforeEach(() => {
       vi.clearAllMocks();
-      global.GM_getValue = vi.fn().mockReturnValue(JSON.stringify([
-        {
-          wealthsimpleAccount: {
-            id: 'crypto-account-id',
-            nickname: 'My Crypto',
-            type: 'SELF_DIRECTED_CRYPTO',
+      global.GM_getValue = vi.fn().mockReturnValue(
+        JSON.stringify([
+          {
+            wealthsimpleAccount: {
+              id: 'crypto-account-id',
+              nickname: 'My Crypto',
+              type: 'SELF_DIRECTED_CRYPTO',
+            },
           },
-        },
-      ]));
+        ]),
+      );
     });
 
     it('should process CRYPTO_BUY transactions with COMPLETED status', async () => {
@@ -70,7 +75,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'posted',
           unifiedStatus: 'COMPLETED',
           assetSymbol: 'BTC',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'negative',
           assetQuantity: 0.015,
         },
@@ -79,18 +84,14 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockCryptoAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({
         id: 'crypto-buy-order-123',
         date: '2026-01-15',
         merchant: 'BTC',
-        amount: -1000.00,
+        amount: -1000.0,
         resolvedMonarchCategory: 'Buy',
         ruleId: 'crypto-buy',
         isPending: false,
@@ -106,7 +107,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'posted',
           unifiedStatus: 'COMPLETED',
           assetSymbol: 'ETH',
-          amount: 2000.00,
+          amount: 2000.0,
           amountSign: 'positive',
           assetQuantity: 0.8,
         },
@@ -115,18 +116,14 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockCryptoAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({
         id: 'crypto-sell-order-456',
         date: '2026-01-16',
         merchant: 'ETH',
-        amount: 2000.00,
+        amount: 2000.0,
         resolvedMonarchCategory: 'Sell',
         ruleId: 'crypto-sell',
         isPending: false,
@@ -142,7 +139,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'pending',
           unifiedStatus: 'IN_PROGRESS',
           assetSymbol: 'BTC',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'negative',
           assetQuantity: 0.007,
         },
@@ -161,7 +158,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
       expect(result[0]).toMatchObject({
         id: 'crypto-buy-pending',
         merchant: 'BTC',
-        amount: -500.00,
+        amount: -500.0,
         resolvedMonarchCategory: 'Buy',
         ruleId: 'crypto-buy',
         isPending: true,
@@ -178,7 +175,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: null,
           unifiedStatus: 'PENDING',
           assetSymbol: 'ETH',
-          amount: 1500.00,
+          amount: 1500.0,
           amountSign: 'positive',
           assetQuantity: 0.6,
         },
@@ -197,7 +194,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
       expect(result[0]).toMatchObject({
         id: 'crypto-sell-pending',
         merchant: 'ETH',
-        amount: 1500.00,
+        amount: 1500.0,
         resolvedMonarchCategory: 'Sell',
         ruleId: 'crypto-sell',
         isPending: true,
@@ -214,7 +211,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'posted',
           unifiedStatus: 'COMPLETED',
           assetSymbol: 'BTC',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'negative',
         },
         {
@@ -224,7 +221,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'pending',
           unifiedStatus: 'IN_PROGRESS',
           assetSymbol: 'ETH',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'negative',
         },
       ];
@@ -253,7 +250,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'posted',
           unifiedStatus: 'COMPLETED',
           assetSymbol: 'BTC',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'negative',
         },
         {
@@ -263,7 +260,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'cancelled',
           unifiedStatus: 'CANCELLED',
           assetSymbol: 'ETH',
-          amount: 2000.00,
+          amount: 2000.0,
           amountSign: 'positive',
         },
       ];
@@ -291,7 +288,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: null,
           unifiedStatus: 'REJECTED',
           assetSymbol: 'BTC',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'negative',
         },
       ];
@@ -318,7 +315,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: null,
           unifiedStatus: 'EXPIRED',
           assetSymbol: 'ETH',
-          amount: 2000.00,
+          amount: 2000.0,
           amountSign: 'positive',
         },
       ];
@@ -345,7 +342,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'posted',
           unifiedStatus: 'COMPLETED',
           assetSymbol: 'BTC',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'negative',
         },
         {
@@ -355,7 +352,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'posted',
           unifiedStatus: 'COMPLETED',
           assetSymbol: 'ETH',
-          amount: 2000.00,
+          amount: 2000.0,
           amountSign: 'positive',
         },
         {
@@ -365,7 +362,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'pending',
           unifiedStatus: 'IN_PROGRESS',
           assetSymbol: 'SOL',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'negative',
         },
       ];
@@ -380,12 +377,12 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
       );
 
       expect(result).toHaveLength(3);
-      
+
       // CRYPTO_BUY completed
       expect(result[0]).toMatchObject({
         id: 'crypto-buy-1',
         merchant: 'BTC',
-        amount: -1000.00,
+        amount: -1000.0,
         resolvedMonarchCategory: 'Buy',
         ruleId: 'crypto-buy',
         isPending: false,
@@ -395,7 +392,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
       expect(result[1]).toMatchObject({
         id: 'crypto-sell-1',
         merchant: 'ETH',
-        amount: 2000.00,
+        amount: 2000.0,
         resolvedMonarchCategory: 'Sell',
         ruleId: 'crypto-sell',
         isPending: false,
@@ -405,7 +402,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
       expect(result[2]).toMatchObject({
         id: 'crypto-buy-pending',
         merchant: 'SOL',
-        amount: -500.00,
+        amount: -500.0,
         resolvedMonarchCategory: 'Buy',
         ruleId: 'crypto-buy',
         isPending: true,
@@ -421,7 +418,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'posted',
           unifiedStatus: 'COMPLETED',
           assetSymbol: null,
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'negative',
         },
       ];
@@ -429,11 +426,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockCryptoAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0].merchant).toBe('Unknown');
@@ -448,7 +441,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'posted',
           unifiedStatus: 'COMPLETED',
           assetSymbol: 'BTC',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'negative',
         },
         {
@@ -458,7 +451,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           status: 'posted',
           unifiedStatus: 'COMPLETED',
           assetSymbol: 'ETH',
-          amount: 2000.00,
+          amount: 2000.0,
           amountSign: 'positive',
         },
       ];
@@ -468,12 +461,9 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
 
       const uploadedIds = new Set(['crypto-already-uploaded']);
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockCryptoAccount,
-        '2026-01-01',
-        '2026-01-31',
-        { uploadedTransactionIds: uploadedIds },
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31', {
+        uploadedTransactionIds: uploadedIds,
+      });
 
       // Should only process the new transaction
       expect(result).toHaveLength(1);
@@ -495,7 +485,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -1000.00,
+            amount: -1000.0,
             date: '2026-01-10',
             notes: 'ws-tx:crypto-buy-order-123',
             ownedByUser: { id: 'user-123' },
@@ -511,7 +501,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           type: 'CRYPTO_BUY',
           status: 'posted',
           unifiedStatus: 'COMPLETED',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'negative',
         },
       ];
@@ -535,7 +525,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -500.00,
+            amount: -500.0,
             date: '2026-01-10',
             notes: 'ws-tx:crypto-buy-pending',
             ownedByUser: { id: 'user-123' },
@@ -549,7 +539,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           type: 'CRYPTO_BUY',
           status: 'pending',
           unifiedStatus: 'IN_PROGRESS',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'negative',
         },
       ];
@@ -573,7 +563,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: 2000.00,
+            amount: 2000.0,
             date: '2026-01-10',
             notes: 'ws-tx:crypto-sell-cancelled',
             ownedByUser: null,
@@ -588,7 +578,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           type: 'CRYPTO_SELL',
           status: 'cancelled',
           unifiedStatus: 'CANCELLED',
-          amount: 2000.00,
+          amount: 2000.0,
           amountSign: 'positive',
         },
       ];
@@ -618,7 +608,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             subType: 'PURCHASE',
             status: 'settled',
             spendMerchant: 'Unknown Merchant',
-            amount: 50.00,
+            amount: 50.0,
             amountSign: 'negative',
           },
           {
@@ -628,7 +618,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             subType: 'PAYMENT',
             status: 'settled',
             spendMerchant: null,
-            amount: 100.00,
+            amount: 100.0,
             amountSign: 'positive',
           },
         ];
@@ -645,11 +635,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           skipCategorization: true,
         };
 
-        const result = await fetchAndProcessCreditCardTransactions(
-          accountWithSkip,
-          '2025-01-01',
-          '2025-01-31',
-        );
+        const result = await fetchAndProcessCreditCardTransactions(accountWithSkip, '2025-01-01', '2025-01-31');
 
         // Should NOT show category selector
         expect(showMonarchCategorySelector).not.toHaveBeenCalled();
@@ -674,7 +660,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             subType: 'PURCHASE',
             status: 'settled',
             spendMerchant: 'Merchant A',
-            amount: 50.00,
+            amount: 50.0,
             amountSign: 'negative',
           },
           {
@@ -684,7 +670,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             subType: 'PURCHASE',
             status: 'settled',
             spendMerchant: 'Merchant B',
-            amount: 75.00,
+            amount: 75.0,
             amountSign: 'negative',
           },
         ];
@@ -713,11 +699,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         };
 
-        const result = await fetchAndProcessCreditCardTransactions(
-          accountNoSkip,
-          '2025-01-01',
-          '2025-01-31',
-        );
+        const result = await fetchAndProcessCreditCardTransactions(accountNoSkip, '2025-01-01', '2025-01-31');
 
         // Both transactions should have Uncategorized
         expect(result).toHaveLength(2);
@@ -746,7 +728,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             type: 'UNKNOWN_TYPE',
             subType: 'UNKNOWN_SUBTYPE',
             unifiedStatus: 'COMPLETED',
-            amount: 25.00,
+            amount: 25.0,
             amountSign: 'negative',
             occurredAt: '2026-01-15T10:00:00.000000+00:00',
           },
@@ -756,7 +738,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             subType: 'E_TRANSFER',
             unifiedStatus: 'COMPLETED',
             eTransferName: 'John',
-            amount: 100.00,
+            amount: 100.0,
             amountSign: 'positive',
             occurredAt: '2026-01-16T10:00:00.000000+00:00',
           },
@@ -764,11 +746,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
 
         wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-        const result = await fetchAndProcessCashTransactions(
-          mockCashAccount,
-          '2026-01-01',
-          '2026-01-31',
-        );
+        const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
         // Should NOT show manual categorization dialog
         expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -795,15 +773,17 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
       };
 
       beforeEach(() => {
-        global.GM_getValue = vi.fn().mockReturnValue(JSON.stringify([
-          {
-            wealthsimpleAccount: {
-              id: 'investment-account-id',
-              nickname: 'My TFSA',
-              type: 'MANAGED_TFSA',
+        global.GM_getValue = vi.fn().mockReturnValue(
+          JSON.stringify([
+            {
+              wealthsimpleAccount: {
+                id: 'investment-account-id',
+                nickname: 'My TFSA',
+                type: 'MANAGED_TFSA',
+              },
             },
-          },
-        ]));
+          ]),
+        );
       });
 
       it('should skip manual categorization for unmatched transactions when skipCategorization is true', async () => {
@@ -813,7 +793,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             type: 'UNKNOWN_TYPE',
             subType: 'UNKNOWN_SUBTYPE',
             status: 'completed',
-            amount: 50.00,
+            amount: 50.0,
             amountSign: 'negative',
             occurredAt: '2026-01-15T10:00:00.000000+00:00',
           },
@@ -821,11 +801,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
 
         wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-        const result = await fetchAndProcessInvestmentTransactions(
-          mockInvestmentAccount,
-          '2026-01-01',
-          '2026-01-31',
-        );
+        const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
         // Should NOT show manual categorization dialog
         expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -846,7 +822,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             subType: 'PURCHASE',
             status: 'settled',
             spendMerchant: 'Unknown Merchant',
-            amount: 50.00,
+            amount: 50.0,
             amountSign: 'negative',
           },
           {
@@ -856,7 +832,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             subType: 'PAYMENT',
             status: 'settled',
             spendMerchant: null,
-            amount: 100.00,
+            amount: 100.0,
             amountSign: 'positive',
           },
         ];
@@ -874,12 +850,9 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         };
 
         // Pass skipCategorization via options (as balance reconstruction would)
-        const result = await fetchAndProcessCreditCardTransactions(
-          accountNoSkip,
-          '2025-01-01',
-          '2025-01-31',
-          { skipCategorization: true },
-        );
+        const result = await fetchAndProcessCreditCardTransactions(accountNoSkip, '2025-01-01', '2025-01-31', {
+          skipCategorization: true,
+        });
 
         // Should NOT show category selector
         expect(showMonarchCategorySelector).not.toHaveBeenCalled();
@@ -902,7 +875,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             type: 'UNKNOWN_TYPE',
             subType: 'UNKNOWN_SUBTYPE',
             unifiedStatus: 'COMPLETED',
-            amount: 25.00,
+            amount: 25.0,
             amountSign: 'negative',
             occurredAt: '2026-01-15T10:00:00.000000+00:00',
           },
@@ -919,12 +892,9 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         };
 
-        const result = await fetchAndProcessCashTransactions(
-          cashAccount,
-          '2026-01-01',
-          '2026-01-31',
-          { skipCategorization: true },
-        );
+        const result = await fetchAndProcessCashTransactions(cashAccount, '2026-01-01', '2026-01-31', {
+          skipCategorization: true,
+        });
 
         expect(showManualTransactionCategorization).not.toHaveBeenCalled();
         expect(result).toHaveLength(1);
@@ -950,7 +920,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             type: 'INTEREST',
             subType: 'MARGIN_INTEREST',
             status: 'completed',
-            amount: 50.00,
+            amount: 50.0,
             amountSign: 'negative',
             occurredAt: '2026-01-15T10:00:00.000000+00:00',
           },
@@ -959,7 +929,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
             type: 'INTERNAL_TRANSFER',
             subType: 'SOURCE',
             status: 'completed',
-            amount: 5000.00,
+            amount: 5000.0,
             amountSign: 'negative',
             occurredAt: '2026-01-16T10:00:00.000000+00:00',
           },
@@ -967,11 +937,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
 
         wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-        const result = await fetchAndProcessLineOfCreditTransactions(
-          mockLocAccount,
-          '2026-01-01',
-          '2026-01-31',
-        );
+        const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
         // Should NOT show manual categorization dialog
         expect(showManualTransactionCategorization).not.toHaveBeenCalled();

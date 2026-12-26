@@ -12,7 +12,11 @@ import { STORAGE } from '../core/config';
 import { debugLog } from '../core/utils';
 import scriptInfo from '../scriptInfo.json';
 import {
-  deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError, reportFistfulUse, type FistfulConnection,
+  deleteFistfulConnection,
+  fetchFistfulConnection,
+  FistfulUpdateNeededError,
+  reportFistfulUse,
+  type FistfulConnection,
 } from '../api/fistful';
 import { browserStorage } from '../core/storageAdapter';
 
@@ -116,7 +120,9 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 export async function waitForFistfulConnection(signal: AbortSignal): Promise<FistfulConnection | null> {
   const giveUpAt = Date.now() + CONNECT_TIMEOUT_MS;
   // A request that hangs must not keep the user waiting after they pressed Cancel
-  const stopped = new Promise<null>((resolve) => { signal.addEventListener('abort', () => resolve(null), { once: true }); });
+  const stopped = new Promise<null>((resolve) => {
+    signal.addEventListener('abort', () => resolve(null), { once: true });
+  });
   while (!signal.aborted && Date.now() < giveUpAt) {
     try {
       const connection = await Promise.race([getFistfulConnection(), stopped]);

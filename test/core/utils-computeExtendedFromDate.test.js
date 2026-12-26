@@ -25,11 +25,7 @@ describe('computeExtendedFromDate', () => {
     const tenDaysAgo = new Date(today);
     tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
 
-    const result = computeExtendedFromDate(
-      formatDate(tenDaysAgo),
-      formatDate(thirtyDaysAgo),
-      91,
-    );
+    const result = computeExtendedFromDate(formatDate(tenDaysAgo), formatDate(thirtyDaysAgo), 91);
 
     expect(result).toBe(formatDate(thirtyDaysAgo));
   });
@@ -43,11 +39,7 @@ describe('computeExtendedFromDate', () => {
     const ninetyOneDaysAgo = new Date(today);
     ninetyOneDaysAgo.setDate(ninetyOneDaysAgo.getDate() - 91);
 
-    const result = computeExtendedFromDate(
-      formatDate(tenDaysAgo),
-      formatDate(hundredDaysAgo),
-      91,
-    );
+    const result = computeExtendedFromDate(formatDate(tenDaysAgo), formatDate(hundredDaysAgo), 91);
 
     // Should be clamped to 91 days ago (the retention floor)
     expect(result).toBe(formatDate(ninetyOneDaysAgo));
@@ -60,11 +52,7 @@ describe('computeExtendedFromDate', () => {
     const tenDaysAgo = new Date(today);
     tenDaysAgo.setDate(tenDaysAgo.getDate() - 10);
 
-    const result = computeExtendedFromDate(
-      formatDate(tenDaysAgo),
-      formatDate(twoHundredDaysAgo),
-      0,
-    );
+    const result = computeExtendedFromDate(formatDate(tenDaysAgo), formatDate(twoHundredDaysAgo), 0);
 
     expect(result).toBe(formatDate(twoHundredDaysAgo));
   });

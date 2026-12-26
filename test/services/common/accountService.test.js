@@ -31,12 +31,14 @@ describe('Account Service', () => {
   // Rogers Bank is a modular integration: its account key name comes from the
   // registry, where src/index.ts registers it at startup
   beforeAll(() => {
-    [rogersbankManifest, canadalifeManifest, wealthsimpleManifest].forEach((manifest) => registerIntegration({
-      manifest,
-      api: {},
-      auth: { checkStatus: vi.fn() },
-      injectionPoint: { selectors: [] },
-    }));
+    [rogersbankManifest, canadalifeManifest, wealthsimpleManifest].forEach((manifest) =>
+      registerIntegration({
+        manifest,
+        api: {},
+        auth: { checkStatus: vi.fn() },
+        injectionPoint: { selectors: [] },
+      }),
+    );
   });
 
   afterAll(() => {
@@ -51,9 +53,7 @@ describe('Account Service', () => {
     gmStorage = {};
 
     // Mock GM_getValue to read from our storage
-    global.GM_getValue = vi.fn(
-      (key, defaultValue) => (gmStorage[key] !== undefined ? gmStorage[key] : defaultValue),
-    );
+    global.GM_getValue = vi.fn((key, defaultValue) => (gmStorage[key] !== undefined ? gmStorage[key] : defaultValue));
 
     // Mock GM_setValue to write to our storage
     global.GM_setValue = vi.fn((key, value) => {
@@ -330,45 +330,24 @@ describe('Account Service', () => {
     });
 
     test('should get explicitly set setting', () => {
-      const value = getAccountSetting(
-        'canadalife',
-        'qt-1',
-        ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES,
-      );
+      const value = getAccountSetting('canadalife', 'qt-1', ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES);
       expect(value).toBe(true);
     });
 
     test('should return default for unset setting', () => {
-      const value = getAccountSetting(
-        'canadalife',
-        'qt-1',
-        ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
-      );
+      const value = getAccountSetting('canadalife', 'qt-1', ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS);
       expect(value).toBe(TRANSACTION_RETENTION_DEFAULTS.DAYS);
     });
 
     test('should return undefined for non-existent account', () => {
-      const value = getAccountSetting(
-        'canadalife',
-        'non-existent',
-        ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES,
-      );
+      const value = getAccountSetting('canadalife', 'non-existent', ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES);
       expect(value).toBeUndefined();
     });
 
     test('should set setting value', () => {
-      setAccountSetting(
-        'canadalife',
-        'qt-1',
-        ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
-        180,
-      );
+      setAccountSetting('canadalife', 'qt-1', ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS, 180);
 
-      const value = getAccountSetting(
-        'canadalife',
-        'qt-1',
-        ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS,
-      );
+      const value = getAccountSetting('canadalife', 'qt-1', ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS);
       expect(value).toBe(180);
     });
   });
@@ -406,10 +385,7 @@ describe('Account Service', () => {
         `${STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX}rb-123`,
         JSON.stringify({ id: 'monarch-1', displayName: 'My CC' }),
       );
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_LAST_UPLOAD_DATE_PREFIX}rb-123`,
-        '2024-01-10',
-      );
+      GM_setValue(`${STORAGE.ROGERSBANK_LAST_UPLOAD_DATE_PREFIX}rb-123`, '2024-01-10');
 
       const migrated = migrateFromLegacyStorage(INTEGRATIONS.ROGERSBANK);
 
@@ -447,10 +423,7 @@ describe('Account Service', () => {
 
   describe('getMigrationStatus', () => {
     test('should return needsMigration: true when only legacy data exists', () => {
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX}rb-1`,
-        JSON.stringify({ id: 'monarch-1' }),
-      );
+      GM_setValue(`${STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX}rb-1`, JSON.stringify({ id: 'monarch-1' }));
 
       const status = getMigrationStatus(INTEGRATIONS.ROGERSBANK);
       expect(status.hasLegacy).toBe(true);
@@ -459,10 +432,7 @@ describe('Account Service', () => {
     });
 
     test('should return needsMigration: false when consolidated data exists', () => {
-      GM_setValue(
-        STORAGE.ROGERSBANK_ACCOUNTS_LIST,
-        JSON.stringify([{ rogersbankAccount: { id: 'rb-1' } }]),
-      );
+      GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify([{ rogersbankAccount: { id: 'rb-1' } }]));
 
       const status = getMigrationStatus(INTEGRATIONS.ROGERSBANK);
       expect(status.hasConsolidated).toBe(true);
@@ -470,14 +440,8 @@ describe('Account Service', () => {
     });
 
     test('should handle both legacy and consolidated existing', () => {
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX}rb-1`,
-        JSON.stringify({ id: 'monarch-1' }),
-      );
-      GM_setValue(
-        STORAGE.ROGERSBANK_ACCOUNTS_LIST,
-        JSON.stringify([{ rogersbankAccount: { id: 'rb-1' } }]),
-      );
+      GM_setValue(`${STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX}rb-1`, JSON.stringify({ id: 'monarch-1' }));
+      GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify([{ rogersbankAccount: { id: 'rb-1' } }]));
 
       const status = getMigrationStatus(INTEGRATIONS.ROGERSBANK);
       expect(status.hasLegacy).toBe(true);
@@ -492,14 +456,8 @@ describe('Account Service', () => {
 
     beforeEach(() => {
       // Set up both consolidated and legacy data for Rogers Bank
-      GM_setValue(
-        STORAGE.ROGERSBANK_ACCOUNTS_LIST,
-        JSON.stringify([{ rogersbankAccount: { id: 'rb-1' } }]),
-      );
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX}rb-1`,
-        JSON.stringify({ id: 'monarch-1' }),
-      );
+      GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify([{ rogersbankAccount: { id: 'rb-1' } }]));
+      GM_setValue(`${STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX}rb-1`, JSON.stringify({ id: 'monarch-1' }));
       GM_setValue(`${STORAGE.ROGERSBANK_LAST_UPLOAD_DATE_PREFIX}rb-1`, '2024-01-10');
     });
 
@@ -530,11 +488,13 @@ describe('Account Service', () => {
 
     test('should return mapping from consolidated storage when available', () => {
       // Set up consolidated storage with mapping
-      const consolidatedData = [{
-        canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
-        monarchAccount: { id: 'monarch-1', displayName: 'My TFSA' },
-        syncEnabled: true,
-      }];
+      const consolidatedData = [
+        {
+          canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
+          monarchAccount: { id: 'monarch-1', displayName: 'My TFSA' },
+          syncEnabled: true,
+        },
+      ];
       GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
       const mapping = getMonarchAccountMapping('canadalife', 'qt-1');
@@ -547,11 +507,13 @@ describe('Account Service', () => {
     test('should fall back to legacy storage when consolidated has no mapping for Rogers Bank', () => {
       // Consolidated storage exists but without monarchAccount
       // Use Rogers Bank which still has migration enabled
-      const consolidatedData = [{
-        rogersbankAccount: { id: 'rb-1', nickname: 'Rogers CC' },
-        syncEnabled: true,
-        // No monarchAccount
-      }];
+      const consolidatedData = [
+        {
+          rogersbankAccount: { id: 'rb-1', nickname: 'Rogers CC' },
+          syncEnabled: true,
+          // No monarchAccount
+        },
+      ];
       GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
       // Legacy storage has the mapping
@@ -569,11 +531,13 @@ describe('Account Service', () => {
 
     test('should NOT fall back to legacy storage for Canada Life (migration disabled)', () => {
       // Consolidated storage exists but without monarchAccount
-      const consolidatedData = [{
-        canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
-        syncEnabled: true,
-        // No monarchAccount
-      }];
+      const consolidatedData = [
+        {
+          canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
+          syncEnabled: true,
+          // No monarchAccount
+        },
+      ];
       GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
       // Legacy prefix keys were removed in v5.85.0 — no legacy fallback possible
@@ -612,11 +576,13 @@ describe('Account Service', () => {
 
     test('should use consolidated storage for Canada Life', () => {
       // Consolidated storage with mapping
-      const consolidatedData = [{
-        canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
-        monarchAccount: { id: 'consolidated-monarch', displayName: 'Consolidated Account' },
-        syncEnabled: true,
-      }];
+      const consolidatedData = [
+        {
+          canadalifeAccount: { id: 'qt-1', nickname: 'TFSA' },
+          monarchAccount: { id: 'consolidated-monarch', displayName: 'Consolidated Account' },
+          syncEnabled: true,
+        },
+      ];
       GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
       const mapping = getMonarchAccountMapping('canadalife', 'qt-1');
@@ -627,11 +593,13 @@ describe('Account Service', () => {
 
     test('should work for CanadaLife integration', () => {
       // Set up consolidated storage with CanadaLife mapping
-      const consolidatedData = [{
-        canadalifeAccount: { id: 'cl-1', nickname: 'RRSP' },
-        monarchAccount: { id: 'monarch-cl', displayName: 'CL RRSP' },
-        syncEnabled: true,
-      }];
+      const consolidatedData = [
+        {
+          canadalifeAccount: { id: 'cl-1', nickname: 'RRSP' },
+          monarchAccount: { id: 'monarch-cl', displayName: 'CL RRSP' },
+          syncEnabled: true,
+        },
+      ];
       GM_setValue('canadalife_accounts_list', JSON.stringify(consolidatedData));
 
       const mapping = getMonarchAccountMapping('canadalife', 'cl-1');
@@ -643,11 +611,13 @@ describe('Account Service', () => {
 
     test('should work for RogersBank integration', () => {
       // Set up consolidated storage with RogersBank mapping
-      const consolidatedData = [{
-        rogersbankAccount: { id: 'rb-1', nickname: 'CC' },
-        monarchAccount: { id: 'monarch-rb', displayName: 'Rogers CC' },
-        syncEnabled: true,
-      }];
+      const consolidatedData = [
+        {
+          rogersbankAccount: { id: 'rb-1', nickname: 'CC' },
+          monarchAccount: { id: 'monarch-rb', displayName: 'Rogers CC' },
+          syncEnabled: true,
+        },
+      ];
       GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
       const mapping = getMonarchAccountMapping(INTEGRATIONS.ROGERSBANK, 'rb-1');
@@ -691,11 +661,13 @@ describe('Account Service', () => {
 
     test('should handle Wealthsimple from consolidated storage', () => {
       // Wealthsimple has consolidated storage
-      const consolidatedData = [{
-        wealthsimpleAccount: { id: 'ws-1', nickname: 'TFSA' },
-        monarchAccount: { id: 'monarch-ws', displayName: 'WS TFSA' },
-        syncEnabled: true,
-      }];
+      const consolidatedData = [
+        {
+          wealthsimpleAccount: { id: 'ws-1', nickname: 'TFSA' },
+          monarchAccount: { id: 'monarch-ws', displayName: 'WS TFSA' },
+          syncEnabled: true,
+        },
+      ];
       GM_setValue('wealthsimple_accounts_list', JSON.stringify(consolidatedData));
 
       const mapping = getMonarchAccountMapping(INTEGRATIONS.WEALTHSIMPLE, 'ws-1');
@@ -794,15 +766,14 @@ describe('Account Service', () => {
       // Set up both for Rogers Bank
       GM_setValue(
         STORAGE.ROGERSBANK_ACCOUNTS_LIST,
-        JSON.stringify([{
-          rogersbankAccount: { id: 'rb-existing', nickname: 'Existing' },
-          monarchAccount: { id: 'monarch-existing' },
-        }]),
+        JSON.stringify([
+          {
+            rogersbankAccount: { id: 'rb-existing', nickname: 'Existing' },
+            monarchAccount: { id: 'monarch-existing' },
+          },
+        ]),
       );
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX}rb-legacy`,
-        JSON.stringify({ id: 'monarch-legacy' }),
-      );
+      GM_setValue(`${STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX}rb-legacy`, JSON.stringify({ id: 'monarch-legacy' }));
 
       const accounts = getAccounts(INTEGRATIONS.ROGERSBANK);
 
@@ -839,10 +810,7 @@ describe('Account Service', () => {
         JSON.stringify({ id: 'monarch-1', displayName: 'Rogers CC' }),
       );
       // Set up legacy uploaded refs (array of strings)
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-uuid-1`,
-        ['ref-1', 'ref-2', 'ref-3'],
-      );
+      GM_setValue(`${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-uuid-1`, ['ref-1', 'ref-2', 'ref-3']);
 
       // Call getAccounts - should trigger migration including transactions
       const accounts = getAccounts(INTEGRATIONS.ROGERSBANK);
@@ -876,10 +844,7 @@ describe('Account Service', () => {
       GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
       // Set up legacy uploaded refs that need to be merged
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-uuid-1`,
-        ['ref-a', 'ref-b'],
-      );
+      GM_setValue(`${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-uuid-1`, ['ref-a', 'ref-b']);
 
       // Call getAccounts - should merge legacy transactions
       const accounts = getAccounts(INTEGRATIONS.ROGERSBANK);
@@ -923,10 +888,7 @@ describe('Account Service', () => {
       GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
       // Set up legacy data that should be ignored
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-uuid-1`,
-        ['should-not-appear'],
-      );
+      GM_setValue(`${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-uuid-1`, ['should-not-appear']);
 
       // Call getAccounts - should NOT overwrite existing transactions
       const accounts = getAccounts(INTEGRATIONS.ROGERSBANK);
@@ -942,10 +904,7 @@ describe('Account Service', () => {
         `${STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX}rb-123`,
         JSON.stringify({ id: 'monarch-rb', displayName: 'Rogers CC' }),
       );
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-123`,
-        ['ref-001', 'ref-002'],
-      );
+      GM_setValue(`${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-123`, ['ref-001', 'ref-002']);
 
       // Call getAccounts
       const accounts = getAccounts(INTEGRATIONS.ROGERSBANK);
@@ -1008,10 +967,7 @@ describe('Account Service', () => {
       GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
       // Set up legacy transactions as JSON string instead of direct array
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-1`,
-        JSON.stringify(['tx-json-1', 'tx-json-2']),
-      );
+      GM_setValue(`${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-1`, JSON.stringify(['tx-json-1', 'tx-json-2']));
 
       const accounts = getAccounts(INTEGRATIONS.ROGERSBANK);
 
@@ -1031,13 +987,10 @@ describe('Account Service', () => {
       GM_setValue(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(consolidatedData));
 
       // Set up legacy transactions already in object format
-      GM_setValue(
-        `${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-1`,
-        [
-          { id: 'tx-obj-1', date: '2024-01-15' },
-          { id: 'tx-obj-2', date: '2024-01-16' },
-        ],
-      );
+      GM_setValue(`${STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX}rb-1`, [
+        { id: 'tx-obj-1', date: '2024-01-15' },
+        { id: 'tx-obj-2', date: '2024-01-16' },
+      ]);
 
       const accounts = getAccounts(INTEGRATIONS.ROGERSBANK);
 

@@ -7,14 +7,8 @@ import { debugLog, formatDate } from '../../../core/utils';
 import { getAccountTypeDisplayName } from '../accountTypes';
 import { checkAuth, setupTokenMonitoring } from './auth';
 import { makeGraphQLQuery } from './graphql';
-import {
-  fetchBalanceHistory,
-  fetchIdentityPositions,
-} from './positions';
-import {
-  fetchCreditCardAccountSummary,
-  fetchCreditCardActivity,
-} from './creditCard';
+import { fetchBalanceHistory, fetchIdentityPositions } from './positions';
+import { fetchCreditCardAccountSummary, fetchCreditCardActivity } from './creditCard';
 import {
   fetchFundingIntents,
   fetchFundingIntentStatusSummary,
@@ -314,7 +308,9 @@ async function fetchAccounts(): Promise<WealthsimpleApiAccount[]> {
  * @param accounts - Array of account objects with {id, type} properties
  * @returns Object with success status and balances map
  */
-async function fetchAccountBalances(accounts: Array<{ id: string; type?: string | null; currency?: string }>): Promise<WealthsimpleBalancesResponse> {
+async function fetchAccountBalances(
+  accounts: Array<{ id: string; type?: string | null; currency?: string }>,
+): Promise<WealthsimpleBalancesResponse> {
   try {
     if (!accounts || accounts.length === 0) {
       debugLog('No accounts provided for balance fetch');
@@ -340,7 +336,10 @@ async function fetchAccountBalances(accounts: Array<{ id: string; type?: string 
           const summary = await fetchCreditCardAccountSummary(creditCard.id);
 
           if (summary?.balance?.current !== undefined) {
-            const amount = typeof summary.balance.current === 'string' ? parseFloat(summary.balance.current) : summary.balance.current;
+            const amount =
+              typeof summary.balance.current === 'string'
+                ? parseFloat(summary.balance.current)
+                : summary.balance.current;
 
             if (!isNaN(amount)) {
               // Negate credit card balance: Wealthsimple returns positive (amount owed),
@@ -467,16 +466,22 @@ fragment Returns on SimpleReturns {
  * @param currency - Account currency (e.g., 'CAD')
  * @returns Account balance data
  */
-async function fetchAccountBalance(accountId: string, accountType: string | null = null, currency: string = 'CAD'): Promise<WealthsimpleBalanceResult> {
+async function fetchAccountBalance(
+  accountId: string,
+  accountType: string | null = null,
+  currency: string = 'CAD',
+): Promise<WealthsimpleBalanceResult> {
   try {
     debugLog(`Fetching balance for Wealthsimple account ${accountId}...`);
 
     // Use the batch API for single account - pass account object with type info
-    const result = await fetchAccountBalances([{
-      id: accountId,
-      type: accountType,
-      currency,
-    }]);
+    const result = await fetchAccountBalances([
+      {
+        id: accountId,
+        type: accountType,
+        currency,
+      },
+    ]);
 
     if (!result.success) {
       throw new Error(result.error || 'Failed to fetch balance');
@@ -686,9 +691,6 @@ fragment Activity on ActivityFeedItem {
 }
 
 // Re-export types and functions from sub-modules for named import consumers
-;
-
-;
 
 export default {
   checkAuth,

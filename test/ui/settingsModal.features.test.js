@@ -32,7 +32,8 @@ vi.mock('../../src/core/config', () => ({
     ROGERSBANK_LAST_UPLOAD_DATE_PREFIX: 'rogersbank_last_upload_date_',
     ROGERSBANK_UPLOADED_REFS_PREFIX: 'rogersbank_uploaded_refs_',
     ROGERSBANK_CATEGORY_MAPPINGS: 'rogersbank_category_mappings',
-    MONARCH_CSRF_TOKEN: 'monarch_csrf_token', MONARCH_SESSION_EXPIRES_AT: 'monarch_session_expires_at',
+    MONARCH_CSRF_TOKEN: 'monarch_csrf_token',
+    MONARCH_SESSION_EXPIRES_AT: 'monarch_session_expires_at',
     WEALTHSIMPLE_ACCOUNTS_LIST: 'wealthsimple_accounts_list',
     WEALTHSIMPLE_CONFIG: 'wealthsimple_config',
     ROGERSBANK_CONFIG: 'rogersbank_config',
@@ -51,9 +52,12 @@ vi.mock('../../src/core/utils', async () => ({
   escapeHtml: (await import('../helpers/escapeHtmlMock')).realEscapeHtml(),
   getDefaultLookbackDays: vi.fn((institutionType) => {
     switch (institutionType) {
-    case 'canadalife': return 5;
-    case 'rogersbank': return 7;
-    default: return 3;
+      case 'canadalife':
+        return 5;
+      case 'rogersbank':
+        return 7;
+      default:
+        return 3;
     }
   }),
   validateLookbackVsRetention: vi.fn(() => ({ valid: true })),
@@ -95,13 +99,17 @@ vi.mock('../../src/services/common/accountService', () => ({
   isAccountSkipped: vi.fn(() => false),
 }));
 
-vi.mock('../../src/scriptInfo.json', () => {
-  const mock = {
-    version: '5.60.0',
-    gistUrl: 'https://gist.github.com/meseer/f00fb552c96efeb3eb4e4e1fd520d4e7/raw/monarch-uploader.user.js',
-  };
-  return { ...mock, default: mock };
-}, { virtual: true });
+vi.mock(
+  '../../src/scriptInfo.json',
+  () => {
+    const mock = {
+      version: '5.60.0',
+      gistUrl: 'https://gist.github.com/meseer/f00fb552c96efeb3eb4e4e1fd520d4e7/raw/monarch-uploader.user.js',
+    };
+    return { ...mock, default: mock };
+  },
+  { virtual: true },
+);
 
 vi.mock('../../src/services/common/configStore', () => ({
   getAuth: vi.fn(() => ({})),
@@ -131,8 +139,14 @@ vi.mock('../../src/core/integrationCapabilities', () => ({
     hasDeduplication: true,
     hasHoldings: integrationId === 'canadalife' || integrationId === 'wealthsimple',
     hasCategorization: integrationId === 'rogersbank' || integrationId === 'wealthsimple',
-    categoryMappingsStorageKey: integrationId === 'rogersbank' ? 'rogersbank_config' : (integrationId === 'wealthsimple' ? 'wealthsimple_config' : null),
-    categorySourceLabel: integrationId === 'rogersbank' ? 'Bank Category' : (integrationId === 'wealthsimple' ? 'Merchant Name' : null),
+    categoryMappingsStorageKey:
+      integrationId === 'rogersbank'
+        ? 'rogersbank_config'
+        : integrationId === 'wealthsimple'
+          ? 'wealthsimple_config'
+          : null,
+    categorySourceLabel:
+      integrationId === 'rogersbank' ? 'Bank Category' : integrationId === 'wealthsimple' ? 'Merchant Name' : null,
     settings: [],
     settingDefaults: {},
   })),
@@ -208,11 +222,17 @@ describe('Settings Modal Component', () => {
     // startup, and the modal builds its tab from the registry
     rogersAuth = { checkStatus: vi.fn(() => ({ authenticated: false })) };
     registerIntegration({
-      manifest: rogersbankManifest, api: {}, auth: rogersAuth, injectionPoint: { selectors: [], containerId: 'x' },
+      manifest: rogersbankManifest,
+      api: {},
+      auth: rogersAuth,
+      injectionPoint: { selectors: [], containerId: 'x' },
     });
     canadalifeAuth = { checkStatus: vi.fn(() => ({ authenticated: false })) };
     registerIntegration({
-      manifest: canadalifeManifest, api: {}, auth: canadalifeAuth, injectionPoint: { selectors: [], containerId: 'y' },
+      manifest: canadalifeManifest,
+      api: {},
+      auth: canadalifeAuth,
+      injectionPoint: { selectors: [], containerId: 'y' },
     });
     registerIntegration({
       manifest: wealthsimpleManifest,
@@ -257,16 +277,14 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const monarchTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Monarch'));
+      const monarchTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Monarch'),
+      );
       monarchTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
       expect(tabContent.textContent).toContain('Connect to Monarch Money');
-      expect(createMonarchLoginLink).toHaveBeenCalledWith(
-        'Connect to Monarch Money',
-        expect.any(Function),
-      );
+      expect(createMonarchLoginLink).toHaveBeenCalledWith('Connect to Monarch Money', expect.any(Function));
     });
 
     test('should show connected status when authenticated', () => {
@@ -274,8 +292,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const monarchTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Monarch'));
+      const monarchTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Monarch'),
+      );
       monarchTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -288,12 +307,14 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const monarchTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Monarch'));
+      const monarchTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Monarch'),
+      );
       monarchTab.click();
 
-      const removeButton = Array.from(modal.querySelectorAll('button'))
-        .find((btn) => btn.textContent === 'Remove Session Credentials');
+      const removeButton = Array.from(modal.querySelectorAll('button')).find(
+        (btn) => btn.textContent === 'Remove Session Credentials',
+      );
       expect(removeButton).toBeTruthy();
 
       removeButton.dispatchEvent(new Event('mouseover'));
@@ -310,16 +331,18 @@ describe('Settings Modal Component', () => {
       const accountService = accountServiceModule.default;
       accountService.getAccounts.mockImplementation((integrationId) => {
         if (integrationId === 'rogersbank') {
-          return [{
-            rogersbankAccount: { id: '12345', nickname: 'Rogers Card' },
-            monarchAccount: { id: 'monarch-123', displayName: 'Monarch Rogers' },
-            syncEnabled: true,
-            uploadedTransactions: [
-              { id: 'tx1', date: '2024-01-10' },
-              { id: 'tx2', date: '2024-01-11' },
-              { id: 'tx3', date: '2024-01-12' },
-            ],
-          }];
+          return [
+            {
+              rogersbankAccount: { id: '12345', nickname: 'Rogers Card' },
+              monarchAccount: { id: 'monarch-123', displayName: 'Monarch Rogers' },
+              syncEnabled: true,
+              uploadedTransactions: [
+                { id: 'tx1', date: '2024-01-10' },
+                { id: 'tx2', date: '2024-01-11' },
+                { id: 'tx3', date: '2024-01-12' },
+              ],
+            },
+          ];
         }
         return [];
       });
@@ -334,8 +357,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Rogers Bank'));
+      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Rogers Bank'),
+      );
       rogersBankTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -356,8 +380,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Rogers Bank'));
+      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Rogers Bank'),
+      );
       rogersBankTab.click();
 
       const accountHeader = modal.querySelector('[style*="cursor: pointer"]');
@@ -382,8 +407,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Rogers Bank'));
+      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Rogers Bank'),
+      );
       rogersBankTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -499,8 +525,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Rogers Bank'));
+      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Rogers Bank'),
+      );
       rogersBankTab.click();
 
       expect(modal).toBeTruthy();
@@ -513,9 +540,11 @@ describe('Settings Modal Component', () => {
 
       // Simulate rendering unknown tab
       tabContent.innerHTML = '';
-      const renderTabContent = modal.renderTabContent || (() => {
-        tabContent.innerHTML = '<p>Tab content not found.</p>';
-      });
+      const renderTabContent =
+        modal.renderTabContent ||
+        (() => {
+          tabContent.innerHTML = '<p>Tab content not found.</p>';
+        });
 
       renderTabContent(tabContent, 'unknown');
 
@@ -560,8 +589,9 @@ describe('Settings Modal Component', () => {
     test('should render Wealthsimple tab with lookback period section', () => {
       modal = createSettingsModal();
 
-      const wealthsimpleTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Wealthsimple'));
+      const wealthsimpleTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Wealthsimple'),
+      );
       wealthsimpleTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -576,8 +606,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const wealthsimpleTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Wealthsimple'));
+      const wealthsimpleTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Wealthsimple'),
+      );
       wealthsimpleTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -587,17 +618,23 @@ describe('Settings Modal Component', () => {
     test('lists synced accounts first, then cards before cash before investments', () => {
       const accountService = accountServiceModule.default;
       const account = (type, syncEnabled = true) => ({
-        syncEnabled, wealthsimpleAccount: { id: type, nickname: `Nickname ${type}`, type },
+        syncEnabled,
+        wealthsimpleAccount: { id: type, nickname: `Nickname ${type}`, type },
       });
       accountService.getAccounts.mockReturnValue([
-        account('CREDIT_CARD', false), account('MANAGED_TFSA'), account('CASH'),
+        account('CREDIT_CARD', false),
+        account('MANAGED_TFSA'),
+        account('CASH'),
       ]);
 
       modal = createSettingsModal();
       Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Wealthsimple')).click();
+        .find((btn) => btn.textContent.includes('Wealthsimple'))
+        .click();
 
-      const names = modal.querySelector('.settings-tab-content').textContent.match(/Nickname (CREDIT_CARD|MANAGED_TFSA|CASH)/g);
+      const names = modal
+        .querySelector('.settings-tab-content')
+        .textContent.match(/Nickname (CREDIT_CARD|MANAGED_TFSA|CASH)/g);
       expect([...new Set(names)]).toEqual(['Nickname CASH', 'Nickname MANAGED_TFSA', 'Nickname CREDIT_CARD']);
       accountService.getAccounts.mockReturnValue([]);
     });
@@ -605,8 +642,9 @@ describe('Settings Modal Component', () => {
     test('should display Category Mappings section', () => {
       modal = createSettingsModal();
 
-      const wealthsimpleTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Wealthsimple'));
+      const wealthsimpleTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Wealthsimple'),
+      );
       wealthsimpleTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -624,8 +662,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Rogers Bank'));
+      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Rogers Bank'),
+      );
       rogersBankTab.click();
 
       // Category mappings section is collapsible - expand it first
@@ -644,8 +683,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Rogers Bank'));
+      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Rogers Bank'),
+      );
       rogersBankTab.click();
 
       // With no mappings, Delete All button should not exist
@@ -659,8 +699,9 @@ describe('Settings Modal Component', () => {
 
       modal = createSettingsModal();
 
-      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Rogers Bank'));
+      const rogersBankTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Rogers Bank'),
+      );
       rogersBankTab.click();
 
       // Expand the collapsible section first
@@ -703,7 +744,9 @@ describe('Settings Modal Component', () => {
       modal = createSettingsModal();
 
       const versionLink = modal.querySelector('#settings-version-link');
-      expect(versionLink.href).toBe('https://gist.github.com/meseer/f00fb552c96efeb3eb4e4e1fd520d4e7/raw/monarch-uploader.user.js');
+      expect(versionLink.href).toBe(
+        'https://gist.github.com/meseer/f00fb552c96efeb3eb4e4e1fd520d4e7/raw/monarch-uploader.user.js',
+      );
     });
 
     test('should open gist URL in new tab', () => {
@@ -755,23 +798,26 @@ describe('Settings Modal Component', () => {
     test('should format dates correctly', () => {
       // Mock accountService to return accounts with lastSyncDate
       const accountService = accountServiceModule.default;
-      accountService.getAccounts.mockReturnValue([{
-        canadalifeAccount: {
-          id: '12345',
-          nickname: 'Test Account',
+      accountService.getAccounts.mockReturnValue([
+        {
+          canadalifeAccount: {
+            id: '12345',
+            nickname: 'Test Account',
+          },
+          monarchAccount: {
+            id: 'monarch-123',
+            displayName: 'Monarch Test Account',
+          },
+          syncEnabled: true,
+          lastSyncDate: '2023-12-25T15:30:00Z',
         },
-        monarchAccount: {
-          id: 'monarch-123',
-          displayName: 'Monarch Test Account',
-        },
-        syncEnabled: true,
-        lastSyncDate: '2023-12-25T15:30:00Z',
-      }]);
+      ]);
 
       modal = createSettingsModal();
 
-      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Canada Life'));
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Canada Life'),
+      );
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -783,22 +829,25 @@ describe('Settings Modal Component', () => {
     test('should handle mapping status display', () => {
       // Mock accountService to return accounts with monarch mapping
       const accountService = accountServiceModule.default;
-      accountService.getAccounts.mockReturnValue([{
-        canadalifeAccount: {
-          id: '12345',
-          nickname: 'Test Account',
+      accountService.getAccounts.mockReturnValue([
+        {
+          canadalifeAccount: {
+            id: '12345',
+            nickname: 'Test Account',
+          },
+          monarchAccount: {
+            id: 'monarch-123',
+            displayName: 'Mapped Monarch Account',
+          },
+          syncEnabled: true,
         },
-        monarchAccount: {
-          id: 'monarch-123',
-          displayName: 'Mapped Monarch Account',
-        },
-        syncEnabled: true,
-      }]);
+      ]);
 
       modal = createSettingsModal();
 
-      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Canada Life'));
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Canada Life'),
+      );
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -808,18 +857,21 @@ describe('Settings Modal Component', () => {
     test('should handle missing account properties gracefully', () => {
       // Mock accountService to return accounts without optional properties
       const accountService = accountServiceModule.default;
-      accountService.getAccounts.mockReturnValue([{
-        canadalifeAccount: {
-          id: '12345',
-          // Missing nickname - should show "Unknown Account"
+      accountService.getAccounts.mockReturnValue([
+        {
+          canadalifeAccount: {
+            id: '12345',
+            // Missing nickname - should show "Unknown Account"
+          },
+          syncEnabled: true,
         },
-        syncEnabled: true,
-      }]);
+      ]);
 
       modal = createSettingsModal();
 
-      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Canada Life'));
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Canada Life'),
+      );
       canadalifeTab.click();
 
       const tabContent = modal.querySelector('.settings-tab-content');
@@ -828,24 +880,27 @@ describe('Settings Modal Component', () => {
 
     test('should display Closed badge and closedDate for closed accounts and reopen on toggle on', () => {
       const accountService = accountServiceModule.default;
-      accountService.getAccounts.mockReturnValue([{
-        canadalifeAccount: {
-          id: 'cl-closed-1',
-          nickname: 'Amazon RRSP',
+      accountService.getAccounts.mockReturnValue([
+        {
+          canadalifeAccount: {
+            id: 'cl-closed-1',
+            nickname: 'Amazon RRSP',
+          },
+          monarchAccount: {
+            id: 'monarch-cl-1',
+            displayName: 'Monarch RRSP',
+          },
+          syncEnabled: false,
+          status: 'closed',
+          closedDate: '2026-11-26',
         },
-        monarchAccount: {
-          id: 'monarch-cl-1',
-          displayName: 'Monarch RRSP',
-        },
-        syncEnabled: false,
-        status: 'closed',
-        closedDate: '2026-11-26',
-      }]);
+      ]);
 
       modal = createSettingsModal();
 
-      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button'))
-        .find((btn) => btn.textContent.includes('Canada Life'));
+      const canadalifeTab = Array.from(modal.querySelectorAll('.settings-tab-button')).find((btn) =>
+        btn.textContent.includes('Canada Life'),
+      );
       canadalifeTab.click();
 
       const closedBadge = modal.querySelector('#canadalife-closed-badge-cl-closed-1');

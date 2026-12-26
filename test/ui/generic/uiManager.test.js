@@ -21,14 +21,23 @@ vi.mock('../../../src/services/common/multiAccountSync', () => ({
   syncAccountsTogether: vi.fn(),
 }));
 
-vi.mock('../../../src/services/syncReport', async (original) => ({ ...await original(), shareSyncOutcome: vi.fn() }));
+vi.mock('../../../src/services/syncReport', async (original) => ({ ...(await original()), shareSyncOutcome: vi.fn() }));
 vi.mock('../../../src/ui/components/settingsModal', () => ({
   showSettingsModal: vi.fn(),
 }));
 
-vi.mock('../../../src/ui/components/setupHome', async (original) => ({ ...await original(), openSetupForSettings: vi.fn() }));
-vi.mock('../../../src/ui/components/setupCopy', async (original) => ({ ...await original(), openSetupBeforeSync: vi.fn() }));
-vi.mock('../../../src/services/setup/setupCopy', async (original) => ({ ...await original(), isSetupMissing: vi.fn(() => false) }));
+vi.mock('../../../src/ui/components/setupHome', async (original) => ({
+  ...(await original()),
+  openSetupForSettings: vi.fn(),
+}));
+vi.mock('../../../src/ui/components/setupCopy', async (original) => ({
+  ...(await original()),
+  openSetupBeforeSync: vi.fn(),
+}));
+vi.mock('../../../src/services/setup/setupCopy', async (original) => ({
+  ...(await original()),
+  isSetupMissing: vi.fn(() => false),
+}));
 
 vi.mock('../../../src/services/auth', () => ({
   default: {
@@ -45,9 +54,12 @@ describe('Generic UI Manager initialization idempotency', () => {
   it('prevents duplicate Upload to Monarch buttons and toasts when concurrent initializations race', async () => {
     const resolvers = [];
     const api = {
-      getAccountsSummary: vi.fn(() => new Promise((resolve) => {
-        resolvers.push(resolve);
-      })),
+      getAccountsSummary: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolvers.push(resolve);
+          }),
+      ),
     };
 
     const registryEntry = {
@@ -60,12 +72,14 @@ describe('Generic UI Manager initialization idempotency', () => {
         containerId: 'monarch-uploader-pcfinancial-race-test',
         selectors: [{ selector: 'div.quick-actions-container', insertMethod: 'insertAfter' }],
         isSPA: true,
-        pageModes: [{
-          id: 'banking',
-          urlPattern: /\//,
-          uiType: 'all-accounts',
-          selectors: [{ selector: 'div.quick-actions-container', insertMethod: 'insertAfter' }],
-        }],
+        pageModes: [
+          {
+            id: 'banking',
+            urlPattern: /\//,
+            uiType: 'all-accounts',
+            selectors: [{ selector: 'div.quick-actions-container', insertMethod: 'insertAfter' }],
+          },
+        ],
         skipPatterns: [/login/],
         containerStyle: {
           background: '#e0d9ff',
@@ -110,13 +124,15 @@ describe('Generic UI Manager per-page-mode style and layout', () => {
       containerId: 'monarch-uploader-style-test',
       selectors: [],
       isSPA: true,
-      pageModes: [{
-        id: 'main',
-        urlPattern: /.*/,
-        uiType: 'all-accounts',
-        selectors: [{ selector: '#content', insertMethod: 'prepend' }],
-        ...modeOverrides,
-      }],
+      pageModes: [
+        {
+          id: 'main',
+          urlPattern: /.*/,
+          uiType: 'all-accounts',
+          selectors: [{ selector: '#content', insertMethod: 'prepend' }],
+          ...modeOverrides,
+        },
+      ],
       skipPatterns: [],
       containerStyle: { background: '#ffffff', borderRadius: '4px', padding: '12px' },
     },
@@ -131,11 +147,19 @@ describe('Generic UI Manager per-page-mode style and layout', () => {
   });
 
   it('merges the page mode style over the global one', async () => {
-    await initGenericUI(buildEntry({
-      containerStyle: {
-        padding: '24px 32px', border: 'none', maxWidth: 'none', width: 'auto', fontFamily: 'Open Sans', borderLeft: '4px solid #064DD9', buttonColor: '#064DD9',
-      },
-    }));
+    await initGenericUI(
+      buildEntry({
+        containerStyle: {
+          padding: '24px 32px',
+          border: 'none',
+          maxWidth: 'none',
+          width: 'auto',
+          fontFamily: 'Open Sans',
+          borderLeft: '4px solid #064DD9',
+          buttonColor: '#064DD9',
+        },
+      }),
+    );
     const container = document.getElementById('monarch-uploader-style-test');
     expect(container.style.padding).toBe('24px 32px');
     expect(container.style.background).toBe('rgb(255, 255, 255)');
@@ -187,7 +211,9 @@ describe('Generic UI Manager per-page-mode style and layout', () => {
       document.getElementById('monarch-uploader-style-test-layout-style')?.remove();
       await initGenericUI(buildEntry({ layout }));
       const css = document.getElementById('monarch-uploader-style-test-layout-style').textContent;
-      expect(css).toContain(`[data-layout="${layout}"] > #generic-connection-status {\n      flex-direction: column !important`);
+      expect(css).toContain(
+        `[data-layout="${layout}"] > #generic-connection-status {\n      flex-direction: column !important`,
+      );
     }
   });
 
@@ -238,7 +264,12 @@ describe('Generic UI Manager quick connection check', () => {
     let answer;
     const api = {
       getAccountsSummary: vi.fn(),
-      checkConnection: vi.fn(() => new Promise((resolve) => { answer = resolve; })),
+      checkConnection: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      ),
     };
     await initGenericUI(buildEntry(api));
 
@@ -259,7 +290,12 @@ describe('Generic UI Manager quick connection check', () => {
     let fail;
     const api = {
       getAccountsSummary: vi.fn(),
-      checkConnection: vi.fn(() => new Promise((_, reject) => { fail = reject; })),
+      checkConnection: vi.fn(
+        () =>
+          new Promise((_, reject) => {
+            fail = reject;
+          }),
+      ),
     };
     await initGenericUI(buildEntry(api));
     const container = document.getElementById('monarch-uploader-quick-test');
@@ -302,13 +338,19 @@ describe('Generic UI Manager upload button while uploading', () => {
     document.body.innerHTML = '<div id="content"></div>';
     vi.clearAllMocks();
     finishSync = undefined;
-    syncAccountsTogether.mockImplementation(() => new Promise((resolve) => {
-      finishSync = () => resolve({ success: 1, failed: 0, skipped: 0, cancelled: false });
-    }));
+    syncAccountsTogether.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishSync = () => resolve({ success: 1, failed: 0, skipped: 0, cancelled: false });
+        }),
+    );
   });
 
   it('disables the button and changes its label as soon as it is clicked', async () => {
-    const api = { getAccountsSummary: vi.fn().mockResolvedValue(accounts), checkConnection: vi.fn().mockResolvedValue() };
+    const api = {
+      getAccountsSummary: vi.fn().mockResolvedValue(accounts),
+      checkConnection: vi.fn().mockResolvedValue(),
+    };
     await initGenericUI(buildEntry('busy-a', api));
     expect(button().textContent).toBe('Upload to Monarch');
 
@@ -325,7 +367,10 @@ describe('Generic UI Manager upload button while uploading', () => {
   });
 
   it('starts only one sync however often the button is clicked', async () => {
-    const api = { getAccountsSummary: vi.fn().mockResolvedValue(accounts), checkConnection: vi.fn().mockResolvedValue() };
+    const api = {
+      getAccountsSummary: vi.fn().mockResolvedValue(accounts),
+      checkConnection: vi.fn().mockResolvedValue(),
+    };
     await initGenericUI(buildEntry('busy-b', api));
     const first = button();
 
@@ -344,7 +389,12 @@ describe('Generic UI Manager upload button while uploading', () => {
     let answerCheck;
     const api = {
       getAccountsSummary: vi.fn().mockResolvedValue(accounts),
-      checkConnection: vi.fn(() => new Promise((resolve) => { answerCheck = resolve; })),
+      checkConnection: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            answerCheck = resolve;
+          }),
+      ),
     };
     await initGenericUI(buildEntry('busy-c', api));
 
@@ -377,7 +427,12 @@ describe('Generic UI Manager upload button while uploading', () => {
     await vi.waitFor(() => expect(button()?.disabled).toBe(false));
     expect(syncAccountsTogether).not.toHaveBeenCalled();
     expect(shareSyncOutcome).toHaveBeenCalledWith({
-      institution: 'busy-d', result: 'failed', problem: 'signed_out', seconds: 0, accounts: 0, transactions: 0,
+      institution: 'busy-d',
+      result: 'failed',
+      problem: 'signed_out',
+      seconds: 0,
+      accounts: 0,
+      transactions: 0,
     });
 
     button().click();
@@ -390,7 +445,10 @@ describe('Generic UI Manager upload button while uploading', () => {
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 150 });
     try {
-      const api = { getAccountsSummary: vi.fn().mockResolvedValue(accounts), checkConnection: vi.fn().mockResolvedValue() };
+      const api = {
+        getAccountsSummary: vi.fn().mockResolvedValue(accounts),
+        checkConnection: vi.fn().mockResolvedValue(),
+      };
       await initGenericUI(buildEntry('busy-e', api));
       expect(button().style.whiteSpace).toBe('nowrap');
       expect(button().style.minWidth).toBe('');
@@ -416,7 +474,14 @@ describe('Generic UI Manager when this browser stores none of the setup', () => 
     injectionPoint: {
       containerId: 'monarch-uploader-missing-setup',
       selectors: [],
-      pageModes: [{ id: 'main', urlPattern: /.*/, uiType: 'all-accounts', selectors: [{ selector: '#content', insertMethod: 'prepend' }] }],
+      pageModes: [
+        {
+          id: 'main',
+          urlPattern: /.*/,
+          uiType: 'all-accounts',
+          selectors: [{ selector: '#content', insertMethod: 'prepend' }],
+        },
+      ],
       skipPatterns: [],
     },
     api: { getAccountsSummary: vi.fn(async () => [{ accountId: 'a', displayName: 'A' }]) },
@@ -429,7 +494,10 @@ describe('Generic UI Manager when this browser stores none of the setup', () => 
     await initGenericUI(entry);
   });
 
-  it.each([[true, 1], [false, 0]])('opens the settings only once it is there (%s)', async (isThere, times) => {
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('opens the settings only once it is there (%s)', async (isThere, times) => {
     openSetupForSettings.mockResolvedValue(isThere);
     document.getElementById('missing-setup-settings-button').click();
     await vi.waitFor(() => expect(openSetupForSettings).toHaveBeenCalled());
@@ -437,7 +505,10 @@ describe('Generic UI Manager when this browser stores none of the setup', () => 
     expect(showSettingsModal).toHaveBeenCalledTimes(times);
   });
 
-  it.each([[true, 1], [false, 0]])('gets it before a sync looks at any account (%s)', async (isThere, times) => {
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('gets it before a sync looks at any account (%s)', async (isThere, times) => {
     isSetupMissing.mockReturnValueOnce(true);
     openSetupBeforeSync.mockResolvedValue(isThere);
     syncAccountsTogether.mockResolvedValue({ success: 1, failed: 0, skipped: 0, closed: 0, cancelled: false });

@@ -3,7 +3,11 @@
  */
 
 import { fetchMonarchPendingTransactions } from '../../../src/services/common/pendingReconciliation';
-import { syncAccount, prepareAndSyncAccount, prepareAccountForSync } from '../../../src/services/common/syncOrchestrator';
+import {
+  syncAccount,
+  prepareAndSyncAccount,
+  prepareAccountForSync,
+} from '../../../src/services/common/syncOrchestrator';
 
 // ── Mocks ───────────────────────────────────────────────────
 
@@ -26,9 +30,11 @@ vi.mock('../../../src/core/state', () => ({
 }));
 
 vi.mock('../../../src/services/common/accountMappingResolver', () => ({
-  resolveAccountMapping: vi.fn(() => Promise.resolve({
-    monarchAccount: { id: 'monarch-1', displayName: 'Test Monarch Account' },
-  })),
+  resolveAccountMapping: vi.fn(() =>
+    Promise.resolve({
+      monarchAccount: { id: 'monarch-1', displayName: 'Test Monarch Account' },
+    }),
+  ),
 }));
 
 vi.mock('../../../src/ui/components/progressDialog', () => ({
@@ -97,27 +103,40 @@ vi.mock('../../../src/services/common/deduplication', () => ({
 vi.mock('../../../src/services/common/pendingReconciliation', () => ({
   collectMonarchPendingIds: vi.fn(() => new Set()),
   fetchMonarchPendingTransactions: vi.fn(() => Promise.reject(new Error('not mocked'))),
-  reconcilePendingTransactions: vi.fn(() => Promise.resolve({ success: true, settled: 0, cancelled: 0, failed: 0, noPendingTransactions: true })),
-  separateAndDeduplicateTransactions: vi.fn(({ settled, pending }) => Promise.resolve({
-    settled,
-    pending: pending.map((tx, i) => ({ ...tx, generatedId: `test-tx:${i}`, isPending: true })),
-    duplicatesRemoved: 0,
-    settledIdMap: new Map(),
-    pendingIdMap: new Map(),
-  })),
+  reconcilePendingTransactions: vi.fn(() =>
+    Promise.resolve({ success: true, settled: 0, cancelled: 0, failed: 0, noPendingTransactions: true }),
+  ),
+  separateAndDeduplicateTransactions: vi.fn(({ settled, pending }) =>
+    Promise.resolve({
+      settled,
+      pending: pending.map((tx, i) => ({ ...tx, generatedId: `test-tx:${i}`, isPending: true })),
+      duplicatesRemoved: 0,
+      settledIdMap: new Map(),
+      pendingIdMap: new Map(),
+    }),
+  ),
   formatReconciliationMessage: vi.fn(() => 'No pending transactions'),
 }));
 
 vi.mock('../../../src/utils/csv', () => ({
   convertToCSV: vi.fn(() => 'Date,Merchant\n2024-01-15,Amazon'),
-  MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Category', 'Account', 'Original Statement', 'Notes', 'Amount', 'Tags', 'Owner'],
+  MONARCH_CSV_COLUMNS: [
+    'Date',
+    'Merchant',
+    'Category',
+    'Account',
+    'Original Statement',
+    'Notes',
+    'Amount',
+    'Tags',
+    'Owner',
+  ],
   MONARCH_CSV_COLUMNS_WITHOUT_ID: ['Date', 'Merchant'],
-  buildMonarchTags: vi.fn(({ isPending, cardholderTag, ownerSyncPending, extraTags = [] } = {}) => [
-    isPending ? 'Pending' : null,
-    ownerSyncPending ? 'pendingOwnerUpdate' : null,
-    cardholderTag || null,
-    ...extraTags,
-  ].filter(Boolean).join(',')),
+  buildMonarchTags: vi.fn(({ isPending, cardholderTag, ownerSyncPending, extraTags = [] } = {}) =>
+    [isPending ? 'Pending' : null, ownerSyncPending ? 'pendingOwnerUpdate' : null, cardholderTag || null, ...extraTags]
+      .filter(Boolean)
+      .join(','),
+  ),
   resolveNotesTransactionId: vi.fn(({ isPending, pendingId, txHashId, ownerSyncPending } = {}) => {
     if (isPending) return pendingId || txHashId || '';
     if (ownerSyncPending) return txHashId || pendingId || '';
@@ -136,9 +155,18 @@ vi.mock('../../../src/services/common/cardholders', () => ({
 }));
 
 vi.mock('../../../src/services/common/ownerSync', () => ({
-  syncTransactionOwners: vi.fn(() => Promise.resolve({
-    success: true, updated: 0, alreadyOwned: 0, unmatched: 0, failed: 0, deferred: 0, error: null, noPendingOwners: true,
-  })),
+  syncTransactionOwners: vi.fn(() =>
+    Promise.resolve({
+      success: true,
+      updated: 0,
+      alreadyOwned: 0,
+      unmatched: 0,
+      failed: 0,
+      deferred: 0,
+      error: null,
+      noPendingOwners: true,
+    }),
+  ),
   buildOwnerResolver: vi.fn(() => () => null),
   formatOwnerSyncMessage: vi.fn(() => 'None pending'),
 }));
@@ -175,11 +203,13 @@ function createMockProgressDialog() {
 
 function createMockHooks() {
   return {
-    fetchTransactions: vi.fn(() => Promise.resolve({
-      settled: [{ date: '2024-01-15', description: 'Amazon', amount: 42.50, referenceNumber: 'REF1' }],
-      pending: [],
-      metadata: { statements: [], currentCycle: { settled: [] } },
-    })),
+    fetchTransactions: vi.fn(() =>
+      Promise.resolve({
+        settled: [{ date: '2024-01-15', description: 'Amazon', amount: 42.5, referenceNumber: 'REF1' }],
+        pending: [],
+        metadata: { statements: [], currentCycle: { settled: [] } },
+      }),
+    ),
     processTransactions: vi.fn((settled, pending) => ({
       settled: settled.map((tx) => ({
         date: tx.date,
@@ -204,7 +234,9 @@ function createMockHooks() {
     })),
     getSettledRefId: vi.fn((tx) => tx.referenceNumber),
     getPendingRefId: vi.fn((tx) => tx.pendingId),
-    resolveCategories: vi.fn((txs) => Promise.resolve(txs.map((tx) => ({ ...tx, resolvedMonarchCategory: 'Shopping' })))),
+    resolveCategories: vi.fn((txs) =>
+      Promise.resolve(txs.map((tx) => ({ ...tx, resolvedMonarchCategory: 'Shopping' }))),
+    ),
     buildTransactionNotes: vi.fn(() => ''),
     getPendingIdFields: vi.fn((tx) => [tx.date, tx.description, String(tx.amount)]),
     getSettledAmount: vi.fn((tx) => -tx.amount),
@@ -324,7 +356,11 @@ describe('syncAccount', () => {
     });
 
     expect(result.success).toBe(false);
-    expect(progressDialog.updateProgress).toHaveBeenCalledWith('acc-1', 'error', expect.stringContaining('Not signed in'));
+    expect(progressDialog.updateProgress).toHaveBeenCalledWith(
+      'acc-1',
+      'error',
+      expect.stringContaining('Not signed in'),
+    );
     expect(progressDialog.showSummary).not.toHaveBeenCalled();
     expect(progressDialog.hideCancel).not.toHaveBeenCalled();
   });
@@ -352,7 +388,11 @@ describe('syncAccount', () => {
       expect(result.success).toBe(false);
       expect(result.message).toMatch(/already running/);
       expect(hooks.fetchTransactions).not.toHaveBeenCalled();
-      expect(progressDialog.updateProgress).toHaveBeenCalledWith('acc-1', 'error', expect.stringMatching(/^Failed: Another sync/));
+      expect(progressDialog.updateProgress).toHaveBeenCalledWith(
+        'acc-1',
+        'error',
+        expect.stringMatching(/^Failed: Another sync/),
+      );
       // The other sync's lock is left alone
       expect(globalThis.GM_deleteValue).not.toHaveBeenCalledWith(lockKey);
     } finally {
@@ -409,7 +449,12 @@ describe('syncAccount', () => {
       progressDialog,
     });
 
-    expect(progressDialog.updateStepStatus).toHaveBeenCalledWith('acc-1', 'transactions', 'processing', 'Monarch check 3');
+    expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
+      'acc-1',
+      'transactions',
+      'processing',
+      'Monarch check 3',
+    );
   });
 
   it('should build dedup refs carrying each transaction date and merchant', async () => {
@@ -804,18 +849,20 @@ describe('syncAccount', () => {
       progressDialog,
     });
 
-    expect(hooks.buildBalanceHistory).toHaveBeenCalledWith(expect.objectContaining({
-      currentBalance: 100,
-      fromDate: '2024-01-10',
-    }));
+    expect(hooks.buildBalanceHistory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currentBalance: 100,
+        fromDate: '2024-01-10',
+      }),
+    );
 
     // Should pass reconstructBalance: true and the built history to balance upload
-    expect(executeBalanceUploadStep).toHaveBeenCalledWith(expect.objectContaining({
-      reconstructBalance: true,
-      balanceHistory: expect.arrayContaining([
-        expect.objectContaining({ date: '2024-01-14' }),
-      ]),
-    }));
+    expect(executeBalanceUploadStep).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reconstructBalance: true,
+        balanceHistory: expect.arrayContaining([expect.objectContaining({ date: '2024-01-14' })]),
+      }),
+    );
   });
 
   it('should NOT reconstruct on subsequent sync when buildBalanceHistory hook is missing', async () => {
@@ -840,10 +887,12 @@ describe('syncAccount', () => {
     });
 
     // Should pass reconstructBalance: false since no hook
-    expect(executeBalanceUploadStep).toHaveBeenCalledWith(expect.objectContaining({
-      reconstructBalance: false,
-      balanceHistory: null,
-    }));
+    expect(executeBalanceUploadStep).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reconstructBalance: false,
+        balanceHistory: null,
+      }),
+    );
   });
 
   it('should handle all transactions being duplicates', async () => {
@@ -869,14 +918,20 @@ describe('syncAccount', () => {
     expect(result.success).toBe(true);
     // Transactions step was 'success' with duplicates message, not an error
     expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
-      'acc-1', 'transactions', 'success', expect.any(String),
+      'acc-1',
+      'transactions',
+      'success',
+      expect.any(String),
     );
   });
 
   it('shows the loading on the transactions row while the pending check waits', async () => {
     const progressDialog = createMockProgressDialog();
     const hooks = createMockHooks();
-    fetchMonarchPendingTransactions.mockResolvedValueOnce({ noPendingTransactions: true, monarchPendingTransactions: [] });
+    fetchMonarchPendingTransactions.mockResolvedValueOnce({
+      noPendingTransactions: true,
+      monarchPendingTransactions: [],
+    });
     hooks.fetchTransactions = vi.fn(async (_api, _id, _from, { onProgress }) => {
       onProgress('Loading orders...');
       return { settled: [], pending: [], metadata: {} };
@@ -894,7 +949,9 @@ describe('syncAccount', () => {
       progressDialog,
     });
 
-    const rows = progressDialog.updateStepStatus.mock.calls.map(([, ...row]) => row).filter(([step]) => step !== 'creditLimit');
+    const rows = progressDialog.updateStepStatus.mock.calls
+      .map(([, ...row]) => row)
+      .filter(([step]) => step !== 'creditLimit');
     expect(rows.slice(0, 6)).toEqual([
       ['pending', 'processing', 'Checking Monarch for pending transactions...'],
       ['pending', 'pending', 'Waiting for transactions'],
@@ -929,7 +986,10 @@ describe('syncAccount', () => {
 
     expect(result.success).toBe(true);
     expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
-      'acc-1', 'transactions', 'processing', 'Parsing statement 1 of 3...',
+      'acc-1',
+      'transactions',
+      'processing',
+      'Parsing statement 1 of 3...',
     );
   });
 });
@@ -1064,11 +1124,7 @@ describe('prepareAndSyncAccount', () => {
     });
 
     expect(hooks.suggestStartDate).toHaveBeenCalledWith(api, 'acc-1');
-    expect(showDatePickerWithOptionsPromise).toHaveBeenCalledWith(
-      '2023-10-01',
-      expect.any(String),
-      expect.any(Object),
-    );
+    expect(showDatePickerWithOptionsPromise).toHaveBeenCalledWith('2023-10-01', expect.any(String), expect.any(Object));
   });
 
   it('should use 90-day fallback when suggestStartDate returns null', async () => {
@@ -1145,16 +1201,23 @@ describe('prepareAndSyncAccount', () => {
       accountDisplayName: 'Test Card',
     });
 
-    expect(resolveAccountMapping).toHaveBeenCalledWith(expect.objectContaining({
-      buildAccountEntry: mockBuildEntry,
-    }));
+    expect(resolveAccountMapping).toHaveBeenCalledWith(
+      expect.objectContaining({
+        buildAccountEntry: mockBuildEntry,
+      }),
+    );
   });
 });
 
 describe('prepareAccountForSync', () => {
   const manifest = { ...defaultManifest, displayName: 'Test Integration', accountKeyName: 'testAccount' };
   const params = (hooks) => ({
-    integrationId: 'test', manifest, hooks, api: createMockApi(), account: { accountId: 'acc-1' }, accountDisplayName: 'Test Card',
+    integrationId: 'test',
+    manifest,
+    hooks,
+    api: createMockApi(),
+    account: { accountId: 'acc-1' },
+    accountDisplayName: 'Test Card',
   });
 
   beforeEach(() => {
@@ -1182,13 +1245,22 @@ describe('prepareAccountForSync', () => {
   it('offers the suggested start date in the date picker', async () => {
     const hooks = { ...createMockHooks(), suggestStartDate: vi.fn().mockResolvedValue({ date: '2021-06-01' }) };
     await prepareAccountForSync(params(hooks));
-    expect(showDatePickerWithOptionsPromise).toHaveBeenCalledWith('2021-06-01', expect.stringContaining('Test Card'), expect.any(Object));
+    expect(showDatePickerWithOptionsPromise).toHaveBeenCalledWith(
+      '2021-06-01',
+      expect.stringContaining('Test Card'),
+      expect.any(Object),
+    );
   });
 
   it('does not ask for a date the integration is sure about', async () => {
-    const hooks = { ...createMockHooks(), suggestStartDate: vi.fn().mockResolvedValue({ date: '2021-06-01', confirmed: true }) };
+    const hooks = {
+      ...createMockHooks(),
+      suggestStartDate: vi.fn().mockResolvedValue({ date: '2021-06-01', confirmed: true }),
+    };
     expect((await prepareAccountForSync(params(hooks))).prepared).toMatchObject({
-      fromDate: '2021-06-01', reconstructBalance: true, firstSync: true,
+      fromDate: '2021-06-01',
+      reconstructBalance: true,
+      firstSync: true,
     });
     expect(showDatePickerWithOptionsPromise).not.toHaveBeenCalled();
   });
@@ -1201,7 +1273,10 @@ describe('prepareAccountForSync', () => {
     expect(await prepareAccountForSync(params(createMockHooks()))).toEqual({ cancelled: true, message: 'Cancelled' });
 
     showDatePickerWithOptionsPromise.mockResolvedValueOnce(null);
-    expect(await prepareAccountForSync(params(createMockHooks()))).toEqual({ cancelled: true, message: 'Date selection cancelled' });
+    expect(await prepareAccountForSync(params(createMockHooks()))).toEqual({
+      cancelled: true,
+      message: 'Date selection cancelled',
+    });
   });
 
   it('shows a busy overlay while the start date is looked up and removes it before the date picker', async () => {
@@ -1247,14 +1322,16 @@ describe('prepareAccountForSync', () => {
     const hooks = {
       ...createMockHooks(),
       processTransactions: vi.fn(() => ({
-        settled: [{
-          date: '2024-01-15',
-          merchant: 'Sample ETF',
-          amount: -100,
-          referenceNumber: 'ref-usd-1',
-          isPending: false,
-          tags: ['USD'],
-        }],
+        settled: [
+          {
+            date: '2024-01-15',
+            merchant: 'Sample ETF',
+            amount: -100,
+            referenceNumber: 'ref-usd-1',
+            isPending: false,
+            tags: ['USD'],
+          },
+        ],
         pending: [],
       })),
     };
@@ -1273,9 +1350,11 @@ describe('prepareAccountForSync', () => {
       progressDialog: createMockProgressDialog(),
     });
 
-    expect(buildMonarchTags).toHaveBeenCalledWith(expect.objectContaining({
-      isPending: false,
-      extraTags: ['USD'],
-    }));
+    expect(buildMonarchTags).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isPending: false,
+        extraTags: ['USD'],
+      }),
+    );
   });
 });

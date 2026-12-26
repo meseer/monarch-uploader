@@ -16,11 +16,16 @@ import { validateAndRefreshAccountMapping } from '../../src/api/monarchAccounts'
 describe('stored values', () => {
   let stored;
   beforeEach(() => {
-    if (!isRegistered('rogersbank')) registerIntegration({ manifest: rogersbank, api: {}, auth: {}, injectionPoint: {} });
+    if (!isRegistered('rogersbank'))
+      registerIntegration({ manifest: rogersbank, api: {}, auth: {}, injectionPoint: {} });
     stored = {};
     global.GM_getValue = vi.fn((key, fallback) => (key in stored ? stored[key] : fallback));
-    global.GM_setValue = vi.fn((key, value) => { stored[key] = value; });
-    global.GM_deleteValue = vi.fn((key) => { delete stored[key]; });
+    global.GM_setValue = vi.fn((key, value) => {
+      stored[key] = value;
+    });
+    global.GM_deleteValue = vi.fn((key) => {
+      delete stored[key];
+    });
     global.GM_listValues = vi.fn(() => Object.keys(stored));
   });
 
@@ -51,11 +56,20 @@ describe('stored values', () => {
     const account = { rogersbankAccount: { id: '1' }, monarchAccount: { id: 'm1' }, successfulSyncCount: 5 };
     accountService.saveAccounts('rogersbank', [account]);
     const old = [
-      STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX, STORAGE.ROGERSBANK_LAST_UPLOAD_DATE_PREFIX, STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX,
-      STORAGE.ROGERSBANK_LAST_CREDIT_LIMIT_PREFIX, STORAGE.ROGERSBANK_BALANCE_CHECKPOINT_PREFIX,
+      STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX,
+      STORAGE.ROGERSBANK_LAST_UPLOAD_DATE_PREFIX,
+      STORAGE.ROGERSBANK_UPLOADED_REFS_PREFIX,
+      STORAGE.ROGERSBANK_LAST_CREDIT_LIMIT_PREFIX,
+      STORAGE.ROGERSBANK_BALANCE_CHECKPOINT_PREFIX,
     ].map((prefix) => `${prefix}1`);
-    old.forEach((key) => { stored[key] = '[]'; });
-    expect(accountService.cleanupLegacyStorage('rogersbank', '1')).toEqual({ cleaned: true, keysDeleted: 5, keys: old });
+    old.forEach((key) => {
+      stored[key] = '[]';
+    });
+    expect(accountService.cleanupLegacyStorage('rogersbank', '1')).toEqual({
+      cleaned: true,
+      keysDeleted: 5,
+      keys: old,
+    });
     expect(Object.keys(stored)).toEqual([STORAGE.ROGERSBANK_ACCOUNTS_LIST]);
   });
 
@@ -63,17 +77,24 @@ describe('stored values', () => {
     const account = { id: 'm1', displayName: 'Card', displayBalance: 5, type: { name: 'credit' }, isManual: true };
     stored[STORAGE.MONARCH_CSRF_TOKEN] = 'token';
     stored[STORAGE.MONARCH_SESSION_EXPIRES_AT] = '2099-01-01T00:00:00Z';
-    global.GM_xmlhttpRequest = vi.fn(({ onload }) => onload({ status: 200, responseText: JSON.stringify({ data: { accounts: [account] } }) }));
+    global.GM_xmlhttpRequest = vi.fn(({ onload }) =>
+      onload({ status: 200, responseText: JSON.stringify({ data: { accounts: [account] } }) }),
+    );
     expect((await validateAndRefreshAccountMapping('m1', 'mapping')).valid).toBe(true);
     expect(JSON.parse(stored.mapping)).toMatchObject({ id: 'm1', displayName: 'Card', currentBalance: 5 });
-    expect((await validateAndRefreshAccountMapping('gone', 'mapping', 'Old card')).warningMessage).toContain('Old card');
+    expect((await validateAndRefreshAccountMapping('gone', 'mapping', 'Old card')).warningMessage).toContain(
+      'Old card',
+    );
     expect(stored).not.toHaveProperty('mapping');
   });
 
-  it('keeps Monarch\'s request token for the banks\' pages', () => {
+  it("keeps Monarch's request token for the banks' pages", () => {
     vi.useFakeTimers();
     document.cookie = 'csrftoken=from-monarch';
-    localStorage.setItem('persist:root', JSON.stringify({ user: JSON.stringify({ session_expires_at: '2099-01-01T00:00:00Z' }) }));
+    localStorage.setItem(
+      'persist:root',
+      JSON.stringify({ user: JSON.stringify({ session_expires_at: '2099-01-01T00:00:00Z' }) }),
+    );
     authService.setupMonarchTokenCapture();
     expect(stored[STORAGE.MONARCH_CSRF_TOKEN]).toBe('from-monarch');
     vi.useRealTimers();

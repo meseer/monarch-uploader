@@ -17,24 +17,28 @@ import { parseBalancePage } from './balanceParser';
 import { parseContractsFromLinks, parseContractsFromOverlay, parsePid } from './contracts';
 import { ALL_SUB_KEY, normalizeContractLabel, subLabelFor } from './subAccounts';
 import { parseTransactionRows } from './transactionRows';
-import type {
-  IaAccount, IaAccountRef, IaContract, IaSubBalance, IaTransactionRow,
-} from './types';
+import type { IaAccount, IaAccountRef, IaContract, IaSubBalance, IaTransactionRow } from './types';
 import { readXlsxRows } from './xlsx';
 
 const PORTAL_ORIGIN = 'https://iac.secureweb.inalco.com';
 const PORTAL_ROOT = `${PORTAL_ORIGIN}/RCMWPV18`;
 /** How long a page the portal just sent can stand in for asking again */
 const RECENT_MS = 60_000;
-const SESSION_MESSAGE = 'Not signed in to the iA Group Savings and Retirement portal. '
-  + 'Open the portal from My Client Space, then try again.';
+const SESSION_MESSAGE =
+  'Not signed in to the iA Group Savings and Retirement portal. ' +
+  'Open the portal from My Client Space, then try again.';
 
 export interface IaApiClient {
   /** Cheap session check (one request); throws when signed out. */
   checkConnection(): Promise<void>;
   getAccountsSummary(): Promise<IaAccount[]>;
-  getBalance(accountId: string): Promise<{ currentBalance: number; currency: string; raw: IaSubBalance | { total: number } }>;
-  getTransactions(accountId: string, fromDate: string): Promise<{ rows: IaTransactionRow[]; invalid: InvalidSourceTransaction[] }>;
+  getBalance(
+    accountId: string,
+  ): Promise<{ currentBalance: number; currency: string; raw: IaSubBalance | { total: number } }>;
+  getTransactions(
+    accountId: string,
+    fromDate: string,
+  ): Promise<{ rows: IaTransactionRow[]; invalid: InvalidSourceTransaction[] }>;
   getEarliestAvailableDate(accountId: string): Promise<string | null>;
 }
 
@@ -165,9 +169,10 @@ export function createApi(httpClient: HttpClient): IaApiClient {
 
   function accountsForContract(contract: IaContract, subBalances: IaSubBalance[]): IaAccount[] {
     const contractLabel = normalizeContractLabel(contract.label);
-    const splits = subBalances.length > 0
-      ? subBalances.map((sub) => ({ subKey: sub.subKey, subLabel: subLabelFor(sub.subKey, sub.subLabel) }))
-      : [{ subKey: ALL_SUB_KEY, subLabel: '' }];
+    const splits =
+      subBalances.length > 0
+        ? subBalances.map((sub) => ({ subKey: sub.subKey, subLabel: subLabelFor(sub.subKey, sub.subLabel) }))
+        : [{ subKey: ALL_SUB_KEY, subLabel: '' }];
 
     return splits.map(({ subKey, subLabel }) => ({
       accountId: `${contract.no}-${contract.type}-${subKey}`,
@@ -191,12 +196,16 @@ export function createApi(httpClient: HttpClient): IaApiClient {
 
       // One request per contract, in parallel (plain GETs); results keep the contract order.
       const results = await Promise.allSettled(
-        contracts.map(async (contract) => accountsForContract(
-          contract,
-          (await loadAndRemember(
-            `balance:${contract.no}:${contract.type}`, () => loadBalancePage(pid, contract.no, contract.type),
-          )).subBalances,
-        )),
+        contracts.map(async (contract) =>
+          accountsForContract(
+            contract,
+            (
+              await loadAndRemember(`balance:${contract.no}:${contract.type}`, () =>
+                loadBalancePage(pid, contract.no, contract.type),
+              )
+            ).subBalances,
+          ),
+        ),
       );
       const accounts: IaAccount[] = [];
       const failures: Error[] = [];
@@ -205,7 +214,10 @@ export function createApi(httpClient: HttpClient): IaApiClient {
           accounts.push(...result.value);
           return;
         }
-        debugLog(`[iA] Could not read the balance page for a ${contracts[index].type} contract:`, (result.reason as Error).message);
+        debugLog(
+          `[iA] Could not read the balance page for a ${contracts[index].type} contract:`,
+          (result.reason as Error).message,
+        );
         failures.push(result.reason as Error);
       });
       if (accounts.length === 0 && failures.length > 0) throw failures[0];
@@ -233,8 +245,9 @@ export function createApi(httpClient: HttpClient): IaApiClient {
       if (fromDate > toDate) return { rows: [], invalid: [] };
 
       const pid = await getPid();
-      const url = `${PORTAL_ROOT}/Participant/${pid}/${no}/${type}/0/Transaction/TelechargerExcel`
-        + `?dateDebut=${fromDate}&dateFin=${toDate}`;
+      const url =
+        `${PORTAL_ROOT}/Participant/${pid}/${no}/${type}/0/Transaction/TelechargerExcel` +
+        `?dateDebut=${fromDate}&dateFin=${toDate}`;
       const bytes = await loadShared(url, () => loadExport(url));
 
       const parsed = parseTransactionRows(await readXlsxRows(bytes));

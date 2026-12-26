@@ -118,10 +118,7 @@ export interface CardholderResolution {
  * Run an integration extractor without letting a malformed transaction abort
  * the whole sync. Returns null on any failure.
  */
-function safeExtract(
-  extract: ExtractCardholderHook,
-  tx: Record<string, unknown>,
-): CardholderInfo | null {
+function safeExtract(extract: ExtractCardholderHook, tx: Record<string, unknown>): CardholderInfo | null {
   try {
     return extract(tx);
   } catch (error) {
@@ -223,8 +220,9 @@ export function getOwnerMode(integrationId: string, accountId: string): string {
   const accountData = accountService.getAccountData(integrationId, accountId);
   const stored = accountData?.[ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE] as string | undefined;
   if (stored) return stored;
-  return (getSettingDefault(integrationId, ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE) as string)
-    ?? CARDHOLDER.OWNER_MODE.OFF;
+  return (
+    (getSettingDefault(integrationId, ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE) as string) ?? CARDHOLDER.OWNER_MODE.OFF
+  );
 }
 
 /**
@@ -235,8 +233,7 @@ export function getTagMode(integrationId: string, accountId: string): string {
   const accountData = accountService.getAccountData(integrationId, accountId);
   const stored = accountData?.[ACCOUNT_SETTINGS.CARDHOLDER_TAG_MODE] as string | undefined;
   if (stored) return stored;
-  return (getSettingDefault(integrationId, ACCOUNT_SETTINGS.CARDHOLDER_TAG_MODE) as string)
-    ?? CARDHOLDER.TAG_MODE.OFF;
+  return (getSettingDefault(integrationId, ACCOUNT_SETTINGS.CARDHOLDER_TAG_MODE) as string) ?? CARDHOLDER.TAG_MODE.OFF;
 }
 
 /**
@@ -281,16 +278,24 @@ export function refreshMemberNames(
       // Member no longer exists in the household — revert to unresolved so we
       // never try to assign an owner Monarch would reject. The transaction is
       // then left untouched and the account-level owner governs it.
-      debugLog(`[cardholders] Mapped member ${entry.monarchUserId} for "${key}" no longer in household, reverting to unresolved`);
+      debugLog(
+        `[cardholders] Mapped member ${entry.monarchUserId} for "${key}" no longer in household, reverting to unresolved`,
+      );
       updated[key] = {
-        ...entry, monarchUserId: null, monarchUserName: null, isShared: false, matchType: 'unresolved',
+        ...entry,
+        monarchUserId: null,
+        monarchUserName: null,
+        isShared: false,
+        matchType: 'unresolved',
       };
       changed = true;
       return;
     }
 
     if (entry.monarchUserName !== member.name) {
-      debugLog(`[cardholders] Refreshing cached member name for "${key}": "${entry.monarchUserName}" → "${member.name}"`);
+      debugLog(
+        `[cardholders] Refreshing cached member name for "${key}": "${entry.monarchUserName}" → "${member.name}"`,
+      );
       updated[key] = { ...entry, monarchUserName: member.name };
       changed = true;
     }
@@ -477,7 +482,10 @@ export function resolveTag(
 export function applyCardholderFields<T extends Record<string, unknown>>(
   transactions: T[],
   {
-    cardholders, extract, shouldTag, shouldMapOwner,
+    cardholders,
+    extract,
+    shouldTag,
+    shouldMapOwner,
   }: {
     cardholders: CardholderMap;
     extract: ExtractCardholderHook;
@@ -514,9 +522,7 @@ export function applyCardholderFields<T extends Record<string, unknown>>(
  * @param transactions - Transactions as handed to the CSV converter
  * @returns Map of notes id → Monarch user id
  */
-export function collectOwnerAssignments(
-  transactions: Array<Record<string, unknown>>,
-): Map<string, string> {
+export function collectOwnerAssignments(transactions: Array<Record<string, unknown>>): Map<string, string> {
   const assignments = new Map<string, string>();
 
   if (!Array.isArray(transactions)) return assignments;
@@ -594,8 +600,10 @@ export async function syncCardholders({
   const { newlyDiscovered } = mergeResult;
   let { cardholders } = mergeResult;
 
-  debugLog(`[cardholders] ${Object.keys(discovered).length} discovered this sync, `
-    + `${Object.keys(cardholders).length} total known, ${newlyDiscovered.length} new`);
+  debugLog(
+    `[cardholders] ${Object.keys(discovered).length} discovered this sync, ` +
+      `${Object.keys(cardholders).length} total known, ${newlyDiscovered.length} new`,
+  );
 
   // 3 & 4. Owner resolution (household fetch + name refresh + prompts)
   if (ownerMode === CARDHOLDER.OWNER_MODE.ON) {
@@ -610,8 +618,10 @@ export async function syncCardholders({
         cardholders = prompted.cardholders;
       }
     } catch (error) {
-      debugLog('[cardholders] Failed to fetch Monarch household members, '
-        + 'skipping owner assignment for this sync:', error);
+      debugLog(
+        '[cardholders] Failed to fetch Monarch household members, skipping owner assignment for this sync:',
+        error,
+      );
     }
   }
 
@@ -621,8 +631,10 @@ export async function syncCardholders({
   const shouldTag = shouldTagCardholders(tagMode, cardholders);
   const shouldMapOwner = ownerMode === CARDHOLDER.OWNER_MODE.ON;
 
-  debugLog(`[cardholders] Resolution for ${integrationId}/${accountId}: `
-    + `ownerMode=${ownerMode}, tagMode=${tagMode}, shouldTag=${shouldTag}, shouldMapOwner=${shouldMapOwner}`);
+  debugLog(
+    `[cardholders] Resolution for ${integrationId}/${accountId}: ` +
+      `ownerMode=${ownerMode}, tagMode=${tagMode}, shouldTag=${shouldTag}, shouldMapOwner=${shouldMapOwner}`,
+  );
 
   return { cardholders, shouldTag, shouldMapOwner };
 }

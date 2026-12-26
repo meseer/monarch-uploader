@@ -89,10 +89,10 @@ export default defineConfig(({ mode }) => {
       rollupOptions: isProduction
         ? undefined
         : {
-          output: {
-            banner: createBanner,
+            output: {
+              banner: createBanner,
+            },
           },
-        },
     },
     plugins: isProduction ? [userscriptBannerPlugin()] : [],
     test: {

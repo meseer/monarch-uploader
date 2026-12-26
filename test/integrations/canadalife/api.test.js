@@ -1,13 +1,21 @@
 /** Canada Life API: sponsor, plans, activity reports and balances. */
 
 import { createApi } from '../../../src/integrations/canadalife/source/api';
+import { mockFetch, readActionParams, signIn } from './harness';
 import {
-  mockFetch, readActionParams, signIn,
-} from './harness';
-import {
-  ADMIN_SYSTEM_ID, DPSP_AGREEMENT_ID, RRSP_AGREEMENT_ID, buildActivities, buildActivityReportResponse,
-  buildNextStepPlanSelectionResponse, buildNextStepSponsorInfoResponse, buildNoSavingsSponsorInfoResponse,
-  buildPlanSelectionResponse, buildSponsorInfoResponse, mockFetchResponse, wrapAuraError, wrapAuraSuccess,
+  ADMIN_SYSTEM_ID,
+  DPSP_AGREEMENT_ID,
+  RRSP_AGREEMENT_ID,
+  buildActivities,
+  buildActivityReportResponse,
+  buildNextStepPlanSelectionResponse,
+  buildNextStepSponsorInfoResponse,
+  buildNoSavingsSponsorInfoResponse,
+  buildPlanSelectionResponse,
+  buildSponsorInfoResponse,
+  mockFetchResponse,
+  wrapAuraError,
+  wrapAuraSuccess,
 } from './fixtures';
 
 const respond = (...bodies) => bodies.forEach((body) => global.fetch.mockResolvedValueOnce(mockFetchResponse(body)));
@@ -51,8 +59,10 @@ describe('accounts', () => {
 
   it('reads sponsor and plans again for every list, and once for getAccounts', async () => {
     respond(
-      buildSponsorInfoResponse(), buildPlanSelectionResponse(),
-      buildNextStepSponsorInfoResponse(), buildNextStepPlanSelectionResponse(),
+      buildSponsorInfoResponse(),
+      buildPlanSelectionResponse(),
+      buildNextStepSponsorInfoResponse(),
+      buildNextStepPlanSelectionResponse(),
     );
     const api = createApi();
     expect(await api.getAccounts()).toHaveLength(2);
@@ -73,9 +83,12 @@ describe('accounts', () => {
   });
 
   it('accepts the plan list of the retired controllers', async () => {
-    respond(buildSponsorInfoResponse(), wrapAuraSuccess({
-      IPResult: { MemberPlans: [{ agreementId: 'old', EnglishShortName: 'OLD' }] },
-    }));
+    respond(
+      buildSponsorInfoResponse(),
+      wrapAuraSuccess({
+        IPResult: { MemberPlans: [{ agreementId: 'old', EnglishShortName: 'OLD' }] },
+      }),
+    );
     expect(await createApi().getAccountsSummary()).toEqual([
       { agreementId: 'old', EnglishShortName: 'OLD', accountId: 'old', displayName: 'OLD' },
     ]);
@@ -139,7 +152,11 @@ describe('activity reports', () => {
   it.each([
     ['no report', { isSuccess: true }, 'No activity report data'],
     ['no summary', { activityReportMap: { data: { Activities: [] } } }, 'No Summary'],
-    ['no closing balance', { activityReportMap: { data: { Summary: { Details: [{ Value: 1 }] } } } }, 'closing balance'],
+    [
+      'no closing balance',
+      { activityReportMap: { data: { Summary: { Details: [{ Value: 1 }] } } } },
+      'closing balance',
+    ],
     ['no opening balance', { activityReportMap: { data: { Summary: { Total: { Value: 1 } } } } }, 'opening balance'],
   ])('fails with %s', async (_label, body, message) => {
     respond(wrapAuraSuccess(body));
@@ -215,9 +232,11 @@ describe('balance history', () => {
   });
 
   it('stops at once when the session expired', async () => {
-    global.fetch.mockResolvedValue(mockFetchResponse({
-      actions: [{ state: 'ERROR', exceptionEvent: true, error: [{ message: 'expired' }] }],
-    }));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse({
+        actions: [{ state: 'ERROR', exceptionEvent: true, error: [{ message: 'expired' }] }],
+      }),
+    );
     await expect(load('2026-09-07', '2026-09-11')).rejects.toThrow('Token expired');
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
@@ -237,6 +256,10 @@ describe('balance history', () => {
     serveBalances(WEEK);
     const onProgress = vi.fn();
     await load('2026-09-07', '2026-09-11', { onProgress });
-    expect(onProgress.mock.calls).toEqual([[1, 5], [3, 5], [5, 5]]);
+    expect(onProgress.mock.calls).toEqual([
+      [1, 5],
+      [3, 5],
+      [5, 5],
+    ]);
   });
 });

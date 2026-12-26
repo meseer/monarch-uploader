@@ -80,8 +80,8 @@ export function parseJsonBody<T = unknown>(responseText: string | null | undefin
   } catch (error) {
     const excerpt = excerptResponseBody(responseText);
     throw new Error(
-      `${source} returned a success status with a body that is not JSON `
-      + `(${(error as Error).message})${excerpt ? ` — ${excerpt}` : ''}`,
+      `${source} returned a success status with a body that is not JSON ` +
+        `(${(error as Error).message})${excerpt ? ` — ${excerpt}` : ''}`,
       { cause: error },
     );
   }

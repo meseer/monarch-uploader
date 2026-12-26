@@ -30,7 +30,10 @@ vi.mock('../../../src/core/utils', () => ({
   formatDate: vi.fn((d) => d.toISOString().split('T')[0]),
   formatAmount: (amount) => {
     if (amount === null || amount === undefined || isNaN(Number(amount))) return '0';
-    return parseFloat(String(amount)).toString().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    return parseFloat(String(amount))
+      .toString()
+      .replace(/(\.\d*?)0+$/, '$1')
+      .replace(/\.$/, '');
   },
 }));
 
@@ -121,13 +124,9 @@ describe('reconcileWealthsimpleFetchedPending — untrustworthy source feed', ()
       makeMonarchTx('mtx-2', 'ws-tx:card-activity-2'),
     ];
 
-    const result = await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      monarchPending,
-      [],
-      'CREDIT_CARD',
-      { sourceFetchFailed: true },
-    );
+    const result = await reconcileWealthsimpleFetchedPending(pendingTag, monarchPending, [], 'CREDIT_CARD', {
+      sourceFetchFailed: true,
+    });
 
     expect(mockMonarchApi.deleteTransaction).not.toHaveBeenCalled();
     expect(result.cancelled).toBe(0);
@@ -188,11 +187,7 @@ describe('reconcileWealthsimpleFetchedPending — untrustworthy source feed', ()
     // the pending transaction must still reconcile it as cancelled.
     const monarchPending = [makeMonarchTx('mtx-1', 'ws-tx:card-activity-gone')];
 
-    const result = await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      monarchPending,
-      [makeUnrelatedWsTx()],
-    );
+    const result = await reconcileWealthsimpleFetchedPending(pendingTag, monarchPending, [makeUnrelatedWsTx()]);
 
     expect(mockMonarchApi.deleteTransaction).toHaveBeenCalledWith('mtx-1');
     expect(result.cancelled).toBe(1);
@@ -211,12 +206,7 @@ describe('reconcileWealthsimpleFetchedPending — fallback transaction identity'
 
     const monarchPending = [makeMonarchTx('mtx-1', formatTransactionIdForNotes(markerId))];
 
-    const result = await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      monarchPending,
-      [wsTx],
-      'CASH',
-    );
+    const result = await reconcileWealthsimpleFetchedPending(pendingTag, monarchPending, [wsTx], 'CASH');
 
     // Still IN_PROGRESS upstream, so the correct outcome is "leave it alone"
     expect(mockMonarchApi.deleteTransaction).not.toHaveBeenCalled();

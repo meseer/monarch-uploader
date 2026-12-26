@@ -32,7 +32,8 @@ vi.mock('../../src/core/utils', async () => ({
     if (s1.includes(s2) || s2.includes(s1)) return 0.6;
 
     // School supplies special case
-    if ((s1.includes('school') && s2.includes('school')) || (s1.includes('supplies') && s2.includes('supplies'))) return 0.4;
+    if ((s1.includes('school') && s2.includes('school')) || (s1.includes('supplies') && s2.includes('supplies')))
+      return 0.4;
 
     // Default low similarity
     return 0.1;
@@ -217,9 +218,7 @@ describe('Category Selector Component', () => {
   describe('Usage Examples', () => {
     test('Basic inline usage example', () => {
       // Example of how to use the basic category selector
-      const categories = mockCategoryData.categories.filter((cat) =>
-        cat.group.name === 'Food & Dining',
-      );
+      const categories = mockCategoryData.categories.filter((cat) => cat.group.name === 'Food & Dining');
 
       const handleCategoryChange = (selectedCategory) => {
         console.log('Selected category:', selectedCategory);
@@ -442,7 +441,7 @@ describe('Category Selector Component', () => {
       const callback = vi.fn();
       const transactionDetails = {
         merchant: 'Test Merchant',
-        amount: { value: -50.00, currency: 'CAD' },
+        amount: { value: -50.0, currency: 'CAD' },
         date: '2023-01-01',
       };
 
@@ -465,20 +464,36 @@ describe('Category Selector Component', () => {
         ],
         categories: [
           {
-            id: 'cat-1', name: 'Restaurants', order: 1, icon: '🍽️',
-            isDisabled: false, group: { id: 'group-1', name: 'Food & Dining', type: 'expense' },
+            id: 'cat-1',
+            name: 'Restaurants',
+            order: 1,
+            icon: '🍽️',
+            isDisabled: false,
+            group: { id: 'group-1', name: 'Food & Dining', type: 'expense' },
           },
           {
-            id: 'cat-2', name: 'Groceries', order: 2, icon: '🛒',
-            isDisabled: false, group: { id: 'group-1', name: 'Food & Dining', type: 'expense' },
+            id: 'cat-2',
+            name: 'Groceries',
+            order: 2,
+            icon: '🛒',
+            isDisabled: false,
+            group: { id: 'group-1', name: 'Food & Dining', type: 'expense' },
           },
           {
-            id: 'cat-3', name: 'Gas', order: 1, icon: '⛽',
-            isDisabled: false, group: { id: 'group-2', name: 'Transportation', type: 'expense' },
+            id: 'cat-3',
+            name: 'Gas',
+            order: 1,
+            icon: '⛽',
+            isDisabled: false,
+            group: { id: 'group-2', name: 'Transportation', type: 'expense' },
           },
           {
-            id: 'cat-4', name: 'Disabled Category', order: 3, icon: '❌',
-            isDisabled: true, group: { id: 'group-1', name: 'Food & Dining', type: 'expense' },
+            id: 'cat-4',
+            name: 'Disabled Category',
+            order: 3,
+            icon: '❌',
+            isDisabled: true,
+            group: { id: 'group-1', name: 'Food & Dining', type: 'expense' },
           },
         ],
       };
@@ -490,12 +505,15 @@ describe('Category Selector Component', () => {
 
       // Verify data transformation logic was executed
       expect(mockDebugLog).toHaveBeenCalledWith('No similarity data provided, falling back to original behavior');
-      expect(mockDebugLog).toHaveBeenCalledWith('Showing category group selector with', expect.objectContaining({
-        groupCount: 2, // Should have 2 groups with enabled categories
-        bankCategory: 'RESTAURANTS',
-        hasSimilarityData: false,
-        hasTransactionDetails: false,
-      }));
+      expect(mockDebugLog).toHaveBeenCalledWith(
+        'Showing category group selector with',
+        expect.objectContaining({
+          groupCount: 2, // Should have 2 groups with enabled categories
+          bankCategory: 'RESTAURANTS',
+          hasSimilarityData: false,
+          hasTransactionDetails: false,
+        }),
+      );
 
       // Should have created modal
       const modal = document.querySelector('div[style*="position: fixed"]');
@@ -508,14 +526,15 @@ describe('Category Selector Component', () => {
 
     test('should handle empty category groups after filtering', async () => {
       const emptyMockData = {
-        categoryGroups: [
-          { id: 'group-1', name: 'Empty Group', order: 1, type: 'expense' },
-        ],
+        categoryGroups: [{ id: 'group-1', name: 'Empty Group', order: 1, type: 'expense' }],
         categories: [
           // No enabled categories for the group
           {
-            id: 'cat-1', name: 'Disabled Category', order: 1,
-            isDisabled: true, group: { id: 'group-1' },
+            id: 'cat-1',
+            name: 'Disabled Category',
+            order: 1,
+            isDisabled: true,
+            group: { id: 'group-1' },
           },
         ],
       };
@@ -596,7 +615,7 @@ describe('Category Selector Component', () => {
       const callback = vi.fn();
       const transactionDetails = {
         merchant: 'Test Merchant Co.',
-        amount: { value: -25.50, currency: 'USD' },
+        amount: { value: -25.5, currency: 'USD' },
         date: '2023-12-15',
       };
 
@@ -885,11 +904,13 @@ describe('Category Selector Component', () => {
 
       testGroups.forEach(({ type }) => {
         // Test through component creation which uses getGroupColor internally
-        const testCategories = [{
-          id: 'test-cat',
-          name: 'Test Category',
-          group: { id: 'test-group', name: 'Test Group', type },
-        }];
+        const testCategories = [
+          {
+            id: 'test-cat',
+            name: 'Test Category',
+            group: { id: 'test-group', name: 'Test Group', type },
+          },
+        ];
 
         const selector = categorySelector.create({
           bankCategory: 'TEST',
@@ -912,11 +933,13 @@ describe('Category Selector Component', () => {
       ];
 
       testGroups.forEach(({ type }) => {
-        const testCategories = [{
-          id: 'test-cat',
-          name: 'Test Category',
-          group: { id: 'test-group', name: 'Test Group', type },
-        }];
+        const testCategories = [
+          {
+            id: 'test-cat',
+            name: 'Test Category',
+            group: { id: 'test-group', name: 'Test Group', type },
+          },
+        ];
 
         const selector = categorySelector.create({
           bankCategory: 'TEST',
@@ -1136,8 +1159,8 @@ describe('Integration Tests', () => {
     };
 
     const transactionDetails = {
-      merchant: 'McDonald\'s',
-      amount: { value: -12.50, currency: 'USD' },
+      merchant: "McDonald's",
+      amount: { value: -12.5, currency: 'USD' },
       date: '2023-12-01',
     };
 
@@ -1166,13 +1189,7 @@ describe('Similarity Scoring Tests', () => {
 
   describe('Groceries category similarity', () => {
     test('should score high for grocery-related bank categories', () => {
-      const bankCategories = [
-        'GROCERY STORES',
-        'GROCERY',
-        'GROCERIES',
-        'SUPERMARKET',
-        'FOOD STORE',
-      ];
+      const bankCategories = ['GROCERY STORES', 'GROCERY', 'GROCERIES', 'SUPERMARKET', 'FOOD STORE'];
 
       bankCategories.forEach((bankCategory) => {
         const score = stringSimilarity(bankCategory.toLowerCase(), 'groceries');
@@ -1189,12 +1206,7 @@ describe('Similarity Scoring Tests', () => {
     });
 
     test('should score low for unrelated bank categories', () => {
-      const unrelatedCategories = [
-        'AUTO REPAIR',
-        'GAS STATIONS',
-        'ENTERTAINMENT',
-        'INSURANCE',
-      ];
+      const unrelatedCategories = ['AUTO REPAIR', 'GAS STATIONS', 'ENTERTAINMENT', 'INSURANCE'];
 
       unrelatedCategories.forEach((bankCategory) => {
         const score = stringSimilarity(bankCategory.toLowerCase(), 'groceries');
@@ -1206,13 +1218,7 @@ describe('Similarity Scoring Tests', () => {
 
   describe('Restaurants category similarity', () => {
     test('should score high for restaurant-related bank categories', () => {
-      const bankCategories = [
-        'RESTAURANTS',
-        'RESTAURANT',
-        'DINING',
-        'FAST FOOD',
-        'FOOD SERVICE',
-      ];
+      const bankCategories = ['RESTAURANTS', 'RESTAURANT', 'DINING', 'FAST FOOD', 'FOOD SERVICE'];
 
       bankCategories.forEach((bankCategory) => {
         const score = stringSimilarity(bankCategory.toLowerCase(), 'restaurants');
@@ -1227,12 +1233,7 @@ describe('Similarity Scoring Tests', () => {
     });
 
     test('should score low for unrelated bank categories', () => {
-      const unrelatedCategories = [
-        'GROCERY STORES',
-        'AUTO REPAIR',
-        'INSURANCE',
-        'SCHOOL SUPPLIES',
-      ];
+      const unrelatedCategories = ['GROCERY STORES', 'AUTO REPAIR', 'INSURANCE', 'SCHOOL SUPPLIES'];
 
       unrelatedCategories.forEach((bankCategory) => {
         const score = stringSimilarity(bankCategory.toLowerCase(), 'restaurants');
@@ -1244,13 +1245,7 @@ describe('Similarity Scoring Tests', () => {
 
   describe('School Supplies category similarity', () => {
     test('should score high for school/education-related bank categories', () => {
-      const bankCategories = [
-        'SCHOOL SUPPLIES',
-        'EDUCATIONAL SUPPLIES',
-        'SCHOOL',
-        'EDUCATION',
-        'SUPPLIES',
-      ];
+      const bankCategories = ['SCHOOL SUPPLIES', 'EDUCATIONAL SUPPLIES', 'SCHOOL', 'EDUCATION', 'SUPPLIES'];
 
       bankCategories.forEach((bankCategory) => {
         const score = stringSimilarity(bankCategory.toLowerCase(), 'school supplies');
@@ -1265,12 +1260,7 @@ describe('Similarity Scoring Tests', () => {
     });
 
     test('should score low for unrelated bank categories', () => {
-      const unrelatedCategories = [
-        'GROCERY STORES',
-        'RESTAURANTS',
-        'AUTO REPAIR',
-        'ENTERTAINMENT',
-      ];
+      const unrelatedCategories = ['GROCERY STORES', 'RESTAURANTS', 'AUTO REPAIR', 'ENTERTAINMENT'];
 
       unrelatedCategories.forEach((bankCategory) => {
         const score = stringSimilarity(bankCategory.toLowerCase(), 'school supplies');

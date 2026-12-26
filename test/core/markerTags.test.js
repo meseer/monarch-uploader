@@ -129,9 +129,7 @@ describe('retention across both settlement orderings', () => {
 
   it('settle-then-own: the later owner sync then strips the id', () => {
     // Owner sync removes the last marker
-    const remaining = bothMarkers
-      .filter((t) => t.id !== PENDING.id)
-      .filter((t) => t.id !== OWNER.id);
+    const remaining = bothMarkers.filter((t) => t.id !== PENDING.id).filter((t) => t.id !== OWNER.id);
 
     expect(shouldRetainTxIdInNotes(remaining)).toBe(false);
   });
@@ -143,17 +141,13 @@ describe('retention across both settlement orderings', () => {
   });
 
   it('own-then-settle: the later reconciliation then strips the id', () => {
-    const remaining = bothMarkers
-      .filter((t) => t.id !== OWNER.id)
-      .filter((t) => t.id !== PENDING.id);
+    const remaining = bothMarkers.filter((t) => t.id !== OWNER.id).filter((t) => t.id !== PENDING.id);
 
     expect(shouldRetainTxIdInNotes(remaining)).toBe(false);
   });
 
   it('leaves the cardholder tag in place under either ordering', () => {
-    const afterBoth = bothMarkers
-      .filter((t) => t.id !== PENDING.id)
-      .filter((t) => t.id !== OWNER.id);
+    const afterBoth = bothMarkers.filter((t) => t.id !== PENDING.id).filter((t) => t.id !== OWNER.id);
 
     expect(afterBoth).toEqual([CARDHOLDER_TAG]);
     expect(shouldRetainTxIdInNotes(afterBoth)).toBe(false);
@@ -217,32 +211,38 @@ describe('selectTagsByIds', () => {
 
 describe('resolveNotesTransactionId', () => {
   it('writes the pending id for a pending row', () => {
-    expect(resolveNotesTransactionId({ isPending: true, pendingId: 'rb-tx:aaaaaaaaaaaaaaaa' }))
-      .toBe('rb-tx:aaaaaaaaaaaaaaaa');
+    expect(resolveNotesTransactionId({ isPending: true, pendingId: 'rb-tx:aaaaaaaaaaaaaaaa' })).toBe(
+      'rb-tx:aaaaaaaaaaaaaaaa',
+    );
   });
 
   it('falls back to the hash id for a pending row without a pendingId', () => {
-    expect(resolveNotesTransactionId({ isPending: true, txHashId: 'rb-tx:bbbbbbbbbbbbbbbb' }))
-      .toBe('rb-tx:bbbbbbbbbbbbbbbb');
+    expect(resolveNotesTransactionId({ isPending: true, txHashId: 'rb-tx:bbbbbbbbbbbbbbbb' })).toBe(
+      'rb-tx:bbbbbbbbbbbbbbbb',
+    );
   });
 
   it('writes nothing for a settled row with no owner update queued', () => {
     // This is the no-op case for every user who has not enabled owner mapping
-    expect(resolveNotesTransactionId({
-      isPending: false,
-      txHashId: 'rb-tx:cccccccccccccccc',
-      ownerSyncPending: false,
-    })).toBe('');
+    expect(
+      resolveNotesTransactionId({
+        isPending: false,
+        txHashId: 'rb-tx:cccccccccccccccc',
+        ownerSyncPending: false,
+      }),
+    ).toBe('');
   });
 
   it('writes the hash id for a settled row that still needs an owner', () => {
     // Without this, a transaction that settled before its first upload could
     // never be matched back to its cardholder
-    expect(resolveNotesTransactionId({
-      isPending: false,
-      txHashId: 'rb-tx:dddddddddddddddd',
-      ownerSyncPending: true,
-    })).toBe('rb-tx:dddddddddddddddd');
+    expect(
+      resolveNotesTransactionId({
+        isPending: false,
+        txHashId: 'rb-tx:dddddddddddddddd',
+        ownerSyncPending: true,
+      }),
+    ).toBe('rb-tx:dddddddddddddddd');
   });
 
   it('returns an empty string when there is no id to write', () => {

@@ -1,7 +1,10 @@
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import { createApi } from '../../../src/integrations/wealthsimple/source/client';
 import { findKnownAccount, rememberAccounts } from '../../../src/integrations/wealthsimple/knownAccounts';
-import { getAccountNameById, getAccountNameByType } from '../../../src/integrations/wealthsimple/sinks/monarch/transactionRulesHelpers';
+import {
+  getAccountNameById,
+  getAccountNameByType,
+} from '../../../src/integrations/wealthsimple/sinks/monarch/transactionRulesHelpers';
 import accountService from '../../../src/services/common/accountService';
 
 vi.mock('../../../src/integrations/wealthsimple/source/api', () => ({
@@ -16,7 +19,10 @@ beforeEach(() => {
 });
 
 it('lists accounts with an ID and a name, and remembers them', async () => {
-  wealthsimpleApi.fetchNamedAccounts.mockResolvedValue([{ id: 'a', nickname: 'Chequing', type: 'CASH' }, { id: 'b', nickname: '', type: 'TFSA' }]);
+  wealthsimpleApi.fetchNamedAccounts.mockResolvedValue([
+    { id: 'a', nickname: 'Chequing', type: 'CASH' },
+    { id: 'b', nickname: '', type: 'TFSA' },
+  ]);
   expect(await createApi().getAccounts()).toEqual([
     { id: 'a', nickname: 'Chequing', type: 'CASH', accountId: 'a', displayName: 'Chequing' },
     { id: 'b', nickname: '', type: 'TFSA', accountId: 'b', displayName: 'b' },
@@ -45,7 +51,10 @@ describe('account names in transfers', () => {
   });
 
   it('come from the stored accounts until the list is loaded', () => {
-    accountService.getAccounts.mockReturnValue([{}, { wealthsimpleAccount: { id: 'a', type: 'CREDIT_CARD', nickname: 'Stored' } }]);
+    accountService.getAccounts.mockReturnValue([
+      {},
+      { wealthsimpleAccount: { id: 'a', type: 'CREDIT_CARD', nickname: 'Stored' } },
+    ]);
     expect(getAccountNameById('a')).toBe('Stored');
     expect(getAccountNameByType('CREDIT_CARD')).toBe('Stored');
   });

@@ -89,9 +89,7 @@ function buildNotes(activity: CanadaLifeActivity): string {
 }
 
 /** Convert one activity. Buys are positive and sells negative, as Canada Life has them. */
-export function processActivity(
-  activity: CanadaLifeActivity & { txHashId?: string },
-): ProcessedCanadaLifeTransaction {
+export function processActivity(activity: CanadaLifeActivity & { txHashId?: string }): ProcessedCanadaLifeTransaction {
   const isPending = isPendingActivity(activity);
   return {
     date: toLocalDate(activity.Date),

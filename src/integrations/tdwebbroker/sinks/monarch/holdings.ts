@@ -51,7 +51,7 @@ type Loose = Record<string, unknown>;
 
 /** Nested object, or an empty one. */
 function nested(value: unknown): Loose {
-  return value && typeof value === 'object' ? value as Loose : {};
+  return value && typeof value === 'object' ? (value as Loose) : {};
 }
 
 /** First non-empty string among the values. */
@@ -74,29 +74,49 @@ export function normalizePosition(record: Loose, currency: string): TdPosition |
   const symbolObj = nested(record.symbol);
   const quote = nested(record.quote);
   const symbol = firstString(
-    symbolObj.tickerSymbol, symbolObj.formattedSymbol, record.symbol, record.displayTicker,
-    record.ticker, security.symbol, security.displayTicker, security.ticker,
+    symbolObj.tickerSymbol,
+    symbolObj.formattedSymbol,
+    record.symbol,
+    record.displayTicker,
+    record.ticker,
+    security.symbol,
+    security.displayTicker,
+    security.ticker,
   ).toUpperCase();
-  const key = firstString(
-    record.securityId, record.securityNumber, security.securityNumber, record.cusip, security.cusip,
-  ) || symbol;
+  const key =
+    firstString(record.securityId, record.securityNumber, security.securityNumber, record.cusip, security.cusip) ||
+    symbol;
   const quantity = firstNumber(record.quantity, nested(record.position).quantity, record.openQuantity);
   if (!key || quantity === null) return null;
 
   const description = firstString(
-    quote.desc, record.name, record.description, record.securityDescription,
-    security.description, security.name,
+    quote.desc,
+    record.name,
+    record.description,
+    record.securityDescription,
+    security.description,
+    security.name,
   );
   const listingMarket = firstString(
-    symbolObj.market, record.market, record.exchange, security.market, security.exchange,
+    symbolObj.market,
+    record.market,
+    record.exchange,
+    security.market,
+    security.exchange,
   );
   if (!symbol) {
-    debugLog('[TD WebBroker] Position missing symbol; record keys:', Object.keys(record), 'security keys:', Object.keys(security));
+    debugLog(
+      '[TD WebBroker] Position missing symbol; record keys:',
+      Object.keys(record),
+      'security keys:',
+      Object.keys(security),
+    );
   }
 
   const bookValue = firstNumber(record.bookValue, record.totalBookValue, nested(record.bookValue).amount);
-  const averageCost = firstNumber(record.averageCostPerUnit, record.averageCost, record.averagePrice, record.bookValuePerUnit)
-    ?? (bookValue !== null && quantity !== 0 ? bookValue / quantity : null);
+  const averageCost =
+    firstNumber(record.averageCostPerUnit, record.averageCost, record.averagePrice, record.bookValuePerUnit) ??
+    (bookValue !== null && quantity !== 0 ? bookValue / quantity : null);
   return {
     kind: 'security',
     key,

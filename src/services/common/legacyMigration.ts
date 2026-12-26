@@ -19,14 +19,7 @@
 import { debugLog } from '../../core/utils';
 import { STORAGE } from '../../core/config';
 import { INTEGRATIONS } from '../../core/integrationCapabilities';
-import {
-  getConfig,
-  clearAuth,
-  getSetting,
-  setSetting,
-  getCategoryMappings,
-  saveCategoryMappings,
-} from './configStore';
+import { getConfig, clearAuth, getSetting, setSetting, getCategoryMappings, saveCategoryMappings } from './configStore';
 import { isSetupCopyOn } from '../setup/setupCopy';
 import { browserStorage, setupStorage, type StorageAdapter } from '../../core/storageAdapter';
 
@@ -62,9 +55,7 @@ const WEALTHSIMPLE_LEGACY_AUTH_KEYS = [
 /**
  * Lookback days legacy key mapping (Rogers Bank only)
  */
-const LOOKBACK_LEGACY_KEYS = [
-  { id: INTEGRATIONS.ROGERSBANK, legacyKey: STORAGE.ROGERSBANK_LOOKBACK_DAYS },
-];
+const LOOKBACK_LEGACY_KEYS = [{ id: INTEGRATIONS.ROGERSBANK, legacyKey: STORAGE.ROGERSBANK_LOOKBACK_DAYS }];
 
 /**
  * Category mappings legacy key mapping (Rogers Bank only)
@@ -230,7 +221,7 @@ export function migrateRogersBankBalanceSign(): number {
     }
 
     const raw = setupStorage.get(STORAGE.ROGERSBANK_ACCOUNTS_LIST, undefined);
-    const accounts = typeof raw === 'string' ? JSON.parse(raw) as Array<Record<string, unknown>> : [];
+    const accounts = typeof raw === 'string' ? (JSON.parse(raw) as Array<Record<string, unknown>>) : [];
     if (!Array.isArray(accounts)) {
       debugLog('[legacyMigration] Rogers Bank accounts list is not a list; balance sign not converted');
       return 0;
@@ -240,16 +231,17 @@ export function migrateRogersBankBalanceSign(): number {
     const migrated = accounts.map((account) => {
       if (!account || typeof account !== 'object') return account;
       const monarchAccount = account.monarchAccount as Record<string, unknown> | null | undefined;
-      const legacyValue = account.invertBalance === undefined
-        ? monarchAccount?.newlyCreated === true
-        : account.invertBalance === true;
+      const legacyValue =
+        account.invertBalance === undefined ? monarchAccount?.newlyCreated === true : account.invertBalance === true;
       converted++;
       return { ...account, invertBalance: !legacyValue };
     });
 
     if (converted > 0) {
       setupStorage.set(STORAGE.ROGERSBANK_ACCOUNTS_LIST, JSON.stringify(migrated));
-      debugLog(`[legacyMigration] Converted the Rogers Bank invertBalance setting on ${converted} account(s) to the standard meaning`);
+      debugLog(
+        `[legacyMigration] Converted the Rogers Bank invertBalance setting on ${converted} account(s) to the standard meaning`,
+      );
     }
     setSetting(INTEGRATIONS.ROGERSBANK, ROGERSBANK_BALANCE_SIGN_MARKER, STANDARD_BALANCE_SIGN);
     return converted;
@@ -362,4 +354,3 @@ export function migrateAllLegacyStorage(): number {
 
   return totalDeleted;
 }
-

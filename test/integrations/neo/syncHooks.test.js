@@ -37,28 +37,37 @@ describe('Neo sync hooks', () => {
   });
 
   it('maps debit and credit cents to Monarch transaction signs', () => {
-    const result = syncHooks.processTransactions([
-      {
-        id: 'debit-1',
-        description: 'Unique Neo Merchant',
-        type: 'DEBIT',
-        status: 'CONFIRMED',
-        amountCents: 1823,
-        authorizationProcessedAt: '2026-01-10T12:00:00Z',
-      },
-      {
-        id: 'credit-1',
-        description: 'Neo Payment',
-        type: 'CREDIT',
-        status: 'CONFIRMED',
-        amountCents: 850,
-        authorizationProcessedAt: '2026-01-11T12:00:00Z',
-      },
-    ], [], { includePending: true });
+    const result = syncHooks.processTransactions(
+      [
+        {
+          id: 'debit-1',
+          description: 'Unique Neo Merchant',
+          type: 'DEBIT',
+          status: 'CONFIRMED',
+          amountCents: 1823,
+          authorizationProcessedAt: '2026-01-10T12:00:00Z',
+        },
+        {
+          id: 'credit-1',
+          description: 'Neo Payment',
+          type: 'CREDIT',
+          status: 'CONFIRMED',
+          amountCents: 850,
+          authorizationProcessedAt: '2026-01-11T12:00:00Z',
+        },
+      ],
+      [],
+      { includePending: true },
+    );
 
-    expect(result.settled.map(({ amount, date, referenceNumber, isPending }) => ({
-      amount, date, referenceNumber, isPending,
-    }))).toEqual([
+    expect(
+      result.settled.map(({ amount, date, referenceNumber, isPending }) => ({
+        amount,
+        date,
+        referenceNumber,
+        isPending,
+      })),
+    ).toEqual([
       { amount: -18.23, date: '2026-01-10', referenceNumber: 'debit-1', isPending: false },
       { amount: 8.5, date: '2026-01-11', referenceNumber: 'credit-1', isPending: false },
     ]);

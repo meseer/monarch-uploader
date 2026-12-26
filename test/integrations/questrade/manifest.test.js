@@ -5,7 +5,11 @@ const { manifest, injectionPoint } = questrade;
 
 describe('questrade manifest', () => {
   it('keeps the storage keys of the version before the module', () => {
-    expect(manifest.storageKeys).toEqual({ accountsList: 'questrade_accounts_list', config: 'questrade_config', cache: null });
+    expect(manifest.storageKeys).toEqual({
+      accountsList: 'questrade_accounts_list',
+      config: 'questrade_config',
+      cache: null,
+    });
     expect(manifest.accountKeyName).toBe('questradeAccount');
     expect(manifest.defaultLookbackDays).toBe(0);
   });
@@ -37,7 +41,11 @@ describe('questrade injection point', () => {
   });
 
   it('styles only its own card', () => {
-    const selectors = injectionPoint.customCss.replace(/\{[^}]*\}/g, ',').split(',').map((part) => part.trim()).filter(Boolean);
+    const selectors = injectionPoint.customCss
+      .replace(/\{[^}]*\}/g, ',')
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
     expect(selectors.length).toBeGreaterThan(5);
     selectors.forEach((selector) => expect(selector).toMatch(new RegExp(`^#${injectionPoint.containerId} `)));
   });

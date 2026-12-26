@@ -1,17 +1,37 @@
 import scriptInfo from '../../src/scriptInfo.json';
-import { deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError, reportFistfulUse, sendSyncOutcome } from '../../src/api/fistful';
+import {
+  deleteFistfulConnection,
+  fetchFistfulConnection,
+  FistfulUpdateNeededError,
+  reportFistfulUse,
+  sendSyncOutcome,
+} from '../../src/api/fistful';
 
 const URL = 'https://fistful.app/uploader/v1/connection';
-const SIGNED_OUT = JSON.stringify({ type: 'signed_out', title: 'Sign in on the website to connect this browser', status: 401 });
+const SIGNED_OUT = JSON.stringify({
+  type: 'signed_out',
+  title: 'Sign in on the website to connect this browser',
+  status: 401,
+});
 const CONNECTED = JSON.stringify({
   person: { name: 'Sam Maple' },
-  browser: { id: 'u1', label: 'Firefox on Linux', connectedAt: '2026-01-01T00:00:00.000Z', expiresAt: '2026-06-30T00:00:00.000Z' },
+  browser: {
+    id: 'u1',
+    label: 'Firefox on Linux',
+    connectedAt: '2026-01-01T00:00:00.000Z',
+    expiresAt: '2026-06-30T00:00:00.000Z',
+  },
 });
 
 function answerWith(status, responseText = '') {
-  global.GM_xmlhttpRequest = vi.fn(({ onload }) => onload({
-    status, responseText, responseHeaders: '', response: responseText,
-  }));
+  global.GM_xmlhttpRequest = vi.fn(({ onload }) =>
+    onload({
+      status,
+      responseText,
+      responseHeaders: '',
+      response: responseText,
+    }),
+  );
 }
 
 describe('Fistful API client', () => {
@@ -19,7 +39,9 @@ describe('Fistful API client', () => {
     it('returns who this browser is connected to', async () => {
       answerWith(200, CONNECTED);
       await expect(fetchFistfulConnection()).resolves.toEqual({
-        personName: 'Sam Maple', browserLabel: 'Firefox on Linux', expiresAt: '2026-06-30T00:00:00.000Z',
+        personName: 'Sam Maple',
+        browserLabel: 'Firefox on Linux',
+        expiresAt: '2026-06-30T00:00:00.000Z',
       });
     });
 
@@ -48,7 +70,7 @@ describe('Fistful API client', () => {
       await expect(fetchFistfulConnection()).resolves.toBeNull();
     });
 
-    it('does not take somebody else\'s 401 for an answer about the connection', async () => {
+    it("does not take somebody else's 401 for an answer about the connection", async () => {
       answerWith(401, '<html>Hotel Wi-Fi</html>');
       await expect(fetchFistfulConnection()).rejects.toThrow('status 401');
       answerWith(401, '{"error":"proxy"}');
@@ -110,9 +132,16 @@ describe('Fistful API client', () => {
       answerWith(204);
       await reportFistfulUse('some-number', false);
       const request = global.GM_xmlhttpRequest.mock.calls[0][0];
-      expect(request).toMatchObject({ method: 'POST', url: 'https://fistful.app/telemetry/v1/reports', anonymous: true });
+      expect(request).toMatchObject({
+        method: 'POST',
+        url: 'https://fistful.app/telemetry/v1/reports',
+        anonymous: true,
+      });
       expect(JSON.parse(request.data)).toEqual({
-        program: 'uploader', version: scriptInfo.version, device: 'some-number', events: [{ type: 'used', signedIn: false, daily: true }],
+        program: 'uploader',
+        version: scriptInfo.version,
+        device: 'some-number',
+        events: [{ type: 'used', signedIn: false, daily: true }],
       });
     });
 
@@ -128,7 +157,11 @@ describe('Fistful API client', () => {
     await sendSyncOutcome(outcome);
     await sendSyncOutcome(outcome);
     const [first, second] = global.GM_xmlhttpRequest.mock.calls.map(([request]) => JSON.parse(request.data));
-    expect(first).toEqual({ program: 'uploader', version: scriptInfo.version, events: [{ type: 'synced', id: expect.any(String), ...outcome }] });
+    expect(first).toEqual({
+      program: 'uploader',
+      version: scriptInfo.version,
+      events: [{ type: 'synced', id: expect.any(String), ...outcome }],
+    });
     expect(second.events[0].id).not.toBe(first.events[0].id);
     expect(global.GM_xmlhttpRequest.mock.calls[0][0].anonymous).toBe(true);
   });

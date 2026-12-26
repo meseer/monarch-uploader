@@ -32,14 +32,27 @@ vi.mock('../../../../src/ui/toast', () => ({
 
 import monarchApi from '../../../../src/api/monarch';
 import accountService from '../../../../src/services/common/accountService';
-import { applyCategoryMapping, saveUserCategorySelection, calculateAllCategorySimilarities } from '../../../../src/mappers/category';
+import {
+  applyCategoryMapping,
+  saveUserCategorySelection,
+  calculateAllCategorySimilarities,
+} from '../../../../src/mappers/category';
 import { showMonarchCategorySelector } from '../../../../src/ui/components/categorySelector';
 
-const MONARCH_CATEGORIES = [{ id: 'c1', name: 'Restaurants' }, { id: 'c2', name: 'Groceries' }];
+const MONARCH_CATEGORIES = [
+  { id: 'c1', name: 'Restaurants' },
+  { id: 'c2', name: 'Groceries' },
+];
 const NEEDS_SELECTION = { needsManualSelection: true };
 
 const tx = (bankCategory, extra = {}) => ({
-  bankCategory, autoCategory: null, merchant: `Shop ${bankCategory}`, originalStatement: `SHOP ${bankCategory}`, amount: -10, date: '2026-01-15', ...extra,
+  bankCategory,
+  autoCategory: null,
+  merchant: `Shop ${bankCategory}`,
+  originalStatement: `SHOP ${bankCategory}`,
+  amount: -10,
+  date: '2026-01-15',
+  ...extra,
 });
 
 /** Answer the category selector with each of the given selections, in order */
@@ -54,7 +67,9 @@ describe('resolveRogersCategories', () => {
     vi.clearAllMocks();
     accountService.getAccountData.mockReturnValue({});
     monarchApi.getCategoriesAndGroups.mockResolvedValue({ categories: MONARCH_CATEGORIES });
-    applyCategoryMapping.mockImplementation((category) => (category === 'Restaurants' ? 'Restaurants & Bars' : NEEDS_SELECTION));
+    applyCategoryMapping.mockImplementation((category) =>
+      category === 'Restaurants' ? 'Restaurants & Bars' : NEEDS_SELECTION,
+    );
   });
 
   test('returns nothing for no transactions', async () => {
@@ -65,14 +80,20 @@ describe('resolveRogersCategories', () => {
   test('leaves everything Uncategorized when the account skips categorization', async () => {
     accountService.getAccountData.mockReturnValue({ skipCategorization: true });
 
-    const result = await resolveRogersCategories([tx('Restaurants'), tx('Other', { autoCategory: 'Financial Fees' })], 'acc-1');
+    const result = await resolveRogersCategories(
+      [tx('Restaurants'), tx('Other', { autoCategory: 'Financial Fees' })],
+      'acc-1',
+    );
 
     expect(result.map((t) => t.resolvedMonarchCategory)).toEqual(['Uncategorized', 'Uncategorized']);
     expect(monarchApi.getCategoriesAndGroups).not.toHaveBeenCalled();
   });
 
   test('uses automatic categories and saved mappings without asking', async () => {
-    const result = await resolveRogersCategories([tx('Fees', { autoCategory: 'Financial Fees' }), tx('Restaurants')], 'acc-1');
+    const result = await resolveRogersCategories(
+      [tx('Fees', { autoCategory: 'Financial Fees' }), tx('Restaurants')],
+      'acc-1',
+    );
 
     expect(result.map((t) => t.resolvedMonarchCategory)).toEqual(['Financial Fees', 'Restaurants & Bars']);
     expect(showMonarchCategorySelector).not.toHaveBeenCalled();
@@ -82,7 +103,10 @@ describe('resolveRogersCategories', () => {
   test('asks once per unmapped bank category and saves a rule', async () => {
     answerSelector({ name: 'Groceries', assignmentType: 'rule' });
 
-    const result = await resolveRogersCategories([tx('Grocery Stores'), tx('Grocery Stores', { amount: -20 })], 'acc-1');
+    const result = await resolveRogersCategories(
+      [tx('Grocery Stores'), tx('Grocery Stores', { amount: -20 })],
+      'acc-1',
+    );
 
     expect(showMonarchCategorySelector).toHaveBeenCalledTimes(1);
     expect(showMonarchCategorySelector).toHaveBeenCalledWith(
@@ -126,7 +150,9 @@ describe('resolveRogersCategories', () => {
   test('cancels the sync when the user closes the selector', async () => {
     answerSelector(null);
 
-    await expect(resolveRogersCategories([tx('Travel')], 'acc-1')).rejects.toThrow('Category selection cancelled for "Travel"');
+    await expect(resolveRogersCategories([tx('Travel')], 'acc-1')).rejects.toThrow(
+      'Category selection cancelled for "Travel"',
+    );
   });
 
   test('falls back to Monarch-less matching when categories cannot be loaded', async () => {

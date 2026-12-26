@@ -89,7 +89,17 @@ vi.mock('../../../src/services/common/pendingReconciliation', async () => {
 
 vi.mock('../../../src/utils/csv', () => ({
   convertToCSV: vi.fn(() => 'Date,Merchant\n2024-01-15,Amazon'),
-  MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Category', 'Account', 'Original Statement', 'Notes', 'Amount', 'Tags', 'Owner'],
+  MONARCH_CSV_COLUMNS: [
+    'Date',
+    'Merchant',
+    'Category',
+    'Account',
+    'Original Statement',
+    'Notes',
+    'Amount',
+    'Tags',
+    'Owner',
+  ],
   MONARCH_CSV_COLUMNS_WITHOUT_ID: ['Date', 'Merchant'],
   buildMonarchTags: vi.fn(() => ''),
   resolveNotesTransactionId: vi.fn(() => ''),
@@ -107,7 +117,11 @@ vi.mock('../../../src/services/common/cardholders', () => ({
 // ── Setup ───────────────────────────────────────────────────
 
 import monarchApi from '../../../src/api/monarch';
-import { fetchMonarchPendingTransactions, reconcileFetchedPendingTransactions, generatePendingTransactionId } from '../../../src/services/common/pendingReconciliation';
+import {
+  fetchMonarchPendingTransactions,
+  reconcileFetchedPendingTransactions,
+  generatePendingTransactionId,
+} from '../../../src/services/common/pendingReconciliation';
 import * as cryptoModule from 'crypto';
 
 beforeAll(() => {
@@ -159,17 +173,18 @@ const manifest = {
   capabilities: { hasTransactions: true, hasCreditLimit: false, hasCardholders: false },
 };
 
-const run = async (fetchResult) => syncAccount({
-  integrationId: 'test',
-  manifest,
-  hooks: hooks(fetchResult),
-  api: { getBalance: vi.fn(() => Promise.resolve({ currentBalance: 0 })) },
-  account: { accountId: 'acc-1' },
-  accountDisplayName: 'Test Card',
-  monarchAccount: { id: 'monarch-1' },
-  fromDate: '2024-01-01',
-  progressDialog: createProgressDialog(),
-});
+const run = async (fetchResult) =>
+  syncAccount({
+    integrationId: 'test',
+    manifest,
+    hooks: hooks(fetchResult),
+    api: { getBalance: vi.fn(() => Promise.resolve({ currentBalance: 0 })) },
+    account: { accountId: 'acc-1' },
+    accountDisplayName: 'Test Card',
+    monarchAccount: { id: 'monarch-1' },
+    fromDate: '2024-01-01',
+    progressDialog: createProgressDialog(),
+  });
 
 let holdHashId;
 
@@ -182,14 +197,16 @@ beforeEach(() => {
   // Monarch holds one pending row, created from AGED_HOLD_TX
   fetchMonarchPendingTransactions.mockResolvedValue({
     pendingTag: PENDING_TAG,
-    monarchPendingTransactions: [{
-      id: 'mtx-1',
-      notes: holdHashId,
-      amount: -412,
-      date: '2024-01-02',
-      tags: [PENDING_TAG],
-      ownedByUser: null,
-    }],
+    monarchPendingTransactions: [
+      {
+        id: 'mtx-1',
+        notes: holdHashId,
+        amount: -412,
+        date: '2024-01-02',
+        tags: [PENDING_TAG],
+        ownedByUser: null,
+      },
+    ],
     oldestPendingDate: '2024-01-02',
   });
 });

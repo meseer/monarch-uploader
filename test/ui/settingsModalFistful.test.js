@@ -14,7 +14,10 @@ vi.mock('../../src/services/fistful', () => ({
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 
 const CONNECTION = { personName: 'Sam Maple', browserLabel: 'Firefox on Linux', expiresAt: '2026-06-30T12:00:00.000Z' };
-const settle = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+const settle = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 const byId = (id) => document.getElementById(id);
 const status = () => byId('fistful-status').textContent;
 
@@ -37,8 +40,12 @@ describe('Fistful section of the settings', () => {
     await settle();
     const button = byId('fistful-sign-in-button');
     expect(button.textContent.trim()).toBe('Sign in with Google');
-    expect(byId('settings-fistful-container').parentElement.textContent).toContain('Once a day, this device sends Fistful a random number');
-    expect(button.compareDocumentPosition(byId('settings-log-level-select')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(byId('settings-fistful-container').parentElement.textContent).toContain(
+      'Once a day, this device sends Fistful a random number',
+    );
+    expect(
+      button.compareDocumentPosition(byId('settings-log-level-select')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(fistful.getFistfulConnection).not.toHaveBeenCalled();
   });
 
@@ -57,12 +64,15 @@ describe('Fistful section of the settings', () => {
     beforeEach(() => {
       popup = { close: vi.fn() };
       vi.spyOn(window, 'open').mockImplementation(() => popup);
-      fistful.waitForFistfulConnection.mockImplementation((given) => new Promise((resolve, reject) => {
-        signal = given;
-        finish = resolve;
-        fail = reject;
-        given.addEventListener('abort', () => resolve(null));
-      }));
+      fistful.waitForFistfulConnection.mockImplementation(
+        (given) =>
+          new Promise((resolve, reject) => {
+            signal = given;
+            finish = resolve;
+            fail = reject;
+            given.addEventListener('abort', () => resolve(null));
+          }),
+      );
       renderFistfulSection(container);
       byId('fistful-sign-in-button').click();
     });
@@ -77,7 +87,9 @@ describe('Fistful section of the settings', () => {
     });
 
     it('does not mind a window that can no longer be reached', async () => {
-      popup.close.mockImplementation(() => { throw new Error('cut off'); });
+      popup.close.mockImplementation(() => {
+        throw new Error('cut off');
+      });
       finish(CONNECTION);
       await settle();
       expect(status()).toBe('Signed in as Sam Maple');
@@ -100,7 +112,9 @@ describe('Fistful section of the settings', () => {
 
     it('stops waiting when the settings are closed', async () => {
       container.remove();
-      await new Promise((resolve) => { setTimeout(resolve, 1100); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1100);
+      });
       expect(signal.aborted).toBe(true);
     });
   });

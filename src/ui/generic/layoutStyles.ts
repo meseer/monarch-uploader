@@ -21,7 +21,10 @@ export function addStylesheet(styleId: string, css: string, target: HTMLElement)
  * (the status line already names the institution) to keep the element short.
  */
 export function ensureLayoutStyles(
-  containerId: string, integrationId: string, layout: 'bar' | 'compact' | 'inline', target: HTMLElement,
+  containerId: string,
+  integrationId: string,
+  layout: 'bar' | 'compact' | 'inline',
+  target: HTMLElement,
 ): void {
   const root = `#${containerId}`;
   const status = `${root} > #generic-connection-status`;

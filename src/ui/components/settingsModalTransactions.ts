@@ -58,7 +58,9 @@ export function renderTransactionsManagementSection(
   const sectionHeader = createCollapsibleHeader(
     `transactions-${integrationId}-${accountId}`,
     'Uploaded Transactions',
-    unconfirmedCount > 0 ? `(${uploadedTransactions.length} stored, ${unconfirmedCount} not confirmed)` : `(${uploadedTransactions.length} stored)`,
+    unconfirmedCount > 0
+      ? `(${uploadedTransactions.length} stored, ${unconfirmedCount} not confirmed)`
+      : `(${uploadedTransactions.length} stored)`,
   );
   sectionContainer.appendChild(sectionHeader.header);
 
@@ -76,7 +78,8 @@ export function renderTransactionsManagementSection(
   if (uploadedTransactions.length === 0) {
     const emptyMessage = document.createElement('p');
     emptyMessage.textContent = 'No uploaded transaction IDs stored. Transactions will appear here after syncing.';
-    emptyMessage.style.cssText = 'color: var(--mu-text-secondary, #666); font-style: italic; margin: 0; font-size: 13px;';
+    emptyMessage.style.cssText =
+      'color: var(--mu-text-secondary, #666); font-style: italic; margin: 0; font-size: 13px;';
     expandableContent.appendChild(emptyMessage);
   } else {
     buildTransactionsContent(expandableContent, integrationId, accountId, uploadedTransactions, onRefresh);
@@ -91,7 +94,10 @@ export function renderTransactionsManagementSection(
 /**
  * Build the bulk action toolbar (add / select / delete buttons).
  */
-function buildBulkActions(integrationId: string, accountId: string): {
+function buildBulkActions(
+  integrationId: string,
+  accountId: string,
+): {
   container: HTMLElement;
   addBtn: HTMLButtonElement;
   selectAllBtn: HTMLButtonElement;
@@ -106,8 +112,16 @@ function buildBulkActions(integrationId: string, accountId: string): {
   const addBtn = createSmallButton(`transactions-add-btn-${integrationId}-${accountId}`, 'Add', '#28a745', true);
   const selectAllBtn = createSmallButton(`transactions-select-all-btn-${integrationId}-${accountId}`, 'Select All');
   const selectNoneBtn = createSmallButton(`transactions-select-none-btn-${integrationId}-${accountId}`, 'Select None');
-  const deleteSelectedBtn = createSmallButton(`transactions-delete-selected-btn-${integrationId}-${accountId}`, 'Delete Selected', '#dc3545');
-  const deleteAllBtn = createSmallButton(`transactions-delete-all-btn-${integrationId}-${accountId}`, 'Delete All', '#dc3545');
+  const deleteSelectedBtn = createSmallButton(
+    `transactions-delete-selected-btn-${integrationId}-${accountId}`,
+    'Delete Selected',
+    '#dc3545',
+  );
+  const deleteAllBtn = createSmallButton(
+    `transactions-delete-all-btn-${integrationId}-${accountId}`,
+    'Delete All',
+    '#dc3545',
+  );
   deleteAllBtn.style.marginLeft = 'auto';
 
   container.appendChild(addBtn);
@@ -117,14 +131,22 @@ function buildBulkActions(integrationId: string, accountId: string): {
   container.appendChild(deleteAllBtn);
 
   return {
-    container, addBtn, selectAllBtn, selectNoneBtn, deleteSelectedBtn, deleteAllBtn,
+    container,
+    addBtn,
+    selectAllBtn,
+    selectNoneBtn,
+    deleteSelectedBtn,
+    deleteAllBtn,
   };
 }
 
 /**
  * Build the "Add transaction IDs" input area (hidden until Add is clicked).
  */
-function buildAddInputArea(integrationId: string, accountId: string): {
+function buildAddInputArea(
+  integrationId: string,
+  accountId: string,
+): {
   container: HTMLElement;
   textarea: HTMLTextAreaElement;
   saveBtn: HTMLButtonElement;
@@ -132,7 +154,8 @@ function buildAddInputArea(integrationId: string, accountId: string): {
 } {
   const container = document.createElement('div');
   container.id = `transactions-add-input-${integrationId}-${accountId}`;
-  container.style.cssText = 'display: none; margin-bottom: 12px; padding: 12px; background-color: var(--mu-bg-secondary, #f8f9fa); border: 1px solid var(--mu-border, #e0e0e0); border-radius: 4px;';
+  container.style.cssText =
+    'display: none; margin-bottom: 12px; padding: 12px; background-color: var(--mu-bg-secondary, #f8f9fa); border: 1px solid var(--mu-border, #e0e0e0); border-radius: 4px;';
 
   const inputLabel = document.createElement('label');
   inputLabel.textContent = 'Add Transaction IDs:';
@@ -142,7 +165,8 @@ function buildAddInputArea(integrationId: string, accountId: string): {
   const textarea = document.createElement('textarea');
   textarea.id = `transactions-textarea-${integrationId}-${accountId}`;
   textarea.placeholder = 'Enter transaction IDs (one per line or comma-separated)';
-  textarea.style.cssText = 'width: 100%; min-height: 80px; padding: 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; font-family: monospace; font-size: 13px; resize: vertical; box-sizing: border-box; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
+  textarea.style.cssText =
+    'width: 100%; min-height: 80px; padding: 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; font-family: monospace; font-size: 13px; resize: vertical; box-sizing: border-box; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
   container.appendChild(textarea);
 
   const inputButtonContainer = document.createElement('div');
@@ -159,7 +183,11 @@ function buildAddInputArea(integrationId: string, accountId: string): {
 /**
  * Build the filter bar: text input, match counter and clear button.
  */
-function buildFilterBar(integrationId: string, accountId: string, totalCount: number): {
+function buildFilterBar(
+  integrationId: string,
+  accountId: string,
+  totalCount: number,
+): {
   container: HTMLElement;
   input: HTMLInputElement;
   counter: HTMLElement;
@@ -173,13 +201,15 @@ function buildFilterBar(integrationId: string, accountId: string, totalCount: nu
   input.id = `transactions-filter-input-${integrationId}-${accountId}`;
   input.type = 'text';
   input.placeholder = 'Filter by transaction ID or merchant';
-  input.style.cssText = 'flex: 1; padding: 6px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
+  input.style.cssText =
+    'flex: 1; padding: 6px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
 
   const clearBtn = document.createElement('button');
   clearBtn.id = `transactions-filter-clear-btn-${integrationId}-${accountId}`;
   clearBtn.textContent = '✕';
   clearBtn.title = 'Clear filter';
-  clearBtn.style.cssText = 'display: none; background: transparent; border: none; cursor: pointer; font-size: 14px; padding: 4px 6px; color: var(--mu-text-secondary, #666);';
+  clearBtn.style.cssText =
+    'display: none; background: transparent; border: none; cursor: pointer; font-size: 14px; padding: 4px 6px; color: var(--mu-text-secondary, #666);';
 
   const counter = document.createElement('span');
   counter.id = `transactions-filter-count-${integrationId}-${accountId}`;
@@ -223,7 +253,8 @@ function buildTransactionRow(
       const dateBadge = document.createElement('span');
       dateBadge.id = `transaction-date-${integrationId}-${accountId}-${rowIndex}`;
       dateBadge.textContent = tx.date;
-      dateBadge.style.cssText = 'background-color: var(--mu-badge-bg, #e3f2fd); color: var(--mu-badge-text, #1565c0); padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; flex-shrink: 0;';
+      dateBadge.style.cssText =
+        'background-color: var(--mu-badge-bg, #e3f2fd); color: var(--mu-badge-text, #1565c0); padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; flex-shrink: 0;';
       txDisplay.appendChild(dateBadge);
     }
 
@@ -231,7 +262,8 @@ function buildTransactionRow(
       const badge = document.createElement('span');
       badge.id = `transaction-unconfirmed-${integrationId}-${accountId}-${rowIndex}`;
       badge.textContent = 'Not confirmed';
-      badge.style.cssText = 'background-color: #fff3cd; color: #664d03; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; flex-shrink: 0;';
+      badge.style.cssText =
+        'background-color: #fff3cd; color: #664d03; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; flex-shrink: 0;';
       txDisplay.appendChild(badge);
     }
 
@@ -246,7 +278,8 @@ function buildTransactionRow(
     const idText = document.createElement('span');
     idText.id = `transaction-id-${integrationId}-${accountId}-${rowIndex}`;
     idText.textContent = tx.id;
-    idText.style.cssText = 'font-family: monospace; font-size: 13px; color: var(--mu-text-secondary, #666); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;';
+    idText.style.cssText =
+      'font-family: monospace; font-size: 13px; color: var(--mu-text-secondary, #666); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;';
     txDisplay.appendChild(idText);
   } else {
     const txText = document.createElement('span');
@@ -290,8 +323,10 @@ function buildTransactionsContent(
   if (uploadedTransactions.some(({ isConfirmed }) => isConfirmed === false)) {
     const note = document.createElement('p');
     note.id = `transactions-unconfirmed-note-${integrationId}-${accountId}`;
-    note.textContent = 'Not confirmed: Monarch did not say whether these arrived. If one is missing in Monarch, delete it here and sync again.';
-    note.style.cssText = 'margin: 0 0 10px 0; font-size: 13px; line-height: 1.4; color: var(--mu-text-secondary, #666);';
+    note.textContent =
+      'Not confirmed: Monarch did not say whether these arrived. If one is missing in Monarch, delete it here and sync again.';
+    note.style.cssText =
+      'margin: 0 0 10px 0; font-size: 13px; line-height: 1.4; color: var(--mu-text-secondary, #666);';
     container.appendChild(note);
   }
 
@@ -304,7 +339,8 @@ function buildTransactionsContent(
 
   const transactionsList = document.createElement('div');
   transactionsList.id = `transactions-list-${integrationId}-${accountId}`;
-  transactionsList.style.cssText = 'max-height: 250px; overflow-y: auto; border: 1px solid var(--mu-border, #e0e0e0); border-radius: 4px;';
+  transactionsList.style.cssText =
+    'max-height: 250px; overflow-y: auto; border: 1px solid var(--mu-border, #e0e0e0); border-radius: 4px;';
 
   displayTransactions.forEach((tx, rowIndex) => {
     transactionsList.appendChild(buildTransactionRow(tx, integrationId, accountId, rowIndex));
@@ -344,10 +380,11 @@ function buildTransactionsContent(
   });
 
   /** Checkboxes for rows currently visible under the active filter. */
-  const getVisibleCheckboxes = (): HTMLInputElement[] => rows
-    .filter((row) => row.style.display !== 'none')
-    .map((row) => row.querySelector('input[type="checkbox"]') as HTMLInputElement)
-    .filter(Boolean);
+  const getVisibleCheckboxes = (): HTMLInputElement[] =>
+    rows
+      .filter((row) => row.style.display !== 'none')
+      .map((row) => row.querySelector('input[type="checkbox"]') as HTMLInputElement)
+      .filter(Boolean);
 
   // ── Add mode ─────────────────────────────────────────────
   let isAddingMode = false;
@@ -382,7 +419,10 @@ function buildTransactionsContent(
       return;
     }
 
-    const newIds = inputValue.split(/[\n,]/).map((id) => id.trim()).filter((id) => id.length > 0);
+    const newIds = inputValue
+      .split(/[\n,]/)
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0);
     if (newIds.length === 0) {
       toast.show('No valid transaction IDs found', 'warning');
       return;
@@ -411,7 +451,9 @@ function buildTransactionsContent(
     const newTransactions = uniqueNewIds.map((id) => ({ id, date: today, merchant: null }));
     const updatedTransactions = [...newTransactions, ...uploadedTransactions];
 
-    const success = accountService.updateAccountInList(integrationId, accountId, { uploadedTransactions: updatedTransactions });
+    const success = accountService.updateAccountInList(integrationId, accountId, {
+      uploadedTransactions: updatedTransactions,
+    });
     if (success) {
       let message = `Added ${uniqueNewIds.length} transaction ID(s)`;
       if (duplicates.length > 0) message += ` (${duplicates.length} duplicate(s) skipped)`;
@@ -432,24 +474,32 @@ function buildTransactionsContent(
   // ── Selection ────────────────────────────────────────────
   bulkActions.selectAllBtn.addEventListener('click', (e: Event) => {
     e.stopPropagation();
-    getVisibleCheckboxes().forEach((cb) => { cb.checked = true; });
+    getVisibleCheckboxes().forEach((cb) => {
+      cb.checked = true;
+    });
   });
 
   bulkActions.selectNoneBtn.addEventListener('click', (e: Event) => {
     e.stopPropagation();
-    getVisibleCheckboxes().forEach((cb) => { cb.checked = false; });
+    getVisibleCheckboxes().forEach((cb) => {
+      cb.checked = false;
+    });
   });
 
   // ── Deletion ─────────────────────────────────────────────
   bulkActions.deleteSelectedBtn.addEventListener('click', async (e: Event) => {
     e.stopPropagation();
-    const selectedCheckboxes = Array.from(transactionsList.querySelectorAll('input[type="checkbox"]:checked')) as HTMLInputElement[];
+    const selectedCheckboxes = Array.from(
+      transactionsList.querySelectorAll('input[type="checkbox"]:checked'),
+    ) as HTMLInputElement[];
     if (selectedCheckboxes.length === 0) {
       toast.show('No transactions selected', 'warning');
       return;
     }
 
-    const confirmed = await showConfirmDialog(`Are you sure you want to delete ${selectedCheckboxes.length} selected transaction reference(s)?`);
+    const confirmed = await showConfirmDialog(
+      `Are you sure you want to delete ${selectedCheckboxes.length} selected transaction reference(s)?`,
+    );
     if (!confirmed) return;
 
     // Delete by ID, not by row index: rows may be filtered, so display indices
@@ -465,7 +515,9 @@ function buildTransactionsContent(
 
   bulkActions.deleteAllBtn.addEventListener('click', async (e: Event) => {
     e.stopPropagation();
-    const confirmed = await showConfirmDialog(`Are you sure you want to delete ALL ${uploadedTransactions.length} transaction references?\n\nThis will allow all transactions to be re-uploaded.`);
+    const confirmed = await showConfirmDialog(
+      `Are you sure you want to delete ALL ${uploadedTransactions.length} transaction references?\n\nThis will allow all transactions to be re-uploaded.`,
+    );
     if (!confirmed) return;
 
     const success = forgetUploads(integrationId, accountId);

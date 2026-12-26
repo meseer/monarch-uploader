@@ -20,9 +20,9 @@ export function readAccountNameFromPage(): string {
   const titleElement = document.querySelector('#mastercard-title');
   const name = titleElement
     ? Array.from(titleElement.querySelectorAll('span'))
-      .map((span) => (span.textContent || '').trim())
-      .filter(Boolean)
-      .join(' ')
+        .map((span) => (span.textContent || '').trim())
+        .filter(Boolean)
+        .join(' ')
     : '';
 
   if (!name) {

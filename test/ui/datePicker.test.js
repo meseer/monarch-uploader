@@ -2,7 +2,11 @@
  * Tests for Date Picker Component
  */
 
-import { showDatePicker, showDatePickerPromise, showDatePickerWithOptionsPromise } from '../../src/ui/components/datePicker';
+import {
+  showDatePicker,
+  showDatePickerPromise,
+  showDatePickerWithOptionsPromise,
+} from '../../src/ui/components/datePicker';
 import * as toastModule from '../../src/ui/toast';
 import * as keyboardNavigationModule from '../../src/ui/keyboardNavigation';
 import * as utilsModule from '../../src/core/utils';
@@ -60,9 +64,7 @@ describe('Date Picker Component', () => {
       const modal = document.querySelector('[style*="position: fixed"]');
       expect(modal).toBeTruthy();
 
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
       expect(selectBtn).toBeTruthy();
 
       // Click select button
@@ -85,9 +87,7 @@ describe('Date Picker Component', () => {
 
       // Find the modal and cancel button
       const modal = document.querySelector('[style*="position: fixed"]');
-      const cancelBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Cancel',
-      );
+      const cancelBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Cancel');
 
       // Click cancel button
       cancelBtn.click();
@@ -133,9 +133,7 @@ describe('Date Picker Component', () => {
       // Find the modal and date input
       const modal = document.querySelector('[style*="position: fixed"]');
       const dateInput = modal.querySelector('input[type="date"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       // Change the date
       dateInput.value = newDate;
@@ -201,9 +199,7 @@ describe('Date Picker Component', () => {
       showDatePicker(defaultDate, promptText, callback);
 
       const modal = document.querySelector('[style*="position: fixed"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       selectBtn.click();
 
@@ -218,9 +214,7 @@ describe('Date Picker Component', () => {
       showDatePicker(defaultDate, promptText, callback);
 
       const modal = document.querySelector('[style*="position: fixed"]');
-      const cancelBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Cancel',
-      );
+      const cancelBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Cancel');
 
       cancelBtn.click();
 
@@ -272,9 +266,7 @@ describe('Date Picker Component', () => {
 
       const modal = document.querySelector('[style*="position: fixed"]');
       const dateInput = modal.querySelector('input[type="date"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       // Change the date input
       dateInput.value = newDate;
@@ -293,9 +285,7 @@ describe('Date Picker Component', () => {
       let modal = document.querySelector('[style*="position: fixed"]');
       expect(modal).toBeTruthy();
 
-      const cancelBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Cancel',
-      );
+      const cancelBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Cancel');
 
       cancelBtn.click();
 
@@ -314,9 +304,7 @@ describe('Date Picker Component', () => {
       let modal = document.querySelector('[style*="position: fixed"]');
       expect(modal).toBeTruthy();
 
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       selectBtn.click();
 
@@ -336,9 +324,7 @@ describe('Date Picker Component', () => {
 
       const modal = document.querySelector('[style*="position: fixed"]');
       const dateInput = modal.querySelector('input[type="date"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       // Set invalid date
       dateInput.value = 'invalid-date';
@@ -364,9 +350,7 @@ describe('Date Picker Component', () => {
 
       const modal = document.querySelector('[style*="position: fixed"]');
       const dateInput = modal.querySelector('input[type="date"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       // Clear date
       dateInput.value = '';
@@ -390,9 +374,7 @@ describe('Date Picker Component', () => {
 
       const modal = document.querySelector('[style*="position: fixed"]');
       const dateInput = modal.querySelector('input[type="date"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       // Set valid date
       dateInput.value = validDate;
@@ -498,9 +480,7 @@ describe('Date Picker Component', () => {
       showDatePicker(defaultDate, promptText, callback);
 
       const modal = document.querySelector('[style*="position: fixed"]');
-      const cancelBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Cancel',
-      );
+      const cancelBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Cancel');
 
       // Close the modal
       cancelBtn.click();
@@ -520,9 +500,7 @@ describe('Date Picker Component', () => {
       showDatePicker(defaultDate, promptText, callback);
 
       const modal = document.querySelector('[style*="position: fixed"]');
-      const cancelBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Cancel',
-      );
+      const cancelBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Cancel');
 
       expect(cancelBtn.style.background).toBe('var(--mu-bg-primary, white)');
       expect(cancelBtn.style.border).toContain('1px solid');
@@ -537,9 +515,7 @@ describe('Date Picker Component', () => {
       showDatePicker(defaultDate, promptText, callback);
 
       const modal = document.querySelector('[style*="position: fixed"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       // Accept both hex and RGB color formats (JSDOM returns RGB)
       expect(selectBtn.style.background).toMatch(/#007bff|rgb\(0,\s*123,\s*255\)/);
@@ -631,7 +607,12 @@ describe('Date Picker Component', () => {
 
       showDatePicker(defaultDate, promptText, callback);
 
-      expect(debugLog).toHaveBeenCalledWith('Showing date picker with default date:', defaultDate, 'cancelButtonText:', 'Cancel');
+      expect(debugLog).toHaveBeenCalledWith(
+        'Showing date picker with default date:',
+        defaultDate,
+        'cancelButtonText:',
+        'Cancel',
+      );
       expect(debugLog).toHaveBeenCalledWith('Date picker modal displayed with keyboard navigation');
     });
   });
@@ -721,9 +702,7 @@ describe('Date Picker Component', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       const modal = document.querySelector('[style*="position: fixed"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       selectBtn.click();
 
@@ -740,9 +719,7 @@ describe('Date Picker Component', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       const modal = document.querySelector('[style*="position: fixed"]');
-      const cancelBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Cancel',
-      );
+      const cancelBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Cancel');
 
       cancelBtn.click();
 
@@ -805,9 +782,7 @@ describe('Date Picker Component', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       const modal = document.querySelector('[style*="position: fixed"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       selectBtn.click();
 
@@ -825,9 +800,7 @@ describe('Date Picker Component', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       const modal = document.querySelector('[style*="position: fixed"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       selectBtn.click();
 
@@ -846,9 +819,7 @@ describe('Date Picker Component', () => {
 
       const modal = document.querySelector('[style*="position: fixed"]');
       const checkbox = modal.querySelector('input[type="checkbox"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       // Initially unchecked, toggle to checked
       expect(checkbox.checked).toBe(false);
@@ -874,9 +845,7 @@ describe('Date Picker Component', () => {
       const modal = document.querySelector('[style*="position: fixed"]');
       const dateInput = modal.querySelector('input[type="date"]');
       const checkbox = modal.querySelector('input[type="checkbox"]');
-      const selectBtn = Array.from(modal.querySelectorAll('button')).find(
-        (btn) => btn.textContent === 'Select',
-      );
+      const selectBtn = Array.from(modal.querySelectorAll('button')).find((btn) => btn.textContent === 'Select');
 
       // Change date and uncheck checkbox
       dateInput.value = newDate;

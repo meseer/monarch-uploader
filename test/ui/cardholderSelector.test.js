@@ -87,11 +87,13 @@ describe('showCardholderSelector', () => {
     });
 
     it('renders an option per household member', () => {
-      showCardholderSelector(baseParams({
-        members: [member(), member({ id: 'user-2', name: 'Liubov Monsar', displayName: 'Liubov' })],
-        suggestedMemberId: null,
-        suggestedMatchType: null,
-      }));
+      showCardholderSelector(
+        baseParams({
+          members: [member(), member({ id: 'user-2', name: 'Liubov Monsar', displayName: 'Liubov' })],
+          suggestedMemberId: null,
+          suggestedMatchType: null,
+        }),
+      );
 
       expect($('cardholder-option-user-1')).toBeTruthy();
       expect($('cardholder-option-user-2')).toBeTruthy();
@@ -132,11 +134,13 @@ describe('showCardholderSelector', () => {
     });
 
     it('gives every card the same fixed height and full width for visual consistency', () => {
-      showCardholderSelector(baseParams({
-        // One option has a sublabel and badge, the other does not — sizing must
-        // not depend on content.
-        members: [member(), member({ id: 'user-2', name: 'Liubov Monsar', displayName: 'Liubov Monsar' })],
-      }));
+      showCardholderSelector(
+        baseParams({
+          // One option has a sublabel and badge, the other does not — sizing must
+          // not depend on content.
+          members: [member(), member({ id: 'user-2', name: 'Liubov Monsar', displayName: 'Liubov Monsar' })],
+        }),
+      );
 
       const cards = Array.from($('cardholder-selector-options').querySelectorAll('[data-cardholder-option]'));
       const heights = cards.map((c) => c.style.height);
@@ -203,9 +207,11 @@ describe('showCardholderSelector', () => {
     });
 
     it('resolves with the member the user picked instead of the suggestion', async () => {
-      const promise = showCardholderSelector(baseParams({
-        members: [member(), member({ id: 'user-2', name: 'Liubov Monsar', displayName: 'Liubov' })],
-      }));
+      const promise = showCardholderSelector(
+        baseParams({
+          members: [member(), member({ id: 'user-2', name: 'Liubov Monsar', displayName: 'Liubov' })],
+        }),
+      );
 
       $('cardholder-option-user-2').querySelector('input').checked = true;
       $('cardholder-selector-confirm-button').click();

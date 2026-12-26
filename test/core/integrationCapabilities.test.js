@@ -22,9 +22,14 @@ import iaManifest from '../../src/integrations/ia/manifest';
 
 describe('Integration Capabilities', () => {
   beforeAll(() => {
-    [canadalifeManifest, wealthsimpleManifest].forEach((manifest) => registerIntegration({
-      manifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
-    }));
+    [canadalifeManifest, wealthsimpleManifest].forEach((manifest) =>
+      registerIntegration({
+        manifest,
+        api: {},
+        auth: {},
+        injectionPoint: { selectors: [], containerId: 'x' },
+      }),
+    );
   });
   afterAll(() => clearRegistry());
 
@@ -55,7 +60,9 @@ describe('Integration Capabilities', () => {
   describe('capabilities from the manifest', () => {
     describe('Wealthsimple capabilities', () => {
       let ws;
-      beforeAll(() => { ws = getCapabilities(INTEGRATIONS.WEALTHSIMPLE); });
+      beforeAll(() => {
+        ws = getCapabilities(INTEGRATIONS.WEALTHSIMPLE);
+      });
 
       test('should have correct display name and account key', () => {
         expect(ws.displayName).toBe('Wealthsimple');
@@ -82,8 +89,12 @@ describe('Integration Capabilities', () => {
 
       test('should have correct default values', () => {
         expect(ws.settingDefaults[ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES]).toBe(false);
-        expect(ws.settingDefaults[ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS]).toBe(TRANSACTION_RETENTION_DEFAULTS.DAYS);
-        expect(ws.settingDefaults[ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT]).toBe(TRANSACTION_RETENTION_DEFAULTS.COUNT);
+        expect(ws.settingDefaults[ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS]).toBe(
+          TRANSACTION_RETENTION_DEFAULTS.DAYS,
+        );
+        expect(ws.settingDefaults[ACCOUNT_SETTINGS.TRANSACTION_RETENTION_COUNT]).toBe(
+          TRANSACTION_RETENTION_DEFAULTS.COUNT,
+        );
         expect(ws.settingDefaults[ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS]).toBe(true);
         expect(ws.settingDefaults[ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS]).toBe(true);
         expect(ws.settingDefaults[ACCOUNT_SETTINGS.SKIP_CATEGORIZATION]).toBe(false);
@@ -162,7 +173,9 @@ describe('Integration Capabilities', () => {
       expect(getSettingDefault(INTEGRATIONS.WEALTHSIMPLE, ACCOUNT_SETTINGS.STORE_TX_DETAILS_IN_NOTES)).toBe(false);
       expect(getSettingDefault(INTEGRATIONS.WEALTHSIMPLE, ACCOUNT_SETTINGS.STRIP_STORE_NUMBERS)).toBe(true);
       expect(getSettingDefault(INTEGRATIONS.WEALTHSIMPLE, ACCOUNT_SETTINGS.INCLUDE_PENDING_TRANSACTIONS)).toBe(true);
-      expect(getSettingDefault('canadalife', ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS)).toBe(TRANSACTION_RETENTION_DEFAULTS.DAYS);
+      expect(getSettingDefault('canadalife', ACCOUNT_SETTINGS.TRANSACTION_RETENTION_DAYS)).toBe(
+        TRANSACTION_RETENTION_DEFAULTS.DAYS,
+      );
     });
 
     test('should return undefined for unsupported settings', () => {
@@ -224,9 +237,13 @@ describe('Integration Capabilities', () => {
 describe('getFaviconUrl', () => {
   afterEach(() => clearRegistry());
 
-  const register = (manifest) => registerIntegration({
-    manifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
-  });
+  const register = (manifest) =>
+    registerIntegration({
+      manifest,
+      api: {},
+      auth: {},
+      injectionPoint: { selectors: [], containerId: 'x' },
+    });
 
   test('prefers the high-resolution logo of a modular integration', () => {
     register(iaManifest);

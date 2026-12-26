@@ -1,6 +1,4 @@
-import {
-  describe, it, expect, beforeEach, afterEach,
-} from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createAuth, readWebullCredentials } from '../../../src/integrations/webull/source/auth';
 
 function clearCookies() {
@@ -82,7 +80,9 @@ describe('webull auth', () => {
 
     document.cookie = 'web_lt=mock-access-token; path=/';
     const origGetItem = Storage.prototype.getItem;
-    Storage.prototype.getItem = () => { throw new Error('blocked'); };
+    Storage.prototype.getItem = () => {
+      throw new Error('blocked');
+    };
     try {
       expect(readWebullCredentials()?.tradeToken).toBeNull();
     } finally {

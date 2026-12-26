@@ -14,18 +14,30 @@ import type { PdfRow, PdfTextItem } from './pdfExtractor';
 import type { WebullParsedStatement, WebullStatementActivity } from './types';
 
 const MONTHS: Record<string, number> = {
-  jan: 1, january: 1,
-  feb: 2, february: 2,
-  mar: 3, march: 3,
-  apr: 4, april: 4,
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
   may: 5,
-  jun: 6, june: 6,
-  jul: 7, july: 7,
-  aug: 8, august: 8,
-  sep: 9, sept: 9, september: 9,
-  oct: 10, october: 10,
-  nov: 11, november: 11,
-  dec: 12, december: 12,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
 };
 
 const round2 = (value: number): number => Math.round(value * 100) / 100;
@@ -48,7 +60,11 @@ function readColumn(items: PdfTextItem[], xMin: number, xMax = Infinity): string
 
 /** Concatenate all items on a row into a single normalized line. */
 function rowText(row: PdfRow): string {
-  return row.items.map((item) => item.text).join('').replace(/\s+/g, ' ').trim();
+  return row.items
+    .map((item) => item.text)
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -121,14 +137,16 @@ export function resolveShortDate(token: string, periodEndDate: string): string |
 
 /** Extract `1 USD = X CAD` from a legacy footer or redesigned summary line. */
 function extractFxRateUsdToCad(text: string): number | null {
-  const usdToCad = /(?:Current (?:month end exchange rate|period):[^;]*?)?\$?1\.00\s*USD\s*=\s*\$?([\d.]+)\s*CAD/i.exec(text)
-    || /USD\s+1\.00\s*=\s*CAD\s+([\d.]+)/i.exec(text);
+  const usdToCad =
+    /(?:Current (?:month end exchange rate|period):[^;]*?)?\$?1\.00\s*USD\s*=\s*\$?([\d.]+)\s*CAD/i.exec(text) ||
+    /USD\s+1\.00\s*=\s*CAD\s+([\d.]+)/i.exec(text);
   if (usdToCad) {
     const rate = Number(usdToCad[1]);
     if (Number.isFinite(rate) && rate > 0) return rate;
   }
-  const cadToUsd = /(?:Current (?:month end exchange rate|period):[^;]*?)?\$?1\.00\s*CAD\s*=\s*\$?([\d.]+)\s*USD/i.exec(text)
-    || /CAD\s+1\.00\s*=\s*USD\s+([\d.]+)/i.exec(text);
+  const cadToUsd =
+    /(?:Current (?:month end exchange rate|period):[^;]*?)?\$?1\.00\s*CAD\s*=\s*\$?([\d.]+)\s*USD/i.exec(text) ||
+    /CAD\s+1\.00\s*=\s*USD\s+([\d.]+)/i.exec(text);
   if (cadToUsd) {
     const inv = Number(cadToUsd[1]);
     if (Number.isFinite(inv) && inv > 0) return 1 / inv;
@@ -195,7 +213,10 @@ function parseLegacyStatement(pages: PdfRow[][], accountId?: string): WebullPars
 
     for (const row of rows) {
       const line = rowText(row);
-      if (!periodEndDate && (/For the Period Ending/i.test(line) || row.items.some((it) => it.x >= 350 && it.y >= 700))) {
+      if (
+        !periodEndDate &&
+        (/For the Period Ending/i.test(line) || row.items.some((it) => it.x >= 350 && it.y >= 700))
+      ) {
         const candidate = parseLongDate(line);
         if (candidate) periodEndDate = candidate;
       }
@@ -329,9 +350,7 @@ function parseRedesignedActivityRow(
 function resolveRedesignedTotalCad(summary: RedesignedSummaryState, targetDigits: string): number | null {
   if (summary.cad !== null || summary.usd !== null) {
     if (summary.usd !== null && summary.usd !== 0) {
-      return summary.fxRateUsdToCad !== null
-        ? round2((summary.cad ?? 0) + summary.usd * summary.fxRateUsdToCad)
-        : null;
+      return summary.fxRateUsdToCad !== null ? round2((summary.cad ?? 0) + summary.usd * summary.fxRateUsdToCad) : null;
     }
     return round2(summary.cad ?? 0);
   }
@@ -360,7 +379,10 @@ function parseRedesignedStatement(pages: PdfRow[][], accountId?: string): Webull
         const rate = extractFxRateUsdToCad(line.split(/Previous period:/i)[0] ?? line);
         if (rate !== null) summary.fxRateUsdToCad = rate;
       }
-      if (/^Portfolio Summary$/i.test(line) || (row.items.some((it) => it.x >= 60 && it.y >= 600) && /Portfolio Summary/i.test(line))) {
+      if (
+        /^Portfolio Summary$/i.test(line) ||
+        (row.items.some((it) => it.x >= 60 && it.y >= 600) && /Portfolio Summary/i.test(line))
+      ) {
         inPortfolioSummary = true;
       } else if (inPortfolioSummary && /^Asset Allocation$/i.test(line)) {
         inPortfolioSummary = false;

@@ -61,7 +61,10 @@ describe('Monarch API - Transactions', () => {
       authenticated: true,
       credentials: { csrfToken: 'test-csrf-token-123', sessionExpiresAt: '2099-12-31T23:59:59Z' },
     });
-    authService.getMonarchCredentials.mockReturnValue({ csrfToken: 'test-csrf-token-123', sessionExpiresAt: '2099-12-31T23:59:59Z' });
+    authService.getMonarchCredentials.mockReturnValue({
+      csrfToken: 'test-csrf-token-123',
+      sessionExpiresAt: '2099-12-31T23:59:59Z',
+    });
     stateManager.getState.mockReturnValue({
       currentAccount: { nickname: 'Test Account', name: 'Test Name' },
     });
@@ -138,17 +141,21 @@ describe('Monarch API - Transactions', () => {
         expect(data.variables.input.id).toBe('232589874618203361');
         expect(data.variables.input.amount).toBe(-5.6);
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateTransaction: {
-                transaction: mockUpdatedTransaction,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateTransaction: {
+                    transaction: mockUpdatedTransaction,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await updateTransaction('232589874618203361', { amount: -5.6 });
@@ -167,17 +174,21 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
         expect(data.variables.input.notes).toBe('Updated note');
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateTransaction: {
-                transaction: mockUpdatedTransaction,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateTransaction: {
+                    transaction: mockUpdatedTransaction,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await updateTransaction('232589874618203361', { notes: 'Updated note' });
@@ -193,22 +204,26 @@ describe('Monarch API - Transactions', () => {
         expect(data.variables.input.notes).toBe('New note');
         expect(data.variables.input.hideFromReports).toBe(true);
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateTransaction: {
-                transaction: {
-                  ...mockUpdatedTransaction,
-                  amount: -10.5,
-                  notes: 'New note',
-                  hideFromReports: true,
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateTransaction: {
+                    transaction: {
+                      ...mockUpdatedTransaction,
+                      amount: -10.5,
+                      notes: 'New note',
+                      hideFromReports: true,
+                    },
+                    errors: null,
+                  },
                 },
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await updateTransaction('232589874618203361', {
@@ -227,17 +242,21 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
         expect(data.variables.input.ownerUserId).toBeNull();
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateTransaction: {
-                transaction: mockUpdatedTransaction,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateTransaction: {
+                    transaction: mockUpdatedTransaction,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await updateTransaction('232589874618203361', { ownerUserId: null });
@@ -246,66 +265,68 @@ describe('Monarch API - Transactions', () => {
     });
 
     test('throws error when transaction ID is missing', async () => {
-      await expect(updateTransaction(null, { amount: -5.6 }))
-        .rejects
-        .toThrow('Transaction ID is required');
+      await expect(updateTransaction(null, { amount: -5.6 })).rejects.toThrow('Transaction ID is required');
     });
 
     test('throws error when transaction ID is empty string', async () => {
-      await expect(updateTransaction('', { amount: -5.6 }))
-        .rejects
-        .toThrow('Transaction ID is required');
+      await expect(updateTransaction('', { amount: -5.6 })).rejects.toThrow('Transaction ID is required');
     });
 
     test('throws error when transaction ID is undefined', async () => {
-      await expect(updateTransaction(undefined, { amount: -5.6 }))
-        .rejects
-        .toThrow('Transaction ID is required');
+      await expect(updateTransaction(undefined, { amount: -5.6 })).rejects.toThrow('Transaction ID is required');
     });
 
     test('throws error when API returns validation errors', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateTransaction: {
-                transaction: null,
-                errors: {
-                  message: 'Invalid transaction amount',
-                  code: 'INVALID_AMOUNT',
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateTransaction: {
+                    transaction: null,
+                    errors: {
+                      message: 'Invalid transaction amount',
+                      code: 'INVALID_AMOUNT',
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(updateTransaction('232589874618203361', { amount: 'invalid' }))
-        .rejects
-        .toThrow('Invalid transaction amount');
+      await expect(updateTransaction('232589874618203361', { amount: 'invalid' })).rejects.toThrow(
+        'Invalid transaction amount',
+      );
     });
 
     test('throws default error message when API errors have no message', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateTransaction: {
-                transaction: null,
-                errors: {
-                  code: 'UNKNOWN_ERROR',
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateTransaction: {
+                    transaction: null,
+                    errors: {
+                      code: 'UNKNOWN_ERROR',
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(updateTransaction('232589874618203361', { amount: -5 }))
-        .rejects
-        .toThrow('Failed to update transaction');
+      await expect(updateTransaction('232589874618203361', { amount: -5 })).rejects.toThrow(
+        'Failed to update transaction',
+      );
     });
 
     test('handles authentication errors', async () => {
@@ -313,24 +334,27 @@ describe('Monarch API - Transactions', () => {
         authenticated: false,
       });
 
-      await expect(updateTransaction('232589874618203361', { amount: -5.6 }))
-        .rejects
-        .toThrow('Monarch session not found.');
+      await expect(updateTransaction('232589874618203361', { amount: -5.6 })).rejects.toThrow(
+        'Monarch session not found.',
+      );
     });
 
     test('handles 401 authentication error', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 401,
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 401,
+            }),
+          0,
+        );
       });
 
-      await expect(updateTransaction('232589874618203361', { amount: -5.6 }))
-        .rejects
-        .toThrow('Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.');
+      await expect(updateTransaction('232589874618203361', { amount: -5.6 })).rejects.toThrow(
+        'Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.',
+      );
 
       expect(authService.clearMonarchCredentials).toHaveBeenCalled();
-      
     });
 
     test('handles network errors', async () => {
@@ -340,9 +364,7 @@ describe('Monarch API - Transactions', () => {
         setTimeout(() => options.onerror(mockError), 0);
       });
 
-      await expect(updateTransaction('232589874618203361', { amount: -5.6 }))
-        .rejects
-        .toThrow('Network error');
+      await expect(updateTransaction('232589874618203361', { amount: -5.6 })).rejects.toThrow('Network error');
     });
 
     test('works with empty updates object', async () => {
@@ -350,17 +372,21 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
         expect(data.variables.input).toEqual({ id: '232589874618203361' });
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateTransaction: {
-                transaction: mockUpdatedTransaction,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateTransaction: {
+                    transaction: mockUpdatedTransaction,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await updateTransaction('232589874618203361');
@@ -370,17 +396,21 @@ describe('Monarch API - Transactions', () => {
 
     test('returns full transaction object', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateTransaction: {
-                transaction: mockUpdatedTransaction,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateTransaction: {
+                    transaction: mockUpdatedTransaction,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await updateTransaction('232589874618203361', { amount: -5.6 });
@@ -411,17 +441,21 @@ describe('Monarch API - Transactions', () => {
         expect(data.variables.input.transactionId).toBe('232589874618203361');
         expect(data.variables.input.tagIds).toEqual([]);
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              setTransactionTags: {
-                transaction: mockResponse,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  setTransactionTags: {
+                    transaction: mockResponse,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await setTransactionTags('232589874618203361', []);
@@ -449,17 +483,21 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
         expect(data.variables.input.tagIds).toEqual(['tag-id-1', 'tag-id-2']);
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              setTransactionTags: {
-                transaction: responseWithTags,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  setTransactionTags: {
+                    transaction: responseWithTags,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await setTransactionTags('232589874618203361', ['tag-id-1', 'tag-id-2']);
@@ -481,17 +519,21 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
         expect(data.variables.input.tagIds).toEqual(['pending-tag-id']);
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              setTransactionTags: {
-                transaction: responseWithOneTag,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  setTransactionTags: {
+                    transaction: responseWithOneTag,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await setTransactionTags('232589874618203361', ['pending-tag-id']);
@@ -505,17 +547,21 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
         expect(data.variables.input.tagIds).toEqual([]);
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              setTransactionTags: {
-                transaction: mockResponse,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  setTransactionTags: {
+                    transaction: mockResponse,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await setTransactionTags('232589874618203361');
@@ -524,80 +570,72 @@ describe('Monarch API - Transactions', () => {
     });
 
     test('throws error when transaction ID is missing', async () => {
-      await expect(setTransactionTags(null, []))
-        .rejects
-        .toThrow('Transaction ID is required');
+      await expect(setTransactionTags(null, [])).rejects.toThrow('Transaction ID is required');
     });
 
     test('throws error when transaction ID is empty string', async () => {
-      await expect(setTransactionTags('', []))
-        .rejects
-        .toThrow('Transaction ID is required');
+      await expect(setTransactionTags('', [])).rejects.toThrow('Transaction ID is required');
     });
 
     test('throws error when transaction ID is undefined', async () => {
-      await expect(setTransactionTags(undefined, []))
-        .rejects
-        .toThrow('Transaction ID is required');
+      await expect(setTransactionTags(undefined, [])).rejects.toThrow('Transaction ID is required');
     });
 
     test('throws error when tagIds is not an array', async () => {
-      await expect(setTransactionTags('232589874618203361', 'not-an-array'))
-        .rejects
-        .toThrow('tagIds must be an array');
+      await expect(setTransactionTags('232589874618203361', 'not-an-array')).rejects.toThrow('tagIds must be an array');
 
-      await expect(setTransactionTags('232589874618203361', { id: 'tag' }))
-        .rejects
-        .toThrow('tagIds must be an array');
+      await expect(setTransactionTags('232589874618203361', { id: 'tag' })).rejects.toThrow('tagIds must be an array');
 
-      await expect(setTransactionTags('232589874618203361', 123))
-        .rejects
-        .toThrow('tagIds must be an array');
+      await expect(setTransactionTags('232589874618203361', 123)).rejects.toThrow('tagIds must be an array');
     });
 
     test('throws error when API returns errors', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              setTransactionTags: {
-                transaction: null,
-                errors: {
-                  message: 'Invalid transaction ID',
-                  code: 'INVALID_TRANSACTION',
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  setTransactionTags: {
+                    transaction: null,
+                    errors: {
+                      message: 'Invalid transaction ID',
+                      code: 'INVALID_TRANSACTION',
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(setTransactionTags('invalid-id', []))
-        .rejects
-        .toThrow('Invalid transaction ID');
+      await expect(setTransactionTags('invalid-id', [])).rejects.toThrow('Invalid transaction ID');
     });
 
     test('throws default error message when API errors have no message', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              setTransactionTags: {
-                transaction: null,
-                errors: {
-                  code: 'UNKNOWN_ERROR',
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  setTransactionTags: {
+                    transaction: null,
+                    errors: {
+                      code: 'UNKNOWN_ERROR',
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(setTransactionTags('232589874618203361', []))
-        .rejects
-        .toThrow('Failed to set transaction tags');
+      await expect(setTransactionTags('232589874618203361', [])).rejects.toThrow('Failed to set transaction tags');
     });
 
     test('handles authentication errors', async () => {
@@ -605,24 +643,25 @@ describe('Monarch API - Transactions', () => {
         authenticated: false,
       });
 
-      await expect(setTransactionTags('232589874618203361', []))
-        .rejects
-        .toThrow('Monarch session not found.');
+      await expect(setTransactionTags('232589874618203361', [])).rejects.toThrow('Monarch session not found.');
     });
 
     test('handles 401 authentication error', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 401,
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 401,
+            }),
+          0,
+        );
       });
 
-      await expect(setTransactionTags('232589874618203361', []))
-        .rejects
-        .toThrow('Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.');
+      await expect(setTransactionTags('232589874618203361', [])).rejects.toThrow(
+        'Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.',
+      );
 
       expect(authService.clearMonarchCredentials).toHaveBeenCalled();
-      
     });
 
     test('handles network errors', async () => {
@@ -632,24 +671,24 @@ describe('Monarch API - Transactions', () => {
         setTimeout(() => options.onerror(mockError), 0);
       });
 
-      await expect(setTransactionTags('232589874618203361', []))
-        .rejects
-        .toThrow('Network error');
+      await expect(setTransactionTags('232589874618203361', [])).rejects.toThrow('Network error');
     });
 
     test('handles GraphQL errors', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            errors: [{ message: 'GraphQL error' }],
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                errors: [{ message: 'GraphQL error' }],
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(setTransactionTags('232589874618203361', []))
-        .rejects
-        .toThrow();
+      await expect(setTransactionTags('232589874618203361', [])).rejects.toThrow();
     });
   });
 
@@ -660,17 +699,21 @@ describe('Monarch API - Transactions', () => {
         expect(data.operationName).toBe('Common_DeleteTransactionMutation');
         expect(data.variables.input.transactionId).toBe('232663379465502547');
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              deleteTransaction: {
-                deleted: true,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  deleteTransaction: {
+                    deleted: true,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await deleteTransaction('232663379465502547');
@@ -681,66 +724,64 @@ describe('Monarch API - Transactions', () => {
     });
 
     test('throws error when transaction ID is missing', async () => {
-      await expect(deleteTransaction(null))
-        .rejects
-        .toThrow('Transaction ID is required');
+      await expect(deleteTransaction(null)).rejects.toThrow('Transaction ID is required');
     });
 
     test('throws error when transaction ID is empty string', async () => {
-      await expect(deleteTransaction(''))
-        .rejects
-        .toThrow('Transaction ID is required');
+      await expect(deleteTransaction('')).rejects.toThrow('Transaction ID is required');
     });
 
     test('throws error when transaction ID is undefined', async () => {
-      await expect(deleteTransaction(undefined))
-        .rejects
-        .toThrow('Transaction ID is required');
+      await expect(deleteTransaction(undefined)).rejects.toThrow('Transaction ID is required');
     });
 
     test('throws error when API returns errors', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              deleteTransaction: {
-                deleted: false,
-                errors: {
-                  message: 'Transaction not found',
-                  code: 'NOT_FOUND',
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  deleteTransaction: {
+                    deleted: false,
+                    errors: {
+                      message: 'Transaction not found',
+                      code: 'NOT_FOUND',
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(deleteTransaction('nonexistent'))
-        .rejects
-        .toThrow('Transaction not found');
+      await expect(deleteTransaction('nonexistent')).rejects.toThrow('Transaction not found');
     });
 
     test('throws default error message when API errors have no message', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              deleteTransaction: {
-                deleted: false,
-                errors: {
-                  code: 'UNKNOWN_ERROR',
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  deleteTransaction: {
+                    deleted: false,
+                    errors: {
+                      code: 'UNKNOWN_ERROR',
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(deleteTransaction('232663379465502547'))
-        .rejects
-        .toThrow('Failed to delete transaction');
+      await expect(deleteTransaction('232663379465502547')).rejects.toThrow('Failed to delete transaction');
     });
 
     test('handles authentication errors', async () => {
@@ -748,24 +789,25 @@ describe('Monarch API - Transactions', () => {
         authenticated: false,
       });
 
-      await expect(deleteTransaction('232663379465502547'))
-        .rejects
-        .toThrow('Monarch session not found.');
+      await expect(deleteTransaction('232663379465502547')).rejects.toThrow('Monarch session not found.');
     });
 
     test('handles 401 authentication error', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 401,
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 401,
+            }),
+          0,
+        );
       });
 
-      await expect(deleteTransaction('232663379465502547'))
-        .rejects
-        .toThrow('Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.');
+      await expect(deleteTransaction('232663379465502547')).rejects.toThrow(
+        'Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.',
+      );
 
       expect(authService.clearMonarchCredentials).toHaveBeenCalled();
-      
     });
 
     test('handles network errors', async () => {
@@ -775,24 +817,24 @@ describe('Monarch API - Transactions', () => {
         setTimeout(() => options.onerror(mockError), 0);
       });
 
-      await expect(deleteTransaction('232663379465502547'))
-        .rejects
-        .toThrow('Network error');
+      await expect(deleteTransaction('232663379465502547')).rejects.toThrow('Network error');
     });
 
     test('handles GraphQL errors', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            errors: [{ message: 'GraphQL error' }],
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                errors: [{ message: 'GraphQL error' }],
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(deleteTransaction('232663379465502547'))
-        .rejects
-        .toThrow();
+      await expect(deleteTransaction('232663379465502547')).rejects.toThrow();
     });
   });
 
@@ -808,7 +850,11 @@ describe('Monarch API - Transactions', () => {
               displayName: 'Tangerine Savings',
               displayBalance: 1500.0,
               signedBalance: 1500.0,
-              credential: { id: 'cred123', institution: { id: 'inst1', name: 'Tangerine', __typename: 'Institution' }, __typename: 'Credential' },
+              credential: {
+                id: 'cred123',
+                institution: { id: 'inst1', name: 'Tangerine', __typename: 'Institution' },
+                __typename: 'Credential',
+              },
               connectionStatus: null,
               syncDisabled: false,
               isHidden: false,
@@ -821,7 +867,13 @@ describe('Monarch API - Transactions', () => {
               limit: null,
               mask: '1234',
               subtype: { display: 'Savings', __typename: 'AccountSubtype' },
-              institution: { id: 'inst1', name: 'Tangerine', logo: 'logo.png', status: 'HEALTHY', __typename: 'Institution' },
+              institution: {
+                id: 'inst1',
+                name: 'Tangerine',
+                logo: 'logo.png',
+                status: 'HEALTHY',
+                __typename: 'Institution',
+              },
               ownedByUser: null,
               businessEntity: null,
               __typename: 'Account',
@@ -877,10 +929,14 @@ describe('Monarch API - Transactions', () => {
         expect(data.operationName).toBe('Web_GetAccountsPage');
         expect(data.variables.filters).toEqual({});
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
+            }),
+          0,
+        );
       });
 
       const result = await getAccountsByType({});
@@ -892,10 +948,14 @@ describe('Monarch API - Transactions', () => {
 
     test('returns proper structure with accountTypeSummaries containing accounts', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
+            }),
+          0,
+        );
       });
 
       const result = await getAccountsByType();
@@ -921,10 +981,14 @@ describe('Monarch API - Transactions', () => {
 
     test('identifies manual accounts by null credential', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
+            }),
+          0,
+        );
       });
 
       const result = await getAccountsByType();
@@ -944,10 +1008,14 @@ describe('Monarch API - Transactions', () => {
 
     test('returns householdPreferences with accountGroupOrder', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
+            }),
+          0,
+        );
       });
 
       const result = await getAccountsByType();
@@ -959,10 +1027,14 @@ describe('Monarch API - Transactions', () => {
 
     test('logs debug information about retrieved accounts', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
+            }),
+          0,
+        );
       });
 
       await getAccountsByType();
@@ -984,10 +1056,14 @@ describe('Monarch API - Transactions', () => {
       };
 
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: emptyResponse }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: emptyResponse }),
+            }),
+          0,
+        );
       });
 
       const result = await getAccountsByType();
@@ -1001,9 +1077,7 @@ describe('Monarch API - Transactions', () => {
         authenticated: false,
       });
 
-      await expect(getAccountsByType())
-        .rejects
-        .toThrow('Monarch session not found.');
+      await expect(getAccountsByType()).rejects.toThrow('Monarch session not found.');
     });
 
     test('handles network errors', async () => {
@@ -1013,24 +1087,25 @@ describe('Monarch API - Transactions', () => {
         setTimeout(() => options.onerror(mockError), 0);
       });
 
-      await expect(getAccountsByType())
-        .rejects
-        .toThrow('Network error');
+      await expect(getAccountsByType()).rejects.toThrow('Network error');
     });
 
     test('handles 401 authentication error', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 401,
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 401,
+            }),
+          0,
+        );
       });
 
-      await expect(getAccountsByType())
-        .rejects
-        .toThrow('Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.');
+      await expect(getAccountsByType()).rejects.toThrow(
+        'Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.',
+      );
 
       expect(authService.clearMonarchCredentials).toHaveBeenCalled();
-      
     });
 
     test('uses provided filters in request', async () => {
@@ -1040,10 +1115,14 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
         expect(data.variables.filters).toEqual(customFilters);
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: mockAccountsByTypeResponse }),
+            }),
+          0,
+        );
       });
 
       await getAccountsByType(customFilters);
@@ -1085,27 +1164,35 @@ describe('Monarch API - Transactions', () => {
 
         if (data.operationName === 'Web_GetFilteredAccounts') {
           // First call - get accounts
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: { accounts: [mockCreditAccount] },
-            }),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify({
+                  data: { accounts: [mockCreditAccount] },
+                }),
+              }),
+            0,
+          );
         } else if (data.operationName === 'Common_UpdateAccount') {
           // Second call - update account
           expect(data.variables.input.id).toBe('account123');
           expect(data.variables.input.limit).toBe(20000);
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: {
-                updateAccount: {
-                  account: mockUpdatedAccount,
-                  errors: null,
-                },
-              },
-            }),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify({
+                  data: {
+                    updateAccount: {
+                      account: mockUpdatedAccount,
+                      errors: null,
+                    },
+                  },
+                }),
+              }),
+            0,
+          );
         }
       });
 
@@ -1116,40 +1203,34 @@ describe('Monarch API - Transactions', () => {
     });
 
     test('throws error when account ID is missing', async () => {
-      await expect(setCreditLimit(null, 20000))
-        .rejects
-        .toThrow('Account ID is required');
+      await expect(setCreditLimit(null, 20000)).rejects.toThrow('Account ID is required');
 
-      await expect(setCreditLimit('', 20000))
-        .rejects
-        .toThrow('Account ID is required');
+      await expect(setCreditLimit('', 20000)).rejects.toThrow('Account ID is required');
     });
 
     test('throws error when newLimit is invalid', async () => {
-      await expect(setCreditLimit('account123', undefined))
-        .rejects
-        .toThrow('Valid credit limit value is required');
+      await expect(setCreditLimit('account123', undefined)).rejects.toThrow('Valid credit limit value is required');
 
-      await expect(setCreditLimit('account123', null))
-        .rejects
-        .toThrow('Valid credit limit value is required');
+      await expect(setCreditLimit('account123', null)).rejects.toThrow('Valid credit limit value is required');
 
-      await expect(setCreditLimit('account123', 'not-a-number'))
-        .rejects
-        .toThrow('Valid credit limit value is required');
+      await expect(setCreditLimit('account123', 'not-a-number')).rejects.toThrow(
+        'Valid credit limit value is required',
+      );
     });
 
     test('throws error when account not found', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: { accounts: [] } }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: { accounts: [] } }),
+            }),
+          0,
+        );
       });
 
-      await expect(setCreditLimit('nonexistent', 20000))
-        .rejects
-        .toThrow('Account not found: nonexistent');
+      await expect(setCreditLimit('nonexistent', 20000)).rejects.toThrow('Account not found: nonexistent');
     });
 
     test('throws error when account is not a credit account', async () => {
@@ -1160,17 +1241,21 @@ describe('Monarch API - Transactions', () => {
       };
 
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: { accounts: [depositoryAccount] },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: { accounts: [depositoryAccount] },
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(setCreditLimit('account123', 20000))
-        .rejects
-        .toThrow('Account account123 is not a credit account (type: depository)');
+      await expect(setCreditLimit('account123', 20000)).rejects.toThrow(
+        'Account account123 is not a credit account (type: depository)',
+      );
     });
 
     test('handles authentication errors', async () => {
@@ -1178,9 +1263,7 @@ describe('Monarch API - Transactions', () => {
         authenticated: false,
       });
 
-      await expect(setCreditLimit('account123', 20000))
-        .rejects
-        .toThrow('Monarch session not found.');
+      await expect(setCreditLimit('account123', 20000)).rejects.toThrow('Monarch session not found.');
     });
 
     test('sets limit to zero', async () => {
@@ -1188,25 +1271,33 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
 
         if (data.operationName === 'Web_GetFilteredAccounts') {
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: { accounts: [mockCreditAccount] },
-            }),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify({
+                  data: { accounts: [mockCreditAccount] },
+                }),
+              }),
+            0,
+          );
         } else if (data.operationName === 'Common_UpdateAccount') {
           expect(data.variables.input.limit).toBe(0);
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: {
-                updateAccount: {
-                  account: { ...mockUpdatedAccount, limit: 0 },
-                  errors: null,
-                },
-              },
-            }),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify({
+                  data: {
+                    updateAccount: {
+                      account: { ...mockUpdatedAccount, limit: 0 },
+                      errors: null,
+                    },
+                  },
+                }),
+              }),
+            0,
+          );
         }
       });
 
@@ -1227,25 +1318,33 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
 
         if (data.operationName === 'Web_GetFilteredAccounts') {
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: { accounts: [accountWithInvertedBalance] },
-            }),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify({
+                  data: { accounts: [accountWithInvertedBalance] },
+                }),
+              }),
+            0,
+          );
         } else if (data.operationName === 'Common_UpdateAccount') {
           updateInput = data.variables.input;
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: {
-                updateAccount: {
-                  account: { ...accountWithInvertedBalance, limit: 20000 },
-                  errors: null,
-                },
-              },
-            }),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify({
+                  data: {
+                    updateAccount: {
+                      account: { ...accountWithInvertedBalance, limit: 20000 },
+                      errors: null,
+                    },
+                  },
+                }),
+              }),
+            0,
+          );
         }
       });
 
@@ -1277,25 +1376,33 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
 
         if (data.operationName === 'Web_GetFilteredAccounts') {
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: { accounts: [accountWithCustomSettings] },
-            }),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify({
+                  data: { accounts: [accountWithCustomSettings] },
+                }),
+              }),
+            0,
+          );
         } else if (data.operationName === 'Common_UpdateAccount') {
           updateInput = data.variables.input;
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: {
-                updateAccount: {
-                  account: { ...accountWithCustomSettings, limit: 25000 },
-                  errors: null,
-                },
-              },
-            }),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify({
+                  data: {
+                    updateAccount: {
+                      account: { ...accountWithCustomSettings, limit: 25000 },
+                      errors: null,
+                    },
+                  },
+                }),
+              }),
+            0,
+          );
         }
       });
 
@@ -1335,25 +1442,33 @@ describe('Monarch API - Transactions', () => {
         const data = JSON.parse(options.data);
 
         if (data.operationName === 'Web_GetFilteredAccounts') {
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: { accounts: [minimalAccount] },
-            }),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify({
+                  data: { accounts: [minimalAccount] },
+                }),
+              }),
+            0,
+          );
         } else if (data.operationName === 'Common_UpdateAccount') {
           updateInput = data.variables.input;
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify({
-              data: {
-                updateAccount: {
-                  account: { ...minimalAccount, limit: 5000 },
-                  errors: null,
-                },
-              },
-            }),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify({
+                  data: {
+                    updateAccount: {
+                      account: { ...minimalAccount, limit: 5000 },
+                      errors: null,
+                    },
+                  },
+                }),
+              }),
+            0,
+          );
         }
       });
 

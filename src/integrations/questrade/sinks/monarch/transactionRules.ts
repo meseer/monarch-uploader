@@ -310,17 +310,19 @@ export function formatTradeNotes(normalized) {
   }
 
   // Line 2: Filled quantity @ price, commission
-  const qty = normalized.quantity !== undefined && normalized.quantity !== null
-    ? formatNumber(normalized.quantity) : '';
-  const priceAmount = normalized.price?.amount !== undefined && normalized.price?.amount !== null
-    ? formatNumber(normalized.price.amount) : '';
-  const priceCurrency = cleanString(normalized.price?.currencyCode) || cleanString(normalized.net?.currencyCode) || 'CAD';
+  const qty =
+    normalized.quantity !== undefined && normalized.quantity !== null ? formatNumber(normalized.quantity) : '';
+  const priceAmount =
+    normalized.price?.amount !== undefined && normalized.price?.amount !== null
+      ? formatNumber(normalized.price.amount)
+      : '';
+  const priceCurrency =
+    cleanString(normalized.price?.currencyCode) || cleanString(normalized.net?.currencyCode) || 'CAD';
 
   // Commission comes from details endpoint only (details.commission)
   // eslint-disable-next-line no-underscore-dangle
   const commission = normalized._details?.commission;
-  const commissionStr = commission !== undefined && commission !== null
-    ? formatNumber(commission) : '';
+  const commissionStr = commission !== undefined && commission !== null ? formatNumber(commission) : '';
 
   if (qty && priceAmount) {
     let filledLine = `Filled ${qty} @ ${priceAmount}`;
@@ -830,11 +832,7 @@ export function applyTransactionRule(transaction, details = null) {
   return {
     category: 'Uncategorized',
     merchant: 'Unknown',
-    originalStatement: formatOriginalStatement(
-      normalized.transactionType,
-      normalized.action,
-      normalized.symbol,
-    ),
+    originalStatement: formatOriginalStatement(normalized.transactionType, normalized.action, normalized.symbol),
     notes: formatQuantityNotes(normalized),
     ruleId: 'no-match',
   };
@@ -871,4 +869,3 @@ export function getTransactionDate(transaction, details = null) {
 
   return date || '';
 }
-

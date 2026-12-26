@@ -62,8 +62,8 @@ export function formatInvalidTransactionsMessage(invalid: InvalidSourceTransacti
 export function logInvalidTransactions(integrationId: string, invalid: InvalidSourceTransaction[]): void {
   invalid.forEach((tx, index) => {
     debugLog(
-      `[orchestrator] ${integrationId} invalid transaction ${index + 1}/${invalid.length}`
-      + ` (id=${tx.id ?? '<missing>'}, date=${tx.date ?? '<missing>'}): ${tx.reasons.join('; ')}`,
+      `[orchestrator] ${integrationId} invalid transaction ${index + 1}/${invalid.length}` +
+        ` (id=${tx.id ?? '<missing>'}, date=${tx.date ?? '<missing>'}): ${tx.reasons.join('; ')}`,
     );
   });
 }
@@ -88,7 +88,10 @@ export function logInvalidTransactions(integrationId: string, invalid: InvalidSo
  * @returns Date to store as `lastSyncDate`
  */
 export function resolveLastSyncDate({
-  today, fromDate, previousLastSyncDate, invalid,
+  today,
+  fromDate,
+  previousLastSyncDate,
+  invalid,
 }: {
   today: string;
   fromDate: string;
@@ -102,9 +105,9 @@ export function resolveLastSyncDate({
     if (tx.date && ISO_DATE_PATTERN.test(tx.date)) {
       candidates.push(tx.date);
     } else {
-      candidates.push(previousLastSyncDate && ISO_DATE_PATTERN.test(previousLastSyncDate)
-        ? previousLastSyncDate
-        : fromDate);
+      candidates.push(
+        previousLastSyncDate && ISO_DATE_PATTERN.test(previousLastSyncDate) ? previousLastSyncDate : fromDate,
+      );
     }
   }
   return candidates.sort()[0];

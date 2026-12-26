@@ -99,7 +99,10 @@ const render = (accountEntry = {}, onRefresh = null) => {
 const $ = (id) => document.getElementById(id);
 
 /** Let the lazily-resolved household fetch settle */
-const flush = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+const flush = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 
 beforeEach(() => {
   document.body.innerHTML = '';
@@ -220,15 +223,15 @@ describe('cardholder mapping header', () => {
   it('labels the detected-cardholder list', () => {
     render({ cardholders: { 'MYKHAILO DELEGAN': entry() } });
 
-    expect($(`cardholders-list-header-${INTEGRATION}-${ACCOUNT_ID}`).textContent)
-      .toBe('Cardholder mapping');
+    expect($(`cardholders-list-header-${INTEGRATION}-${ACCOUNT_ID}`).textContent).toBe('Cardholder mapping');
   });
 
   it('describes what the list contains', () => {
     render({ cardholders: { 'MYKHAILO DELEGAN': entry() } });
 
-    expect($(`cardholders-list-header-desc-${INTEGRATION}-${ACCOUNT_ID}`).textContent)
-      .toContain('detected on this account');
+    expect($(`cardholders-list-header-desc-${INTEGRATION}-${ACCOUNT_ID}`).textContent).toContain(
+      'detected on this account',
+    );
   });
 
   it('is shown even when no cardholders have been detected yet', () => {
@@ -365,8 +368,11 @@ describe('cardholder rows', () => {
       await flush();
 
       const select = $('cardholder-member-select-8584');
-      expect(Array.from(select.options).map((o) => o.textContent))
-        .toEqual(['Shared', 'Mykhailo Delegan', 'Liubov Monsar']);
+      expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
+        'Shared',
+        'Mykhailo Delegan',
+        'Liubov Monsar',
+      ]);
     });
 
     it('pre-selects the currently mapped member', async () => {

@@ -325,13 +325,10 @@ fragment TransactionOverviewFields on Transaction {
  * @param options - Query options
  * @returns Array of transaction tags
  */
-export async function getHouseholdTransactionTags(options: GetHouseholdTransactionTagsOptions = {}): Promise<HouseholdTransactionTag[]> {
-  const {
-    search = null,
-    limit = null,
-    bulkParams = null,
-    includeTransactionCount = false,
-  } = options;
+export async function getHouseholdTransactionTags(
+  options: GetHouseholdTransactionTagsOptions = {},
+): Promise<HouseholdTransactionTag[]> {
+  const { search = null, limit = null, bulkParams = null, includeTransactionCount = false } = options;
 
   const variables: Record<string, unknown> = {
     includeTransactionCount,
@@ -386,14 +383,17 @@ export async function getTagByName(tagName: string): Promise<HouseholdTransactio
   debugLog(`Looking up tag by name: ${tagName}`);
 
   const normalizedSearchName = tagName.toLowerCase().trim();
-  const findTag = (tags: HouseholdTransactionTag[]) => tags.find(
-    (tag) => tag.name.toLowerCase().trim() === normalizedSearchName,
-  );
+  const findTag = (tags: HouseholdTransactionTag[]) =>
+    tags.find((tag) => tag.name.toLowerCase().trim() === normalizedSearchName);
 
   // An upload can create the tag during a sync, so a list without it is loaded again
-  const matchingTag = findTag(await readOnce(
-    'monarch-tags', () => getHouseholdTransactionTags(), (tags) => findTag(tags) !== undefined,
-  ));
+  const matchingTag = findTag(
+    await readOnce(
+      'monarch-tags',
+      () => getHouseholdTransactionTags(),
+      (tags) => findTag(tags) !== undefined,
+    ),
+  );
 
   if (matchingTag) {
     debugLog(`Found tag: ${matchingTag.name} (ID: ${matchingTag.id})`);
@@ -412,7 +412,10 @@ export async function getTagByName(tagName: string): Promise<HouseholdTransactio
  * @returns Updated transaction object
  * @throws If transaction ID is missing or update fails
  */
-export async function updateTransaction(transactionId: string, updates: UpdateTransactionInput = {}): Promise<UpdatedTransaction> {
+export async function updateTransaction(
+  transactionId: string,
+  updates: UpdateTransactionInput = {},
+): Promise<UpdatedTransaction> {
   if (!transactionId) {
     throw new Error('Transaction ID is required');
   }
@@ -689,7 +692,10 @@ fragment PayloadErrorFields on PayloadError {
  * @returns Updated transaction object with tags
  * @throws If transactionId is missing or API call fails
  */
-export async function setTransactionTags(transactionId: string, tagIds: string[] = []): Promise<SetTransactionTagsResult> {
+export async function setTransactionTags(
+  transactionId: string,
+  tagIds: string[] = [],
+): Promise<SetTransactionTagsResult> {
   if (!transactionId) {
     throw new Error('Transaction ID is required');
   }

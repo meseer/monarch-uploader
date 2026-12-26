@@ -6,7 +6,9 @@ vi.mock('../../../src/api/monarchAccounts', () => ({ getFilteredAccounts: vi.fn(
 describe('isFromThisHousehold', () => {
   const account = (id) => ({ monarchAccount: id && { id } });
 
-  beforeEach(() => { getFilteredAccounts.mockReset().mockResolvedValue([{ id: 'm1' }, { id: 'm2' }]); });
+  beforeEach(() => {
+    getFilteredAccounts.mockReset().mockResolvedValue([{ id: 'm1' }, { id: 'm2' }]);
+  });
 
   it.each([
     ['Monarch knows one of the accounts', [account('gone'), account('m2')], true],

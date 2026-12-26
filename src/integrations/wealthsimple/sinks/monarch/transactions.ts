@@ -191,11 +191,7 @@ function filterCashSyncableTransactions(
 function collectETransferIds(transactions: WealthsimpleTransaction[]): string[] {
   const eTransferIds: string[] = [];
   for (const tx of transactions) {
-    if (
-      tx.subType === 'E_TRANSFER' &&
-      tx.externalCanonicalId &&
-      tx.externalCanonicalId.startsWith('funding_intent-')
-    ) {
+    if (tx.subType === 'E_TRANSFER' && tx.externalCanonicalId && tx.externalCanonicalId.startsWith('funding_intent-')) {
       eTransferIds.push(tx.externalCanonicalId);
     }
   }
@@ -409,12 +405,17 @@ export async function fetchAndProcessCreditCardTransactions(
       rawTransactions = providedTransactions;
       debugLog(`Using ${rawTransactions.length} pre-fetched transactions`);
     } else {
-      rawTransactions = (await wealthsimpleApi.fetchTransactions(accountId, fromDate)) as unknown as WealthsimpleTransaction[];
+      rawTransactions = (await wealthsimpleApi.fetchTransactions(
+        accountId,
+        fromDate,
+      )) as unknown as WealthsimpleTransaction[];
       debugLog(`Fetched ${rawTransactions.length} total transactions from API`);
     }
 
     const syncableTransactions = filterSyncableTransactions(rawTransactions, includePendingTransactions);
-    debugLog(`Filtered to ${syncableTransactions.length} syncable transactions (includePending: ${includePendingTransactions})`);
+    debugLog(
+      `Filtered to ${syncableTransactions.length} syncable transactions (includePending: ${includePendingTransactions})`,
+    );
 
     if (syncableTransactions.length === 0) {
       return [];
@@ -457,9 +458,13 @@ export async function fetchAndProcessCreditCardTransactions(
     debugLog(`Processed ${processedTransactions.length} credit card transactions`);
 
     const skipCategorization = options.skipCategorization === true || consolidatedAccount.skipCategorization === true;
-    const transactionsWithCategories = await resolveCategoriesForTransactions(processedTransactions, { skipCategorization });
+    const transactionsWithCategories = await resolveCategoriesForTransactions(processedTransactions, {
+      skipCategorization,
+    });
 
-    debugLog(`Category resolution complete, returning ${transactionsWithCategories.length} transactions (${uploadedSkipCount} already uploaded)`);
+    debugLog(
+      `Category resolution complete, returning ${transactionsWithCategories.length} transactions (${uploadedSkipCount} already uploaded)`,
+    );
     return transactionsWithCategories;
   } catch (error: unknown) {
     debugLog('Error fetching and processing credit card transactions:', error);
@@ -494,12 +499,17 @@ export async function fetchAndProcessCashTransactions(
       rawTransactions = providedTransactions;
       debugLog(`Using ${rawTransactions.length} pre-fetched transactions`);
     } else {
-      rawTransactions = (await wealthsimpleApi.fetchTransactions(accountId, fromDate)) as unknown as WealthsimpleTransaction[];
+      rawTransactions = (await wealthsimpleApi.fetchTransactions(
+        accountId,
+        fromDate,
+      )) as unknown as WealthsimpleTransaction[];
       debugLog(`Fetched ${rawTransactions.length} total transactions from API`);
     }
 
     const syncableTransactions = filterCashSyncableTransactions(rawTransactions, includePendingTransactions);
-    debugLog(`Filtered to ${syncableTransactions.length} syncable transactions (includePending: ${includePendingTransactions})`);
+    debugLog(
+      `Filtered to ${syncableTransactions.length} syncable transactions (includePending: ${includePendingTransactions})`,
+    );
 
     if (syncableTransactions.length === 0) {
       return [];
@@ -537,7 +547,9 @@ export async function fetchAndProcessCashTransactions(
       }
     });
 
-    debugLog(`Transactions: ${transactionsWithRules.length} with rules, ${transactionsWithoutRules.length} need manual categorization`);
+    debugLog(
+      `Transactions: ${transactionsWithRules.length} with rules, ${transactionsWithoutRules.length} need manual categorization`,
+    );
 
     if (transactionsWithRules.length === 0 && transactionsWithoutRules.length === 0) {
       debugLog('No transactions to process');
@@ -606,7 +618,10 @@ export async function fetchAndProcessCashTransactions(
     // Fetch spend transaction details for foreign currency and reward info
     if (spendTransactionIds.length > 0) {
       debugLog(`Fetching spend transaction details for ${spendTransactionIds.length} transaction(s)...`);
-      const spendDetailsMap = (await wealthsimpleApi.fetchSpendTransactions(accountId, spendTransactionIds)) as Map<string, unknown>;
+      const spendDetailsMap = (await wealthsimpleApi.fetchSpendTransactions(accountId, spendTransactionIds)) as Map<
+        string,
+        unknown
+      >;
       debugLog(`Fetched ${spendDetailsMap.size} spend transaction detail(s)`);
       for (const [id, data] of spendDetailsMap) {
         enrichmentMap.set(`spend:${id}`, data);
@@ -631,7 +646,9 @@ export async function fetchAndProcessCashTransactions(
     // Handle transactions without rules — manual categorization UI
     if (transactionsWithoutRules.length > 0) {
       if (skipCategorization) {
-        debugLog(`Skip categorization enabled - auto-assigning ${transactionsWithoutRules.length} transactions without rules`);
+        debugLog(
+          `Skip categorization enabled - auto-assigning ${transactionsWithoutRules.length} transactions without rules`,
+        );
         for (const rawTransaction of transactionsWithoutRules) {
           const isNegative = rawTransaction.amountSign === 'negative';
           const finalAmount = isNegative ? -Math.abs(rawTransaction.amount ?? 0) : Math.abs(rawTransaction.amount ?? 0);
@@ -641,8 +658,16 @@ export async function fetchAndProcessCashTransactions(
           const skippedTransaction: ProcessedTransaction = {
             id: rawTransaction.externalCanonicalId ?? getTransactionId(rawTransaction),
             date: convertToLocalDate(rawTransaction.occurredAt),
-            merchant: formatOriginalStatement(rawTransaction.type, rawTransaction.subType, (rawTransaction.spendMerchant as string | null | undefined) || 'Unknown'),
-            originalMerchant: formatOriginalStatement(rawTransaction.type, rawTransaction.subType, (rawTransaction.spendMerchant as string | null | undefined) || 'Unknown'),
+            merchant: formatOriginalStatement(
+              rawTransaction.type,
+              rawTransaction.subType,
+              (rawTransaction.spendMerchant as string | null | undefined) || 'Unknown',
+            ),
+            originalMerchant: formatOriginalStatement(
+              rawTransaction.type,
+              rawTransaction.subType,
+              (rawTransaction.spendMerchant as string | null | undefined) || 'Unknown',
+            ),
             amount: finalAmount,
             type: rawTransaction.type,
             subType: rawTransaction.subType,
@@ -681,7 +706,9 @@ export async function fetchAndProcessCashTransactions(
           });
 
           if (!manualResult) {
-            throw new Error(`Manual categorization cancelled for transaction ${rawTransaction.externalCanonicalId}. Upload aborted.`);
+            throw new Error(
+              `Manual categorization cancelled for transaction ${rawTransaction.externalCanonicalId}. Upload aborted.`,
+            );
           }
 
           const isNegative = rawTransaction.amountSign === 'negative';
@@ -693,7 +720,11 @@ export async function fetchAndProcessCashTransactions(
             id: rawTransaction.externalCanonicalId ?? getTransactionId(rawTransaction),
             date: convertToLocalDate(rawTransaction.occurredAt),
             merchant: manualResult.merchant,
-            originalMerchant: formatOriginalStatement(rawTransaction.type, rawTransaction.subType, manualResult.merchant),
+            originalMerchant: formatOriginalStatement(
+              rawTransaction.type,
+              rawTransaction.subType,
+              manualResult.merchant,
+            ),
             amount: finalAmount,
             type: rawTransaction.type,
             subType: rawTransaction.subType,
@@ -717,7 +748,9 @@ export async function fetchAndProcessCashTransactions(
       }
     }
 
-    debugLog(`Processed ${processedTransactions.length} total CASH transactions (${uploadedSkipCount} already uploaded)`);
+    debugLog(
+      `Processed ${processedTransactions.length} total CASH transactions (${uploadedSkipCount} already uploaded)`,
+    );
 
     const transactionsNeedingCategoryMapping = processedTransactions.filter((tx) => tx.needsCategoryMapping);
     if (transactionsNeedingCategoryMapping.length > 0) {
@@ -759,7 +792,10 @@ export async function fetchAndProcessLineOfCreditTransactions(
       rawTransactions = providedTransactions;
       debugLog(`Using ${rawTransactions.length} pre-fetched transactions`);
     } else {
-      rawTransactions = (await wealthsimpleApi.fetchTransactions(accountId, fromDate)) as unknown as WealthsimpleTransaction[];
+      rawTransactions = (await wealthsimpleApi.fetchTransactions(
+        accountId,
+        fromDate,
+      )) as unknown as WealthsimpleTransaction[];
       debugLog(`Fetched ${rawTransactions.length} total transactions from API`);
     }
 
@@ -778,7 +814,9 @@ export async function fetchAndProcessLineOfCreditTransactions(
     });
 
     const syncableTransactions = filterSyncableTransactions(rawTransactions, includePendingTransactions);
-    debugLog(`Filtered to ${syncableTransactions.length} syncable transactions (includePending: ${includePendingTransactions})`);
+    debugLog(
+      `Filtered to ${syncableTransactions.length} syncable transactions (includePending: ${includePendingTransactions})`,
+    );
 
     if (syncableTransactions.length === 0) return [];
 
@@ -813,7 +851,9 @@ export async function fetchAndProcessLineOfCreditTransactions(
       }
     });
 
-    debugLog(`Transactions: ${transactionsWithRules.length} with rules, ${transactionsWithoutRules.length} need manual categorization`);
+    debugLog(
+      `Transactions: ${transactionsWithRules.length} with rules, ${transactionsWithoutRules.length} need manual categorization`,
+    );
 
     const processedTransactions: ProcessedTransaction[] = [];
 
@@ -848,7 +888,9 @@ export async function fetchAndProcessLineOfCreditTransactions(
 
     if (transactionsWithoutRules.length > 0) {
       if (skipCategorization) {
-        debugLog(`Skip categorization enabled - auto-assigning ${transactionsWithoutRules.length} LOC transactions without rules`);
+        debugLog(
+          `Skip categorization enabled - auto-assigning ${transactionsWithoutRules.length} LOC transactions without rules`,
+        );
         for (const rawTransaction of transactionsWithoutRules) {
           const isNegative = rawTransaction.amountSign === 'negative';
           const finalAmount = isNegative ? -Math.abs(rawTransaction.amount ?? 0) : Math.abs(rawTransaction.amount ?? 0);
@@ -875,7 +917,10 @@ export async function fetchAndProcessLineOfCreditTransactions(
         }
       } else {
         debugLog(`Processing ${transactionsWithoutRules.length} transactions that need manual categorization`);
-        toast.show(`${transactionsWithoutRules.length} Line of Credit transaction(s) need manual categorization...`, 'info');
+        toast.show(
+          `${transactionsWithoutRules.length} Line of Credit transaction(s) need manual categorization...`,
+          'info',
+        );
 
         for (let i = 0; i < transactionsWithoutRules.length; i++) {
           const rawTransaction = transactionsWithoutRules[i];
@@ -894,7 +939,9 @@ export async function fetchAndProcessLineOfCreditTransactions(
           });
 
           if (!manualResult) {
-            throw new Error(`Manual categorization cancelled for transaction ${rawTransaction.externalCanonicalId}. Upload aborted.`);
+            throw new Error(
+              `Manual categorization cancelled for transaction ${rawTransaction.externalCanonicalId}. Upload aborted.`,
+            );
           }
 
           const isNegative = rawTransaction.amountSign === 'negative';
@@ -905,7 +952,11 @@ export async function fetchAndProcessLineOfCreditTransactions(
             id: rawTransaction.externalCanonicalId ?? getTransactionId(rawTransaction),
             date: convertToLocalDate(rawTransaction.occurredAt),
             merchant: manualResult.merchant,
-            originalMerchant: formatOriginalStatement(rawTransaction.type, rawTransaction.subType, manualResult.merchant),
+            originalMerchant: formatOriginalStatement(
+              rawTransaction.type,
+              rawTransaction.subType,
+              manualResult.merchant,
+            ),
             amount: finalAmount,
             type: rawTransaction.type,
             subType: rawTransaction.subType,
@@ -927,7 +978,9 @@ export async function fetchAndProcessLineOfCreditTransactions(
       }
     }
 
-    debugLog(`Processed ${processedTransactions.length} total Line of Credit transactions (${uploadedSkipCount} already uploaded)`);
+    debugLog(
+      `Processed ${processedTransactions.length} total Line of Credit transactions (${uploadedSkipCount} already uploaded)`,
+    );
     return processedTransactions;
   } catch (error: unknown) {
     debugLog('Error fetching and processing Line of Credit transactions:', error);
@@ -959,4 +1012,3 @@ export async function fetchAndProcessTransactions(
   }
   return fetchAndProcessInvestmentTransactions(consolidatedAccount, fromDate, toDate, options);
 }
-

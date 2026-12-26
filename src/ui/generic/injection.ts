@@ -21,7 +21,7 @@ function climb(element: HTMLElement, levels: number): HTMLElement | null {
 export function findTarget(selectors: InjectionSelector[], shadowDom = false): InjectionTarget | null {
   for (const { selector, insertMethod, ancestorLevels = 0, last } of selectors) {
     const elements = [...(shadowDom ? queryAllDeep(selector) : document.querySelectorAll(selector))] as HTMLElement[];
-    const match = last ? elements.at(-1) : elements.find(isElementVisible) ?? elements[0];
+    const match = last ? elements.at(-1) : (elements.find(isElementVisible) ?? elements[0]);
     const element = match && ancestorLevels > 0 ? climb(match, ancestorLevels) : match;
     if (element) return { element, insertMethod };
   }
@@ -34,24 +34,24 @@ export function insertElement(
   method: InjectionInsertMethod = 'insertAfter',
 ): void {
   switch (method) {
-  case 'prepend':
-    target.insertBefore(container, target.firstChild);
-    return;
-  case 'append':
-    target.appendChild(container);
-    return;
-  case 'insertBefore':
-    target.parentNode!.insertBefore(container, target);
-    return;
-  case 'insertAfter':
-    target.parentNode!.insertBefore(container, target.nextSibling);
-    return;
-  case 'prependToSecondChild':
-    target.children[1].insertBefore(container, target.children[1].firstChild);
-    return;
-  default: {
-    const exhaustiveMethod: never = method;
-    throw new Error(`Unsupported injection method: ${exhaustiveMethod}`);
-  }
+    case 'prepend':
+      target.insertBefore(container, target.firstChild);
+      return;
+    case 'append':
+      target.appendChild(container);
+      return;
+    case 'insertBefore':
+      target.parentNode!.insertBefore(container, target);
+      return;
+    case 'insertAfter':
+      target.parentNode!.insertBefore(container, target.nextSibling);
+      return;
+    case 'prependToSecondChild':
+      target.children[1].insertBefore(container, target.children[1].firstChild);
+      return;
+    default: {
+      const exhaustiveMethod: never = method;
+      throw new Error(`Unsupported injection method: ${exhaustiveMethod}`);
+    }
   }
 }

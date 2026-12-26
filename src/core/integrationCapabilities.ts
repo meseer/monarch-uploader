@@ -79,8 +79,7 @@ function buildCapabilitiesFromManifest(manifest: IntegrationManifest): ResolvedC
     hasBalanceReconstruction: manifest.capabilities?.hasBalanceReconstruction || false,
     hasCategorization: manifest.capabilities?.hasCategorization || false,
     hasCardholders: manifest.capabilities?.hasCardholders || false,
-    categoryMappingsStorageKey: manifest.capabilities?.hasCategorization
-      ? (manifest.storageKeys?.config || null) : null,
+    categoryMappingsStorageKey: manifest.capabilities?.hasCategorization ? manifest.storageKeys?.config || null : null,
     categorySourceLabel: manifest.categoryConfig?.sourceLabel || null,
     settings: settingKeys,
     settingDefaults,
@@ -148,7 +147,9 @@ export function getDisplayName(integrationId: string): string {
 /**
  * Get category mappings configuration for an integration
  */
-export function getCategoryMappingsConfig(integrationId: string): { storageKey: string | null; sourceLabel: string | null } | null {
+export function getCategoryMappingsConfig(
+  integrationId: string,
+): { storageKey: string | null; sourceLabel: string | null } | null {
   const capabilities = getCapabilities(integrationId);
   if (!capabilities || !capabilities.hasCategorization) {
     return null;
@@ -171,4 +172,3 @@ export function getFaviconUrl(integrationId: string, size: number = 128): string
   if (!domain) return null;
   return `https://www.google.com/s2/favicons?domain=${domain}&sz=${size}`;
 }
-

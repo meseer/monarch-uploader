@@ -12,7 +12,7 @@ describe('MBNA Balance Reconstruction', () => {
         currentBalance: null,
         statements: [
           { closingDate: '2026-01-14', statementBalance: 158.41, transactions: [] },
-          { closingDate: '2025-12-15', statementBalance: 200.00, transactions: [] },
+          { closingDate: '2025-12-15', statementBalance: 200.0, transactions: [] },
         ],
         currentCycleSettled: null,
         startDate: '2025-12-01',
@@ -98,14 +98,10 @@ describe('MBNA Balance Reconstruction', () => {
           {
             closingDate: '2026-01-14',
             statementBalance: 100,
-            transactions: [
-              { transactionDate: '2026-01-10', amount: 50 },
-            ],
+            transactions: [{ transactionDate: '2026-01-10', amount: 50 }],
           },
         ],
-        currentCycleSettled: [
-          { transactionDate: '2026-02-15', amount: 25 },
-        ],
+        currentCycleSettled: [{ transactionDate: '2026-02-15', amount: 25 }],
         startDate: '2026-01-01',
       });
 
@@ -172,7 +168,7 @@ describe('MBNA Balance Reconstruction', () => {
         statements: [
           {
             closingDate: '2026-01-14',
-            statementBalance: 100.10,
+            statementBalance: 100.1,
             transactions: [
               { transactionDate: '2026-01-10', amount: 33.33 },
               { transactionDate: '2026-01-10', amount: 33.33 },

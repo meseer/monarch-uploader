@@ -17,7 +17,21 @@ import {
   describeEndpoint,
 } from '../../../src/integrations/rogersbank/source/credentialCapture';
 
-import { ACCOUNT_ID, CUSTOMER_ID, TRANSACTIONS_URL, REGENERATE_TOKEN_URL, ACCOUNT_DETAIL_URL, PROFILE_URL, PAGE_HEADERS, CAPTURED, installFakeXhr, sendPageXhr, useInMemoryGmStorage, expectNoCredentialsInStorage, expectNoCredentialsInCalls } from '../../helpers/rogersBankPage';
+import {
+  ACCOUNT_ID,
+  CUSTOMER_ID,
+  TRANSACTIONS_URL,
+  REGENERATE_TOKEN_URL,
+  ACCOUNT_DETAIL_URL,
+  PROFILE_URL,
+  PAGE_HEADERS,
+  CAPTURED,
+  installFakeXhr,
+  sendPageXhr,
+  useInMemoryGmStorage,
+  expectNoCredentialsInStorage,
+  expectNoCredentialsInCalls,
+} from '../../helpers/rogersBankPage';
 
 vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),
@@ -33,9 +47,10 @@ import { debugLog } from '../../../src/core/utils';
 import toast from '../../../src/ui/toast';
 
 /** The per-request diagnostics logged by the network hooks */
-const observedRequestLogs = () => debugLog.mock.calls
-  .filter(([message]) => message === '[rogersbank] API request observed:')
-  .map(([, details]) => details);
+const observedRequestLogs = () =>
+  debugLog.mock.calls
+    .filter(([message]) => message === '[rogersbank] API request observed:')
+    .map(([, details]) => details);
 
 /** Credentials stored by older versions, to prove they are never read back */
 const STORED_BY_OLD_VERSION = {
@@ -324,14 +339,16 @@ describe('Rogers Bank credential capture', () => {
 
       sendPageXhr(PROFILE_URL);
 
-      expect(getRogersBankCredentials()).toEqual(expect.objectContaining({
-        authToken: CAPTURED.authToken,
-        accountIdEncoded: CAPTURED.accountIdEncoded,
-        customerIdEncoded: CAPTURED.customerIdEncoded,
-        deviceId: CAPTURED.deviceId,
-        accountId: null,
-        customerId: null,
-      }));
+      expect(getRogersBankCredentials()).toEqual(
+        expect.objectContaining({
+          authToken: CAPTURED.authToken,
+          accountIdEncoded: CAPTURED.accountIdEncoded,
+          customerIdEncoded: CAPTURED.customerIdEncoded,
+          deviceId: CAPTURED.deviceId,
+          accountId: null,
+          customerId: null,
+        }),
+      );
       expect(checkRogersBankAuth().authenticated).toBe(false);
 
       sendPageXhr(ACCOUNT_DETAIL_URL, {});
@@ -370,11 +387,13 @@ describe('Rogers Bank credential capture', () => {
         AccountId: 'encoded-other-account',
       });
 
-      expect(getRogersBankCredentials()).toEqual(expect.objectContaining({
-        accountId: '99999',
-        accountIdEncoded: 'encoded-other-account',
-        customerId: CAPTURED.customerId,
-      }));
+      expect(getRogersBankCredentials()).toEqual(
+        expect.objectContaining({
+          accountId: '99999',
+          accountIdEncoded: 'encoded-other-account',
+          customerId: CAPTURED.customerId,
+        }),
+      );
     });
 
     test('ignores requests to other hosts that carry the same headers', () => {
@@ -551,9 +570,15 @@ describe('Rogers Bank credential capture', () => {
         '[rogersbank] Rogers Bank API requests completed before the network hooks were installed (not captured):',
         { count: 2, endpoints: ['/corebank/v1/account/{id}/customer/{id}/detail', '/corebank/v1/profile'] },
       );
-      expect(debugLog).toHaveBeenCalledWith('[rogersbank] Network hooks installed:', expect.objectContaining({
-        xhr: true, fetch: true, readyState: 'complete', msSincePageStart: 42,
-      }));
+      expect(debugLog).toHaveBeenCalledWith(
+        '[rogersbank] Network hooks installed:',
+        expect.objectContaining({
+          xhr: true,
+          fetch: true,
+          readyState: 'complete',
+          msSincePageStart: 42,
+        }),
+      );
     });
   });
 
@@ -574,7 +599,9 @@ describe('Rogers Bank credential capture', () => {
   describe('describeEndpoint', () => {
     test('reports an unparseable URL', () => {
       const originalUrl = globalThis.URL;
-      globalThis.URL = function ThrowingURL() { throw new TypeError('bad'); };
+      globalThis.URL = function ThrowingURL() {
+        throw new TypeError('bad');
+      };
       try {
         expect(describeEndpoint('anything')).toBe('(unparseable URL)');
       } finally {

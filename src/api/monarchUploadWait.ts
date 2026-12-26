@@ -50,7 +50,11 @@ function getDelay(waitedMs: number): number {
  * processing. The limit counts only the waits between checks.
  */
 export async function waitForUpload<T extends UploadSession>({
-  label, fetchSession, maxWaitMs, maxConsecutiveErrors = Infinity, onStillProcessing,
+  label,
+  fetchSession,
+  maxWaitMs,
+  maxConsecutiveErrors = Infinity,
+  onStillProcessing,
 }: WaitOptions<T>): Promise<UploadOutcome<T>> {
   const startedAt = Date.now();
   let waitedMs = 0;
@@ -83,7 +87,9 @@ export async function waitForUpload<T extends UploadSession>({
 
     const elapsedMs = Date.now() - startedAt;
     if (session.status === 'completed' || session.status === 'failed' || session.status === 'errored') {
-      debugLog(`[timing] Monarch processed the ${label} upload in ${(elapsedMs / 1000).toFixed(1)} s (${session.status}, check ${checks})`);
+      debugLog(
+        `[timing] Monarch processed the ${label} upload in ${(elapsedMs / 1000).toFixed(1)} s (${session.status}, check ${checks})`,
+      );
       return { result: session.status === 'completed' ? 'completed' : 'failed', session };
     }
     debugLog(`The ${label} upload is still processing (${session.status}, check ${checks})`);

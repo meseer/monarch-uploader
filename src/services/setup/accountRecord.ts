@@ -13,7 +13,10 @@
 import accountService from '../common/accountService';
 import { formatDaysAgoLocal, formatDaysBeforeDate, getTodayLocal } from '../../core/utils';
 import {
-  applyRetentionLimits, getRetentionSettingsFromAccount, mergeNewestFirstRuns, type StoredTransaction,
+  applyRetentionLimits,
+  getRetentionSettingsFromAccount,
+  mergeNewestFirstRuns,
+  type StoredTransaction,
 } from '../../utils/transactionStorage';
 
 /** Kept with an account in this browser, and never part of the setup */
@@ -22,10 +25,7 @@ export const UPLOAD_RECORD_FIELDS = ['uploadedTransactions', 'uploadRecord'];
 /** Fistful keeps nothing for ever, so this stands for no limit */
 const UNLIMITED_DAYS = 730;
 
-export type BatchContents =
-  | { uploads: StoredTransaction[] }
-  | { known: StoredTransaction[] }
-  | { forget: string[] };
+export type BatchContents = { uploads: StoredTransaction[] } | { known: StoredTransaction[] } | { forget: string[] };
 
 export interface OpenedBatch {
   id: string;
@@ -43,26 +43,41 @@ export interface RecordState {
   toForget: Array<{ batch: string; ids: string[] }>;
 }
 
-const readAccount = (integrationId: string, accountId: string): Record<string, unknown> => accountService.getAccountData(integrationId, accountId) ?? {};
+const readAccount = (integrationId: string, accountId: string): Record<string, unknown> =>
+  accountService.getAccountData(integrationId, accountId) ?? {};
 
 export function readUploads(integrationId: string, accountId: string): StoredTransaction[] {
   const stored = readAccount(integrationId, accountId).uploadedTransactions;
   // Old versions stored the ids alone
-  return Array.isArray(stored) ? stored.map((entry: unknown) => (
-    typeof entry === 'object' && entry !== null ? entry as StoredTransaction : { id: String(entry), date: null, merchant: null }
-  )) : [];
+  return Array.isArray(stored)
+    ? stored.map((entry: unknown) =>
+        typeof entry === 'object' && entry !== null
+          ? (entry as StoredTransaction)
+          : { id: String(entry), date: null, merchant: null },
+      )
+    : [];
 }
 
 export function writeUploads(integrationId: string, accountId: string, uploads: StoredTransaction[]): void {
   const settings = getRetentionSettingsFromAccount(readAccount(integrationId, accountId));
-  accountService.updateAccountInList(integrationId, accountId, { uploadedTransactions: applyRetentionLimits(uploads, settings) });
+  accountService.updateAccountInList(integrationId, accountId, {
+    uploadedTransactions: applyRetentionLimits(uploads, settings),
+  });
 }
 
-export function readRecordState(integrationId: string, accountId: string, owner: string, generation: number): RecordState {
+export function readRecordState(
+  integrationId: string,
+  accountId: string,
+  owner: string,
+  generation: number,
+): RecordState {
   const state = readAccount(integrationId, accountId).uploadRecord as RecordState | undefined;
   if (state?.owner === owner && state.generation === generation) return state;
   return {
-    owner, generation, toSettle: [], toForget: [],
+    owner,
+    generation,
+    toSettle: [],
+    toForget: [],
   };
 }
 
@@ -74,7 +89,11 @@ export function changeRecordState(integrationId: string, accountId: string, stat
 export function startAnewIfOther(integrationId: string, accountId: string, owner: string, generation: number): void {
   const state = readAccount(integrationId, accountId).uploadRecord as RecordState | undefined;
   if (state?.owner === owner && state.generation === generation) return;
-  writeUploads(integrationId, accountId, readUploads(integrationId, accountId).map(({ isShared: _isShared, ...upload }) => upload));
+  writeUploads(
+    integrationId,
+    accountId,
+    readUploads(integrationId, accountId).map(({ isShared: _isShared, ...upload }) => upload),
+  );
   changeRecordState(integrationId, accountId, readRecordState(integrationId, accountId, owner, generation));
 }
 
@@ -115,7 +134,8 @@ export function mergeUploads(here: StoredTransaction[], batches: OpenedBatch[]):
     if (isShared && forgotten.has(upload.id)) return [];
     return [{ ...upload, ...(isShared ? { isShared } : {}), ...(isConfirmed === false ? { isConfirmed } : {}) }];
   });
-  const added = [...byId.values()].flat()
+  const added = [...byId.values()]
+    .flat()
     .map((upload): StoredTransaction => ({ ...upload, isShared: true }))
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
   return mergeNewestFirstRuns(merged, added);
@@ -143,7 +163,8 @@ export function forgetUploads(integrationId: string, accountId: string, ids?: Se
   const state = readAccount(integrationId, accountId).uploadRecord as RecordState | undefined;
   return accountService.updateAccountInList(integrationId, accountId, {
     uploadedTransactions: uploads.filter((upload) => !isGone(upload)),
-    ...(state && shared.length > 0 ? { uploadRecord: { ...state, toForget: [...state.toForget, { batch: crypto.randomUUID(), ids: shared }] } } : {}),
+    ...(state && shared.length > 0
+      ? { uploadRecord: { ...state, toForget: [...state.toForget, { batch: crypto.randomUUID(), ids: shared }] } }
+      : {}),
   });
 }
-

@@ -61,7 +61,6 @@ export {
   getForeignCurrencyCode,
   formatTransferNotes,
   formatPrettyDate,
-
   formatManagedOrderNotes,
   formatOptionsOrderNotes,
   getTransactionId,
@@ -74,7 +73,6 @@ export {
   extractOutgoingETransferDetails,
   formatOutgoingETransferDetails,
   extractInternalTransferAnnotation,
-
 };
 
 export {
@@ -82,7 +80,6 @@ export {
   INVESTMENT_REFUND_TRANSACTION_RULES,
   INVESTMENT_INSTITUTIONAL_TRANSFER_RULES,
   INVESTMENT_DEPOSIT_TRANSACTION_RULES,
-
   INVESTMENT_DIVIDEND_TRANSACTION_RULES,
   INVESTMENT_INTEREST_TRANSACTION_RULES,
   formatCorporateActionNotes,
@@ -131,15 +128,21 @@ export const CASH_TRANSACTION_RULES: CashTransactionRule[] = [
       let statementText: string;
       if (tx.type === 'WITHDRAWAL') {
         merchant = `e-Transfer to ${displayName}`;
-        statementText = email ? `Interac e-Transfer to ${displayName} (${email})` : `Interac e-Transfer to ${displayName}`;
+        statementText = email
+          ? `Interac e-Transfer to ${displayName} (${email})`
+          : `Interac e-Transfer to ${displayName}`;
       } else {
         merchant = `e-Transfer from ${displayName}`;
-        statementText = email ? `Interac e-Transfer from ${displayName} (${email})` : `Interac e-Transfer from ${displayName}`;
+        statementText = email
+          ? `Interac e-Transfer from ${displayName} (${email})`
+          : `Interac e-Transfer from ${displayName}`;
       }
       let notes = '';
       let technicalDetails = '';
       if (enrichmentMap && tx.externalCanonicalId) {
-        const statusSummary = enrichmentMap.get(`status-summary:${tx.externalCanonicalId}`) as StatusSummary | undefined;
+        const statusSummary = enrichmentMap.get(`status-summary:${tx.externalCanonicalId}`) as
+          | StatusSummary
+          | undefined;
         const statusAnnotation = extractStatusSummaryAnnotation(statusSummary);
         if (statusAnnotation) {
           debugLog(`Found status summary annotation for ${tx.externalCanonicalId}: "${statusAnnotation}"`);
@@ -178,7 +181,8 @@ export const CASH_TRANSACTION_RULES: CashTransactionRule[] = [
   },
   {
     id: 'spend-prepaid',
-    description: 'Prepaid card spending transactions (debit-style purchases in CASH account): SPEND/PREPAID and PREPAID_CARD/PURCHASE',
+    description:
+      'Prepaid card spending transactions (debit-style purchases in CASH account): SPEND/PREPAID and PREPAID_CARD/PURCHASE',
     match: (tx) => isPrepaidCardSpend(tx),
     process: (tx, enrichmentMap) => {
       const originalMerchant = (tx.spendMerchant as string | null | undefined) || 'Unknown Merchant';
@@ -214,7 +218,13 @@ export const CASH_TRANSACTION_RULES: CashTransactionRule[] = [
         return {
           category: autoCategory,
           merchant: applyMerchantMapping(originatorName),
-          originalStatement: formatAftOriginalStatement(tx.type, tx.subType, aftTransactionCategory, aftTransactionType, originatorName),
+          originalStatement: formatAftOriginalStatement(
+            tx.type,
+            tx.subType,
+            aftTransactionCategory,
+            aftTransactionType,
+            originatorName,
+          ),
           notes: '',
           technicalDetails: '',
           needsCategoryMapping: false,
@@ -225,7 +235,13 @@ export const CASH_TRANSACTION_RULES: CashTransactionRule[] = [
       return {
         category: null,
         merchant: applyMerchantMapping(originatorName),
-        originalStatement: formatAftOriginalStatement(tx.type, tx.subType, aftTransactionCategory, aftTransactionType, originatorName),
+        originalStatement: formatAftOriginalStatement(
+          tx.type,
+          tx.subType,
+          aftTransactionCategory,
+          aftTransactionType,
+          originatorName,
+        ),
         notes: '',
         technicalDetails: '',
         needsCategoryMapping: true,
@@ -247,7 +263,13 @@ export const CASH_TRANSACTION_RULES: CashTransactionRule[] = [
       return {
         category: null,
         merchant: applyMerchantMapping(originatorName),
-        originalStatement: formatAftOriginalStatement(tx.type, tx.subType, aftTransactionCategory, aftTransactionType, originatorName),
+        originalStatement: formatAftOriginalStatement(
+          tx.type,
+          tx.subType,
+          aftTransactionCategory,
+          aftTransactionType,
+          originatorName,
+        ),
         notes: '',
         technicalDetails: '',
         needsCategoryMapping: true,
@@ -322,7 +344,9 @@ export const CASH_TRANSACTION_RULES: CashTransactionRule[] = [
 
       let notes = '';
       if (enrichmentMap && tx.externalCanonicalId) {
-        const statusSummary = enrichmentMap.get(`status-summary:${tx.externalCanonicalId}`) as StatusSummary | undefined;
+        const statusSummary = enrichmentMap.get(`status-summary:${tx.externalCanonicalId}`) as
+          | StatusSummary
+          | undefined;
         const statusAnnotation = extractStatusSummaryAnnotation(statusSummary);
         if (statusAnnotation) {
           debugLog(`Found bill payment annotation for ${tx.externalCanonicalId}: "${statusAnnotation}"`);
@@ -445,7 +469,10 @@ export const CASH_TRANSACTION_RULES: CashTransactionRule[] = [
     process: (tx, fundsTransferMap) => {
       const accountName = getAccountNameById(tx.accountId);
       const fundsTransfer = fundsTransferMap?.get(tx.externalCanonicalId) as
-        | (FundsTransfer & { source?: { bankAccount?: Record<string, unknown> }; destination?: { bankAccount?: Record<string, unknown> } })
+        | (FundsTransfer & {
+            source?: { bankAccount?: Record<string, unknown> };
+            destination?: { bankAccount?: Record<string, unknown> };
+          })
         | undefined;
 
       let bankAccount: Record<string, unknown> | undefined;
@@ -534,4 +561,3 @@ export function hasRuleForTransaction(type: string, subType: string): boolean {
     }
   });
 }
-

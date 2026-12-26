@@ -61,9 +61,14 @@ vi.mock('../../src/services/common/configStore', () => ({
 
 // src/index.ts registers the modular integrations at startup
 beforeAll(() => {
-  [canadalifeManifest, wealthsimpleManifest].forEach((manifest) => registerIntegration({
-    manifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
-  }));
+  [canadalifeManifest, wealthsimpleManifest].forEach((manifest) =>
+    registerIntegration({
+      manifest,
+      api: {},
+      auth: {},
+      injectionPoint: { selectors: [], containerId: 'x' },
+    }),
+  );
 });
 
 // Mock console methods before running tests
@@ -269,10 +274,7 @@ describe('Utility Functions', () => {
       global.GM_getValue.mockReturnValue('debug');
 
       debugLog('test message');
-      expect(console.log).toHaveBeenCalledWith(
-        expect.stringMatching(timestampPattern),
-        'test message',
-      );
+      expect(console.log).toHaveBeenCalledWith(expect.stringMatching(timestampPattern), 'test message');
       expect(console.log.mock.calls[0][0]).toContain('[Monarch Uploader]');
     });
 
@@ -283,10 +285,7 @@ describe('Utility Functions', () => {
       debugLog('error message', 'error');
 
       expect(console.log).not.toHaveBeenCalled();
-      expect(console.error).toHaveBeenCalledWith(
-        expect.stringMatching(timestampPattern),
-        'error message',
-      );
+      expect(console.error).toHaveBeenCalledWith(expect.stringMatching(timestampPattern), 'error message');
       expect(console.error.mock.calls[0][0]).toContain('[ERROR][Monarch Uploader]');
     });
 
@@ -297,22 +296,13 @@ describe('Utility Functions', () => {
       debugLog('warning message', 'warning');
       debugLog('error message', 'error');
 
-      expect(console.info).toHaveBeenCalledWith(
-        expect.stringMatching(timestampPattern),
-        'info message',
-      );
+      expect(console.info).toHaveBeenCalledWith(expect.stringMatching(timestampPattern), 'info message');
       expect(console.info.mock.calls[0][0]).toContain('[INFO][Monarch Uploader]');
 
-      expect(console.warn).toHaveBeenCalledWith(
-        expect.stringMatching(timestampPattern),
-        'warning message',
-      );
+      expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(timestampPattern), 'warning message');
       expect(console.warn.mock.calls[0][0]).toContain('[WARNING][Monarch Uploader]');
 
-      expect(console.error).toHaveBeenCalledWith(
-        expect.stringMatching(timestampPattern),
-        'error message',
-      );
+      expect(console.error).toHaveBeenCalledWith(expect.stringMatching(timestampPattern), 'error message');
       expect(console.error.mock.calls[0][0]).toContain('[ERROR][Monarch Uploader]');
     });
 
@@ -334,30 +324,21 @@ describe('Utility Functions', () => {
     it('logInfo should call debugLog with info level', () => {
       global.GM_getValue.mockReturnValue('debug');
       logInfo('test info');
-      expect(console.info).toHaveBeenCalledWith(
-        expect.stringMatching(timestampPattern),
-        'test info',
-      );
+      expect(console.info).toHaveBeenCalledWith(expect.stringMatching(timestampPattern), 'test info');
       expect(console.info.mock.calls[0][0]).toContain('[INFO][Monarch Uploader]');
     });
 
     it('logWarning should call debugLog with warning level', () => {
       global.GM_getValue.mockReturnValue('debug');
       logWarning('test warning');
-      expect(console.warn).toHaveBeenCalledWith(
-        expect.stringMatching(timestampPattern),
-        'test warning',
-      );
+      expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(timestampPattern), 'test warning');
       expect(console.warn.mock.calls[0][0]).toContain('[WARNING][Monarch Uploader]');
     });
 
     it('logError should call debugLog with error level', () => {
       global.GM_getValue.mockReturnValue('debug');
       logError('test error');
-      expect(console.error).toHaveBeenCalledWith(
-        expect.stringMatching(timestampPattern),
-        'test error',
-      );
+      expect(console.error).toHaveBeenCalledWith(expect.stringMatching(timestampPattern), 'test error');
       expect(console.error.mock.calls[0][0]).toContain('[ERROR][Monarch Uploader]');
     });
   });
@@ -444,14 +425,20 @@ describe('Utility Functions', () => {
   });
 
   describe('getMinRetentionForInstitution', () => {
-    const stored = (value) => globalThis.GM_getValue.mockImplementation((key, fallback) => (
-      key === 'wealthsimple_accounts_list' ? value : fallback
-    ));
+    const stored = (value) =>
+      globalThis.GM_getValue.mockImplementation((key, fallback) =>
+        key === 'wealthsimple_accounts_list' ? value : fallback,
+      );
 
     it('returns the shortest limited retention of the stored accounts', () => {
-      stored(JSON.stringify([
-        { transactionRetentionDays: 0 }, { transactionRetentionDays: 60 }, { transactionRetentionDays: null }, { transactionRetentionDays: 30 },
-      ]));
+      stored(
+        JSON.stringify([
+          { transactionRetentionDays: 0 },
+          { transactionRetentionDays: 60 },
+          { transactionRetentionDays: null },
+          { transactionRetentionDays: 30 },
+        ]),
+      );
       expect(getMinRetentionForInstitution('wealthsimple')).toBe(30);
     });
 
@@ -612,7 +599,9 @@ describe('Utility Functions', () => {
     });
 
     it('should handle errors gracefully', async () => {
-      global.GM_listValues.mockImplementationOnce(() => { throw new Error('Storage error'); });
+      global.GM_listValues.mockImplementationOnce(() => {
+        throw new Error('Storage error');
+      });
 
       await expect(clearAllGmStorage()).resolves.not.toThrow();
     });
@@ -677,10 +666,10 @@ describe('Utility Functions', () => {
 
   describe('formatAmount', () => {
     it('should remove trailing zeros from decimal numbers', () => {
-      expect(formatAmount(1.0000)).toBe('1');
-      expect(formatAmount(0.0500)).toBe('0.05');
-      expect(formatAmount(45.2300)).toBe('45.23');
-      expect(formatAmount(100.1000)).toBe('100.1');
+      expect(formatAmount(1.0)).toBe('1');
+      expect(formatAmount(0.05)).toBe('0.05');
+      expect(formatAmount(45.23)).toBe('45.23');
+      expect(formatAmount(100.1)).toBe('100.1');
     });
 
     it('should preserve meaningful decimal places', () => {
@@ -716,12 +705,12 @@ describe('Utility Functions', () => {
 
     it('should handle very small decimals', () => {
       expect(formatAmount(0.00001)).toBe('0.00001');
-      expect(formatAmount(0.000010000)).toBe('0.00001');
+      expect(formatAmount(0.00001)).toBe('0.00001');
     });
 
     it('should handle negative numbers', () => {
-      expect(formatAmount(-1.0000)).toBe('-1');
-      expect(formatAmount(-0.0500)).toBe('-0.05');
+      expect(formatAmount(-1.0)).toBe('-1');
+      expect(formatAmount(-0.05)).toBe('-0.05');
       expect(formatAmount(-45.23)).toBe('-45.23');
     });
   });
@@ -741,11 +730,7 @@ describe('Utility Functions', () => {
     it('should clear upload dates for rogersbank', async () => {
       const mockLoc = { hostname: 'online.rogersbank.com' };
 
-      global.GM_listValues.mockReturnValue([
-        'rogersbank_last_upload_date_acc1',
-        'rogersbank_from_date',
-        'other_key',
-      ]);
+      global.GM_listValues.mockReturnValue(['rogersbank_last_upload_date_acc1', 'rogersbank_from_date', 'other_key']);
       global.GM_deleteValue.mockResolvedValue(undefined);
 
       await clearLastUploadedDate(mockLoc);

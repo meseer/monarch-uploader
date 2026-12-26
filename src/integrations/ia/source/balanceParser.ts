@@ -98,8 +98,8 @@ export function parseBalancePage(html: string): IaBalancePage {
   const total = cell ? readCellAmount(cell) : null;
   if (total === null) {
     throw new Error(
-      'iA portal: could not find the plan balance (.reerContainer table tr.lastLine). '
-      + 'The portal layout may have changed, or you may be signed out.',
+      'iA portal: could not find the plan balance (.reerContainer table tr.lastLine). ' +
+        'The portal layout may have changed, or you may be signed out.',
     );
   }
   return { total, subBalances: parseSubBalances(doc) };

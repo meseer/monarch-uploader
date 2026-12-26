@@ -76,11 +76,13 @@ describe('getForeignCurrencyCode', () => {
   });
 
   it('prefers originalCurrency (credit card activity) over foreignCurrency', () => {
-    expect(getForeignCurrencyCode({
-      isForeign: true,
-      originalCurrency: 'EUR',
-      foreignCurrency: 'GBP',
-    })).toBe('EUR');
+    expect(
+      getForeignCurrencyCode({
+        isForeign: true,
+        originalCurrency: 'EUR',
+        foreignCurrency: 'GBP',
+      }),
+    ).toBe('EUR');
   });
 
   it('falls back to foreignCurrency (spend transactions)', () => {
@@ -152,9 +154,12 @@ describe('formatSpendNotes', () => {
   });
 
   it('omits the reward rate when it is not a parseable number', () => {
-    const notes = formatSpendNotes(
-      { isForeign: false, hasReward: true, rewardAmount: '0.94', rewardRate: 'not-a-number' },
-    );
+    const notes = formatSpendNotes({
+      isForeign: false,
+      hasReward: true,
+      rewardAmount: '0.94',
+      rewardRate: 'not-a-number',
+    });
 
     expect(notes).toBe('Rewards: 0.94');
     expect(notes).not.toContain('NaN');
@@ -222,9 +227,7 @@ describe('formatSpendNotes', () => {
   });
 
   it('still reports rewards for a domestic transaction', () => {
-    const notes = formatSpendNotes(
-      { isForeign: false, hasReward: true, rewardAmount: '0.25', rewardRate: '0.01' },
-    );
+    const notes = formatSpendNotes({ isForeign: false, hasReward: true, rewardAmount: '0.25', rewardRate: '0.01' });
 
     expect(notes).toBe('Rewards: 0.25 (rate: 1%)');
   });
@@ -272,12 +275,17 @@ describe('spend-prepaid rule - FX handling', () => {
   it('sets the currency tag while pending even when the FX rate is still missing', () => {
     // The currency is known as soon as isForeign + a currency code are present,
     // independently of whether the rate (and therefore the note) is available.
-    const enrichmentMap = new Map([['spend:spend-tx-1', {
-      isForeign: true,
-      originalCurrency: 'EUR',
-      foreignExchangeRate: null,
-      hasReward: false,
-    }]]);
+    const enrichmentMap = new Map([
+      [
+        'spend:spend-tx-1',
+        {
+          isForeign: true,
+          originalCurrency: 'EUR',
+          foreignExchangeRate: null,
+          hasReward: false,
+        },
+      ],
+    ]);
 
     const result = applyTransactionRule(buildPrepaidTransaction('authorized'), enrichmentMap);
 

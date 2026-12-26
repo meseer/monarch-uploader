@@ -104,9 +104,7 @@ describe('separateAndDeduplicateTransactions — colliding settled transactions'
 
     // Length invariant: one output row per input row, no silent drop.
     expect(result.settled).toHaveLength(3);
-    expect(result.settled.map((tx) => tx.referenceNumber)).toEqual([
-      'REF-AAA', 'REF-LUNCH', 'REF-BBB',
-    ]);
+    expect(result.settled.map((tx) => tx.referenceNumber)).toEqual(['REF-AAA', 'REF-LUNCH', 'REF-BBB']);
   });
 
   it('preserves oldest-first input order that buildTransactionRefs depends on', async () => {

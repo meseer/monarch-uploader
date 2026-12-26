@@ -72,9 +72,10 @@ export function createStatus(text: string, kind: 'success' | 'error' | 'neutral'
   const status = document.createElement('div');
   status.id = 'fistful-status';
   status.setAttribute('role', 'status');
-  const colors = kind === 'neutral'
-    ? 'background-color: var(--mu-bg-secondary, #f8f9fa); border: 1px solid var(--mu-border, #e0e0e0);'
-    : `background-color: var(--mu-status-${kind}-bg, ${STATUS_FALLBACKS[kind].bg}); border: 1px solid var(--mu-status-${kind}-border, ${STATUS_FALLBACKS[kind].border}); color: var(--mu-status-${kind}-text, ${STATUS_FALLBACKS[kind].text});`;
+  const colors =
+    kind === 'neutral'
+      ? 'background-color: var(--mu-bg-secondary, #f8f9fa); border: 1px solid var(--mu-border, #e0e0e0);'
+      : `background-color: var(--mu-status-${kind}-bg, ${STATUS_FALLBACKS[kind].bg}); border: 1px solid var(--mu-status-${kind}-border, ${STATUS_FALLBACKS[kind].border}); color: var(--mu-status-${kind}-text, ${STATUS_FALLBACKS[kind].text});`;
   status.style.cssText = `padding: 12px; margin: 15px 0; border-radius: 6px; font-weight: 500; ${colors}`;
   status.textContent = text;
   return status;
@@ -84,7 +85,10 @@ export function createStatus(text: string, kind: 'success' | 'error' | 'neutral'
 export function createCountNote(): HTMLElement {
   const note = document.createElement('p');
   note.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); margin: 12px 0 0 0; line-height: 1.4;';
-  note.append('Once a day, this device sends Fistful a random number and the uploader\'s version, so it can be counted. ', createPrivacyLink('fistful-privacy-link'));
+  note.append(
+    "Once a day, this device sends Fistful a random number and the uploader's version, so it can be counted. ",
+    createPrivacyLink('fistful-privacy-link'),
+  );
   return note;
 }
 
@@ -108,7 +112,11 @@ export function openConnectWindow(code?: string): Window | null {
   const height = 720;
   const left = Math.round((window.screen.width - width) / 2);
   const top = Math.round((window.screen.height - height) / 2);
-  return window.open(`${API.FISTFUL_URL}/connect${code ? `#${code}` : ''}`, 'fistfulConnect', `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`);
+  return window.open(
+    `${API.FISTFUL_URL}/connect${code ? `#${code}` : ''}`,
+    'fistfulConnect',
+    `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`,
+  );
 }
 
 export function closeWindow(signInWindow: Window): void {

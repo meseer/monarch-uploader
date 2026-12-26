@@ -15,8 +15,12 @@ import { holdingsHooks } from './holdings';
 import { resolveQuestradeCategories } from './orderCategories';
 import { getTransactionId } from './transactionRules';
 import {
-  processQuestradeTransaction, toActivityTransaction, toOrderTransactions, withoutOrderedTrades,
-  type ProcessedQuestradeTransaction, type QuestradeSourceTransaction,
+  processQuestradeTransaction,
+  toActivityTransaction,
+  toOrderTransactions,
+  withoutOrderedTrades,
+  type ProcessedQuestradeTransaction,
+  type QuestradeSourceTransaction,
 } from './transactions';
 
 /** Details of an activity row, or null when they could not be loaded. */
@@ -46,10 +50,12 @@ async function addDetails(
 ) {
   const uploadedIds = getUploadedTransactionIds('questrade', accountId);
   const newRows = rows.filter((row) => !uploadedIds.has(getTransactionId(row)));
-  const detailsByRow = new Map(await mapInParallel(newRows, async (row, index) => {
-    onProgress(`Loading transaction details (${index + 1}/${newRows.length})...`);
-    return [row, await fetchDetails(client, row)] as const;
-  }));
+  const detailsByRow = new Map(
+    await mapInParallel(newRows, async (row, index) => {
+      onProgress(`Loading transaction details (${index + 1}/${newRows.length})...`);
+      return [row, await fetchDetails(client, row)] as const;
+    }),
+  );
   const settled: QuestradeSourceTransaction[] = [];
   const invalid: InvalidSourceTransaction[] = [];
 
@@ -119,9 +125,8 @@ const syncHooks: SyncHooks = {
   // Questrade has no pending transactions
   getPendingRefId: () => '',
 
-  resolveCategories: (transactions, accountId) => (
-    resolveQuestradeCategories(transactions as ProcessedQuestradeTransaction[], accountId)
-  ),
+  resolveCategories: (transactions, accountId) =>
+    resolveQuestradeCategories(transactions as ProcessedQuestradeTransaction[], accountId),
 
   buildTransactionNotes: (tx) => String(tx.notes || ''),
 

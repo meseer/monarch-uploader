@@ -16,9 +16,7 @@ import type { IaTransactionRow } from '../../source/types';
 
 export type RowKind = 'transfer-in' | 'transfer-out' | 'buy' | 'sell' | 'fee';
 
-export type Classification =
-  | { kind: RowKind; category: string; sign: 1 | -1 }
-  | { skip: string };
+export type Classification = { kind: RowKind; category: string; sign: 1 | -1 } | { skip: string };
 
 /** Type-label keywords, matched on the lowercased, accent-stripped label. */
 const OUTFLOW_LABEL = /withdraw|retrait|redemption|rachat|transfer.?out|transfert.?sortant/;
@@ -57,9 +55,7 @@ export function classifyRow(row: IaTransactionRow): Classification {
   const outflow = negativeNumbers || labelSaysOut;
 
   if (isFundRow(row)) {
-    return outflow
-      ? { kind: 'sell', category: 'Sell', sign: 1 }
-      : { kind: 'buy', category: 'Buy', sign: -1 };
+    return outflow ? { kind: 'sell', category: 'Sell', sign: 1 } : { kind: 'buy', category: 'Buy', sign: -1 };
   }
 
   if (outflow) {

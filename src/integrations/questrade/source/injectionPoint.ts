@@ -15,10 +15,7 @@ const ACCOUNT_PAGE = /^\/investing\/summary\/accounts\/([^/?#]+)/;
  * @param url - `location.pathname`
  * @returns The page's account, or an empty list when it is not among them
  */
-export function selectAccountPageAccounts(
-  accounts: Record<string, unknown>[],
-  url: string,
-): Record<string, unknown>[] {
+export function selectAccountPageAccounts(accounts: Record<string, unknown>[], url: string): Record<string, unknown>[] {
   const accountId = ACCOUNT_PAGE.exec(url)?.[1];
   return accounts.filter((account) => account.accountId === accountId);
 }
@@ -87,9 +84,7 @@ const injectionPoint: IntegrationInjectionPoint = {
       urlPattern: ACCOUNT_PAGE,
       uiType: 'single-account',
       selectAccounts: selectAccountPageAccounts,
-      selectors: [
-        { selector: 'app-general-account-sidebar', insertMethod: 'insertBefore' },
-      ],
+      selectors: [{ selector: 'app-general-account-sidebar', insertMethod: 'insertBefore' }],
     },
   ],
   appPagePatterns: [/^\/investing\/summary/],

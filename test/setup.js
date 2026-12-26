@@ -1,7 +1,5 @@
 import nodeCrypto from 'crypto';
-import {
-  DecompressionStream, ReadableStream, TransformStream, WritableStream,
-} from 'stream/web';
+import { DecompressionStream, ReadableStream, TransformStream, WritableStream } from 'stream/web';
 import { TextEncoder } from 'util';
 
 // Expose Web Streams globals inside Vitest vmThreads contexts so packages like

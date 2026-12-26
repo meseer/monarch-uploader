@@ -26,9 +26,7 @@ interface OfferDialog {
  * @param id - Starts the ids of what is in it
  */
 export function showOfferDialog(
-  {
-    id, title, text, footer,
-  }: { id: string; title: string; text: string; footer?: HTMLElement },
+  { id, title, text, footer }: { id: string; title: string; text: string; footer?: HTMLElement },
   start: (dialog: OfferDialog) => void,
 ): Promise<void> {
   return new Promise((resolve) => {
@@ -36,13 +34,15 @@ export function showOfferDialog(
 
     const overlay = document.createElement('div');
     overlay.id = `${id}-overlay`;
-    overlay.style.cssText = 'position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; background: var(--mu-overlay-bg, rgba(0, 0, 0, 0.7));';
+    overlay.style.cssText =
+      'position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; background: var(--mu-overlay-bg, rgba(0, 0, 0, 0.7));';
     const modal = document.createElement('div');
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-labelledby', `${id}-title`);
     modal.tabIndex = -1;
-    modal.style.cssText = 'width: 90%; max-width: 400px; box-sizing: border-box; padding: 25px; border-radius: 8px; outline: none; background: var(--mu-bg-primary, white); color: var(--mu-text-primary, #333); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;';
+    modal.style.cssText =
+      'width: 90%; max-width: 400px; box-sizing: border-box; padding: 25px; border-radius: 8px; outline: none; background: var(--mu-bg-primary, white); color: var(--mu-text-primary, #333); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;';
     const heading = document.createElement('h2');
     heading.id = `${id}-title`;
     heading.style.cssText = 'margin: 0; font-size: 1.2em;';

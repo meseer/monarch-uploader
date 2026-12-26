@@ -32,7 +32,9 @@ export async function waitForToken(): Promise<string | null> {
   let token = readToken();
   for (const delay of RETRY_DELAYS_MS) {
     if (token) break;
-    await new Promise((resolve) => { setTimeout(resolve, delay); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, delay);
+    });
     token = readToken();
   }
   return token;

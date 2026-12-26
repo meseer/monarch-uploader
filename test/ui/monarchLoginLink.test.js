@@ -18,7 +18,8 @@ vi.mock('../../src/core/utils', () => ({
 
 vi.mock('../../src/core/config', () => ({
   STORAGE: {
-    MONARCH_CSRF_TOKEN: 'monarch_csrf_token', MONARCH_SESSION_EXPIRES_AT: 'monarch_session_expires_at',
+    MONARCH_CSRF_TOKEN: 'monarch_csrf_token',
+    MONARCH_SESSION_EXPIRES_AT: 'monarch_session_expires_at',
   },
   API: {
     MONARCH_APP_URL: 'https://app.monarch.com',
@@ -242,11 +243,7 @@ describe('Monarch Login Link Component', () => {
 
       ensureMonarchAuthentication(null, 'test upload');
 
-      expect(toast.show).toHaveBeenCalledWith(
-        'Please log in to Monarch Money to test upload',
-        'info',
-        3000,
-      );
+      expect(toast.show).toHaveBeenCalledWith('Please log in to Monarch Money to test upload', 'info', 3000);
       expect(global.window.open).toHaveBeenCalled();
 
       // Don't await the promise as it's designed to wait for user interaction
@@ -260,11 +257,7 @@ describe('Monarch Login Link Component', () => {
 
       ensureMonarchAuthentication();
 
-      expect(toast.show).toHaveBeenCalledWith(
-        'Please log in to Monarch Money to upload data',
-        'info',
-        3000,
-      );
+      expect(toast.show).toHaveBeenCalledWith('Please log in to Monarch Money to upload data', 'info', 3000);
     });
 
     test('should resolve true once the login popup reports credentials', async () => {
@@ -346,11 +339,7 @@ describe('Monarch Login Link Component', () => {
       vi.advanceTimersByTime(1000);
 
       expect(mockPopup.close).toHaveBeenCalled();
-      expect(toast.show).toHaveBeenCalledWith(
-        'Successfully connected to Monarch Money!',
-        'info',
-        3000,
-      );
+      expect(toast.show).toHaveBeenCalledWith('Successfully connected to Monarch Money!', 'info', 3000);
       expect(stateManager.notifyListeners).toHaveBeenCalledWith('auth');
       expect(onSuccess).toHaveBeenCalled();
     });
@@ -401,11 +390,7 @@ describe('Monarch Login Link Component', () => {
       // Advance timer to trigger interval check
       vi.advanceTimersByTime(1000);
 
-      expect(toast.show).toHaveBeenCalledWith(
-        'Successfully connected to Monarch Money!',
-        'info',
-        3000,
-      );
+      expect(toast.show).toHaveBeenCalledWith('Successfully connected to Monarch Money!', 'info', 3000);
       expect(onSuccess).toHaveBeenCalled();
     });
 
@@ -427,14 +412,16 @@ describe('Monarch Login Link Component', () => {
       vi.advanceTimersByTime(600000);
 
       expect(mockPopup.close).toHaveBeenCalled();
-      expect(toast.show).toHaveBeenCalledWith(
-        'Login timeout. Please try again if needed.',
-        'warning',
-      );
+      expect(toast.show).toHaveBeenCalledWith('Login timeout. Please try again if needed.', 'warning');
     });
 
     test('should handle popup close error during timeout', () => {
-      const mockPopup = { closed: false, close: vi.fn(() => { throw new Error('Close error'); }) };
+      const mockPopup = {
+        closed: false,
+        close: vi.fn(() => {
+          throw new Error('Close error');
+        }),
+      };
       global.window.open.mockReturnValue(mockPopup);
       const toast = toastModule.default;
 
@@ -452,14 +439,16 @@ describe('Monarch Login Link Component', () => {
         vi.advanceTimersByTime(600000);
       }).not.toThrow();
 
-      expect(toast.show).toHaveBeenCalledWith(
-        'Login timeout. Please try again if needed.',
-        'warning',
-      );
+      expect(toast.show).toHaveBeenCalledWith('Login timeout. Please try again if needed.', 'warning');
     });
 
     test('should handle popup close error during success', () => {
-      const mockPopup = { closed: false, close: vi.fn(() => { throw new Error('Close error'); }) };
+      const mockPopup = {
+        closed: false,
+        close: vi.fn(() => {
+          throw new Error('Close error');
+        }),
+      };
       global.window.open.mockReturnValue(mockPopup);
       const onSuccess = vi.fn();
       const toast = toastModule.default;
@@ -481,11 +470,7 @@ describe('Monarch Login Link Component', () => {
         vi.advanceTimersByTime(1000);
       }).not.toThrow();
 
-      expect(toast.show).toHaveBeenCalledWith(
-        'Successfully connected to Monarch Money!',
-        'info',
-        3000,
-      );
+      expect(toast.show).toHaveBeenCalledWith('Successfully connected to Monarch Money!', 'info', 3000);
       expect(onSuccess).toHaveBeenCalled();
     });
 
@@ -516,7 +501,9 @@ describe('Monarch Login Link Component', () => {
     test('should handle success callback errors gracefully', () => {
       const mockPopup = { closed: false, close: vi.fn() };
       global.window.open.mockReturnValue(mockPopup);
-      const onSuccess = vi.fn(() => { throw new Error('Callback error'); });
+      const onSuccess = vi.fn(() => {
+        throw new Error('Callback error');
+      });
       const toast = toastModule.default;
 
       global.GM_getValue.mockReturnValue(null);
@@ -536,11 +523,7 @@ describe('Monarch Login Link Component', () => {
         vi.advanceTimersByTime(1000);
       }).not.toThrow();
 
-      expect(toast.show).toHaveBeenCalledWith(
-        'Successfully connected to Monarch Money!',
-        'info',
-        3000,
-      );
+      expect(toast.show).toHaveBeenCalledWith('Successfully connected to Monarch Money!', 'info', 3000);
       expect(onSuccess).toHaveBeenCalled();
     });
 
@@ -565,11 +548,7 @@ describe('Monarch Login Link Component', () => {
         vi.advanceTimersByTime(1000);
       }).not.toThrow();
 
-      expect(toast.show).toHaveBeenCalledWith(
-        'Successfully connected to Monarch Money!',
-        'info',
-        3000,
-      );
+      expect(toast.show).toHaveBeenCalledWith('Successfully connected to Monarch Money!', 'info', 3000);
     });
   });
 
@@ -620,11 +599,7 @@ describe('Monarch Login Link Component', () => {
 
       link.dispatchEvent(clickEvent);
 
-      expect(toast.show).toHaveBeenCalledWith(
-        'Opening Monarch Money login...',
-        'info',
-        2000,
-      );
+      expect(toast.show).toHaveBeenCalledWith('Opening Monarch Money login...', 'info', 2000);
     });
   });
 

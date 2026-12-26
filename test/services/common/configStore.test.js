@@ -50,7 +50,10 @@ describe('configStore', () => {
     });
     GM_listValues.mockImplementation(() => Object.keys(gmStore));
     registerIntegration({
-      manifest: canadalifeManifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
+      manifest: canadalifeManifest,
+      api: {},
+      auth: {},
+      injectionPoint: { selectors: [], containerId: 'x' },
     });
   });
 
@@ -425,12 +428,13 @@ describe('configStore', () => {
 
   describe('modular integrations resolved through the registry', () => {
     /** Register a modular integration with the minimum the registry requires */
-    const register = (manifest) => registerIntegration({
-      manifest,
-      api: { fetch: vi.fn() },
-      auth: { checkStatus: vi.fn() },
-      injectionPoint: { selectors: [] },
-    });
+    const register = (manifest) =>
+      registerIntegration({
+        manifest,
+        api: { fetch: vi.fn() },
+        auth: { checkStatus: vi.fn() },
+        injectionPoint: { selectors: [] },
+      });
 
     afterEach(() => {
       clearRegistry();

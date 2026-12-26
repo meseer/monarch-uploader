@@ -54,7 +54,9 @@ export async function syncCreditLimit(
       return { success: true, message: `$${creditLimit.toLocaleString()}`, skipped: false };
     }
 
-    debugLog(`[${integrationId}] Credit limit update returned but value not applied. Expected: ${creditLimit}, Got: ${updatedAccount?.limit}`);
+    debugLog(
+      `[${integrationId}] Credit limit update returned but value not applied. Expected: ${creditLimit}, Got: ${updatedAccount?.limit}`,
+    );
     return { success: false, message: 'Value not applied', skipped: false };
   } catch (error) {
     debugLog(`[${integrationId}] Error syncing credit limit:`, error);

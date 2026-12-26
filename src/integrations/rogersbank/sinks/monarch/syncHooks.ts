@@ -52,7 +52,10 @@ async function fetchTransactions(
 
   if (result.truncated) {
     debugLog('[rogersbank] Activity list truncated at the API limit; older activities may be missing');
-    toast.show('Rogers Bank returned its maximum of 1000 transactions, so older ones may be missing. Balance history for early dates may be approximate.', 'warning');
+    toast.show(
+      'Rogers Bank returned its maximum of 1000 transactions, so older ones may be missing. Balance history for early dates may be approximate.',
+      'warning',
+    );
   }
 
   const { settled, pending } = separateActivities(result.transactions);
@@ -68,7 +71,12 @@ async function fetchTransactions(
  * unless the account's `invertBalance` setting is on.
  */
 function buildBalanceHistory({
-  currentBalance, metadata, fromDate, invertBalance, firstSync, today,
+  currentBalance,
+  metadata,
+  fromDate,
+  invertBalance,
+  firstSync,
+  today,
 }: Parameters<NonNullable<SyncHooks['buildBalanceHistory']>>[0]) {
   if (currentBalance === null || currentBalance === undefined) return null;
   const sign = (amount: number): number => (invertBalance ? amount : -amount);
@@ -113,9 +121,8 @@ const rogersbankSyncHooks: SyncHooks = {
   processTransactions: processRogersTransactions as unknown as SyncHooks['processTransactions'],
   getSettledRefId: getSettledDedupKey,
   getPendingRefId: (tx) => (tx.pendingId as string) || '',
-  resolveCategories: ((transactions: ProcessedRogersTransaction[], accountId: string) => (
-    resolveRogersCategories(transactions, accountId)
-  )) as unknown as SyncHooks['resolveCategories'],
+  resolveCategories: ((transactions: ProcessedRogersTransaction[], accountId: string) =>
+    resolveRogersCategories(transactions, accountId)) as unknown as SyncHooks['resolveCategories'],
   buildTransactionNotes,
 
   getPendingIdFields: getPendingIdFields as SyncHooks['getPendingIdFields'],

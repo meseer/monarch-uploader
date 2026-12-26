@@ -38,7 +38,10 @@ describe('validateTransaction', () => {
     const result = validateTransaction(raw(), accountId);
     expect(result.invalid).toBeUndefined();
     expect(result.transaction).toMatchObject({
-      transactionId: 'tx-1', postedDate: '2026-11-30', debitCredit: 'DEBIT', signedFinalAmount: 73.32,
+      transactionId: 'tx-1',
+      postedDate: '2026-11-30',
+      debitCredit: 'DEBIT',
+      signedFinalAmount: 73.32,
     });
   });
 
@@ -57,19 +60,26 @@ describe('validateTransaction', () => {
 
   it('accepts either sign for DEBIT and CREDIT', () => {
     expect(validateTransaction(raw({ signedFinalAmount: -73.32 }), accountId).transaction).toBeDefined();
-    expect(validateTransaction(raw({ debitCredit: 'CREDIT', signedFinalAmount: -50 }), accountId).transaction).toBeDefined();
-    expect(validateTransaction(raw({ debitCredit: 'CREDIT', signedFinalAmount: 50 }), accountId).transaction).toBeDefined();
+    expect(
+      validateTransaction(raw({ debitCredit: 'CREDIT', signedFinalAmount: -50 }), accountId).transaction,
+    ).toBeDefined();
+    expect(
+      validateTransaction(raw({ debitCredit: 'CREDIT', signedFinalAmount: 50 }), accountId).transaction,
+    ).toBeDefined();
   });
 
   it('normalizes tolerable variations instead of rejecting them', () => {
-    const result = validateTransaction(raw({
-      accountId: undefined,
-      pcbTransactionNumber: 12345,
-      postedDate: '2026-11-30T05:00:00Z',
-      debitCredit: ' credit ',
-      currencyCode: undefined,
-      signedFinalAmount: '4.29',
-    }), accountId);
+    const result = validateTransaction(
+      raw({
+        accountId: undefined,
+        pcbTransactionNumber: 12345,
+        postedDate: '2026-11-30T05:00:00Z',
+        debitCredit: ' credit ',
+        currencyCode: undefined,
+        signedFinalAmount: '4.29',
+      }),
+      accountId,
+    );
 
     expect(result.transaction).toMatchObject({
       accountId,
@@ -82,18 +92,23 @@ describe('validateTransaction', () => {
   });
 
   it('accepts lowercase CAD and a zero amount', () => {
-    expect(validateTransaction(raw({ currencyCode: 'cad', signedFinalAmount: 0 }), accountId).transaction).toBeDefined();
+    expect(
+      validateTransaction(raw({ currencyCode: 'cad', signedFinalAmount: 0 }), accountId).transaction,
+    ).toBeDefined();
   });
 
   it('reports every failed check with a readable reason', () => {
-    const result = validateTransaction(raw({
-      accountId: 'other-account',
-      pcbTransactionNumber: '  ',
-      postedDate: 'yesterday',
-      signedFinalAmount: 'n/a',
-      debitCredit: 'PAYMENT',
-      currencyCode: 'USD',
-    }), accountId);
+    const result = validateTransaction(
+      raw({
+        accountId: 'other-account',
+        pcbTransactionNumber: '  ',
+        postedDate: 'yesterday',
+        signedFinalAmount: 'n/a',
+        debitCredit: 'PAYMENT',
+        currencyCode: 'USD',
+      }),
+      accountId,
+    );
 
     expect(result.transaction).toBeUndefined();
     expect(result.invalid).toEqual({
@@ -126,10 +141,12 @@ describe('validateTransaction', () => {
   });
 
   it('rejects non-finite amounts and non-object records', () => {
-    expect(validateTransaction(raw({ signedFinalAmount: Number.NaN }), accountId).invalid.reasons)
-      .toEqual(['Unreadable amount (NaN)']);
-    expect(validateTransaction(raw({ signedFinalAmount: { value: 1 } }), accountId).invalid.reasons)
-      .toEqual(['Unreadable amount (object)']);
+    expect(validateTransaction(raw({ signedFinalAmount: Number.NaN }), accountId).invalid.reasons).toEqual([
+      'Unreadable amount (NaN)',
+    ]);
+    expect(validateTransaction(raw({ signedFinalAmount: { value: 1 } }), accountId).invalid.reasons).toEqual([
+      'Unreadable amount (object)',
+    ]);
     expect(validateTransaction(null, accountId).invalid).toEqual({ reasons: ['Unreadable transaction record'] });
     expect(validateTransaction([], accountId).invalid).toEqual({ reasons: ['Unreadable transaction record'] });
   });

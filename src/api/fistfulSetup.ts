@@ -47,7 +47,10 @@ export interface SaveResult {
 
 /** Fistful answered, and refused. `type` says why. */
 export class FistfulRefusedError extends Error {
-  constructor(public readonly type: string, status: number) {
+  constructor(
+    public readonly type: string,
+    status: number,
+  ) {
     super(`Fistful refused with ${type} (${status})`);
     this.name = 'FistfulRefusedError';
   }
@@ -56,14 +59,18 @@ export class FistfulRefusedError extends Error {
 function readBody(response: HttpResponse): Record<string, unknown> {
   try {
     const body = JSON.parse(response.responseText) as unknown;
-    return typeof body === 'object' && body !== null ? body as Record<string, unknown> : {};
+    return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
   } catch {
     return {};
   }
 }
 
 /** @returns The body of the answer, or nothing if it has none */
-export async function callFistful(method: 'GET' | 'PUT' | 'DELETE', path: string, data?: object): Promise<Record<string, unknown>> {
+export async function callFistful(
+  method: 'GET' | 'PUT' | 'DELETE',
+  path: string,
+  data?: object,
+): Promise<Record<string, unknown>> {
   const response = await createGMHttpClient().request({
     method,
     url: `${BASE_URL}/${path}`,

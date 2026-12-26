@@ -24,13 +24,15 @@ const ACCOUNTS = [
   { accountId: 'acct-card', displayName: 'Card', type: 'CREDIT_CARD' },
   { accountId: 'acct-tfsa', displayName: 'TFSA', type: 'MANAGED_TFSA' },
 ];
-const HOME = '<div id="holdings"><div><div><div><div><div role="radiogroup" aria-label="Holdings or watchlist"></div></div></div></div></div></div>';
+const HOME =
+  '<div id="holdings"><div><div><div><div><div role="radiogroup" aria-label="Holdings or watchlist"></div></div></div></div></div></div>';
 const ACCOUNT = '<div id="actions"><div><button aria-label="Add money"></button></div></div>';
 
 const byId = (id) => document.getElementById(id);
 const button = () => byId('generic-upload-button');
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
-const syncedIds = () => syncAccountsTogether.mock.calls.map(([{ accounts }]) => accounts.map(({ account }) => account.accountId));
+const syncedIds = () =>
+  syncAccountsTogether.mock.calls.map(([{ accounts }]) => accounts.map(({ account }) => account.accountId));
 
 let api;
 let status;
@@ -48,7 +50,9 @@ describe('Wealthsimple card', () => {
     status = { authenticated: true, expiresAt: new Date(Date.now() + 65 * 60000).toISOString() };
     api = {
       getAccountsSummary: vi.fn(async () => ACCOUNTS),
-      checkConnection: vi.fn(async () => { if (!status.authenticated) throw new Error('signed out'); }),
+      checkConnection: vi.fn(async () => {
+        if (!status.authenticated) throw new Error('signed out');
+      }),
     };
     show('/app/home', HOME);
     await initGenericUI({ manifest, injectionPoint, api, syncHooks: {}, auth: { checkStatus: () => status } });
@@ -62,7 +66,9 @@ describe('Wealthsimple card', () => {
     await settle(1500);
   });
 
-  afterAll(() => { vi.useRealTimers(); });
+  afterAll(() => {
+    vi.useRealTimers();
+  });
 
   test('syncs every account from the home page, with a fresh list each time', async () => {
     expect(byId('holdings').firstElementChild.id).toBe('monarch-uploader-wealthsimple');
@@ -73,14 +79,21 @@ describe('Wealthsimple card', () => {
     button().click();
     await settle();
 
-    expect(syncedIds()).toEqual([['acct-cash', 'acct-card', 'acct-tfsa'], ['acct-cash', 'acct-card', 'acct-tfsa']]);
+    expect(syncedIds()).toEqual([
+      ['acct-cash', 'acct-card', 'acct-tfsa'],
+      ['acct-cash', 'acct-card', 'acct-tfsa'],
+    ]);
     expect(api.getAccountsSummary).toHaveBeenCalledTimes(2);
     expect(button().textContent).toBe('Sync All to Monarch');
   });
 
   test('says that it is loading the accounts until they are there', async () => {
     let answer;
-    api.getAccountsSummary.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    api.getAccountsSummary.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
     button().click();
     await settle();
     expect(byId('busy-overlay-message').textContent).toBe('Loading your Wealthsimple accounts...');
@@ -96,7 +109,11 @@ describe('Wealthsimple card', () => {
     ['investing', ['acct-tfsa'], 'Syncing Investing...'],
   ])('syncs only the %s accounts from the menu', async (id, expected, busyLabel) => {
     let finish;
-    syncAccountsTogether.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    syncAccountsTogether.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
 
     byId('generic-account-group-toggle').click();
     byId(`generic-account-group-item-${id}`).click();

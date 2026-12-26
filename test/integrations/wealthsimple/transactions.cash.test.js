@@ -65,11 +65,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
       monarchApi.getCategoriesAndGroups.mockResolvedValue({ categories: [] });
 
-      const result = await fetchAndProcessTransactions(
-        creditCardAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessTransactions(creditCardAccount, '2025-01-01', '2025-01-31');
 
       expect(wealthsimpleApi.fetchTransactions).toHaveBeenCalled();
       expect(result).toEqual([]);
@@ -87,11 +83,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
       monarchApi.getCategoriesAndGroups.mockResolvedValue({ categories: [] });
 
-      const result = await fetchAndProcessTransactions(
-        locAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessTransactions(locAccount, '2025-01-01', '2025-01-31');
 
       expect(wealthsimpleApi.fetchTransactions).toHaveBeenCalled();
       expect(result).toEqual([]);
@@ -108,11 +100,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
 
-      const result = await fetchAndProcessTransactions(
-        cashAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessTransactions(cashAccount, '2025-01-01', '2025-01-31');
 
       // CASH accounts are now processed via fetchAndProcessCashTransactions
       expect(result).toEqual([]);
@@ -130,11 +118,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
 
-      const result = await fetchAndProcessTransactions(
-        cashUsdAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessTransactions(cashUsdAccount, '2025-01-01', '2025-01-31');
 
       // CASH_USD accounts are processed via fetchAndProcessCashTransactions
       expect(result).toEqual([]);
@@ -152,11 +136,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
 
-      const result = await fetchAndProcessTransactions(
-        tfsaAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessTransactions(tfsaAccount, '2025-01-01', '2025-01-31');
 
       expect(result).toEqual([]);
       // Investment accounts now support transaction sync
@@ -174,11 +154,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
 
-      const result = await fetchAndProcessTransactions(
-        hisaAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessTransactions(hisaAccount, '2025-01-01', '2025-01-31');
 
       expect(result).toEqual([]);
       expect(wealthsimpleApi.fetchTransactions).toHaveBeenCalledWith('non-registered-_O2LAk4_EQ', '2025-01-01');
@@ -234,11 +210,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
       wealthsimpleApi.fetchInternalTransfer = vi.fn().mockResolvedValue(null);
       monarchApi.getCategoriesAndGroups.mockResolvedValue({ categories: [] });
 
-      const result = await fetchAndProcessTransactions(
-        hisaAccount,
-        '2026-08-01',
-        '2026-08-31',
-      );
+      const result = await fetchAndProcessTransactions(hisaAccount, '2026-08-01', '2026-08-31');
 
       // The transaction must survive the COMPLETED filter and not be dropped
       expect(result).toHaveLength(1);
@@ -258,11 +230,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
 
-      const result = await fetchAndProcessTransactions(
-        youthCashAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessTransactions(youthCashAccount, '2025-01-01', '2025-01-31');
 
       expect(result).toEqual([]);
       expect(wealthsimpleApi.fetchTransactions).toHaveBeenCalledWith(YOUTH_CASH_ACCOUNT_ID, '2025-01-01');
@@ -301,15 +269,11 @@ describe('Wealthsimple Transaction Service - Cash', () => {
       wealthsimpleApi.fetchInternalTransfer = vi.fn().mockResolvedValue(null);
       monarchApi.getCategoriesAndGroups.mockResolvedValue({ categories: [] });
 
-      const result = await fetchAndProcessTransactions(
-        youthCashAccount,
-        '2026-09-01',
-        '2026-09-30',
-      );
+      const result = await fetchAndProcessTransactions(youthCashAccount, '2026-09-01', '2026-09-30');
 
       expect(result).toHaveLength(1);
       expect(result[0].type).toBe('INTERNAL_TRANSFER');
-      expect(result[0].amount).toBe(25.00);
+      expect(result[0].amount).toBe(25.0);
       expect(result[0].isPending).toBe(false);
     });
   });
@@ -324,7 +288,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Test',
-          amount: 10.00,
+          amount: 10.0,
           amountSign: 'negative',
         },
       ];
@@ -333,11 +297,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
       monarchApi.getCategoriesAndGroups.mockResolvedValue({ categories: [] });
       applyWealthsimpleCategoryMapping.mockReturnValue('Shopping');
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       // Date should be in YYYY-MM-DD format
       expect(result[0].date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -355,11 +315,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
     it('should return early if Pending tag does not exist in Monarch', async () => {
       monarchApi.getTagByName.mockResolvedValue(null);
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        [],
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, [], 30);
 
       expect(result.success).toBe(true);
       expect(result.noPendingTag).toBe(true);
@@ -370,11 +326,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
       monarchApi.getTagByName.mockResolvedValue({ id: mockPendingTagId, name: 'Pending' });
       monarchApi.getTransactionsList.mockResolvedValue({ results: [] });
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        [],
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, [], 30);
 
       expect(result.success).toBe(true);
       expect(result.noPendingTransactions).toBe(true);
@@ -388,7 +340,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2025-01-10',
             notes: 'PURCHASE / credit-transaction-527000993851-20260111-00-32943086',
             ownedByUser: { id: 'user-123' },
@@ -402,16 +354,12 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         {
           externalCanonicalId: 'credit-transaction-527000993851-20260111-00-32943086',
           status: 'settled',
-          amount: 52.00,
+          amount: 52.0,
           amountSign: 'negative',
         },
       ];
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        wealthsimpleTransactions,
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, wealthsimpleTransactions, 30);
 
       expect(result.success).toBe(true);
       expect(result.settled).toBe(1);
@@ -426,7 +374,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
 
       // Should update amount separately since it changed (-50 -> -52)
       expect(monarchApi.updateTransaction).toHaveBeenNthCalledWith(2, 'monarch-tx-1', {
-        amount: -52.00,
+        amount: -52.0,
         ownerUserId: 'user-123',
       });
 
@@ -442,7 +390,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2025-01-10',
             notes: 'PURCHASE / credit-transaction-527000993851-20260111-00-32943086 | My custom note',
             ownedByUser: null,
@@ -456,16 +404,12 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         {
           externalCanonicalId: 'credit-transaction-527000993851-20260111-00-32943086',
           status: 'settled',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        wealthsimpleTransactions,
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, wealthsimpleTransactions, 30);
 
       expect(result.settled).toBe(1);
 
@@ -487,7 +431,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2025-01-10',
             notes: 'PURCHASE / credit-transaction-unchanged-amount',
             ownedByUser: { id: 'user-123' },
@@ -501,16 +445,12 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         {
           externalCanonicalId: 'credit-transaction-unchanged-amount',
           status: 'settled',
-          amount: 50.00, // Same as Monarch amount (will be -50.00 after sign)
+          amount: 50.0, // Same as Monarch amount (will be -50.00 after sign)
           amountSign: 'negative',
         },
       ];
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        wealthsimpleTransactions,
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, wealthsimpleTransactions, 30);
 
       expect(result.success).toBe(true);
       expect(result.settled).toBe(1);
@@ -532,7 +472,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2025-01-10',
             notes: 'PURCHASE / credit-transaction-not-found-in-ws',
           },
@@ -552,11 +492,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         },
       ];
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        wealthsimpleTransactions,
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, wealthsimpleTransactions, 30);
 
       expect(result.success).toBe(true);
       expect(result.settled).toBe(0);
@@ -571,7 +507,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2025-01-10',
             notes: 'PURCHASE / credit-transaction-unknown-status',
           },
@@ -583,16 +519,12 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         {
           externalCanonicalId: 'credit-transaction-unknown-status',
           status: 'rejected', // Unknown status - should be deleted
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        wealthsimpleTransactions,
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, wealthsimpleTransactions, 30);
 
       expect(result.success).toBe(true);
       expect(result.settled).toBe(0);
@@ -607,7 +539,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2025-01-10',
             notes: 'PURCHASE / credit-transaction-still-pending',
           },
@@ -618,16 +550,12 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         {
           externalCanonicalId: 'credit-transaction-still-pending',
           status: 'authorized', // Still pending
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        wealthsimpleTransactions,
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, wealthsimpleTransactions, 30);
 
       expect(result.success).toBe(true);
       expect(result.settled).toBe(0);
@@ -644,7 +572,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2025-01-10',
             notes: 'Some random notes without transaction ID',
           },
@@ -660,11 +588,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         },
       ];
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        wealthsimpleTransactions,
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, wealthsimpleTransactions, 30);
 
       expect(result.success).toBe(true);
       expect(result.settled).toBe(0);
@@ -681,7 +605,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2025-01-10',
             notes: 'credit-transaction-527000993851-20260111-00-32943086', // Just ID, no type prefix
             ownedByUser: { id: 'user-456' },
@@ -695,16 +619,12 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         {
           externalCanonicalId: 'credit-transaction-527000993851-20260111-00-32943086',
           status: 'settled',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        wealthsimpleTransactions,
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, wealthsimpleTransactions, 30);
 
       expect(result.settled).toBe(1);
 
@@ -728,7 +648,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-future',
-            amount: -75.00,
+            amount: -75.0,
             date: '2026-07-15', // Future date
             notes: 'PURCHASE / credit-transaction-future-dated',
             ownedByUser: { id: 'user-123' },
@@ -743,7 +663,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         {
           externalCanonicalId: 'credit-transaction-future-dated',
           status: 'settled',
-          amount: 75.00,
+          amount: 75.0,
           amountSign: 'negative',
         },
       ];
@@ -794,21 +714,21 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2025-01-10',
             notes: 'PURCHASE / credit-transaction-settled-one',
             ownedByUser: { id: 'user-123' },
           },
           {
             id: 'monarch-tx-2',
-            amount: -25.00,
+            amount: -25.0,
             date: '2025-01-11',
             notes: 'PURCHASE / credit-transaction-cancelled-one',
             ownedByUser: null,
           },
           {
             id: 'monarch-tx-3',
-            amount: -75.00,
+            amount: -75.0,
             date: '2025-01-12',
             notes: 'PURCHASE / credit-transaction-still-pending',
             ownedByUser: { id: 'user-456' },
@@ -823,23 +743,19 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         {
           externalCanonicalId: 'credit-transaction-settled-one',
           status: 'settled',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
         // credit-transaction-cancelled-one is not in the list (cancelled)
         {
           externalCanonicalId: 'credit-transaction-still-pending',
           status: 'authorized',
-          amount: 75.00,
+          amount: 75.0,
           amountSign: 'negative',
         },
       ];
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        wealthsimpleTransactions,
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, wealthsimpleTransactions, 30);
 
       expect(result.success).toBe(true);
       expect(result.settled).toBe(1);
@@ -856,14 +772,14 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2025-01-10',
             notes: 'PURCHASE / credit-transaction-first',
             ownedByUser: { id: 'user-123' },
           },
           {
             id: 'monarch-tx-2',
-            amount: -25.00,
+            amount: -25.0,
             date: '2025-01-11',
             notes: 'PURCHASE / credit-transaction-second',
             ownedByUser: null,
@@ -871,31 +787,25 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         ],
       });
       // First update fails
-      monarchApi.updateTransaction
-        .mockRejectedValueOnce(new Error('API Error'))
-        .mockResolvedValueOnce({});
+      monarchApi.updateTransaction.mockRejectedValueOnce(new Error('API Error')).mockResolvedValueOnce({});
       monarchApi.setTransactionTags.mockResolvedValue({});
 
       const wealthsimpleTransactions = [
         {
           externalCanonicalId: 'credit-transaction-first',
           status: 'settled',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
         {
           externalCanonicalId: 'credit-transaction-second',
           status: 'settled',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'negative',
         },
       ];
 
-      const result = await reconcilePendingTransactions(
-        mockMonarchAccountId,
-        wealthsimpleTransactions,
-        30,
-      );
+      const result = await reconcilePendingTransactions(mockMonarchAccountId, wealthsimpleTransactions, 30);
 
       // Should continue despite first failure and track failed count
       expect(result.settled).toBe(1);
@@ -927,18 +837,14 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           unifiedStatus: 'COMPLETED',
           eTransferName: 'John Doe',
           eTransferEmail: 'john@example.com',
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'positive',
         },
       ];
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessCashTransactions(
-        mockCashAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({
@@ -946,7 +852,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         date: '2026-01-15',
         merchant: 'e-Transfer from John Doe',
         originalMerchant: 'DEPOSIT:E_TRANSFER:Interac e-Transfer from John Doe (john@example.com)',
-        amount: 100.00, // positive (deposit)
+        amount: 100.0, // positive (deposit)
         resolvedMonarchCategory: 'Transfer',
         isPending: false,
         ruleId: 'e-transfer',
@@ -963,25 +869,21 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           unifiedStatus: 'COMPLETED',
           eTransferName: 'Jane Smith',
           eTransferEmail: 'jane@example.com',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessCashTransactions(
-        mockCashAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({
         id: 'tx-etransfer-2',
         merchant: 'e-Transfer to Jane Smith',
         originalMerchant: 'WITHDRAWAL:E_TRANSFER:Interac e-Transfer to Jane Smith (jane@example.com)',
-        amount: -50.00, // negative (withdrawal)
+        amount: -50.0, // negative (withdrawal)
         resolvedMonarchCategory: 'Transfer',
       });
     });
@@ -994,7 +896,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'E_TRANSFER',
           unifiedStatus: 'COMPLETED',
           eTransferName: 'Completed',
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'positive',
           occurredAt: '2026-01-15T10:00:00.000000+00:00',
         },
@@ -1004,7 +906,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'E_TRANSFER',
           unifiedStatus: 'CANCELLED', // Should be excluded
           eTransferName: 'Cancelled',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'positive',
           occurredAt: '2026-01-16T10:00:00.000000+00:00',
         },
@@ -1012,11 +914,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessCashTransactions(
-        mockCashAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
       // Should only include COMPLETED transaction
       expect(result).toHaveLength(1);
@@ -1032,7 +930,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           unifiedStatus: 'IN_PROGRESS',
           eTransferName: 'Pending Person',
           eTransferEmail: 'pending@example.com',
-          amount: 75.00,
+          amount: 75.0,
           amountSign: 'positive',
           occurredAt: '2026-01-17T10:00:00.000000+00:00',
         },
@@ -1060,7 +958,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'E_TRANSFER',
           unifiedStatus: 'PENDING',
           eTransferName: 'Pending Person',
-          amount: 60.00,
+          amount: 60.0,
           amountSign: 'positive',
           occurredAt: '2026-01-18T10:00:00.000000+00:00',
         },
@@ -1086,7 +984,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'E_TRANSFER',
           unifiedStatus: 'COMPLETED',
           eTransferName: 'Completed',
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'positive',
           occurredAt: '2026-01-15T10:00:00.000000+00:00',
         },
@@ -1096,7 +994,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'E_TRANSFER',
           unifiedStatus: 'IN_PROGRESS',
           eTransferName: 'Pending',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'positive',
           occurredAt: '2026-01-16T10:00:00.000000+00:00',
         },
@@ -1122,7 +1020,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           type: 'FEE',
           subType: 'SERVICE_FEE', // No rule for this
           unifiedStatus: 'COMPLETED',
-          amount: 5.00,
+          amount: 5.0,
           amountSign: 'negative',
           occurredAt: '2026-01-15T10:00:00.000000+00:00',
         },
@@ -1132,7 +1030,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'E_TRANSFER', // Has a rule
           unifiedStatus: 'COMPLETED',
           eTransferName: 'John',
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'positive',
           occurredAt: '2026-01-16T10:00:00.000000+00:00',
         },
@@ -1148,11 +1046,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         });
       });
 
-      const result = await fetchAndProcessCashTransactions(
-        mockCashAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
       // Should include both: e-transfer (has a rule) and manually categorized transaction
       expect(result).toHaveLength(2);
@@ -1166,11 +1060,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
     it('should return empty array when no transactions found', async () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
 
-      const result = await fetchAndProcessCashTransactions(
-        mockCashAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toEqual([]);
     });
@@ -1178,13 +1068,9 @@ describe('Wealthsimple Transaction Service - Cash', () => {
     it('should handle API errors gracefully', async () => {
       wealthsimpleApi.fetchTransactions.mockRejectedValue(new Error('API Error'));
 
-      await expect(
-        fetchAndProcessCashTransactions(
-          mockCashAccount,
-          '2026-01-01',
-          '2026-01-31',
-        ),
-      ).rejects.toThrow('API Error');
+      await expect(fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31')).rejects.toThrow(
+        'API Error',
+      );
     });
 
     it('should fall back to email when eTransferName is missing', async () => {
@@ -1196,7 +1082,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           unifiedStatus: 'COMPLETED',
           eTransferName: null,
           eTransferEmail: 'person@example.com',
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'positive',
           occurredAt: '2026-01-15T10:00:00.000000+00:00',
         },
@@ -1204,11 +1090,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessCashTransactions(
-        mockCashAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
       expect(result[0].merchant).toBe('e-Transfer from person@example.com');
     });
@@ -1222,7 +1104,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           unifiedStatus: 'COMPLETED',
           eTransferName: null,
           eTransferEmail: null,
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'positive',
           occurredAt: '2026-01-15T10:00:00.000000+00:00',
         },
@@ -1230,11 +1112,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessCashTransactions(
-        mockCashAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
       expect(result[0].merchant).toBe('e-Transfer from Unknown');
     });
@@ -1262,11 +1140,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         });
       });
 
-      const result = await fetchAndProcessCashTransactions(
-        mockCashAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
       // Should have called manual categorization
       expect(showManualTransactionCategorization).toHaveBeenCalledWith(
@@ -1303,7 +1177,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           type: 'UNKNOWN_TYPE',
           subType: 'UNKNOWN_SUBTYPE',
           unifiedStatus: 'IN_PROGRESS', // still pending
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
@@ -1333,7 +1207,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           type: 'UNKNOWN_TYPE',
           subType: 'UNKNOWN_SUBTYPE',
           unifiedStatus: 'COMPLETED',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
@@ -1345,13 +1219,9 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         callback(null);
       });
 
-      await expect(
-        fetchAndProcessCashTransactions(
-          mockCashAccount,
-          '2026-01-01',
-          '2026-01-31',
-        ),
-      ).rejects.toThrow('Manual categorization cancelled');
+      await expect(fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31')).rejects.toThrow(
+        'Manual categorization cancelled',
+      );
     });
 
     it('should process both rule-matched and manual transactions together', async () => {
@@ -1364,7 +1234,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           unifiedStatus: 'COMPLETED',
           eTransferName: 'John',
           eTransferEmail: 'john@example.com',
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'positive',
         },
         {
@@ -1373,7 +1243,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           type: 'DIVIDEND',
           subType: 'STOCK_DIVIDEND',
           unifiedStatus: 'COMPLETED',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'positive',
         },
       ];
@@ -1388,11 +1258,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         });
       });
 
-      const result = await fetchAndProcessCashTransactions(
-        mockCashAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
       // Should have 2 transactions total
       expect(result).toHaveLength(2);
@@ -1422,7 +1288,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           type: 'UNKNOWN_TYPE',
           subType: 'UNKNOWN_SUBTYPE',
           unifiedStatus: 'IN_PROGRESS', // Pending status
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
@@ -1458,7 +1324,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'ATM',
           status: null, // ATM reimbursements have null status
           unifiedStatus: null, // May also be null
-          amount: 3.00,
+          amount: 3.0,
           amountSign: 'positive',
         },
         {
@@ -1468,18 +1334,14 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'E_TRANSFER',
           unifiedStatus: 'COMPLETED',
           eTransferName: 'John',
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'positive',
         },
       ];
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessCashTransactions(
-        mockCashAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
       // Should include both: ATM reimbursement (null status bypass) and e-transfer (COMPLETED)
       expect(result).toHaveLength(2);
@@ -1490,7 +1352,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
       expect(atmTx.resolvedMonarchCategory).toBe('Cash & ATM');
       expect(atmTx.merchant).toBe('ATM Fee Reimbursement');
       expect(atmTx.originalMerchant).toBe('REIMBURSEMENT:ATM:ATM Fee Reimbursement');
-      expect(atmTx.amount).toBe(3.00);
+      expect(atmTx.amount).toBe(3.0);
       expect(atmTx.ruleId).toBe('reimbursement-atm');
     });
 
@@ -1503,7 +1365,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'ATM',
           status: null,
           unifiedStatus: null,
-          amount: 5.00,
+          amount: 5.0,
           amountSign: 'positive',
         },
         {
@@ -1513,7 +1375,7 @@ describe('Wealthsimple Transaction Service - Cash', () => {
           subType: 'E_TRANSFER',
           unifiedStatus: 'IN_PROGRESS', // Pending - should be excluded
           eTransferName: 'Pending Person',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'positive',
         },
       ];
@@ -1553,15 +1415,20 @@ describe('Wealthsimple Transaction Service - Cash', () => {
         // Wealthsimple reports isForeign=true but leaves every FX value null until
         // the transaction settles.
         wealthsimpleApi.fetchTransactions.mockResolvedValue([buildPrepaid('spend-pending', 'authorized')]);
-        wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map([
-          ['spend-pending', {
-            isForeign: true,
-            foreignAmount: null,
-            foreignCurrency: null,
-            foreignExchangeRate: null,
-            hasReward: false,
-          }],
-        ]));
+        wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(
+          new Map([
+            [
+              'spend-pending',
+              {
+                isForeign: true,
+                foreignAmount: null,
+                foreignCurrency: null,
+                foreignExchangeRate: null,
+                hasReward: false,
+              },
+            ],
+          ]),
+        );
 
         const result = await fetchAndProcessCashTransactions(
           { ...mockCashAccount, includePendingTransactions: true },
@@ -1577,21 +1444,22 @@ describe('Wealthsimple Transaction Service - Cash', () => {
 
       it('adds the FX note and currency once the purchase has settled', async () => {
         wealthsimpleApi.fetchTransactions.mockResolvedValue([buildPrepaid('spend-settled', 'settled')]);
-        wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map([
-          ['spend-settled', {
-            isForeign: true,
-            foreignAmount: 84.28,
-            foreignCurrency: 'USD',
-            foreignExchangeRate: 1.3622,
-            hasReward: false,
-          }],
-        ]));
-
-        const result = await fetchAndProcessCashTransactions(
-          mockCashAccount,
-          '2026-01-01',
-          '2026-01-31',
+        wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(
+          new Map([
+            [
+              'spend-settled',
+              {
+                isForeign: true,
+                foreignAmount: 84.28,
+                foreignCurrency: 'USD',
+                foreignExchangeRate: 1.3622,
+                hasReward: false,
+              },
+            ],
+          ]),
         );
+
+        const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
         expect(result).toHaveLength(1);
         expect(result[0].notes).toBe('Amount: 84.28 USD (rate: 1.3622)');
@@ -1599,5 +1467,4 @@ describe('Wealthsimple Transaction Service - Cash', () => {
       });
     });
   });
-
 });

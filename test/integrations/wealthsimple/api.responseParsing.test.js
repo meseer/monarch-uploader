@@ -114,7 +114,9 @@ describe('Wealthsimple API - response parsing and settlement', () => {
 
   describe('unexpected throws inside the handler', () => {
     it('reports the expired token on a 401 even when a listener for it fails', async () => {
-      const remove = createAuth().onStatusChange(() => { throw new Error('listener failed'); });
+      const remove = createAuth().onStatusChange(() => {
+        throw new Error('listener failed');
+      });
       respondWith({ status: 401, responseText: '' });
 
       const outcome = await settlementOf(makeGraphQLQuery('FetchAccounts', 'query test', {}));

@@ -6,14 +6,32 @@ import { showMonarchSecuritySelector } from '../../../src/ui/components/security
 
 vi.mock('../../../src/api/monarch', () => ({ default: { searchSecurities: vi.fn() } }));
 vi.mock('../../../src/integrations/wealthsimple/source/api', () => ({
-  default: { fetchAccountsWithBalance: vi.fn(), fetchAccountCurrentFinancialPositions: vi.fn(), fetchIdentityPositions: vi.fn() },
+  default: {
+    fetchAccountsWithBalance: vi.fn(),
+    fetchAccountCurrentFinancialPositions: vi.fn(),
+    fetchIdentityPositions: vi.fn(),
+  },
 }));
-vi.mock('../../../src/services/common/accountService', () => ({ default: { getHoldingMapping: vi.fn(), saveHoldingMapping: vi.fn() } }));
+vi.mock('../../../src/services/common/accountService', () => ({
+  default: { getHoldingMapping: vi.fn(), saveHoldingMapping: vi.fn() },
+}));
 vi.mock('../../../src/ui/components/securitySelector', () => ({ showMonarchSecuritySelector: vi.fn() }));
 
-const stock = { quantity: '5', averagePrice: { amount: '20' }, security: { id: 'sec-a', securityType: 'EQUITY', stock: { symbol: 'AAA', name: 'Example Corp' } } };
+const stock = {
+  quantity: '5',
+  averagePrice: { amount: '20' },
+  security: { id: 'sec-a', securityType: 'EQUITY', stock: { symbol: 'AAA', name: 'Example Corp' } },
+};
 const coin = { quantity: '0.5', security: { id: 'sec-b', securityType: 'CRYPTOCURRENCY', stock: { symbol: 'BTC' } } };
-const option = { quantity: '-1', security: { id: 'sec-o', securityType: 'OPTION', stock: { symbol: 'AAA' }, optionDetails: { osiSymbol: 'AAA   260619C00050000' } } };
+const option = {
+  quantity: '-1',
+  security: {
+    id: 'sec-o',
+    securityType: 'OPTION',
+    stock: { symbol: 'AAA' },
+    optionDetails: { osiSymbol: 'AAA   260619C00050000' },
+  },
+};
 const listedCash = { quantity: '9', security: { id: 'other', securityType: 'CURRENCY', stock: { symbol: 'CAD' } } };
 const usd = { security: { id: 'sec-c-usd', securityType: 'CURRENCY' }, cashBalance: -5 };
 
@@ -25,8 +43,13 @@ beforeEach(() => {
 
 describe('holdingsHooks', () => {
   it('identifies positions, and cash by its currency', () => {
-    expect([stock, option, listedCash, usd].map((p) => [holdingsHooks.getPositionKey(p), holdingsHooks.getDisplaySymbol(p)])).toEqual([
-      ['sec-a', 'AAA'], ['sec-o', 'AAA260619C00050000'], ['cash-cad', 'CUR:CAD'], ['cash-usd', 'CUR:USD'],
+    expect(
+      [stock, option, listedCash, usd].map((p) => [holdingsHooks.getPositionKey(p), holdingsHooks.getDisplaySymbol(p)]),
+    ).toEqual([
+      ['sec-a', 'AAA'],
+      ['sec-o', 'AAA260619C00050000'],
+      ['cash-cad', 'CUR:CAD'],
+      ['cash-usd', 'CUR:USD'],
     ]);
     expect(holdingsHooks.getTickerForAutoRepair(usd)).toBeNull();
   });
@@ -52,12 +75,21 @@ describe('resolveSecurityMapping', () => {
   });
 
   it('finds coins by themselves, and only an exact match', async () => {
-    monarchApi.searchSecurities.mockResolvedValue([{ id: 'm-x', ticker: 'BTC-USDT' }, { id: 'm-btc', ticker: 'BTC-USD' }]);
+    monarchApi.searchSecurities.mockResolvedValue([
+      { id: 'm-x', ticker: 'BTC-USDT' },
+      { id: 'm-btc', ticker: 'BTC-USD' },
+    ]);
     expect(await resolve(coin)).toBe('m-btc');
-    expect(accountService.saveHoldingMapping).toHaveBeenCalledWith('wealthsimple', 'a', 'sec-b', { securityId: 'm-btc', symbol: 'BTC' });
+    expect(accountService.saveHoldingMapping).toHaveBeenCalledWith('wealthsimple', 'a', 'sec-b', {
+      securityId: 'm-btc',
+      symbol: 'BTC',
+    });
   });
 
-  it.each([['finds nothing', () => Promise.resolve([])], ['fails', () => Promise.reject(new Error('down'))]])('asks when the search %s', async (_name, search) => {
+  it.each([
+    ['finds nothing', () => Promise.resolve([])],
+    ['fails', () => Promise.reject(new Error('down'))],
+  ])('asks when the search %s', async (_name, search) => {
     monarchApi.searchSecurities.mockImplementation(search);
     showMonarchSecuritySelector.mockImplementation((_position, done) => done({ id: 'm-picked' }));
     expect(await resolve(coin)).toBe('m-picked');
@@ -66,7 +98,10 @@ describe('resolveSecurityMapping', () => {
   it('is null when the user cancels', async () => {
     showMonarchSecuritySelector.mockImplementation((_position, done) => done(null));
     expect(await resolve(stock)).toBeNull();
-    expect(showMonarchSecuritySelector.mock.calls[0][0]).toMatchObject({ security: { symbol: 'AAA', name: 'Example Corp' }, openQuantity: 5 });
+    expect(showMonarchSecuritySelector.mock.calls[0][0]).toMatchObject({
+      security: { symbol: 'AAA', name: 'Example Corp' },
+      openQuantity: 5,
+    });
   });
 
   it('fails without a security', async () => {

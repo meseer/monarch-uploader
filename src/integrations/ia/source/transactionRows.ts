@@ -72,7 +72,10 @@ function parseRow(row: XlsxCell[]): { row: IaTransactionRow } | { reasons: strin
  * @returns Valid rows and a report of invalid ones (without identifiers)
  * @throws When the sheet does not have the expected column layout
  */
-export function parseTransactionRows(rows: XlsxCell[][]): { rows: IaTransactionRow[]; invalid: InvalidSourceTransaction[] } {
+export function parseTransactionRows(rows: XlsxCell[][]): {
+  rows: IaTransactionRow[];
+  invalid: InvalidSourceTransaction[];
+} {
   if (rows.length === 0) return { rows: [], invalid: [] };
 
   const header = rows[0];

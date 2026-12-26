@@ -28,16 +28,18 @@ describe('Rogers Bank manifest', () => {
   });
 
   test('declares the credit card capabilities', () => {
-    expect(manifest.capabilities).toEqual(expect.objectContaining({
-      hasTransactions: true,
-      hasDeduplication: true,
-      hasBalanceHistory: true,
-      hasCreditLimit: true,
-      hasHoldings: false,
-      hasBalanceReconstruction: true,
-      hasCategorization: true,
-      hasCardholders: true,
-    }));
+    expect(manifest.capabilities).toEqual(
+      expect.objectContaining({
+        hasTransactions: true,
+        hasDeduplication: true,
+        hasBalanceHistory: true,
+        hasCreditLimit: true,
+        hasHoldings: false,
+        hasBalanceReconstruction: true,
+        hasCategorization: true,
+        hasCardholders: true,
+      }),
+    );
     expect(manifest.categoryConfig.sourceLabel).toBe('Bank Category');
   });
 

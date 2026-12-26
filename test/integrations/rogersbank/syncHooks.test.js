@@ -3,7 +3,13 @@
  */
 
 import syncHooks from '../../../src/integrations/rogersbank/sinks/monarch/syncHooks';
-import { getSettledDedupKey, getPendingIdFields, getSettledAmount, buildTransactionNotes, buildSettledNotes } from '../../../src/integrations/rogersbank/sinks/monarch/transactions';
+import {
+  getSettledDedupKey,
+  getPendingIdFields,
+  getSettledAmount,
+  buildTransactionNotes,
+  buildSettledNotes,
+} from '../../../src/integrations/rogersbank/sinks/monarch/transactions';
 import { extractRogersCardholder } from '../../../src/integrations/rogersbank/source/cardholderExtractor';
 
 vi.mock('../../../src/core/utils', async (importOriginal) => ({
@@ -16,13 +22,20 @@ vi.mock('../../../src/ui/toast', () => ({
 }));
 
 vi.mock('../../../src/integrations/rogersbank/sinks/monarch/categories', () => ({
-  resolveRogersCategories: vi.fn(async (transactions) => transactions.map((tx) => ({ ...tx, resolvedMonarchCategory: 'Shopping' }))),
+  resolveRogersCategories: vi.fn(async (transactions) =>
+    transactions.map((tx) => ({ ...tx, resolvedMonarchCategory: 'Shopping' })),
+  ),
 }));
 
 import toast from '../../../src/ui/toast';
 import { resolveRogersCategories } from '../../../src/integrations/rogersbank/sinks/monarch/categories';
 
-const settled = (referenceNumber, date, value) => ({ referenceNumber, date, amount: { value: String(value) }, activityStatus: 'APPROVED' });
+const settled = (referenceNumber, date, value) => ({
+  referenceNumber,
+  date,
+  amount: { value: String(value) },
+  activityStatus: 'APPROVED',
+});
 
 function createApiMock(overrides = {}) {
   return {
@@ -109,7 +122,7 @@ describe('Rogers Bank sync hooks', () => {
     const metadata = { settled: [settled('R1', '2026-02-09', 40)], truncated: false };
     const base = { currentBalance: 100, metadata, fromDate: '2026-02-08', today: '2026-02-10', firstSync: true };
 
-    test('reconstructs the first sync\'s history in the orchestrator\'s sign', () => {
+    test("reconstructs the first sync's history in the orchestrator's sign", () => {
       expect(syncHooks.buildBalanceHistory({ ...base, invertBalance: true })).toEqual([
         { date: '2026-02-08', amount: 0 },
         { date: '2026-02-09', amount: 100 },
@@ -128,9 +141,13 @@ describe('Rogers Bank sync hooks', () => {
       expect(history.at(-1)).toEqual({ date: '2026-02-10', amount: 100 });
     });
 
-    test('returns only today\'s balance after the first sync', () => {
-      expect(syncHooks.buildBalanceHistory({ ...base, firstSync: false, invertBalance: true })).toEqual([{ date: '2026-02-10', amount: 100 }]);
-      expect(syncHooks.buildBalanceHistory({ ...base, firstSync: false, today: undefined, invertBalance: false })).toEqual([{ date: '2026-02-10', amount: -100 }]);
+    test("returns only today's balance after the first sync", () => {
+      expect(syncHooks.buildBalanceHistory({ ...base, firstSync: false, invertBalance: true })).toEqual([
+        { date: '2026-02-10', amount: 100 },
+      ]);
+      expect(
+        syncHooks.buildBalanceHistory({ ...base, firstSync: false, today: undefined, invertBalance: false }),
+      ).toEqual([{ date: '2026-02-10', amount: -100 }]);
     });
 
     test('returns nothing without a balance or with an empty range', () => {
@@ -143,12 +160,15 @@ describe('Rogers Bank sync hooks', () => {
   describe('suggestStartDate', () => {
     test('suggests the account open date', async () => {
       await expect(syncHooks.suggestStartDate(createApiMock(), 'acc-1')).resolves.toEqual({
-        date: '2020-05-01', description: 'Account open date',
+        date: '2020-05-01',
+        description: 'Account open date',
       });
     });
 
     test('suggests nothing when the open date is unknown or cannot be read', async () => {
-      const noDate = createApiMock({ getAccountDetails: vi.fn().mockResolvedValue({ balance: 0, creditLimit: null, openedDate: null }) });
+      const noDate = createApiMock({
+        getAccountDetails: vi.fn().mockResolvedValue({ balance: 0, creditLimit: null, openedDate: null }),
+      });
       const failing = createApiMock({ getAccountDetails: vi.fn().mockRejectedValue(new Error('expired')) });
 
       await expect(syncHooks.suggestStartDate(noDate, 'acc-1')).resolves.toBeNull();
@@ -158,7 +178,8 @@ describe('Rogers Bank sync hooks', () => {
 
   test('buildAccountEntry stores the legacy account shape', () => {
     expect(syncHooks.buildAccountEntry({ accountId: 'acc-1', displayName: 'Example Mastercard' })).toEqual({
-      id: 'acc-1', nickname: 'Example Mastercard',
+      id: 'acc-1',
+      nickname: 'Example Mastercard',
     });
   });
 });

@@ -168,7 +168,9 @@ export function validateTransaction(raw: unknown, accountId: string): Transactio
   if (!isCadCurrency(tx.currencyCode)) reasons.push(`Currency is ${describeValue(tx.currencyCode)}, not CAD`);
 
   if (reasons.length > 0) {
-    const label = [tx.merchantName, tx.description].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
+    const label = [tx.merchantName, tx.description].find((v) => typeof v === 'string' && v.trim()) as
+      | string
+      | undefined;
     return {
       invalid: {
         ...(transactionId ? { id: transactionId } : {}),
@@ -225,7 +227,10 @@ export function extractUtcTimestamp(value: unknown): string | null {
 export function toSourceDate(utcTimestamp: string): string {
   // The en-CA locale formats dates as YYYY-MM-DD.
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone: SOURCE_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: SOURCE_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
   }).format(new Date(utcTimestamp));
 }
 
@@ -282,9 +287,8 @@ export function validatePendingTransaction(raw: unknown, accountId: string): Pen
   }
 
   const tx = raw as Record<string, unknown>;
-  const status = typeof tx.authorizedTransactionStatus === 'string'
-    ? tx.authorizedTransactionStatus.trim().toUpperCase()
-    : '';
+  const status =
+    typeof tx.authorizedTransactionStatus === 'string' ? tx.authorizedTransactionStatus.trim().toUpperCase() : '';
   if (status && status !== APPROVED_STATUS) return { skipped: true };
 
   const authorizationCode = extractTransactionId(tx.authorizationCode);
@@ -306,7 +310,9 @@ export function validatePendingTransaction(raw: unknown, accountId: string): Pen
   const dateOnly = isDateOnlyTimestamp(tx.authorizedTimestamp);
   const merchantName = typeof tx.merchantName === 'string' && tx.merchantName.trim() ? tx.merchantName.trim() : null;
   if (reasons.length > 0) {
-    const label = [tx.merchantName, tx.description].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
+    const label = [tx.merchantName, tx.description].find((v) => typeof v === 'string' && v.trim()) as
+      | string
+      | undefined;
     return {
       invalid: {
         ...(authorizationCode ? { id: authorizationCode } : {}),
@@ -325,7 +331,7 @@ export function validatePendingTransaction(raw: unknown, accountId: string): Pen
       transactionId: authorizationCode as string,
       authorizationCode: authorizationCode as string,
       authorizedTimestamp: authorizedTimestamp as string,
-      transactionTimestamp: dateOnly ? undefined : authorizedTimestamp as string,
+      transactionTimestamp: dateOnly ? undefined : (authorizedTimestamp as string),
       postedDate: postedDate as string,
       signedFinalAmount: amount as number,
       debitCredit: debitCredit as 'DEBIT' | 'CREDIT',

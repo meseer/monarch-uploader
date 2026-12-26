@@ -149,9 +149,12 @@ describe('syncTransactionOwners — happy path', () => {
   it('sets the owner on a queued transaction', async () => {
     const result = await syncTransactionOwners(params());
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-tx-1', expect.objectContaining({
-      ownerUserId: OWNER_ID,
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-tx-1',
+      expect.objectContaining({
+        ownerUserId: OWNER_ID,
+      }),
+    );
     expect(result.updated).toBe(1);
     expect(result.success).toBe(true);
   });
@@ -159,10 +162,12 @@ describe('syncTransactionOwners — happy path', () => {
   it('queries only the marker-tagged transactions for the account', async () => {
     await syncTransactionOwners(params());
 
-    expect(monarchApi.getTransactionsList).toHaveBeenCalledWith(expect.objectContaining({
-      accountIds: ['monarch-acct-1'],
-      tags: [MARKER_TAG.id],
-    }));
+    expect(monarchApi.getTransactionsList).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountIds: ['monarch-acct-1'],
+        tags: [MARKER_TAG.id],
+      }),
+    );
   });
 
   it('drops the marker tag once the owner is set', async () => {
@@ -184,9 +189,12 @@ describe('syncTransactionOwners — happy path', () => {
   it('strips the id from notes when no marker remains', async () => {
     await syncTransactionOwners(params());
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-tx-1', expect.objectContaining({
-      notes: '',
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-tx-1',
+      expect.objectContaining({
+        notes: '',
+      }),
+    );
   });
 
   it('preserves user notes while stripping the id', async () => {
@@ -196,9 +204,12 @@ describe('syncTransactionOwners — happy path', () => {
 
     await syncTransactionOwners(params());
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-tx-1', expect.objectContaining({
-      notes: 'Dinner with friends',
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-tx-1',
+      expect.objectContaining({
+        notes: 'Dinner with friends',
+      }),
+    );
   });
 
   it('RETAINS the id in notes while the Pending marker is still present', async () => {
@@ -209,9 +220,12 @@ describe('syncTransactionOwners — happy path', () => {
 
     await syncTransactionOwners(params());
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-tx-1', expect.objectContaining({
-      notes: TX_ID,
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-tx-1',
+      expect.objectContaining({
+        notes: TX_ID,
+      }),
+    );
     expect(monarchApi.setTransactionTags).toHaveBeenCalledWith('monarch-tx-1', [PENDING_TAG.id]);
   });
 
@@ -259,10 +273,12 @@ describe('syncTransactionOwners — never overwrites an explicit choice', () => 
     // ownershipOverriddenAt. Checking ownedByUser alone would silently overwrite
     // the user's decision with the cardholder's owner.
     monarchApi.getTransactionsList.mockResolvedValue({
-      results: [queuedRow({
-        ownedByUser: null,
-        ownershipOverriddenAt: '2026-09-01T12:00:00Z',
-      })],
+      results: [
+        queuedRow({
+          ownedByUser: null,
+          ownershipOverriddenAt: '2026-09-01T12:00:00Z',
+        }),
+      ],
     });
 
     const result = await syncTransactionOwners(params());
@@ -282,9 +298,12 @@ describe('syncTransactionOwners — never overwrites an explicit choice', () => 
 
     const result = await syncTransactionOwners(params());
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-tx-1', expect.objectContaining({
-      ownerUserId: OWNER_ID,
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-tx-1',
+      expect.objectContaining({
+        ownerUserId: OWNER_ID,
+      }),
+    );
     expect(result.updated).toBe(1);
   });
 
@@ -301,11 +320,13 @@ describe('syncTransactionOwners — never overwrites an explicit choice', () => 
 
   it('skips an explicitly-Shared row even when it also carries the Pending marker', async () => {
     monarchApi.getTransactionsList.mockResolvedValue({
-      results: [queuedRow({
-        tags: [MARKER_TAG, PENDING_TAG],
-        ownedByUser: null,
-        ownershipOverriddenAt: '2026-09-01T12:00:00Z',
-      })],
+      results: [
+        queuedRow({
+          tags: [MARKER_TAG, PENDING_TAG],
+          ownedByUser: null,
+          ownershipOverriddenAt: '2026-09-01T12:00:00Z',
+        }),
+      ],
     });
 
     const result = await syncTransactionOwners(params());
@@ -331,9 +352,11 @@ describe('syncTransactionOwners — never overwrites an explicit choice', () => 
 
 describe('syncTransactionOwners — self-healing queue', () => {
   it('keeps the marker on an unmatched row so a later sync retries it', async () => {
-    const result = await syncTransactionOwners(params({
-      resolveOwnerForTxId: vi.fn(() => null),
-    }));
+    const result = await syncTransactionOwners(
+      params({
+        resolveOwnerForTxId: vi.fn(() => null),
+      }),
+    );
 
     expect(monarchApi.setTransactionTags).not.toHaveBeenCalled();
     expect(monarchApi.updateTransaction).not.toHaveBeenCalled();
@@ -353,10 +376,12 @@ describe('syncTransactionOwners — self-healing queue', () => {
 
   it('defers rows beyond the per-sync cap instead of firing an unbounded burst', async () => {
     monarchApi.getTransactionsList.mockResolvedValue({
-      results: Array.from({ length: 5 }, (_, i) => queuedRow({
-        id: `tx-${i}`,
-        notes: `rb-tx:${String(i).repeat(16)}`,
-      })),
+      results: Array.from({ length: 5 }, (_, i) =>
+        queuedRow({
+          id: `tx-${i}`,
+          notes: `rb-tx:${String(i).repeat(16)}`,
+        }),
+      ),
     });
 
     const result = await syncTransactionOwners(params({ maxUpdates: 2 }));
@@ -373,9 +398,7 @@ describe('syncTransactionOwners — self-healing queue', () => {
         queuedRow({ id: 'tx-2', notes: 'rb-tx:2222222222222222' }),
       ],
     });
-    monarchApi.updateTransaction
-      .mockRejectedValueOnce(new Error('network blip'))
-      .mockResolvedValue({ id: 'tx-2' });
+    monarchApi.updateTransaction.mockRejectedValueOnce(new Error('network blip')).mockResolvedValue({ id: 'tx-2' });
 
     const result = await syncTransactionOwners(params());
 
@@ -400,9 +423,7 @@ describe('syncTransactionOwners — marker tag propagation', () => {
   it('retries the tag lookup while the tag may still be propagating', async () => {
     // The tag is created by the import that just finished, so it can be briefly
     // invisible. Retrying converts a wasted sync into a successful one.
-    monarchApi.getTagByName
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(MARKER_TAG);
+    monarchApi.getTagByName.mockResolvedValueOnce(null).mockResolvedValueOnce(MARKER_TAG);
 
     const result = await syncTransactionOwners(params());
 
@@ -478,7 +499,13 @@ describe('syncTransactionOwners — non-fatal behaviour', () => {
 
 describe('formatOwnerSyncMessage', () => {
   const base = {
-    success: true, updated: 0, alreadyOwned: 0, unmatched: 0, failed: 0, deferred: 0, error: null,
+    success: true,
+    updated: 0,
+    alreadyOwned: 0,
+    unmatched: 0,
+    failed: 0,
+    deferred: 0,
+    error: null,
   };
 
   it('reports none pending when the marker tag is absent', () => {
@@ -498,9 +525,16 @@ describe('formatOwnerSyncMessage', () => {
   });
 
   it('surfaces every non-zero outcome', () => {
-    expect(formatOwnerSyncMessage({
-      ...base, updated: 2, alreadyOwned: 1, unmatched: 3, deferred: 4, failed: 1,
-    })).toBe('2 owners set, 1 already set, 3 unmatched, 4 deferred, 1 failed');
+    expect(
+      formatOwnerSyncMessage({
+        ...base,
+        updated: 2,
+        alreadyOwned: 1,
+        unmatched: 3,
+        deferred: 4,
+        failed: 1,
+      }),
+    ).toBe('2 owners set, 1 already set, 3 unmatched, 4 deferred, 1 failed');
   });
 
   it('falls back to a neutral message when nothing happened', () => {

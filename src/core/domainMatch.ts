@@ -18,7 +18,10 @@ export function isHostnameMatch(hostname: string, domain: string): boolean {
   if (!hostname || !domain) return false;
 
   const normalizedHost = hostname.trim().toLowerCase().replace(/\.+$/, '');
-  const normalizedDomain = domain.trim().toLowerCase().replace(/^\.+|\.+$/g, '');
+  const normalizedDomain = domain
+    .trim()
+    .toLowerCase()
+    .replace(/^\.+|\.+$/g, '');
 
   if (!normalizedHost || !normalizedDomain) return false;
 

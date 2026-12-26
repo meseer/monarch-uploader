@@ -64,9 +64,10 @@ describe('Progress Dialog Component', () => {
           });
         },
         get() {
-          return Object.keys(this).filter((key) => key !== 'cssText').map((key) =>
-            `${key.replace(/([A-Z])/g, '-$1').toLowerCase()}: ${this[key]}`,
-          ).join('; ');
+          return Object.keys(this)
+            .filter((key) => key !== 'cssText')
+            .map((key) => `${key.replace(/([A-Z])/g, '-$1').toLowerCase()}: ${this[key]}`)
+            .join('; ');
         },
       });
 
@@ -183,7 +184,7 @@ describe('Progress Dialog Component', () => {
 
     test('should update balance change with positive change', () => {
       const balanceData = {
-        oldBalance: 1000.50,
+        oldBalance: 1000.5,
         newBalance: 1100.75,
         lastUploadDate: '2024-01-01',
         changePercent: 10.02,
@@ -196,10 +197,10 @@ describe('Progress Dialog Component', () => {
 
     test('should update balance change with negative change', () => {
       const balanceData = {
-        oldBalance: 1000.00,
-        newBalance: 900.00,
+        oldBalance: 1000.0,
+        newBalance: 900.0,
         lastUploadDate: '2024-01-01',
-        changePercent: -10.00,
+        changePercent: -10.0,
       };
 
       expect(() => {
@@ -209,8 +210,8 @@ describe('Progress Dialog Component', () => {
 
     test('should update balance change with zero change', () => {
       const balanceData = {
-        oldBalance: 1000.00,
-        newBalance: 1000.00,
+        oldBalance: 1000.0,
+        newBalance: 1000.0,
         lastUploadDate: '2024-01-01',
         changePercent: 0,
       };
@@ -343,7 +344,11 @@ describe('Progress Dialog Component', () => {
       dialog.updateStepStatus('acc1', 'balance', 'success', 'Uploaded');
 
       dialog.updateBalanceChange('acc1', {
-        oldBalance: 1000, newBalance: 1100, lastUploadDate: '2024-01-15', changePercent: 10, accountType: 'investment',
+        oldBalance: 1000,
+        newBalance: 1100,
+        lastUploadDate: '2024-01-15',
+        changePercent: 10,
+        accountType: 'investment',
       });
 
       const status = document.getElementById('balance-uploader-account-status-acc1');
@@ -481,9 +486,7 @@ describe('Progress Dialog Component', () => {
     });
 
     test('should show Complete if no balance change data and all steps done', () => {
-      dialog.initSteps('acc1', [
-        { key: 'balance', name: 'Balance history' },
-      ]);
+      dialog.initSteps('acc1', [{ key: 'balance', name: 'Balance history' }]);
 
       dialog.updateStepStatus('acc1', 'balance', 'success', 'Uploaded');
 
@@ -535,7 +538,7 @@ describe('Progress Dialog Component', () => {
       // - Display should invert to -14.71%
       const balanceData = {
         oldBalance: 1982.43,
-        newBalance: 2274.10,
+        newBalance: 2274.1,
         lastUploadDate: '2024-01-22',
         changePercent: 14.71, // Increase in debt = bad (red)
         accountType: 'credit',
@@ -548,9 +551,7 @@ describe('Progress Dialog Component', () => {
     });
 
     test('should handle debtAsPositive with zero change', () => {
-      dialog.initSteps('acc1', [
-        { key: 'balance', name: 'Balance upload' },
-      ]);
+      dialog.initSteps('acc1', [{ key: 'balance', name: 'Balance upload' }]);
 
       dialog.updateStepStatus('acc1', 'balance', 'success', '$1,000.00');
 
@@ -665,16 +666,12 @@ describe('Progress Dialog Component', () => {
       const createElementCalls = document.createElement.mock.calls;
       const buttonCalls = createElementCalls.filter((call) => call[0] === 'button');
       const cancelButton = buttonCalls.find((call, index) => {
-        const mockElement = document.createElement.mock.results[
-          createElementCalls.indexOf(call)
-        ].value;
+        const mockElement = document.createElement.mock.results[createElementCalls.indexOf(call)].value;
         return mockElement.textContent === 'Cancel Upload' || index === 0; // First button should be cancel
       });
 
       if (cancelButton) {
-        const mockCancelButton = document.createElement.mock.results[
-          createElementCalls.indexOf(cancelButton)
-        ].value;
+        const mockCancelButton = document.createElement.mock.results[createElementCalls.indexOf(cancelButton)].value;
 
         // Simulate cancel button click
         mockCancelButton.onclick();
@@ -690,9 +687,7 @@ describe('Progress Dialog Component', () => {
       const buttonCalls = createElementCalls.filter((call) => call[0] === 'button');
 
       if (buttonCalls.length > 0) {
-        const mockCancelButton = document.createElement.mock.results[
-          createElementCalls.indexOf(buttonCalls[0])
-        ].value;
+        const mockCancelButton = document.createElement.mock.results[createElementCalls.indexOf(buttonCalls[0])].value;
 
         expect(() => {
           mockCancelButton.onclick();
@@ -708,9 +703,7 @@ describe('Progress Dialog Component', () => {
       const buttonCalls = createElementCalls.filter((call) => call[0] === 'button');
 
       if (buttonCalls.length > 0) {
-        const mockCancelButton = document.createElement.mock.results[
-          createElementCalls.indexOf(buttonCalls[0])
-        ].value;
+        const mockCancelButton = document.createElement.mock.results[createElementCalls.indexOf(buttonCalls[0])].value;
 
         // First cancel
         mockCancelButton.onclick();
@@ -732,9 +725,7 @@ describe('Progress Dialog Component', () => {
       const buttonCalls = createElementCalls.filter((call) => call[0] === 'button');
 
       if (buttonCalls.length > 0) {
-        const mockCancelButton = document.createElement.mock.results[
-          createElementCalls.indexOf(buttonCalls[0])
-        ].value;
+        const mockCancelButton = document.createElement.mock.results[createElementCalls.indexOf(buttonCalls[0])].value;
 
         expect(() => {
           mockCancelButton.onclick();
@@ -820,11 +811,7 @@ describe('Progress Dialog Component', () => {
     });
 
     test('should handle accounts with missing properties', () => {
-      const incompleteAccounts = [
-        {},
-        { nickname: 'Only nickname' },
-        { name: 'Only name' },
-      ];
+      const incompleteAccounts = [{}, { nickname: 'Only nickname' }, { name: 'Only name' }];
 
       expect(() => {
         dialog = showProgressDialog(incompleteAccounts);
@@ -982,8 +969,8 @@ describe('Progress Dialog Component', () => {
 
       // Account 1 should be collapsed (more accounts to process)
       const stepsContainer1 = document.getElementById(
-        Array.from(document.querySelectorAll('[id^="balance-uploader-steps-container-acc1"]'))[0]?.id
-          || 'balance-uploader-steps-container-acc1',
+        Array.from(document.querySelectorAll('[id^="balance-uploader-steps-container-acc1"]'))[0]?.id ||
+          'balance-uploader-steps-container-acc1',
       );
       // Find via the actual DOM
       const containers1 = document.querySelectorAll('[id*="steps-container-acc1"]');
@@ -1063,8 +1050,7 @@ describe('Progress Dialog Component', () => {
         ]);
       });
 
-      const getStepsContainer = (key) =>
-        document.querySelector(`[id*="steps-container-${key}"]`);
+      const getStepsContainer = (key) => document.querySelector(`[id*="steps-container-${key}"]`);
 
       // --- Account 1: start processing ---
       dialog.updateStepStatus('acc1', 'balance', 'processing', 'Working...');
@@ -1136,8 +1122,7 @@ describe('Progress Dialog Component', () => {
       dialog.initSteps('acc1', [{ key: 'step1', name: 'Step 1' }]);
       dialog.initSteps('acc2', [{ key: 'step1', name: 'Step 1' }]);
 
-      const getStepsContainer = (key) =>
-        document.querySelector(`[id*="steps-container-${key}"]`);
+      const getStepsContainer = (key) => document.querySelector(`[id*="steps-container-${key}"]`);
       const accountList = document.querySelector('[id*="account-list"]');
 
       // Start processing acc1 (sets programmatic action for 600ms)
@@ -1175,8 +1160,7 @@ describe('Progress Dialog Component', () => {
       dialog.initSteps('acc1', [{ key: 'step1', name: 'Step 1' }]);
       dialog.initSteps('acc2', [{ key: 'step1', name: 'Step 1' }]);
 
-      const getStepsContainer = (key) =>
-        document.querySelector(`[id*="steps-container-${key}"]`);
+      const getStepsContainer = (key) => document.querySelector(`[id*="steps-container-${key}"]`);
       const accountList = document.querySelector('[id*="account-list"]');
 
       // Start processing acc1

@@ -91,7 +91,11 @@ async function promptForCategory(
   categories: MonarchCategoryItem[],
 ): Promise<CategorySelection> {
   const similarity: SimilarityInfo = calculateAllCategorySimilarities(label, categories);
-  const details = { merchant: example.originalStatement || example.merchant, amount: example.amount, date: example.date };
+  const details = {
+    merchant: example.originalStatement || example.merchant,
+    amount: example.amount,
+    date: example.date,
+  };
   const selection = await new Promise<CategorySelection | null>((resolve) => {
     showMonarchCategorySelector(label, resolve, similarity, details);
   });

@@ -111,7 +111,7 @@ export function checkMonarchAuth(): {
   authenticated: boolean;
   message: string;
   credentials?: MonarchCredentials;
-  } {
+} {
   const credentials = getMonarchCredentials();
 
   if (!credentials) {

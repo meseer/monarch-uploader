@@ -4,9 +4,7 @@ import { parseAccountId, type IaApiClient } from '../../source/api';
 import type { IaAccount } from '../../source/types';
 import { applyBalanceSign } from '../../../../services/common/balanceUpload';
 import { buildBalanceSeries, cashFlowsFromRows, type CashFlow } from './balanceHistory';
-import {
-  buildSettledRows, processRow, type IaSettledRow, type ProcessedIaTransaction,
-} from './transactions';
+import { buildSettledRows, processRow, type IaSettledRow, type ProcessedIaTransaction } from './transactions';
 
 const syncHooks: SyncHooks = {
   async fetchTransactions(api: unknown, accountId: string, fromDate: string, { onProgress }: SyncCallbacks) {
@@ -17,7 +15,10 @@ const syncHooks: SyncHooks = {
     const { settled, invalid: unclassified } = await buildSettledRows({ no, type }, subKey, rows);
     const invalid = [...invalidRows, ...unclassified];
     if (invalid.length > 0) {
-      debugLog(`[iA] ${invalid.length} export row(s) were skipped:`, invalid.map((item) => item.reasons.join(' ')));
+      debugLog(
+        `[iA] ${invalid.length} export row(s) were skipped:`,
+        invalid.map((item) => item.reasons.join(' ')),
+      );
     }
     // The contributions and withdrawals of the whole window (not just the new
     // ones) feed the balance reconstruction.
@@ -53,12 +54,21 @@ const syncHooks: SyncHooks = {
   // balanceHistory.ts). Always returns at least today's real balance: with no
   // history the orchestrator would otherwise upload nothing at all.
   buildBalanceHistory({
-    currentBalance, metadata, fromDate, invertBalance, previousBalance = null, today = getTodayLocal(),
+    currentBalance,
+    metadata,
+    fromDate,
+    invertBalance,
+    previousBalance = null,
+    today = getTodayLocal(),
   }) {
     if (currentBalance === null || currentBalance === undefined) return null;
     const flows = (metadata?.cashFlows as CashFlow[] | undefined) ?? [];
     const series = buildBalanceSeries({
-      currentBalance, flows, baseline: previousBalance, fromDate, today,
+      currentBalance,
+      flows,
+      baseline: previousBalance,
+      fromDate,
+      today,
     });
     return series.map(({ date, amount }) => ({
       date,

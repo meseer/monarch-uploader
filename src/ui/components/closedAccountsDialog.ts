@@ -53,7 +53,8 @@ function createDialogHeader(modal: HTMLDivElement, titleText: string, descriptio
   const description = document.createElement('p');
   description.id = 'closed-accounts-dialog-description';
   description.textContent = descriptionText;
-  description.style.cssText = 'margin: 0 0 16px 0; font-size: 0.95em; line-height: 1.45; color: var(--mu-text-secondary, #555);';
+  description.style.cssText =
+    'margin: 0 0 16px 0; font-size: 0.95em; line-height: 1.45; color: var(--mu-text-secondary, #555);';
   modal.appendChild(description);
 }
 
@@ -86,9 +87,8 @@ function createAccountChecklistItem(
 
   const name = document.createElement('div');
   name.id = `closed-accounts-name-${account.id}`;
-  name.textContent = account.shortName && account.shortName !== account.name
-    ? `${account.name} (${account.shortName})`
-    : account.name;
+  name.textContent =
+    account.shortName && account.shortName !== account.name ? `${account.name} (${account.shortName})` : account.name;
   name.style.cssText = 'font-weight: 600; font-size: 0.95em; color: var(--mu-text-primary, #333);';
   info.appendChild(name);
 
@@ -141,7 +141,8 @@ function createClosureDateSection(
   dateInput.type = 'date';
   dateInput.id = 'closed-accounts-date-input';
   dateInput.value = defaultDate;
-  dateInput.style.cssText = 'padding: 6px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; font-size: 0.9em; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
+  dateInput.style.cssText =
+    'padding: 6px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; font-size: 0.9em; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
   dateInput.addEventListener('input', onChange);
   dateInput.addEventListener('change', onChange);
 
@@ -153,7 +154,8 @@ function createClosureDateSection(
     const hintDiv = document.createElement('div');
     hintDiv.id = 'closed-accounts-date-hint';
     hintDiv.textContent = hint;
-    hintDiv.style.cssText = 'font-size: 0.8em; color: var(--mu-text-secondary, #666); margin-top: 6px; line-height: 1.35;';
+    hintDiv.style.cssText =
+      'font-size: 0.8em; color: var(--mu-text-secondary, #666); margin-top: 6px; line-height: 1.35;';
     container.appendChild(hintDiv);
   }
 
@@ -194,7 +196,8 @@ function createMonarchCloseOption(defaultChecked: boolean): {
 
   const subtext = document.createElement('div');
   subtext.id = 'closed-accounts-monarch-subtext';
-  subtext.textContent = 'Marks the account as closed in Monarch as of the closure date above and sets its balance to $0.';
+  subtext.textContent =
+    'Marks the account as closed in Monarch as of the closure date above and sets its balance to $0.';
   subtext.style.cssText = 'font-size: 0.8em; color: var(--mu-text-secondary, #666);';
 
   textContainer.appendChild(label);
@@ -310,7 +313,8 @@ function buildClosedAccountsDialog(
     const noteDiv = document.createElement('div');
     noteDiv.id = 'closed-accounts-dialog-note';
     noteDiv.textContent = options.note;
-    noteDiv.style.cssText = 'font-size: 0.82em; color: var(--mu-text-secondary, #666); margin-bottom: 14px; line-height: 1.4;';
+    noteDiv.style.cssText =
+      'font-size: 0.82em; color: var(--mu-text-secondary, #666); margin-bottom: 14px; line-height: 1.4;';
     modal.appendChild(noteDiv);
   }
 
@@ -321,7 +325,12 @@ function buildClosedAccountsDialog(
   updateConfirmState();
 
   return {
-    overlay, confirmBtn, accountCheckboxes, dateInput, monarchCheckbox, updateConfirmState,
+    overlay,
+    confirmBtn,
+    accountCheckboxes,
+    dateInput,
+    monarchCheckbox,
+    updateConfirmState,
   };
 }
 
@@ -346,12 +355,13 @@ export async function showClosedAccountsDialog(
       resolve(result);
     };
 
-    const handleCancel = () => finish({
-      confirmed: false,
-      selectedAccountIds: [],
-      closeInMonarch: false,
-      closedDate: '',
-    });
+    const handleCancel = () =>
+      finish({
+        confirmed: false,
+        selectedAccountIds: [],
+        closeInMonarch: false,
+        closedDate: '',
+      });
     const handleConfirm = () => {
       const selectedAccountIds = Array.from(controller.accountCheckboxes.entries())
         .filter(([, cb]) => cb.checked)

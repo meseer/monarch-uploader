@@ -120,7 +120,8 @@ export function saveConfig(integrationId: string, config: Record<string, unknown
  */
 export function updateConfigSection(integrationId: string, section: string, updates: Record<string, unknown>): boolean {
   const config = getConfig(integrationId);
-  const existing = (config[section] && typeof config[section] === 'object') ? config[section] as Record<string, unknown> : {};
+  const existing =
+    config[section] && typeof config[section] === 'object' ? (config[section] as Record<string, unknown>) : {};
   config[section] = {
     ...existing,
     ...updates,
@@ -300,7 +301,11 @@ export function getHoldingMapping(integrationId: string, sourceSecurityKey: stri
  * @param {Object} mappingData - { securityId, holdingId, symbol }
  * @returns {boolean} Success status
  */
-export function saveHoldingMapping(integrationId: string, sourceSecurityKey: string, mappingData: HoldingMappingData): boolean {
+export function saveHoldingMapping(
+  integrationId: string,
+  sourceSecurityKey: string,
+  mappingData: HoldingMappingData,
+): boolean {
   const mappings = getHoldingsMappings(integrationId);
   mappings[sourceSecurityKey] = {
     securityId: mappingData.securityId || null,

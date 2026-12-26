@@ -101,8 +101,10 @@ export async function showMonarchSecuritySelector(
 
   // Extract security details from nested security object
   const symbol = position.security?.symbol || position.symbol || '';
-  const exchange = position.security?.listingMarket || position.security?.listingExchange || position.listingExchange || '';
-  const description = position.security?.description || position.security?.name || position.description || position.name || '';
+  const exchange =
+    position.security?.listingMarket || position.security?.listingExchange || position.listingExchange || '';
+  const description =
+    position.security?.description || position.security?.name || position.description || position.name || '';
 
   // Extract search term - for symbols with dots (e.g., "BRK.B"), search by the part before the dot
   const searchTerm = symbol.includes('.') ? symbol.split('.')[0] : symbol;
@@ -240,7 +242,8 @@ export async function showMonarchSecuritySelector(
   // Function to perform search and display results
   const performSearch = async (term: string): Promise<void> => {
     if (!term || term.trim() === '') {
-      resultsContainer.innerHTML = '<div style="color: #666; padding: 20px; text-align: center;">Enter a search term to find securities</div>';
+      resultsContainer.innerHTML =
+        '<div style="color: #666; padding: 20px; text-align: center;">Enter a search term to find securities</div>';
       return;
     }
 
@@ -249,7 +252,7 @@ export async function showMonarchSecuritySelector(
       resultsContainer.innerHTML = '';
 
       debugLog(`Searching for securities with term: ${term}`);
-      const securities = await monarchApi.searchSecurities(term, { limit: 5 }) as MonarchSecurity[];
+      const securities = (await monarchApi.searchSecurities(term, { limit: 5 })) as MonarchSecurity[];
 
       loadingIndicator.style.display = 'none';
 
@@ -540,4 +543,3 @@ function createModalOverlay(onClickOutside: (() => void) | null): HTMLDivElement
 
   return overlay;
 }
-

@@ -1,16 +1,23 @@
 import {
-  ALL_SUB_KEY, isKnownSubKey, normalizeContractLabel, normalizeSubLabel, subKeyFor, subLabelFor,
+  ALL_SUB_KEY,
+  isKnownSubKey,
+  normalizeContractLabel,
+  normalizeSubLabel,
+  subKeyFor,
+  subLabelFor,
 } from '../../../src/integrations/ia/source/subAccounts';
 
 describe('sub-account keys', () => {
   it('maps every English and French variant of Regular to one key', () => {
-    ['Regular', 'Regular account', 'Régulières', 'Compte régulier', 'REGULAR ACCOUNT', 'regulier']
-      .forEach((label) => expect(subKeyFor(label)).toBe('regular'));
+    ['Regular', 'Regular account', 'Régulières', 'Compte régulier', 'REGULAR ACCOUNT', 'regulier'].forEach((label) =>
+      expect(subKeyFor(label)).toBe('regular'),
+    );
   });
 
   it('maps every English and French variant of Employer to one key', () => {
-    ['Employer', 'Employer account', 'Employeur', 'Compte employeur']
-      .forEach((label) => expect(subKeyFor(label)).toBe('employer'));
+    ['Employer', 'Employer account', 'Employeur', 'Compte employeur'].forEach((label) =>
+      expect(subKeyFor(label)).toBe('employer'),
+    );
   });
 
   it('gives the balance-table label and the export label the same key', () => {

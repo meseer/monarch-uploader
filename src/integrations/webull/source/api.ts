@@ -125,7 +125,9 @@ export function getWebullSigner(): WebullRequestSigner | null {
   if (isWebullSigner(directUnsafe?.WebullCaptcha)) {
     return directUnsafe.WebullCaptcha;
   }
-  const globalUnsafe = (globalThis as unknown as Record<string, unknown>).unsafeWindow as Record<string, unknown> | undefined;
+  const globalUnsafe = (globalThis as unknown as Record<string, unknown>).unsafeWindow as
+    | Record<string, unknown>
+    | undefined;
   if (isWebullSigner(globalUnsafe?.WebullCaptcha)) {
     return globalUnsafe.WebullCaptcha;
   }
@@ -144,9 +146,9 @@ function toNumber(value: unknown): number | null {
 
 /** Read Webull credentials from an injected auth handler or directly from page cookies/sessionStorage. */
 function requireCredentials(auth: IntegrationAuth | null): WebullCredentials {
-  const raw = (typeof auth?.getCredentials === 'function'
-    ? auth.getCredentials()
-    : readWebullCredentials()) as Partial<WebullCredentials> | null;
+  const raw = (
+    typeof auth?.getCredentials === 'function' ? auth.getCredentials() : readWebullCredentials()
+  ) as Partial<WebullCredentials> | null;
   if (!raw?.accessToken || !raw?.deviceId) {
     throw new Error(SESSION_MESSAGE);
   }
@@ -301,7 +303,7 @@ export function createApi(
   }
 
   async function getPositions(accountId: string): Promise<WebullPositionsSnapshot> {
-    const summary = summaryCache.get(accountId) ?? await getAssetsSummary(accountId);
+    const summary = summaryCache.get(accountId) ?? (await getAssetsSummary(accountId));
     return {
       positions: Array.isArray(summary.positions) ? summary.positions : [],
       currencyCapital: Array.isArray(summary.capital?.currencyCapital) ? summary.capital.currencyCapital : [],
@@ -449,13 +451,18 @@ export function createApi(
     if (response.status === 401) throw new Error(SESSION_MESSAGE);
     if (response.status === 403) {
       const text = response.responseText || '';
-      throw new Error(text.includes('trade.token.expire') ? TRADE_TOKEN_MESSAGE : 'Webull Canada rejected statement download (HTTP 403).');
+      throw new Error(
+        text.includes('trade.token.expire')
+          ? TRADE_TOKEN_MESSAGE
+          : 'Webull Canada rejected statement download (HTTP 403).',
+      );
     }
     if (response.status < 200 || response.status >= 300) {
       throw new Error(`Webull Canada statement download failed (HTTP ${response.status}).`);
     }
-    const isArrayBuffer = response.response instanceof ArrayBuffer
-      || Object.prototype.toString.call(response.response) === '[object ArrayBuffer]';
+    const isArrayBuffer =
+      response.response instanceof ArrayBuffer ||
+      Object.prototype.toString.call(response.response) === '[object ArrayBuffer]';
     if (!isArrayBuffer) {
       throw new Error(`Webull Canada statement ${recordId} did not return binary PDF data.`);
     }

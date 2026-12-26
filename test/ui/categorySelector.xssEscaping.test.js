@@ -34,9 +34,7 @@ vi.mock('../../src/ui/keyboardNavigation', () => ({
 const PAYLOAD = '<img src=x onerror=alert(1)>';
 
 const mockCategoryData = {
-  categoryGroups: [
-    { id: 'group-1', name: 'Food & Dining', order: 1, type: 'expense' },
-  ],
+  categoryGroups: [{ id: 'group-1', name: 'Food & Dining', order: 1, type: 'expense' }],
   categories: [
     {
       id: 'cat-1',
@@ -135,15 +133,20 @@ describe('Category Selector XSS escaping', () => {
     });
 
     it('renders the similarity best match as text, not an element', async () => {
-      await categorySelector.showMonarchCategorySelector('TEST_CATEGORY', vi.fn(), {
-        score: 0.8,
-        bestMatch: PAYLOAD,
-        categoryGroups: mockCategoryData.categoryGroups.map((group) => ({
-          ...group,
-          categories: mockCategoryData.categories,
-          categoryCount: mockCategoryData.categories.length,
-        })),
-      }, null);
+      await categorySelector.showMonarchCategorySelector(
+        'TEST_CATEGORY',
+        vi.fn(),
+        {
+          score: 0.8,
+          bestMatch: PAYLOAD,
+          categoryGroups: mockCategoryData.categoryGroups.map((group) => ({
+            ...group,
+            categories: mockCategoryData.categories,
+            categoryCount: mockCategoryData.categories.length,
+          })),
+        },
+        null,
+      );
 
       const modal = getModal();
       expect(modal.querySelector('img')).toBeNull();

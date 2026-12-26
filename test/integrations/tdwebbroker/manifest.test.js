@@ -5,7 +5,10 @@ describe('tdwebbroker manifest', () => {
     expect(manifest.id).toBe('tdwebbroker');
     expect(manifest.displayName).toBe('TD Direct Investing');
     expect(manifest.matchDomains).toEqual(['webbroker.td.com']);
-    expect(manifest.storageKeys).toMatchObject({ accountsList: 'tdwebbroker_accounts_list', config: 'tdwebbroker_config' });
+    expect(manifest.storageKeys).toMatchObject({
+      accountsList: 'tdwebbroker_accounts_list',
+      config: 'tdwebbroker_config',
+    });
     expect(manifest.accountKeyName).toBe('tdwebbrokerAccount');
     expect(manifest.logoUrl).toMatch(/^data:image\/svg\+xml,/);
     expect(manifest.logoCloudinaryId).toMatch(/^production\/account_logos\/[\w-]+\/\w+$/);
@@ -13,8 +16,13 @@ describe('tdwebbroker manifest', () => {
 
   it('declares holdings, transactions, pending orders and balance history', () => {
     expect(manifest.capabilities).toMatchObject({
-      hasTransactions: true, hasDeduplication: true, hasHoldings: true, hasBalanceHistory: true,
-      hasBalanceReconstruction: true, hasCreditLimit: false, hasCategorization: false,
+      hasTransactions: true,
+      hasDeduplication: true,
+      hasHoldings: true,
+      hasBalanceHistory: true,
+      hasBalanceReconstruction: true,
+      hasCreditLimit: false,
+      hasCategorization: false,
     });
     expect(manifest.configSchema.hasHoldingsMappings).toBe(true);
     expect(manifest.txIdPrefix).toBe('tdwebbroker-tx');
@@ -27,9 +35,14 @@ describe('tdwebbroker manifest', () => {
   });
 
   it('creates investment accounts with a subtype from the TD type', () => {
-    expect(manifest.accountDefaultsForAccount({ typeCode: 'SDRSP' }).accountCreateDefaults)
-      .toEqual({ defaultType: 'brokerage', defaultSubtype: 'rrsp', accountType: 'brokerage' });
-    expect(manifest.accountDefaultsForAccount({ raw: { typeCode: 'TFSA' } }).accountCreateDefaults.defaultSubtype).toBe('tfsa');
+    expect(manifest.accountDefaultsForAccount({ typeCode: 'SDRSP' }).accountCreateDefaults).toEqual({
+      defaultType: 'brokerage',
+      defaultSubtype: 'rrsp',
+      accountType: 'brokerage',
+    });
+    expect(manifest.accountDefaultsForAccount({ raw: { typeCode: 'TFSA' } }).accountCreateDefaults.defaultSubtype).toBe(
+      'tfsa',
+    );
     expect(manifest.accountDefaultsForAccount({}).accountCreateDefaults.defaultSubtype).toBe('brokerage');
     expect(manifest.accountDefaultsForAccount(null).settings).toEqual({ invertBalance: true });
   });

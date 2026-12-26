@@ -19,7 +19,10 @@ vi.mock('../../../src/core/utils', () => ({
   formatDate: vi.fn((d) => d.toISOString().split('T')[0]),
   formatAmount: (amount) => {
     if (amount === null || amount === undefined || isNaN(Number(amount))) return '0';
-    return parseFloat(String(amount)).toString().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    return parseFloat(String(amount))
+      .toString()
+      .replace(/(\.\d*?)0+$/, '$1')
+      .replace(/\.$/, '');
   },
 }));
 
@@ -46,7 +49,7 @@ vi.mock('../../../src/mappers/category', () => ({
 }));
 
 vi.mock('../../../src/services/common/pendingReconciliation', async () => ({
-  ...await vi.importActual('../../../src/services/common/pendingReconciliation'),
+  ...(await vi.importActual('../../../src/services/common/pendingReconciliation')),
   fetchMonarchPendingTransactions: vi.fn(),
 }));
 

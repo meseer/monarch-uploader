@@ -20,9 +20,7 @@ describe('MBNA → Monarch Balance Formatting', () => {
     });
 
     it('should negate negative balances (MBNA credit/overpayment → Monarch positive)', () => {
-      const history = [
-        { date: '2025-12-15', balance: -50 },
-      ];
+      const history = [{ date: '2025-12-15', balance: -50 }];
 
       const result = formatBalanceHistoryForMonarch(history);
 

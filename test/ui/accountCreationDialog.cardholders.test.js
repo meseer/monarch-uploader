@@ -68,10 +68,7 @@ const member = (overrides = {}) => ({
   ...overrides,
 });
 
-const TWO_MEMBERS = [
-  member(),
-  member({ id: 'user-2', name: 'Liubov Monsar', displayName: 'Liubov' }),
-];
+const TWO_MEMBERS = [member(), member({ id: 'user-2', name: 'Liubov Monsar', displayName: 'Liubov' })];
 
 const $ = (id) => document.getElementById(id);
 
@@ -210,7 +207,9 @@ describe('defaults', () => {
 describe('single-member households', () => {
   beforeEach(() => {
     getHouseholdMembers.mockResolvedValue({
-      currentUserId: 'user-1', householdId: 'hh-1', members: [member()],
+      currentUserId: 'user-1',
+      householdId: 'hh-1',
+      members: [member()],
     });
   });
 

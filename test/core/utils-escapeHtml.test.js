@@ -53,20 +53,18 @@ describe('escapeHtml', () => {
 
   describe('attack payloads', () => {
     it('neutralizes an img/onerror payload', () => {
-      expect(escapeHtml('<img src=x onerror=alert(1)>'))
-        .toBe('&lt;img src=x onerror=alert(1)&gt;');
+      expect(escapeHtml('<img src=x onerror=alert(1)>')).toBe('&lt;img src=x onerror=alert(1)&gt;');
     });
 
     it('neutralizes a script tag payload', () => {
-      expect(escapeHtml('<script>alert(document.cookie)</script>'))
-        .toBe('&lt;script&gt;alert(document.cookie)&lt;/script&gt;');
+      expect(escapeHtml('<script>alert(document.cookie)</script>')).toBe(
+        '&lt;script&gt;alert(document.cookie)&lt;/script&gt;',
+      );
     });
 
     it('neutralizes attribute-breaking payloads', () => {
-      expect(escapeHtml('" onmouseover="alert(1)'))
-        .toBe('&quot; onmouseover=&quot;alert(1)');
-      expect(escapeHtml("' onfocus='alert(1)"))
-        .toBe('&#39; onfocus=&#39;alert(1)');
+      expect(escapeHtml('" onmouseover="alert(1)')).toBe('&quot; onmouseover=&quot;alert(1)');
+      expect(escapeHtml("' onfocus='alert(1)")).toBe('&#39; onfocus=&#39;alert(1)');
     });
 
     it('produces markup that the DOM parses as text, not elements', () => {
@@ -97,8 +95,7 @@ describe('escapeHtml', () => {
     });
 
     it('escapes an Error message', () => {
-      expect(escapeHtml(new Error('<img src=x onerror=alert(1)>').message))
-        .toBe('&lt;img src=x onerror=alert(1)&gt;');
+      expect(escapeHtml(new Error('<img src=x onerror=alert(1)>').message)).toBe('&lt;img src=x onerror=alert(1)&gt;');
     });
   });
 });

@@ -9,9 +9,7 @@ import type { SyncHooks } from '../../../types';
 import type { CanadaLifeApi } from '../../source/api';
 import type { CanadaLifeAccount, CanadaLifeActivity } from '../../source/types';
 import { buildMissingAccountsPrompt } from './missingAccounts';
-import {
-  fetchActivities, getActivityIdFields, isPendingActivity, processActivity,
-} from './transactions';
+import { fetchActivities, getActivityIdFields, isPendingActivity, processActivity } from './transactions';
 
 /** The day the plan was opened, or null when Canada Life does not say. */
 async function getEnrollmentDate(api: CanadaLifeApi, accountId: string): Promise<string | null> {

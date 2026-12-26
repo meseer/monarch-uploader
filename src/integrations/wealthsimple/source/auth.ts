@@ -236,7 +236,9 @@ export function createAuth(): IntegrationAuth {
     pollingInterval: null,
     onStatusChange(listener) {
       listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 }

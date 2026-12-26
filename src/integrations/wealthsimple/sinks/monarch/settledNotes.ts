@@ -158,12 +158,10 @@ export function mergeSettledNotes({ existingNotes, settledNotes }: MergeSettledN
 
   // Blank lines are kept here and collapsed by joinLines so paragraph breaks in
   // the user's own memo survive.
-  const userLines = existingNotes
-    .split('\n')
-    .filter((line) => {
-      const key = buildLineKey(line);
-      return key === '' || !automatedKeys.has(key);
-    });
+  const userLines = existingNotes.split('\n').filter((line) => {
+    const key = buildLineKey(line);
+    return key === '' || !automatedKeys.has(key);
+  });
 
   const userNotes = joinLines(userLines);
 

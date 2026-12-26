@@ -3,7 +3,13 @@
  * Common UI components and utilities used across settings modal tabs
  */
 
-import { debugLog, getDefaultLookbackDays, validateLookbackVsRetention, getMinRetentionForInstitution, getLookbackForInstitution } from '../../core/utils';
+import {
+  debugLog,
+  getDefaultLookbackDays,
+  validateLookbackVsRetention,
+  getMinRetentionForInstitution,
+  getLookbackForInstitution,
+} from '../../core/utils';
 import { getCategoryMappingsConfig, getDisplayName } from '../../core/integrationCapabilities';
 import { getIntegration } from '../../core/integrationRegistry';
 import { setSetting, getCategoryMappings, saveCategoryMappings } from '../../services/common/configStore';
@@ -21,21 +27,21 @@ interface LookbackValidation {
  */
 export function checkInstitutionConnection(institutionId: string): boolean {
   switch (institutionId) {
-  case 'monarch':
-    return checkMonarchAuth().authenticated;
-  default: {
-    const registeredIntegration = getIntegration(institutionId);
-    if (registeredIntegration && registeredIntegration.auth) {
-      try {
-        const status = registeredIntegration.auth.checkStatus();
-        return Boolean(status && status.authenticated);
-      } catch (error) {
-        debugLog(`[settingsModalHelpers] Error checking auth for ${institutionId}:`, error);
-        return false;
+    case 'monarch':
+      return checkMonarchAuth().authenticated;
+    default: {
+      const registeredIntegration = getIntegration(institutionId);
+      if (registeredIntegration && registeredIntegration.auth) {
+        try {
+          const status = registeredIntegration.auth.checkStatus();
+          return Boolean(status && status.authenticated);
+        } catch (error) {
+          debugLog(`[settingsModalHelpers] Error checking auth for ${institutionId}:`, error);
+          return false;
+        }
       }
+      return false;
     }
-    return false;
-  }
   }
 }
 
@@ -43,7 +49,11 @@ export function checkInstitutionConnection(institutionId: string): boolean {
  * Creates a lookback period configuration section for an institution
  */
 export function createLookbackPeriodSection(institutionType: string): HTMLElement {
-  const section = createSection('Lookback Period', '⏰', 'Configure how many days to look back from the last upload date for subsequent uploads');
+  const section = createSection(
+    'Lookback Period',
+    '⏰',
+    'Configure how many days to look back from the last upload date for subsequent uploads',
+  );
 
   const configContainer = document.createElement('div');
   configContainer.style.cssText = 'margin: 15px 0;';
@@ -98,7 +108,8 @@ export function createLookbackPeriodSection(institutionType: string): HTMLElemen
   inputContainer.appendChild(resetButton);
 
   const description = document.createElement('div');
-  description.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); margin-top: 8px; line-height: 1.4;';
+  description.style.cssText =
+    'font-size: 13px; color: var(--mu-text-secondary, #666); margin-top: 8px; line-height: 1.4;';
   description.innerHTML = `
     <strong>How it works:</strong><br>
     • When uploading transactions after a previous upload exists, the system calculates the "from date" as: <code>Last Upload Date - Lookback Days</code><br>
@@ -155,7 +166,10 @@ export function createLookbackPeriodSection(institutionType: string): HTMLElemen
     }
 
     input.value = String(defaultLookback);
-    toast.show(`${institutionName} lookback period reset to default (${defaultLookback} day${defaultLookback !== 1 ? 's' : ''})`, 'info');
+    toast.show(
+      `${institutionName} lookback period reset to default (${defaultLookback} day${defaultLookback !== 1 ? 's' : ''})`,
+      'info',
+    );
   });
 
   let saveTimeout: ReturnType<typeof setTimeout>;
@@ -195,7 +209,8 @@ export function sortAccounts<T extends { syncEnabled?: boolean }>(integrationId:
   const manifest = getIntegration(integrationId)?.manifest;
   const compare = manifest?.compareAccounts;
   if (!compare) return accounts;
-  const source = (entry: T) => ((entry as Record<string, unknown>)[manifest.accountKeyName] ?? {}) as Record<string, unknown>;
+  const source = (entry: T) =>
+    ((entry as Record<string, unknown>)[manifest.accountKeyName] ?? {}) as Record<string, unknown>;
   const isOff = ({ syncEnabled }: T) => Number(syncEnabled === false);
   return [...accounts].sort((a, b) => isOff(a) - isOff(b) || compare(source(a), source(b)));
 }
@@ -212,7 +227,8 @@ export function createSection(title: string, icon: string, description: string):
 
   const titleElement = document.createElement('h3');
   titleElement.innerHTML = `${icon} ${title}`;
-  titleElement.style.cssText = 'margin: 0 0 5px 0; font-size: 16px; font-weight: bold; color: var(--mu-text-primary, #333);';
+  titleElement.style.cssText =
+    'margin: 0 0 5px 0; font-size: 16px; font-weight: bold; color: var(--mu-text-primary, #333);';
 
   const descElement = document.createElement('p');
   descElement.textContent = description;
@@ -348,7 +364,11 @@ export function formatLastUpdateDate(dateValue: string | null | undefined): stri
 /**
  * Creates a styled toggle switch component (AirBnB/iOS style)
  */
-export function createToggleSwitch(isEnabled: boolean, onChange: (state: boolean) => void, showLabel = true): HTMLElement {
+export function createToggleSwitch(
+  isEnabled: boolean,
+  onChange: (state: boolean) => void,
+  showLabel = true,
+): HTMLElement {
   const container = document.createElement('label');
   container.style.cssText = `
     display: inline-flex;
@@ -395,7 +415,9 @@ export function createToggleSwitch(isEnabled: boolean, onChange: (state: boolean
 
   checkbox.addEventListener('change', (e: Event) => {
     const newState = (e.target as HTMLInputElement).checked;
-    switchContainer.style.backgroundColor = newState ? 'var(--mu-toggle-active-bg, #2196F3)' : 'var(--mu-toggle-bg, #ccc)';
+    switchContainer.style.backgroundColor = newState
+      ? 'var(--mu-toggle-active-bg, #2196F3)'
+      : 'var(--mu-toggle-bg, #ccc)';
     switchSlider.style.left = newState ? '22px' : '2px';
     if (label) {
       label.textContent = newState ? 'Enabled' : 'Disabled';
@@ -429,7 +451,11 @@ export function renderCategoryMappingsSectionIfEnabled(integrationId: string, on
     return document.createElement('div');
   }
 
-  const sectionWrapper = createSection('Category Mappings', '🏷️', `${categoryConfig.sourceLabel} to Monarch category mappings`);
+  const sectionWrapper = createSection(
+    'Category Mappings',
+    '🏷️',
+    `${categoryConfig.sourceLabel} to Monarch category mappings`,
+  );
 
   const categorySection = renderCategoryMappingsSection(
     integrationId,
@@ -530,20 +556,24 @@ export function renderCategoryMappingsSection(
 
   if (categoryData.length === 0) {
     const emptyMessage = document.createElement('p');
-    emptyMessage.textContent = 'No category mappings found. Mappings will appear here after you categorize transactions.';
-    emptyMessage.style.cssText = 'color: var(--mu-text-secondary, #666); font-style: italic; margin: 0; font-size: 13px;';
+    emptyMessage.textContent =
+      'No category mappings found. Mappings will appear here after you categorize transactions.';
+    emptyMessage.style.cssText =
+      'color: var(--mu-text-secondary, #666); font-style: italic; margin: 0; font-size: 13px;';
     expandableContent.appendChild(emptyMessage);
   } else {
     const filterContainer = document.createElement('div');
     filterContainer.id = `category-mappings-filters-${integrationId}`;
-    filterContainer.style.cssText = 'display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: flex-end;';
+    filterContainer.style.cssText =
+      'display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; align-items: flex-end;';
 
     const sourceFilterWrapper = document.createElement('div');
     sourceFilterWrapper.style.cssText = 'flex: 1; min-width: 200px;';
 
     const sourceFilterLabel = document.createElement('label');
     sourceFilterLabel.textContent = sourceColumnLabel;
-    sourceFilterLabel.style.cssText = 'display: block; font-size: 12px; color: var(--mu-text-secondary, #666); margin-bottom: 4px; font-weight: 500;';
+    sourceFilterLabel.style.cssText =
+      'display: block; font-size: 12px; color: var(--mu-text-secondary, #666); margin-bottom: 4px; font-weight: 500;';
     sourceFilterWrapper.appendChild(sourceFilterLabel);
 
     const sourceFilterInput = document.createElement('input');
@@ -568,7 +598,8 @@ export function renderCategoryMappingsSection(
 
     const categoryFilterLabel = document.createElement('label');
     categoryFilterLabel.textContent = 'Monarch Category';
-    categoryFilterLabel.style.cssText = 'display: block; font-size: 12px; color: var(--mu-text-secondary, #666); margin-bottom: 4px; font-weight: 500;';
+    categoryFilterLabel.style.cssText =
+      'display: block; font-size: 12px; color: var(--mu-text-secondary, #666); margin-bottom: 4px; font-weight: 500;';
     categoryFilterWrapper.appendChild(categoryFilterLabel);
 
     const dropdownContainer = document.createElement('div');

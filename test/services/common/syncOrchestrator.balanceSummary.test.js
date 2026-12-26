@@ -59,7 +59,17 @@ vi.mock('../../../src/services/common/pendingReconciliation', () => ({
 }));
 vi.mock('../../../src/utils/csv', () => ({
   convertToCSV: vi.fn(() => 'Date,Merchant\n2024-01-14,Store'),
-  MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Category', 'Account', 'Original Statement', 'Notes', 'Amount', 'Tags', 'Owner'],
+  MONARCH_CSV_COLUMNS: [
+    'Date',
+    'Merchant',
+    'Category',
+    'Account',
+    'Original Statement',
+    'Notes',
+    'Amount',
+    'Tags',
+    'Owner',
+  ],
   MONARCH_CSV_COLUMNS_WITHOUT_ID: ['Date', 'Merchant'],
   buildMonarchTags: vi.fn(() => ''),
 }));
@@ -95,7 +105,10 @@ const createHooks = (settled) => ({
 });
 
 async function run({
-  manifest, settled = [], account = { accountId: 'acc-1' }, progressDialog = createProgressDialog(),
+  manifest,
+  settled = [],
+  account = { accountId: 'acc-1' },
+  progressDialog = createProgressDialog(),
   api = { getBalance: vi.fn(() => Promise.resolve({ currentBalance: 100 })) },
 }) {
   await syncAccount({
@@ -143,7 +156,9 @@ describe('orchestrator balance change summary', () => {
       }),
     };
 
-    expect((await run({ manifest, account: { accountId: 'acc-1', kind: 'chequing' } })).summaryAccountType).toBe('cash');
+    expect((await run({ manifest, account: { accountId: 'acc-1', kind: 'chequing' } })).summaryAccountType).toBe(
+      'cash',
+    );
     vi.clearAllMocks();
     expect((await run({ manifest, account: { accountId: 'acc-2', kind: 'card' } })).summaryAccountType).toBe('credit');
   });
@@ -174,13 +189,19 @@ describe('orchestrator balance change summary', () => {
     it('reports the change again with the number of transactions uploaded', async () => {
       const progressDialog = await runWithCount({ settled: [tx('R-1'), tx('R-2')] });
 
-      expect(progressDialog.updateBalanceChange).toHaveBeenCalledWith('acc-1', { ...balanceChange, transactionCount: 2 });
+      expect(progressDialog.updateBalanceChange).toHaveBeenCalledWith('acc-1', {
+        ...balanceChange,
+        transactionCount: 2,
+      });
     });
 
     it('reports zero when there were no new transactions', async () => {
       const progressDialog = await runWithCount({ settled: [] });
 
-      expect(progressDialog.updateBalanceChange).toHaveBeenCalledWith('acc-1', { ...balanceChange, transactionCount: 0 });
+      expect(progressDialog.updateBalanceChange).toHaveBeenCalledWith('acc-1', {
+        ...balanceChange,
+        transactionCount: 0,
+      });
     });
 
     it('adds no count for an integration without transactions', async () => {
@@ -235,7 +256,8 @@ describe('orchestrator balance change summary', () => {
     const { uploadTransactionsAndSaveRefs } = await import('../../../src/services/common/transactionUpload');
     await run({ manifest: {}, settled: [tx('R-1')] });
 
-    expect(executeBalanceUploadStep.mock.invocationCallOrder[0])
-      .toBeLessThan(vi.mocked(uploadTransactionsAndSaveRefs).mock.invocationCallOrder[0]);
+    expect(executeBalanceUploadStep.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(uploadTransactionsAndSaveRefs).mock.invocationCallOrder[0],
+    );
   });
 });

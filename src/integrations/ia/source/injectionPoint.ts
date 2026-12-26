@@ -25,9 +25,7 @@ const injectionPoint: IntegrationInjectionPoint = {
       id: 'clients-home',
       urlPattern: /^\/?$/,
       uiType: 'all-accounts',
-      selectors: [
-        { selector: 'section[data-analytics-scope="Home,ShortcutsBox"]', insertMethod: 'insertBefore' },
-      ],
+      selectors: [{ selector: 'section[data-analytics-scope="Home,ShortcutsBox"]', insertMethod: 'insertBefore' }],
       layout: 'compact',
       containerStyle: {
         border: 'none',

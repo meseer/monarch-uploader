@@ -12,15 +12,13 @@ import { debugLog } from '../../core/utils';
 import { isSyncRunning } from '../common/syncLock';
 import { getFistfulConnection } from '../fistful';
 import { startAccountTurn } from './accountTurn';
-import {
-  getSetupCopyState, getSetupOwner, hasUnsavedSetup, isCopyTheSame, keepSetupOnlyOnFistful,
-} from './setupCopy';
+import { getSetupCopyState, getSetupOwner, hasUnsavedSetup, isCopyTheSame, keepSetupOnlyOnFistful } from './setupCopy';
 import { hasUntoldRecords, listRecords } from './setupParts';
 import { getSharedSetup, loadSetup, type Loaded } from './setupSession';
 
 const PROBLEMS: Record<Exclude<Loaded, 'ready'>, string> = {
   locked: 'Your setup is locked. Please unlock it first',
-  unreachable: 'Fistful can\'t be reached. Please try again later',
+  unreachable: "Fistful can't be reached. Please try again later",
   otherPerson: 'Somebody else is signed in to Fistful',
 };
 const SYNC_RUNNING = 'A sync is running in this browser. Please try again when it is done';
@@ -60,7 +58,7 @@ export function removeSetupHere(): Promise<string | null> {
     if (getSetupCopyState()?.needsUpdate) return UPDATE_NEEDED;
     if (!(await getFistfulConnection())?.hasRecoveryCode) return NO_RECOVERY_CODE;
     await mergeRecords(({ isUntold }) => isUntold);
-    if (!await isCopyTheSame(lock)) return NOT_THE_SAME;
+    if (!(await isCopyTheSame(lock))) return NOT_THE_SAME;
     // Nothing waits from here on, so no other tab can change anything in between
     if (hasUnsavedSetup(true) || hasUntoldRecords(getSetupOwner())) return NOT_THE_SAME;
     if (isSyncRunning()) return SYNC_RUNNING;
@@ -75,10 +73,11 @@ export function removeSetupHere(): Promise<string | null> {
  * without Fistful. Otherwise it would upload that again.
  * @returns What stands in the way, in words for the user, or null when it is done
  */
-export const completeRecords = (): Promise<string | null> => explain(async () => {
-  await mergeRecords(() => true);
-  return null;
-});
+export const completeRecords = (): Promise<string | null> =>
+  explain(async () => {
+    await mergeRecords(() => true);
+    return null;
+  });
 
 // ── When to offer it ────────────────────────────────────────
 
@@ -104,7 +103,10 @@ export async function countProof(): Promise<void> {
     const isSame = await isCopyTheSame(shared.lock);
     if (!isSame) debugLog('The setup on Fistful is not the same as here, so the count starts again');
     const before = readProof();
-    const proof = isSame && before?.owner === shared.owner ? before : { owner: shared.owner, since: new Date().toISOString(), syncs: 0 };
+    const proof =
+      isSame && before?.owner === shared.owner
+        ? before
+        : { owner: shared.owner, since: new Date().toISOString(), syncs: 0 };
     browserStorage.set(STORAGE.FISTFUL_SETUP_PROOF, { ...proof, syncs: isSame ? proof.syncs + 1 : 0 });
   } catch (error) {
     debugLog('Could not compare the setup with the one on Fistful:', error);

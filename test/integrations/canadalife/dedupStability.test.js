@@ -11,19 +11,23 @@ import manifest from '../../../src/integrations/canadalife/manifest';
 import syncHooks from '../../../src/integrations/canadalife/sinks/monarch/syncHooks';
 import { PENDING_ACTIVITY, buildActivities } from './fixtures';
 
-const identify = (settled, pending = []) => separateAndDeduplicateTransactions({
-  settled,
-  pending,
-  txIdPrefix: manifest.txIdPrefix,
-  getPendingIdFields: syncHooks.getPendingIdFields,
-  getSettledRefId: syncHooks.getSettledRefId,
-  getPendingRefId: syncHooks.getPendingRefId,
-  getSettledAmount: syncHooks.getSettledAmount,
-});
+const identify = (settled, pending = []) =>
+  separateAndDeduplicateTransactions({
+    settled,
+    pending,
+    txIdPrefix: manifest.txIdPrefix,
+    getPendingIdFields: syncHooks.getPendingIdFields,
+    getSettledRefId: syncHooks.getSettledRefId,
+    getPendingRefId: syncHooks.getPendingRefId,
+    getSettledAmount: syncHooks.getSettledAmount,
+  });
 
 describe('Canada Life transaction IDs', () => {
   it('match the ones of the legacy integration', async () => {
-    const { settled, pending } = await identify([...buildActivities(), { Date: '2026-09-04T00:00:00' }], [PENDING_ACTIVITY]);
+    const { settled, pending } = await identify(
+      [...buildActivities(), { Date: '2026-09-04T00:00:00' }],
+      [PENDING_ACTIVITY],
+    );
     expect(settled.map(syncHooks.getSettledRefId)).toEqual([
       'cl-tx:d2b492dfa6497de2',
       'cl-tx:f02b2ced39ea1cff',
@@ -35,7 +39,10 @@ describe('Canada Life transaction IDs', () => {
   it('reach the processed transactions, so the upload is remembered under them', async () => {
     const { settled, pending } = await identify(buildActivities(), [PENDING_ACTIVITY]);
     const processed = syncHooks.processTransactions(settled, pending, { includePending: true });
-    expect(processed.settled.map(syncHooks.getSettledRefId)).toEqual(['cl-tx:d2b492dfa6497de2', 'cl-tx:f02b2ced39ea1cff']);
+    expect(processed.settled.map(syncHooks.getSettledRefId)).toEqual([
+      'cl-tx:d2b492dfa6497de2',
+      'cl-tx:f02b2ced39ea1cff',
+    ]);
     expect(processed.pending.map(syncHooks.getPendingRefId)).toEqual(['cl-tx:d9c30398e57620be']);
     expect(processed.pending[0].pendingId).toBe('cl-tx:d9c30398e57620be');
   });

@@ -5,9 +5,7 @@
 import { makeAuraApiCall, buildApexActionPayload } from '../../../src/integrations/canadalife/source/auraClient';
 import { CanadaLifeApiError, CanadaLifeTokenExpiredError } from '../../../src/integrations/canadalife/source/errors';
 import { debugLog } from '../../../src/core/utils';
-import {
-  mockFetch, readAuraRequest, signIn, signOut,
-} from './harness';
+import { mockFetch, readAuraRequest, signIn, signOut } from './harness';
 import {
   buildLicenseExceptionResponse,
   buildActivityReportFailureResponse,
@@ -37,19 +35,21 @@ describe('Canada Life API - buildApexActionPayload', () => {
     });
 
     expect(payload).toEqual({
-      actions: [{
-        id: '141;a',
-        descriptor: 'aura://ApexActionController/ACTION$execute',
-        callingDescriptor: 'UNKNOWN',
-        params: {
-          namespace: '',
-          classname: 'MclawGrsaActivityPlansController',
-          method: 'getPlanSelectionScreenData',
-          params: { adminSystemId: 'ENC_X', language: 'en' },
-          cacheable: false,
-          isContinuation: false,
+      actions: [
+        {
+          id: '141;a',
+          descriptor: 'aura://ApexActionController/ACTION$execute',
+          callingDescriptor: 'UNKNOWN',
+          params: {
+            namespace: '',
+            classname: 'MclawGrsaActivityPlansController',
+            method: 'getPlanSelectionScreenData',
+            params: { adminSystemId: 'ENC_X', language: 'en' },
+            cacheable: false,
+            isContinuation: false,
+          },
         },
-      }],
+      ],
     });
   });
 
@@ -185,25 +185,24 @@ describe('Canada Life API - nested returnValue extraction', () => {
     const nested = { activityReportMap: { success: true, data: { Summary: {} } }, isSuccess: true };
     global.fetch.mockResolvedValue(mockFetchResponse(wrapAuraSuccess(nested)));
 
-    await expect(makeAuraApiCall(mockPayload))
-      .resolves.toEqual(nested);
+    await expect(makeAuraApiCall(mockPayload)).resolves.toEqual(nested);
   });
 
   test('unwraps a JSON-string returnValue (legacy Vlocity controllers)', async () => {
     const nested = { nested: true, value: 123 };
-    global.fetch.mockResolvedValue(mockFetchResponse({
-      actions: [{ returnValue: { returnValue: JSON.stringify(nested) } }],
-    }));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse({
+        actions: [{ returnValue: { returnValue: JSON.stringify(nested) } }],
+      }),
+    );
 
-    await expect(makeAuraApiCall(mockPayload))
-      .resolves.toEqual(nested);
+    await expect(makeAuraApiCall(mockPayload)).resolves.toEqual(nested);
   });
 
   test('throws a typed error when the envelope has no returnValue', async () => {
     global.fetch.mockResolvedValue(mockFetchResponse({ actions: [{ returnValue: {} }] }));
 
-    await expect(makeAuraApiCall(mockPayload))
-      .rejects.toThrow(CanadaLifeApiError);
+    await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(CanadaLifeApiError);
   });
 });
 
@@ -220,8 +219,7 @@ describe('Canada Life API - Apex action error detection', () => {
   test('surfaces System.LicenseException with an actionable message', async () => {
     global.fetch.mockResolvedValue(mockFetchResponse(buildLicenseExceptionResponse()));
 
-    await expect(makeAuraApiCall(mockPayload))
-      .rejects.toThrow(CanadaLifeApiError);
+    await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(CanadaLifeApiError);
   });
 
   test('includes the raw Apex message in the license error details', async () => {
@@ -247,10 +245,14 @@ describe('Canada Life API - Apex action error detection', () => {
   });
 
   test('reports a generic Apex exception with its type', async () => {
-    global.fetch.mockResolvedValue(mockFetchResponse(wrapAuraError({
-      exceptionType: 'System.NullPointerException',
-      message: 'Attempt to de-reference a null object',
-    })));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse(
+        wrapAuraError({
+          exceptionType: 'System.NullPointerException',
+          message: 'Attempt to de-reference a null object',
+        }),
+      ),
+    );
 
     await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(/System.NullPointerException/);
     await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(/de-reference a null object/);
@@ -261,15 +263,19 @@ describe('Canada Life API - Apex action error detection', () => {
       .mockImplementationOnce(async () => {
         signIn('fresh-token');
         return mockFetchResponse({
-          actions: [{
-            id: '1;a',
-            state: 'ERROR',
-            exceptionEvent: true,
-            error: [{
-              message: 'Your session has expired',
-              event: { descriptor: 'markup://aura:invalidSession' },
-            }],
-          }],
+          actions: [
+            {
+              id: '1;a',
+              state: 'ERROR',
+              exceptionEvent: true,
+              error: [
+                {
+                  message: 'Your session has expired',
+                  event: { descriptor: 'markup://aura:invalidSession' },
+                },
+              ],
+            },
+          ],
         });
       })
       .mockResolvedValueOnce(mockFetchResponse(wrapAuraSuccess({ ok: true })));
@@ -279,14 +285,18 @@ describe('Canada Life API - Apex action error detection', () => {
   });
 
   test('treats an invalid session with no fresh token as unrecoverable', async () => {
-    global.fetch.mockResolvedValue(mockFetchResponse({
-      actions: [{
-        id: '1;a',
-        state: 'ERROR',
-        exceptionEvent: true,
-        error: [{ message: 'Your session has expired' }],
-      }],
-    }));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse({
+        actions: [
+          {
+            id: '1;a',
+            state: 'ERROR',
+            exceptionEvent: true,
+            error: [{ message: 'Your session has expired' }],
+          },
+        ],
+      }),
+    );
 
     await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(CanadaLifeTokenExpiredError);
   });
@@ -303,33 +313,29 @@ describe('Canada Life API - envelope failure flags', () => {
   test('surfaces the server message for success:false envelopes', async () => {
     global.fetch.mockResolvedValue(mockFetchResponse(buildActivityReportFailureResponse()));
 
-    await expect(makeAuraApiCall(mockPayload))
-      .rejects.toThrow(/not more than a year/);
+    await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(/not more than a year/);
   });
 
   test('reports a fallback message when success:false carries no reason', async () => {
-    global.fetch.mockResolvedValue(mockFetchResponse(
-      wrapAuraSuccess({ activityReportMap: { success: false }, isSuccess: false }),
-    ));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse(wrapAuraSuccess({ activityReportMap: { success: false }, isSuccess: false })),
+    );
 
-    await expect(makeAuraApiCall(mockPayload))
-      .rejects.toThrow(/gave no reason/);
+    await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(/gave no reason/);
   });
 
   test('does not treat error:"OK" as a failure', async () => {
     const nested = { getSponsorInfo: { GRS_ParticId__c: 'ENC_X' }, error: 'OK' };
     global.fetch.mockResolvedValue(mockFetchResponse(wrapAuraSuccess(nested)));
 
-    await expect(makeAuraApiCall(mockPayload))
-      .resolves.toEqual(nested);
+    await expect(makeAuraApiCall(mockPayload)).resolves.toEqual(nested);
   });
 
   test('ignores success:true envelopes', async () => {
     const nested = { activityReportMap: { success: true, data: {} }, isSuccess: true };
     global.fetch.mockResolvedValue(mockFetchResponse(wrapAuraSuccess(nested)));
 
-    await expect(makeAuraApiCall(mockPayload))
-      .resolves.toEqual(nested);
+    await expect(makeAuraApiCall(mockPayload)).resolves.toEqual(nested);
   });
 });
 
@@ -360,50 +366,58 @@ describe('Canada Life API - legacy IPResult error detection', () => {
   });
 
   test('reports an unrecoverable token error when no fresh token exists', async () => {
-    global.fetch.mockResolvedValue(mockFetchResponse({
-      IPResult: {
-        activityReportsHasApiFailure: true,
-        result: { errors: [{ errorId: '004', httpCode: '401', detail: 'Access token expired' }] },
-      },
-    }));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse({
+        IPResult: {
+          activityReportsHasApiFailure: true,
+          result: { errors: [{ errorId: '004', httpCode: '401', detail: 'Access token expired' }] },
+        },
+      }),
+    );
 
     await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(CanadaLifeTokenExpiredError);
   });
 
   test('reports non-token IPResult errors', async () => {
-    global.fetch.mockResolvedValue(mockFetchResponse({
-      IPResult: {
-        activityReportsHasApiFailure: true,
-        result: { errors: [{ errorId: '500', httpCode: '500', detail: 'Internal server error' }] },
-      },
-    }));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse({
+        IPResult: {
+          activityReportsHasApiFailure: true,
+          result: { errors: [{ errorId: '500', httpCode: '500', detail: 'Internal server error' }] },
+        },
+      }),
+    );
 
     await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(CanadaLifeApiError);
   });
 
   test('detects a failure flag with no error details', async () => {
-    global.fetch.mockResolvedValue(mockFetchResponse({
-      IPResult: { memberPlansHasAPIFailure: true, error: 'OK' },
-    }));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse({
+        IPResult: { memberPlansHasAPIFailure: true, error: 'OK' },
+      }),
+    );
 
     await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(/memberPlansHasAPIFailure/);
   });
 
   test('lists every failure flag that is set', async () => {
-    global.fetch.mockResolvedValue(mockFetchResponse({
-      IPResult: { activityReportsHasApiFailure: true, memberPlansHasAPIFailure: true },
-    }));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse({
+        IPResult: { activityReportsHasApiFailure: true, memberPlansHasAPIFailure: true },
+      }),
+    );
 
     await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(CanadaLifeApiError);
-    expect(debugLog).toHaveBeenCalledWith(
-      expect.stringContaining('API failure flag(s) detected'),
-    );
+    expect(debugLog).toHaveBeenCalledWith(expect.stringContaining('API failure flag(s) detected'));
   });
 
   test('exposes the failure flags in the error details', async () => {
-    global.fetch.mockResolvedValue(mockFetchResponse({
-      IPResult: { memberPlansHasAPIFailure: true },
-    }));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse({
+        IPResult: { memberPlansHasAPIFailure: true },
+      }),
+    );
 
     await expect(makeAuraApiCall(mockPayload)).rejects.toMatchObject({
       errorDetails: { memberPlansHasAPIFailure: true },
@@ -425,16 +439,18 @@ describe('Canada Life API - legacy IPResult error detection', () => {
   });
 
   test('logs the stale-fwuid hint for COOSE without an Apex error', async () => {
-    global.fetch.mockResolvedValue(mockFetchResponse({
-      actions: [
-        {
-          id: '164;a',
-          state: 'SUCCESS',
-          returnValue: { returnValue: '{"IPResult":{"memberPlansHasAPIFailure":true}}' },
-        },
-        { id: 'COOSE', state: 'warning', returnValue: 'This page has changes since the last refresh.' },
-      ],
-    }));
+    global.fetch.mockResolvedValue(
+      mockFetchResponse({
+        actions: [
+          {
+            id: '164;a',
+            state: 'SUCCESS',
+            returnValue: { returnValue: '{"IPResult":{"memberPlansHasAPIFailure":true}}' },
+          },
+          { id: 'COOSE', state: 'warning', returnValue: 'This page has changes since the last refresh.' },
+        ],
+      }),
+    );
 
     await expect(makeAuraApiCall(mockPayload)).rejects.toThrow(CanadaLifeApiError);
     expect(debugLog).toHaveBeenCalledWith(

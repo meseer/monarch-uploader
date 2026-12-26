@@ -9,11 +9,7 @@
 import { debugLog } from '../../core/utils';
 import { STORAGE } from '../../core/config';
 import { getManifest } from '../../core/integrationRegistry';
-import {
-  INTEGRATIONS,
-  getAccountKeyName,
-  getDefaultSettings,
-} from '../../core/integrationCapabilities';
+import { INTEGRATIONS, getAccountKeyName, getDefaultSettings } from '../../core/integrationCapabilities';
 import { setupStorage } from '../../core/storageAdapter';
 
 /**
@@ -21,10 +17,7 @@ import { setupStorage } from '../../core/storageAdapter';
  * using a dynamic key name.  Returns the value cast to Record so that
  * property accesses like `.id` type-check.
  */
-function getSourceAccountObj(
-  account: Record<string, unknown>,
-  keyName: string,
-): Record<string, unknown> | undefined {
+function getSourceAccountObj(account: Record<string, unknown>, keyName: string): Record<string, unknown> | undefined {
   const value = account[keyName];
   if (value && typeof value === 'object') {
     return value as Record<string, unknown>;
@@ -187,7 +180,9 @@ export function getAccountData(integrationId: string, accountId: string): Record
 
   const accounts = getAccounts(integrationId);
   const accountKeyName = getAccountKeyName(integrationId);
-  debugLog(`[accountService.getAccountData] accountKeyName=${accountKeyName}, accounts.length=${accounts?.length || 0}`);
+  debugLog(
+    `[accountService.getAccountData] accountKeyName=${accountKeyName}, accounts.length=${accounts?.length || 0}`,
+  );
 
   if (!accountKeyName) {
     debugLog('[accountService.getAccountData] No accountKeyName found, returning null');
@@ -199,7 +194,10 @@ export function getAccountData(integrationId: string, accountId: string): Record
   debugLog('[accountService.getAccountData] Available account IDs:', accountIds);
 
   const foundAccount = accounts.find((acc) => getSourceAccountObj(acc, accountKeyName)?.id === accountId);
-  debugLog(`[accountService.getAccountData] Found account: ${foundAccount ? 'YES' : 'NO'}`, foundAccount ? `monarchAccount.id=${(foundAccount.monarchAccount as Record<string, unknown>)?.id}` : '');
+  debugLog(
+    `[accountService.getAccountData] Found account: ${foundAccount ? 'YES' : 'NO'}`,
+    foundAccount ? `monarchAccount.id=${(foundAccount.monarchAccount as Record<string, unknown>)?.id}` : '',
+  );
 
   return foundAccount || null;
 }
@@ -234,7 +232,11 @@ export function saveAccounts(integrationId: string, accounts: Record<string, unk
  * @param {Object} updates - Properties to update
  * @returns {boolean} Success status
  */
-export function updateAccountInList(integrationId: string, accountId: string, updates: Record<string, unknown>): boolean {
+export function updateAccountInList(
+  integrationId: string,
+  accountId: string,
+  updates: Record<string, unknown>,
+): boolean {
   try {
     const accounts = getAccounts(integrationId);
     const accountKeyName = getAccountKeyName(integrationId);
@@ -244,9 +246,7 @@ export function updateAccountInList(integrationId: string, accountId: string, up
       return false;
     }
 
-    const accountIndex = accounts.findIndex(
-      (acc) => getSourceAccountObj(acc, accountKeyName)?.id === accountId,
-    );
+    const accountIndex = accounts.findIndex((acc) => getSourceAccountObj(acc, accountKeyName)?.id === accountId);
 
     if (accountIndex === -1) {
       debugLog(`Account ${accountId} not found in ${integrationId} list`);
@@ -288,9 +288,7 @@ export function upsertAccount(integrationId: string, accountData: Record<string,
       return false;
     }
 
-    const existingIndex = accounts.findIndex(
-      (acc) => getSourceAccountObj(acc, accountKeyName)?.id === accountId,
-    );
+    const existingIndex = accounts.findIndex((acc) => getSourceAccountObj(acc, accountKeyName)?.id === accountId);
 
     if (existingIndex >= 0) {
       // Update existing
@@ -330,9 +328,7 @@ export function removeAccount(integrationId: string, accountId: string): boolean
       return false;
     }
 
-    const filteredAccounts = accounts.filter(
-      (acc) => getSourceAccountObj(acc, accountKeyName)?.id !== accountId,
-    );
+    const filteredAccounts = accounts.filter((acc) => getSourceAccountObj(acc, accountKeyName)?.id !== accountId);
 
     if (filteredAccounts.length === accounts.length) {
       debugLog(`Account ${accountId} not found in ${integrationId}`);
@@ -405,7 +401,12 @@ export function getAccountSetting(integrationId: string, accountId: string, sett
  * @param {*} value - Value to set
  * @returns {boolean} Success status
  */
-export function setAccountSetting(integrationId: string, accountId: string, settingKey: string, value: unknown): boolean {
+export function setAccountSetting(
+  integrationId: string,
+  accountId: string,
+  settingKey: string,
+  value: unknown,
+): boolean {
   return updateAccountInList(integrationId, accountId, {
     [settingKey]: value,
   });
@@ -605,7 +606,11 @@ export function migrateFromLegacyStorage(integrationId: string): Record<string, 
  * @param {string} integrationId - Integration identifier
  * @returns {Object} Migration status {hasConsolidated, hasLegacy, needsMigration}
  */
-export function getMigrationStatus(integrationId: string): { hasConsolidated: boolean; hasLegacy: boolean; needsMigration: boolean } {
+export function getMigrationStatus(integrationId: string): {
+  hasConsolidated: boolean;
+  hasLegacy: boolean;
+  needsMigration: boolean;
+} {
   const storageKey = getStorageKey(integrationId);
   let hasConsolidated = false;
 
@@ -658,9 +663,7 @@ export function getMonarchAccountMapping(integrationId: string, accountId: strin
     try {
       const legacyMapping = setupStorage.get(`${prefix}${accountId}`, null);
       if (legacyMapping) {
-        const parsed = typeof legacyMapping === 'string'
-          ? JSON.parse(legacyMapping)
-          : legacyMapping;
+        const parsed = typeof legacyMapping === 'string' ? JSON.parse(legacyMapping) : legacyMapping;
         debugLog(`[accountService.getMonarchAccountMapping] Found in legacy storage: ${parsed.displayName}`);
         return parsed;
       }
@@ -729,7 +732,10 @@ function isReadyForLegacyCleanup(integrationId: string, accountId: string): bool
  * @param {string} accountId - Specific account ID to clean up legacy data for
  * @returns {Object} Cleanup result {cleaned: boolean, keysDeleted: number, keys: string[]}
  */
-function cleanupLegacyStorage(integrationId: string, accountId: string): { cleaned: boolean; keysDeleted: number; keys: string[]; reason?: string } {
+function cleanupLegacyStorage(
+  integrationId: string,
+  accountId: string,
+): { cleaned: boolean; keysDeleted: number; keys: string[]; reason?: string } {
   try {
     // Safety check: only clean up if consolidated data exists
     const accountData = getAccountData(integrationId, accountId);
@@ -747,7 +753,9 @@ function cleanupLegacyStorage(integrationId: string, accountId: string): { clean
     // Safety check: require minimum successful syncs before cleanup
     const syncCount = (accountData.successfulSyncCount as number) || 0;
     if (syncCount < MIN_SYNCS_BEFORE_CLEANUP) {
-      debugLog(`Cannot cleanup legacy storage: account ${accountId} has only ${syncCount}/${MIN_SYNCS_BEFORE_CLEANUP} successful syncs`);
+      debugLog(
+        `Cannot cleanup legacy storage: account ${accountId} has only ${syncCount}/${MIN_SYNCS_BEFORE_CLEANUP} successful syncs`,
+      );
       return {
         cleaned: false,
         keysDeleted: 0,
@@ -827,7 +835,13 @@ function cleanupLegacyStorage(integrationId: string, accountId: string): { clean
  * @param {string} integrationId - Integration identifier
  * @returns {Object} Cleanup result {cleaned: boolean, totalKeysDeleted: number, accountsProcessed: number}
  */
-function cleanupAllLegacyStorage(integrationId: string): { cleaned: boolean; totalKeysDeleted: number; accountsProcessed: number; keys?: string[]; reason?: string } {
+function cleanupAllLegacyStorage(integrationId: string): {
+  cleaned: boolean;
+  totalKeysDeleted: number;
+  accountsProcessed: number;
+  keys?: string[];
+  reason?: string;
+} {
   try {
     const accounts = getAccounts(integrationId);
     const accountKeyName = getAccountKeyName(integrationId);
@@ -859,7 +873,9 @@ function cleanupAllLegacyStorage(integrationId: string): { cleaned: boolean; tot
       }
     }
 
-    debugLog(`Cleaned up legacy storage for ${accountsProcessed} accounts in ${integrationId}, ${totalKeysDeleted} total keys deleted`);
+    debugLog(
+      `Cleaned up legacy storage for ${accountsProcessed} accounts in ${integrationId}, ${totalKeysDeleted} total keys deleted`,
+    );
     return {
       cleaned: true,
       totalKeysDeleted,
@@ -883,7 +899,9 @@ function cleanupAllLegacyStorage(integrationId: string): { cleaned: boolean; tot
  * @param {Object} mappingData - Raw mapping data
  * @returns {Object} Normalized mapping data with { securityId, holdingId, symbol }
  */
-function normalizeHoldingMapping(mappingData: Record<string, unknown> | null): { securityId: string | null; holdingId: string | null; symbol: string | null } | null {
+function normalizeHoldingMapping(
+  mappingData: Record<string, unknown> | null,
+): { securityId: string | null; holdingId: string | null; symbol: string | null } | null {
   if (!mappingData) return null;
 
   return {
@@ -898,7 +916,9 @@ function normalizeHoldingMapping(mappingData: Record<string, unknown> | null): {
  * @param {Object} holdingsMappings - Raw holdings mappings object
  * @returns {Object} Normalized mappings object
  */
-function normalizeAllHoldingsMappings(holdingsMappings: Record<string, unknown>): Record<string, { securityId: string | null; holdingId: string | null; symbol: string | null }> {
+function normalizeAllHoldingsMappings(
+  holdingsMappings: Record<string, unknown>,
+): Record<string, { securityId: string | null; holdingId: string | null; symbol: string | null }> {
   if (!holdingsMappings || typeof holdingsMappings !== 'object') {
     return {};
   }
@@ -919,7 +939,10 @@ function normalizeAllHoldingsMappings(holdingsMappings: Record<string, unknown>)
  * @param {string} accountId - Account ID
  * @returns {Object} Mappings object { sourceSecurityKey: { securityId, holdingId, symbol } }
  */
-function getHoldingsMappings(integrationId: string, accountId: string): Record<string, { securityId: string | null; holdingId: string | null; symbol: string | null }> {
+function getHoldingsMappings(
+  integrationId: string,
+  accountId: string,
+): Record<string, { securityId: string | null; holdingId: string | null; symbol: string | null }> {
   const accountData = getAccountData(integrationId, accountId);
   if (!accountData || !accountData.holdingsMappings) {
     debugLog(`[accountService.getHoldingsMappings] No holdings mappings for ${integrationId}/${accountId}`);
@@ -927,7 +950,9 @@ function getHoldingsMappings(integrationId: string, accountId: string): Record<s
   }
 
   const mappings = normalizeAllHoldingsMappings(accountData.holdingsMappings as Record<string, unknown>);
-  debugLog(`[accountService.getHoldingsMappings] Loaded ${Object.keys(mappings).length} mappings for ${integrationId}/${accountId}`);
+  debugLog(
+    `[accountService.getHoldingsMappings] Loaded ${Object.keys(mappings).length} mappings for ${integrationId}/${accountId}`,
+  );
   return mappings;
 }
 
@@ -938,11 +963,17 @@ function getHoldingsMappings(integrationId: string, accountId: string): Record<s
  * @param {string} sourceSecurityKey - Source security key/ID
  * @returns {Object|null} Mapping data { securityId, holdingId, symbol } or null
  */
-function getHoldingMapping(integrationId: string, accountId: string, sourceSecurityKey: string): { securityId: string | null; holdingId: string | null; symbol: string | null } | null {
+function getHoldingMapping(
+  integrationId: string,
+  accountId: string,
+  sourceSecurityKey: string,
+): { securityId: string | null; holdingId: string | null; symbol: string | null } | null {
   const mappings = getHoldingsMappings(integrationId, accountId);
   const mapping = mappings[sourceSecurityKey];
   if (mapping) {
-    debugLog(`[accountService.getHoldingMapping] Found mapping for ${sourceSecurityKey}: securityId=${mapping.securityId}, holdingId=${mapping.holdingId}`);
+    debugLog(
+      `[accountService.getHoldingMapping] Found mapping for ${sourceSecurityKey}: securityId=${mapping.securityId}, holdingId=${mapping.holdingId}`,
+    );
   }
   return mapping || null;
 }
@@ -956,7 +987,12 @@ function getHoldingMapping(integrationId: string, accountId: string, sourceSecur
  * @param {Object} mappingData - Mapping data { securityId, holdingId, symbol }
  * @returns {boolean} Success status
  */
-function saveHoldingMapping(integrationId: string, accountId: string, sourceSecurityKey: string, mappingData: Record<string, unknown>): boolean {
+function saveHoldingMapping(
+  integrationId: string,
+  accountId: string,
+  sourceSecurityKey: string,
+  mappingData: Record<string, unknown>,
+): boolean {
   try {
     const accountData = getAccountData(integrationId, accountId);
     if (!accountData) {
@@ -981,7 +1017,9 @@ function saveHoldingMapping(integrationId: string, accountId: string, sourceSecu
     });
 
     if (success) {
-      debugLog(`[accountService.saveHoldingMapping] Saved mapping for ${normalizedMapping.symbol}: ${sourceSecurityKey} -> securityId=${normalizedMapping.securityId}, holdingId=${normalizedMapping.holdingId}`);
+      debugLog(
+        `[accountService.saveHoldingMapping] Saved mapping for ${normalizedMapping.symbol}: ${sourceSecurityKey} -> securityId=${normalizedMapping.securityId}, holdingId=${normalizedMapping.holdingId}`,
+      );
     }
 
     return success;
@@ -1019,7 +1057,9 @@ function deleteHoldingMapping(integrationId: string, accountId: string, sourceSe
     });
 
     if (success) {
-      debugLog(`[accountService.deleteHoldingMapping] Deleted mapping for ${(removed as Record<string, unknown>)?.symbol || sourceSecurityKey}`);
+      debugLog(
+        `[accountService.deleteHoldingMapping] Deleted mapping for ${(removed as Record<string, unknown>)?.symbol || sourceSecurityKey}`,
+      );
     }
 
     return success;
@@ -1042,7 +1082,9 @@ function clearHoldingsMappings(integrationId: string, accountId: string): boolea
     });
 
     if (success) {
-      debugLog(`[accountService.clearHoldingsMappings] Cleared all holdings mappings for ${integrationId}/${accountId}`);
+      debugLog(
+        `[accountService.clearHoldingsMappings] Cleared all holdings mappings for ${integrationId}/${accountId}`,
+      );
     }
 
     return success;
@@ -1075,8 +1117,7 @@ export function clearAllAccounts(integrationId: string, includeLegacy: boolean =
         const allKeys = setupStorage.listKeys();
 
         allKeys.forEach((key) => {
-          if ((prefix && key.startsWith(prefix))
-              || (lastUploadPrefix && key.startsWith(lastUploadPrefix))) {
+          if ((prefix && key.startsWith(prefix)) || (lastUploadPrefix && key.startsWith(lastUploadPrefix))) {
             setupStorage.delete(key);
           }
         });

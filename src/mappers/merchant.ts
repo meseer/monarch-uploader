@@ -57,9 +57,7 @@ const PREFIXES_TO_REMOVE: PrefixConfig[] = [
  * Configuration for suffixes to remove from merchant names
  * Each suffix should be lowercase for consistent matching
  */
-const SUFFIXES_TO_REMOVE: SuffixConfig[] = [
-  { suffix: 'qps', description: 'QPS payment suffix' },
-];
+const SUFFIXES_TO_REMOVE: SuffixConfig[] = [{ suffix: 'qps', description: 'QPS payment suffix' }];
 
 /**
  * Remove leading prefixes from merchant name
@@ -248,8 +246,8 @@ export function applyMerchantMapping(merchantName: string, options: MerchantMapp
   // "MCDONALDS F22821"). Returns early so title-casing doesn't produce "Mcdonald's".
   if (/^mc\s?donald'?s\b/i.test(transformed)) {
     const originalMcDonalds = transformed;
-    transformed = 'McDonald\'s';
-    debugLog('Transformed McDonald\'s variant to standardized name:', {
+    transformed = "McDonald's";
+    debugLog("Transformed McDonald's variant to standardized name:", {
       original: originalMcDonalds,
       transformed,
     });
@@ -307,4 +305,3 @@ export function applyMerchantMappingBatch(transactions: Record<string, unknown>[
     mappedMerchantName: applyMerchantMapping(((transaction.merchant as Record<string, unknown>)?.name as string) || ''),
   }));
 }
-

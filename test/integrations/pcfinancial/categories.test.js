@@ -66,7 +66,9 @@ describe('resolvePcFinancialCategories', () => {
   });
 
   it('prompts once per group, showing the label, and persists a rule by code', async () => {
-    showMonarchCategorySelector.mockImplementation((_label, resolve) => resolve({ name: 'Groceries', assignmentType: 'rule' }));
+    showMonarchCategorySelector.mockImplementation((_label, resolve) =>
+      resolve({ name: 'Groceries', assignmentType: 'rule' }),
+    );
     const result = await resolvePcFinancialCategories([groceries(), groceries({ amount: -5 })], 'a');
     expect(showMonarchCategorySelector).toHaveBeenCalledTimes(1);
     expect(showMonarchCategorySelector.mock.calls[0][0]).toBe('Food and Groceries');
@@ -75,7 +77,9 @@ describe('resolvePcFinancialCategories', () => {
   });
 
   it('applies a one-time selection to the whole sync without persisting', async () => {
-    showMonarchCategorySelector.mockImplementation((_l, resolve) => resolve({ name: 'Groceries', assignmentType: 'once' }));
+    showMonarchCategorySelector.mockImplementation((_l, resolve) =>
+      resolve({ name: 'Groceries', assignmentType: 'once' }),
+    );
     const result = await resolvePcFinancialCategories([groceries(), groceries()], 'a');
     expect(setCategoryMapping).not.toHaveBeenCalled();
     expect(result.map((t) => t.resolvedMonarchCategory)).toEqual(['Groceries', 'Groceries']);
@@ -83,7 +87,10 @@ describe('resolvePcFinancialCategories', () => {
 
   it('marks everything remaining Uncategorized after "skip all"', async () => {
     showMonarchCategorySelector.mockImplementation((_l, resolve) => resolve({ skipAll: true }));
-    const other = groceries({ bankCategoryCode: 'HEALTHCARE-DRUG-STORES', bankCategoryLabel: 'Healthcare and Drug Stores' });
+    const other = groceries({
+      bankCategoryCode: 'HEALTHCARE-DRUG-STORES',
+      bankCategoryLabel: 'Healthcare and Drug Stores',
+    });
     const result = await resolvePcFinancialCategories([groceries(), other], 'a');
     expect(showMonarchCategorySelector).toHaveBeenCalledTimes(1);
     expect(result.map((t) => t.resolvedMonarchCategory)).toEqual(['Uncategorized', 'Uncategorized']);
@@ -93,7 +100,10 @@ describe('resolvePcFinancialCategories', () => {
     showMonarchCategorySelector
       .mockImplementationOnce((_l, resolve) => resolve({ skipped: true }))
       .mockImplementationOnce((_l, resolve) => resolve({ name: 'Pharmacy', assignmentType: 'rule' }));
-    const other = groceries({ bankCategoryCode: 'HEALTHCARE-DRUG-STORES', bankCategoryLabel: 'Healthcare and Drug Stores' });
+    const other = groceries({
+      bankCategoryCode: 'HEALTHCARE-DRUG-STORES',
+      bankCategoryLabel: 'Healthcare and Drug Stores',
+    });
     const result = await resolvePcFinancialCategories([groceries(), other], 'a');
     expect(result.map((t) => t.resolvedMonarchCategory)).toEqual(['Uncategorized', 'Pharmacy']);
   });
@@ -104,13 +114,18 @@ describe('resolvePcFinancialCategories', () => {
   });
 
   it('does not prompt for transactions without a category group', async () => {
-    const result = await resolvePcFinancialCategories([groceries({ bankCategoryCode: null, bankCategoryLabel: null })], 'a');
+    const result = await resolvePcFinancialCategories(
+      [groceries({ bankCategoryCode: null, bankCategoryLabel: null })],
+      'a',
+    );
     expect(showMonarchCategorySelector).not.toHaveBeenCalled();
     expect(result[0].resolvedMonarchCategory).toBe('Uncategorized');
   });
 
   it('falls back to the code when the label is missing', async () => {
-    showMonarchCategorySelector.mockImplementation((_l, resolve) => resolve({ name: 'Groceries', assignmentType: 'rule' }));
+    showMonarchCategorySelector.mockImplementation((_l, resolve) =>
+      resolve({ name: 'Groceries', assignmentType: 'rule' }),
+    );
     await resolvePcFinancialCategories([groceries({ bankCategoryLabel: null })], 'a');
     expect(showMonarchCategorySelector.mock.calls[0][0]).toBe('FOOD-GROCERIES');
   });

@@ -18,8 +18,9 @@ import { watchSetup } from './setupSession';
 export function startSetup(): void {
   // Nothing to look for or to convert: it comes from Fistful as it is
   // Something is left only if the page was closed while it was removed
-  if (getSetupOnlyOnFistful()) [...getSetupKeys(), STORAGE.FISTFUL_SETUP_COPY].forEach((key) => browserStorage.delete(key));
-  else {
+  if (getSetupOnlyOnFistful()) {
+    [...getSetupKeys(), STORAGE.FISTFUL_SETUP_COPY].forEach((key) => browserStorage.delete(key));
+  } else {
     noticeLostSetup();
     migrateAllLegacyStorage();
   }

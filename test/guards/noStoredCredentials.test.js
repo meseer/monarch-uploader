@@ -27,23 +27,19 @@
 
 import { STORAGE } from '../../src/core/config';
 
-import {
-  isPropertyAccess,
-  parseSource,
-  scanSourceTree,
-  stringLiteralValue,
-  walk,
-} from './sourceScanner';
+import { isPropertyAccess, parseSource, scanSourceTree, stringLiteralValue, walk } from './sourceScanner';
 
 /** Storage key names and values that identify a credential */
-const CREDENTIAL_KEY_PATTERN = /token|csrf|bearer|auth|session_?(id|key)|device_?id|fingerprint|secret|password|credential|cookie|api_?key|(account|customer)_?id_?encoded/i;
+const CREDENTIAL_KEY_PATTERN =
+  /token|csrf|bearer|auth|session_?(id|key)|device_?id|fingerprint|secret|password|credential|cookie|api_?key|(account|customer)_?id_?encoded/i;
 
 /**
  * Identifiers in a stored value that identify a credential. Narrower than the
  * key pattern: a bare `token` is also the name of the sync lock's random owner
  * token, which is not a credential.
  */
-const CREDENTIAL_VALUE_PATTERN = /(access|auth|bearer|csrf|session|refresh|id|api)_?token|csrf|bearer|authorization|device_?id|fingerprint|secret|password|credential|(account|customer)_?id_?encoded/i;
+const CREDENTIAL_VALUE_PATTERN =
+  /(access|auth|bearer|csrf|session|refresh|id|api)_?token|csrf|bearer|authorization|device_?id|fingerprint|secret|password|credential|(account|customer)_?id_?encoded/i;
 
 /**
  * The only stored credential this guard accepts.
@@ -78,18 +74,18 @@ function resolveStorageKey(node, text) {
 /** Property names of an object literal, including shorthand ones */
 function objectLiteralPropertyNames(node, text) {
   if (!node || node.type !== 'ObjectExpression') return [];
-  return node.properties
-    .filter((prop) => prop.type === 'Property')
-    .map((prop) => text(prop.key));
+  return node.properties.filter((prop) => prop.type === 'Property').map((prop) => text(prop.key));
 }
 
 function looksLikeCredentialWrite(keyNode, valueNode, text) {
   const keyText = text(keyNode);
   const resolvedKey = resolveStorageKey(keyNode, text) || '';
   const valueText = text(valueNode);
-  return CREDENTIAL_KEY_PATTERN.test(keyText)
-    || CREDENTIAL_KEY_PATTERN.test(resolvedKey)
-    || CREDENTIAL_VALUE_PATTERN.test(valueText);
+  return (
+    CREDENTIAL_KEY_PATTERN.test(keyText) ||
+    CREDENTIAL_KEY_PATTERN.test(resolvedKey) ||
+    CREDENTIAL_VALUE_PATTERN.test(valueText)
+  );
 }
 
 /**
@@ -118,7 +114,11 @@ function classifyCall(call, text) {
       : null;
   }
   if (calleeName === 'setItem' && /(^|\.)(localStorage|sessionStorage)$/.test(receiver)) {
-    return { sink: `${receiver}.setItem`, key: text(first), reason: 'writes to the page\'s storage, which is read-only to this script' };
+    return {
+      sink: `${receiver}.setItem`,
+      key: text(first),
+      reason: "writes to the page's storage, which is read-only to this script",
+    };
   }
   if (calleeName === 'set' && /(^|\.)(cookieStore|GM_cookie|GM\.cookie)$/.test(receiver)) {
     return { sink: `${receiver}.set`, key: '', reason: 'sets a cookie' };
@@ -138,11 +138,13 @@ function classifyNode(node, text) {
     return { sink: 'setAuth', key: 'auth', reason: 'writes the configStore auth section' };
   }
   if (node.type === 'Identifier' && node.name === 'indexedDB') {
-    return { sink: 'indexedDB', key: '', reason: 'uses the page\'s IndexedDB' };
+    return { sink: 'indexedDB', key: '', reason: "uses the page's IndexedDB" };
   }
-  if (node.type === 'AssignmentExpression'
-    && node.operator === '='
-    && /(^|\.)document\.cookie$/.test(text(node.left))) {
+  if (
+    node.type === 'AssignmentExpression' &&
+    node.operator === '=' &&
+    /(^|\.)document\.cookie$/.test(text(node.left))
+  ) {
     return { sink: 'document.cookie', key: '', reason: 'sets a cookie' };
   }
   if (node.type === 'CallExpression') {
@@ -171,26 +173,25 @@ function scanSource(sourceText, file) {
   return findings;
 }
 
-const matchesEntry = (entry, finding) => (
-  entry.file === finding.file && entry.sink === finding.sink && entry.key === finding.key
-);
+const matchesEntry = (entry, finding) =>
+  entry.file === finding.file && entry.sink === finding.sink && entry.key === finding.key;
 
 const isAllowlisted = (finding) => ALLOWLIST.some((entry) => matchesEntry(entry, finding));
 
-const formatFindings = (findings) => findings
-  .map((f) => `  ${f.file}:${f.line} ${f.reason}: ${f.code}`)
-  .join('\n');
+const formatFindings = (findings) => findings.map((f) => `  ${f.file}:${f.line} ${f.reason}: ${f.code}`).join('\n');
 
 describe('guard: credentials are never stored (ADR-010)', () => {
   const { files, findings } = scanSourceTree(scanSource);
 
   it('scans the whole source tree', () => {
     expect(files.length).toBeGreaterThan(100);
-    expect(files).toEqual(expect.arrayContaining([
-      'src/integrations/wealthsimple/source/auth.ts',
-      'src/services/auth.ts',
-      'src/services/common/configStore.ts',
-    ]));
+    expect(files).toEqual(
+      expect.arrayContaining([
+        'src/integrations/wealthsimple/source/auth.ts',
+        'src/services/auth.ts',
+        'src/services/common/configStore.ts',
+      ]),
+    );
   });
 
   it('finds no credential written to storage, page storage or cookies outside the allowlist', () => {
@@ -198,9 +199,9 @@ describe('guard: credentials are never stored (ADR-010)', () => {
 
     if (violations.length > 0) {
       throw new Error(
-        'Credentials must never be stored (docs/decisions/010-credentials-are-never-stored.md). '
-        + 'Read them from the page when needed or keep them in memory for the page instead:\n'
-        + formatFindings(violations),
+        'Credentials must never be stored (docs/decisions/010-credentials-are-never-stored.md). ' +
+          'Read them from the page when needed or keep them in memory for the page instead:\n' +
+          formatFindings(violations),
       );
     }
   });
@@ -217,7 +218,10 @@ describe('guard: credentials are never stored (ADR-010)', () => {
       ['a GM write of a credential key', 'GM_setValue(STORAGE.ROGERSBANK_AUTH_TOKEN, header);'],
       ['a GM write of a literal credential key', "GM_setValue('mybank_session_id', value);"],
       ['a GM write whose STORAGE key resolves to a credential', 'GM_setValue(STORAGE.ROGERSBANK_DEVICE_ID, value);'],
-      ['a GM write of a value holding a token', 'GM_setValue(STORAGE.WEALTHSIMPLE_CONFIG, JSON.stringify({ auth: { accessToken } }));'],
+      [
+        'a GM write of a value holding a token',
+        'GM_setValue(STORAGE.WEALTHSIMPLE_CONFIG, JSON.stringify({ auth: { accessToken } }));',
+      ],
       ['an encoded ID sent as an auth header', 'GM_setValue(key, { accountIdEncoded });'],
       ['the async GM API', 'GM.setValue(`${id}_csrf`, value);'],
       ['a batch GM write', 'GM_setValues({ mybank_token: value });'],

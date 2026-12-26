@@ -66,10 +66,7 @@ const member = (overrides = {}) => ({
   ...overrides,
 });
 
-const TWO_MEMBERS = [
-  member(),
-  member({ id: 'user-2', name: 'Liubov Monsar', displayName: 'Liubov' }),
-];
+const TWO_MEMBERS = [member(), member({ id: 'user-2', name: 'Liubov Monsar', displayName: 'Liubov' })];
 
 const $ = (id) => document.getElementById(id);
 
@@ -168,8 +165,10 @@ describe('owner dropdown rendering', () => {
   it('uses the member id as the option value', async () => {
     await openDialog();
 
-    const byLabel = Array.from($('account-owner').options)
-      .reduce((acc, o) => ({ ...acc, [o.textContent]: o.value }), {});
+    const byLabel = Array.from($('account-owner').options).reduce(
+      (acc, o) => ({ ...acc, [o.textContent]: o.value }),
+      {},
+    );
 
     expect(byLabel.Mykhailo).toBe('user-1');
     expect(byLabel.Liubov).toBe('user-2');
@@ -178,7 +177,9 @@ describe('owner dropdown rendering', () => {
   it('sorts members alphabetically', async () => {
     await openDialog();
 
-    const memberLabels = Array.from($('account-owner').options).slice(1).map((o) => o.textContent);
+    const memberLabels = Array.from($('account-owner').options)
+      .slice(1)
+      .map((o) => o.textContent);
     expect(memberLabels).toEqual([...memberLabels].sort());
   });
 
@@ -192,15 +193,16 @@ describe('owner dropdown rendering', () => {
     await openDialog();
 
     const groups = Array.from($('account-creation-form').children).map((el) => el.id);
-    expect(groups.indexOf('account-owner-group'))
-      .toBeGreaterThan(groups.indexOf('account-subtype-group'));
+    expect(groups.indexOf('account-owner-group')).toBeGreaterThan(groups.indexOf('account-subtype-group'));
   });
 });
 
 describe('owner dropdown is omitted when there is nothing to choose', () => {
   it('omits it for a single-member household', async () => {
     getHouseholdMembers.mockResolvedValue({
-      currentUserId: 'user-1', householdId: 'hh-1', members: [member()],
+      currentUserId: 'user-1',
+      householdId: 'hh-1',
+      members: [member()],
     });
 
     await openDialog();
@@ -289,10 +291,7 @@ describe('applying the chosen owner', () => {
     $('account-owner').value = 'user-1';
     await submitForm();
 
-    expect(toast.show).toHaveBeenCalledWith(
-      expect.stringContaining('owner could not be set'),
-      'warning',
-    );
+    expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('owner could not be set'), 'warning');
   });
 
   it('warns when the update succeeds but the owner did not stick', async () => {
@@ -304,10 +303,7 @@ describe('applying the chosen owner', () => {
     $('account-owner').value = 'user-1';
     await submitForm();
 
-    expect(toast.show).toHaveBeenCalledWith(
-      expect.stringContaining('owner could not be set'),
-      'warning',
-    );
+    expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('owner could not be set'), 'warning');
   });
 
   it('does not warn when the owner was applied successfully', async () => {
@@ -315,10 +311,7 @@ describe('applying the chosen owner', () => {
     $('account-owner').value = 'user-1';
     await submitForm();
 
-    expect(toast.show).not.toHaveBeenCalledWith(
-      expect.stringContaining('owner could not be set'),
-      'warning',
-    );
+    expect(toast.show).not.toHaveBeenCalledWith(expect.stringContaining('owner could not be set'), 'warning');
   });
 
   it('issues no update call when the dropdown was never rendered', async () => {
@@ -337,11 +330,13 @@ describe('existing dialog behaviour is preserved', () => {
 
     await submitForm();
 
-    expect(monarchApi.createManualAccount).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'credit',
-      subtype: 'credit_card',
-      name: 'Rogers Mastercard',
-    }));
+    expect(monarchApi.createManualAccount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'credit',
+        subtype: 'credit_card',
+        name: 'Rogers Mastercard',
+      }),
+    );
   });
 
   it('keeps the owner selector in holdings mode, where balance and net worth are hidden', async () => {

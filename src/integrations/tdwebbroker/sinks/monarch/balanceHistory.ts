@@ -50,7 +50,12 @@ export function trendPointValue(point: TdBalanceTrendPoint): number | null {
  * @returns Points oldest-first, ending with today's balance
  */
 export function buildTrendSeries({
-  points, rate, currentBalance, fromDate, after = null, today,
+  points,
+  rate,
+  currentBalance,
+  fromDate,
+  after = null,
+  today,
 }: {
   points: TdBalanceTrendPoint[];
   rate: number;
@@ -68,7 +73,5 @@ export function buildTrendSeries({
     }
   }
   byDate.set(today, currentBalance);
-  return [...byDate.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, amount]) => ({ date, amount }));
+  return [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, amount]) => ({ date, amount }));
 }

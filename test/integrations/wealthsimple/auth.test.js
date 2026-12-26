@@ -21,7 +21,7 @@ import {
 } from '../../helpers/wealthsimpleAuthCookie';
 
 vi.mock('../../../src/core/utils', async () => ({
-  ...await vi.importActual('../../../src/core/utils'),
+  ...(await vi.importActual('../../../src/core/utils')),
   debugLog: vi.fn(),
 }));
 
@@ -38,8 +38,8 @@ const ONE_HOUR_MS = 3600000;
 async function loadFreshModule() {
   vi.resetModules();
   const api = {
-    ...await import('../../../src/integrations/wealthsimple/source/auth'),
-    ...await import('../../../src/integrations/wealthsimple/source/graphql'),
+    ...(await import('../../../src/integrations/wealthsimple/source/auth')),
+    ...(await import('../../../src/integrations/wealthsimple/source/graphql')),
   };
   const { debugLog } = await import('../../../src/core/utils');
   // Records what a listener sees at each change, as the UI would
@@ -135,8 +135,9 @@ describe('Wealthsimple auth read from the OAuth cookie', () => {
 
     it('finds the cookie among other cookies and ignores look-alike names', async () => {
       const value = buildOAuthCookieValue({ accessToken: 'real-token' });
-      document.cookie = `x${OAUTH_COOKIE_NAME}=${buildOAuthCookieValue({ accessToken: 'decoy' })}; `
-        + `theme=dark; ${OAUTH_COOKIE_NAME}=${value}; other=1`;
+      document.cookie =
+        `x${OAUTH_COOKIE_NAME}=${buildOAuthCookieValue({ accessToken: 'decoy' })}; ` +
+        `theme=dark; ${OAUTH_COOKIE_NAME}=${value}; other=1`;
       const { api } = await loadFreshModule();
 
       expect(api.checkAuth().token).toBe('real-token');
@@ -172,13 +173,16 @@ describe('Wealthsimple auth read from the OAuth cookie', () => {
     });
 
     it('ignores a token an older version left in wealthsimple_config', async () => {
-      store.set('wealthsimple_config', JSON.stringify({
-        auth: {
-          accessToken: 'stored-token',
-          identityId: 'identity-123',
-          expiresAt: new Date(Date.now() + ONE_HOUR_MS).toISOString(),
-        },
-      }));
+      store.set(
+        'wealthsimple_config',
+        JSON.stringify({
+          auth: {
+            accessToken: 'stored-token',
+            identityId: 'identity-123',
+            expiresAt: new Date(Date.now() + ONE_HOUR_MS).toISOString(),
+          },
+        }),
+      );
       const { api } = await loadFreshModule();
 
       expect(api.checkAuth().authenticated).toBe(false);
@@ -283,9 +287,7 @@ describe('Wealthsimple auth read from the OAuth cookie', () => {
       setWealthsimpleAuthCookie({ expiresAt: new Date(Date.now() + 5000).toISOString() });
       const { api, published } = await loadFreshModule();
       api.setupTokenMonitoring();
-      expect(published).toHaveBeenLastCalledWith(
-        expect.objectContaining({ authenticated: true }),
-      );
+      expect(published).toHaveBeenLastCalledWith(expect.objectContaining({ authenticated: true }));
 
       vi.advanceTimersByTime(6000);
 
@@ -299,9 +301,7 @@ describe('Wealthsimple auth read from the OAuth cookie', () => {
 
       document.dispatchEvent(new Event('visibilitychange'));
 
-      expect(published).toHaveBeenLastCalledWith(
-        expect.objectContaining({ authenticated: true }),
-      );
+      expect(published).toHaveBeenLastCalledWith(expect.objectContaining({ authenticated: true }));
     });
 
     it('starts only once when called again', async () => {
@@ -327,9 +327,7 @@ describe('Wealthsimple auth read from the OAuth cookie', () => {
       setWealthsimpleAuthCookie();
       vi.advanceTimersByTime(1000);
 
-      expect(published).toHaveBeenLastCalledWith(
-        expect.objectContaining({ authenticated: true }),
-      );
+      expect(published).toHaveBeenLastCalledWith(expect.objectContaining({ authenticated: true }));
     });
   });
 
@@ -367,15 +365,17 @@ describe('Wealthsimple auth read from the OAuth cookie', () => {
       respondWith(401);
       const { api, published } = await loadFreshModule();
 
-      await expect(api.makeGraphQLQuery('TestQuery', 'query { test }', {}))
-        .rejects.toThrow('Auth token expired. Please refresh the page.');
+      await expect(api.makeGraphQLQuery('TestQuery', 'query { test }', {})).rejects.toThrow(
+        'Auth token expired. Please refresh the page.',
+      );
 
       expect(api.checkAuth()).toEqual(expect.objectContaining({ authenticated: false, token: null, expired: true }));
       expect(published).toHaveBeenLastCalledWith(expect.objectContaining({ authenticated: false }));
 
       // The same cookie is not sent again
-      await expect(api.makeGraphQLQuery('TestQuery', 'query { test }', {}))
-        .rejects.toThrow('Wealthsimple auth token not found');
+      await expect(api.makeGraphQLQuery('TestQuery', 'query { test }', {})).rejects.toThrow(
+        'Wealthsimple auth token not found',
+      );
       expect(GM_xmlhttpRequest).toHaveBeenCalledTimes(1);
     });
 
@@ -405,9 +405,7 @@ describe('Wealthsimple auth read from the OAuth cookie', () => {
       setWealthsimpleAuthCookie({ accessToken: 'refreshed-token' });
       vi.advanceTimersByTime(1000);
 
-      expect(published).toHaveBeenLastCalledWith(
-        expect.objectContaining({ authenticated: true }),
-      );
+      expect(published).toHaveBeenLastCalledWith(expect.objectContaining({ authenticated: true }));
     });
 
     it('rejects only the cookie the request was sent with', async () => {

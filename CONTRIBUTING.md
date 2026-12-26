@@ -18,7 +18,7 @@ Thank you for your interest in contributing! This document provides guidelines f
    ```bash
    npm run build:full
    ```
-   This runs clean → lint → typecheck → test → production build. All steps must
+   This runs clean → lint → format check → typecheck → test → production build. All steps must
    pass with zero errors.
 3. Commit with a descriptive message following our [commit conventions](AGENTS.md#commit-message-format)
 

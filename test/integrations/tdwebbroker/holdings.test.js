@@ -1,5 +1,9 @@
 import {
-  cashPosition, fetchTdPositions, holdingsHooks, normalizePosition, resolveTdSecurity,
+  cashPosition,
+  fetchTdPositions,
+  holdingsHooks,
+  normalizePosition,
+  resolveTdSecurity,
 } from '../../../src/integrations/tdwebbroker/sinks/monarch/holdings';
 import accountService from '../../../src/services/common/accountService';
 import { MONARCH_CASH_SECURITY_IDS } from '../../../src/services/common/holdingsSync';
@@ -15,39 +19,69 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('normalizePosition', () => {
   it('reads a flat record', () => {
-    expect(normalizePosition({
-      symbol: 'aaa', securityNumber: 'S1', quantity: 10, averageCost: 12.5, description: 'Alpha Corp', market: 'CA',
-    }, 'CAD')).toEqual({
-      kind: 'security', key: 'S1', symbol: 'AAA', quantity: 10, averageCost: 12.5, currency: 'CAD',
+    expect(
+      normalizePosition(
+        {
+          symbol: 'aaa',
+          securityNumber: 'S1',
+          quantity: 10,
+          averageCost: 12.5,
+          description: 'Alpha Corp',
+          market: 'CA',
+        },
+        'CAD',
+      ),
+    ).toEqual({
+      kind: 'security',
+      key: 'S1',
+      symbol: 'AAA',
+      quantity: 10,
+      averageCost: 12.5,
+      currency: 'CAD',
       security: { symbol: 'AAA', description: 'Alpha Corp', listingMarket: 'CA' },
     });
   });
 
   it('reads a nested security and derives average cost from book value', () => {
-    const position = normalizePosition({
-      security: { displayTicker: 'bbb', cusip: 'C1', name: 'Beta', market: 'US' },
-      position: { quantity: '4' },
-      bookValue: { amount: 100 },
-    }, 'USD');
-    expect(position).toMatchObject({ key: 'C1', symbol: 'BBB', quantity: 4, averageCost: 25, security: { description: 'Beta', listingMarket: 'US' } });
+    const position = normalizePosition(
+      {
+        security: { displayTicker: 'bbb', cusip: 'C1', name: 'Beta', market: 'US' },
+        position: { quantity: '4' },
+        bookValue: { amount: 100 },
+      },
+      'USD',
+    );
+    expect(position).toMatchObject({
+      key: 'C1',
+      symbol: 'BBB',
+      quantity: 4,
+      averageCost: 25,
+      security: { description: 'Beta', listingMarket: 'US' },
+    });
   });
 
   it('uses the symbol as key and leaves unknown cost empty', () => {
-    expect(normalizePosition({ symbol: 'C', openQuantity: 0, totalBookValue: 5 }, 'CAD')).toMatchObject({ key: 'C', averageCost: null });
+    expect(normalizePosition({ symbol: 'C', openQuantity: 0, totalBookValue: 5 }, 'CAD')).toMatchObject({
+      key: 'C',
+      averageCost: null,
+    });
     expect(normalizePosition({ symbol: 'D', quantity: 2 }, 'CAD').averageCost).toBeNull();
   });
 
   it('reads TD live position payload with object symbol, quote desc, securityId and averageCostPerUnit', () => {
-    const position = normalizePosition({
-      name: 'GLB X US DOLL CURR-A ETF',
-      symbol: { tickerSymbol: 'DLR', formattedSymbol: 'DLR', market: 'CA' },
-      quote: { desc: 'GLOBAL X U.S. DOLLAR CURRENCY ETF' },
-      averageCostPerUnit: 14.6305,
-      quantity: 21302,
-      bookValue: 311658.27,
-      securityId: '28749F',
-      cusip: '379948102',
-    }, 'CAD');
+    const position = normalizePosition(
+      {
+        name: 'GLB X US DOLL CURR-A ETF',
+        symbol: { tickerSymbol: 'DLR', formattedSymbol: 'DLR', market: 'CA' },
+        quote: { desc: 'GLOBAL X U.S. DOLLAR CURRENCY ETF' },
+        averageCostPerUnit: 14.6305,
+        quantity: 21302,
+        bookValue: 311658.27,
+        securityId: '28749F',
+        cusip: '379948102',
+      },
+      'CAD',
+    );
     expect(position).toEqual({
       kind: 'security',
       key: '28749F',
@@ -60,13 +94,18 @@ describe('normalizePosition', () => {
   });
 
   it('reads alternative nested security fields and logs when symbol is missing', () => {
-    const position = normalizePosition({
-      securityInfo: { ticker: 'xeqt', description: 'iShares Core Equity', exchange: 'TSX' },
-      securityNumber: 'S9',
-      quantity: 5,
-    }, 'CAD');
+    const position = normalizePosition(
+      {
+        securityInfo: { ticker: 'xeqt', description: 'iShares Core Equity', exchange: 'TSX' },
+        securityNumber: 'S9',
+        quantity: 5,
+      },
+      'CAD',
+    );
     expect(position).toMatchObject({
-      key: 'S9', symbol: 'XEQT', security: { symbol: 'XEQT', description: 'iShares Core Equity', listingMarket: 'TSX' },
+      key: 'S9',
+      symbol: 'XEQT',
+      security: { symbol: 'XEQT', description: 'iShares Core Equity', listingMarket: 'TSX' },
     });
 
     const symbolless = normalizePosition({ securityNumber: 'S10', quantity: 2 }, 'CAD');
@@ -82,9 +121,18 @@ describe('normalizePosition', () => {
 
 describe('fetchTdPositions', () => {
   it('adds cash as a currency holding and skips unreadable records', async () => {
-    const api = { getPositions: vi.fn(async () => ({ currency: 'USD', cashBalance: 50, records: [{ symbol: 'A', quantity: 1 }, { foo: 1 }] })) };
+    const api = {
+      getPositions: vi.fn(async () => ({
+        currency: 'USD',
+        cashBalance: 50,
+        records: [{ symbol: 'A', quantity: 1 }, { foo: 1 }],
+      })),
+    };
     const positions = await fetchTdPositions(api, CAD_NO);
-    expect(positions.map((p) => [p.kind, p.key, p.quantity])).toEqual([['security', 'A', 1], ['cash', 'cash-usd', 50]]);
+    expect(positions.map((p) => [p.kind, p.key, p.quantity])).toEqual([
+      ['security', 'A', 1],
+      ['cash', 'cash-usd', 50],
+    ]);
   });
 
   it('falls back to the balance snapshot for cash', async () => {
@@ -116,7 +164,9 @@ describe('resolveTdSecurity', () => {
 
     showMonarchSecuritySelector.mockImplementationOnce((p, done) => done({ id: 'sec-2' }));
     expect(await resolveTdSecurity(CAD_NO, position)).toBe('sec-2');
-    expect(showMonarchSecuritySelector).toHaveBeenCalledWith(position, expect.any(Function), { sourceLabel: 'TD Direct Investing' });
+    expect(showMonarchSecuritySelector).toHaveBeenCalledWith(position, expect.any(Function), {
+      sourceLabel: 'TD Direct Investing',
+    });
 
     showMonarchSecuritySelector.mockImplementationOnce((p, done) => done(null));
     expect(await resolveTdSecurity(CAD_NO, position)).toBeNull();
@@ -137,10 +187,16 @@ describe('holdingsHooks', () => {
     expect(holdingsHooks.getQuantity({})).toBe(0);
     expect(holdingsHooks.buildHoldingUpdate(position)).toEqual({ quantity: -3, costBasis: 2 });
     expect(holdingsHooks.buildHoldingUpdate({ ...position, averageCost: null })).toEqual({ quantity: -3 });
-    expect(holdingsHooks.buildHoldingUpdate(cashPosition('CAD', 5))).toEqual({ quantity: 5, costBasis: 1, securityType: 'cash' });
+    expect(holdingsHooks.buildHoldingUpdate(cashPosition('CAD', 5))).toEqual({
+      quantity: 5,
+      costBasis: 1,
+      securityType: 'cash',
+    });
   });
 
   it('resolves securities through resolveTdSecurity', async () => {
-    expect(await holdingsHooks.resolveSecurityMapping(CAD_NO, cashPosition('CAD', 1))).toBe(MONARCH_CASH_SECURITY_IDS.CAD);
+    expect(await holdingsHooks.resolveSecurityMapping(CAD_NO, cashPosition('CAD', 1))).toBe(
+      MONARCH_CASH_SECURITY_IDS.CAD,
+    );
   });
 });

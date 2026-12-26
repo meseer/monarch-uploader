@@ -91,7 +91,17 @@ vi.mock('../../../src/services/common/pendingReconciliation', async () => {
 
 vi.mock('../../../src/utils/csv', () => ({
   convertToCSV: vi.fn(() => 'Date,Merchant\n2024-01-15,Amazon'),
-  MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Category', 'Account', 'Original Statement', 'Notes', 'Amount', 'Tags', 'Owner'],
+  MONARCH_CSV_COLUMNS: [
+    'Date',
+    'Merchant',
+    'Category',
+    'Account',
+    'Original Statement',
+    'Notes',
+    'Amount',
+    'Tags',
+    'Owner',
+  ],
   MONARCH_CSV_COLUMNS_WITHOUT_ID: ['Date', 'Merchant'],
   buildMonarchTags: vi.fn(() => ''),
   resolveNotesTransactionId: vi.fn(() => ''),
@@ -111,7 +121,10 @@ vi.mock('../../../src/services/common/cardholders', () => ({
 import accountService from '../../../src/services/common/accountService';
 import { startAccountTurn } from '../../../src/services/setup/accountTurn';
 import { uploadTransactionsAndSaveRefs } from '../../../src/services/common/transactionUpload';
-import { fetchMonarchPendingTransactions, generatePendingTransactionId } from '../../../src/services/common/pendingReconciliation';
+import {
+  fetchMonarchPendingTransactions,
+  generatePendingTransactionId,
+} from '../../../src/services/common/pendingReconciliation';
 import * as cryptoModule from 'crypto';
 
 beforeAll(() => {
@@ -142,9 +155,14 @@ const createProgressDialog = () => ({
 });
 
 const hooks = () => ({
-  fetchTransactions: vi.fn(() => Promise.resolve({
-    settled: [], pending: [UPLOADED_PENDING_TX, NEW_PENDING_TX], metadata: null, sourceDataComplete: true,
-  })),
+  fetchTransactions: vi.fn(() =>
+    Promise.resolve({
+      settled: [],
+      pending: [UPLOADED_PENDING_TX, NEW_PENDING_TX],
+      metadata: null,
+      sourceDataComplete: true,
+    }),
+  ),
   processTransactions: vi.fn((settled, pending) => ({
     settled,
     pending: pending.map((tx) => ({ ...tx, isPending: true, pendingId: tx.generatedId })),
@@ -164,28 +182,35 @@ const manifest = {
   capabilities: { hasTransactions: true, hasCreditLimit: false, hasCardholders: false },
 };
 
-const run = async () => syncAccount({
-  integrationId: 'test',
-  manifest,
-  hooks: hooks(),
-  api: { getBalance: vi.fn(() => Promise.resolve({ currentBalance: 0 })) },
-  account: { accountId: 'acc-1' },
-  accountDisplayName: 'Test Card',
-  monarchAccount: { id: 'monarch-1' },
-  fromDate: '2024-01-01',
-  progressDialog: createProgressDialog(),
-});
+const run = async () =>
+  syncAccount({
+    integrationId: 'test',
+    manifest,
+    hooks: hooks(),
+    api: { getBalance: vi.fn(() => Promise.resolve({ currentBalance: 0 })) },
+    account: { accountId: 'acc-1' },
+    accountDisplayName: 'Test Card',
+    monarchAccount: { id: 'monarch-1' },
+    fromDate: '2024-01-01',
+    progressDialog: createProgressDialog(),
+  });
 
 const monarchPendingRow = (notes) => ({
-  id: 'mtx-1', notes, amount: -1, date: '2024-01-11', tags: [PENDING_TAG], ownedByUser: null,
+  id: 'mtx-1',
+  notes,
+  amount: -1,
+  date: '2024-01-11',
+  tags: [PENDING_TAG],
+  ownedByUser: null,
 });
 
 const uploadedPendingIds = () => uploadTransactionsAndSaveRefs.mock.calls[0][0].transactions.map((tx) => tx.pendingId);
 
-const savedDedupIds = () => accountService.updateAccountInList.mock.calls
-  .map(([, , updates]) => updates.uploadedTransactions)
-  .filter(Boolean)
-  .flatMap((list) => list.map((ref) => ref.id));
+const savedDedupIds = () =>
+  accountService.updateAccountInList.mock.calls
+    .map(([, , updates]) => updates.uploadedTransactions)
+    .filter(Boolean)
+    .flatMap((list) => list.map((ref) => ref.id));
 
 let uploadedId;
 let newId;
@@ -255,7 +280,11 @@ describe('pending transactions already in Monarch', () => {
 });
 
 describe('a turn shared with other browsers', () => {
-  const turn = { recordUpload: vi.fn(), shareKnown: vi.fn(() => Promise.resolve()), finish: vi.fn(() => Promise.resolve()) };
+  const turn = {
+    recordUpload: vi.fn(),
+    shareKnown: vi.fn(() => Promise.resolve()),
+    finish: vi.fn(() => Promise.resolve()),
+  };
 
   beforeEach(() => {
     fetchMonarchPendingTransactions.mockResolvedValue({ noPendingTag: true });

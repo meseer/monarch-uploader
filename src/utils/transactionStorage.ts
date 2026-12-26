@@ -77,7 +77,9 @@ function isUnlimited(limit: number): boolean {
 /**
  * Get retention settings from a consolidated account object
  */
-export function getRetentionSettingsFromAccount(accountData: AccountDataWithRetention | null | undefined): RetentionSettings {
+export function getRetentionSettingsFromAccount(
+  accountData: AccountDataWithRetention | null | undefined,
+): RetentionSettings {
   return {
     days: accountData?.transactionRetentionDays ?? TRANSACTION_RETENTION_DEFAULTS.DAYS,
     count: accountData?.transactionRetentionCount ?? TRANSACTION_RETENTION_DEFAULTS.COUNT,
@@ -126,10 +128,7 @@ export function migrateLegacyTransactions(legacyData: unknown[]): StoredTransact
  * @param b - Second run, newest-first
  * @returns Single newest-first array
  */
-export function mergeNewestFirstRuns(
-  a: StoredTransaction[],
-  b: StoredTransaction[],
-): StoredTransaction[] {
+export function mergeNewestFirstRuns(a: StoredTransaction[], b: StoredTransaction[]): StoredTransaction[] {
   const left = Array.isArray(a) ? a : [];
   const right = Array.isArray(b) ? b : [];
 
@@ -183,7 +182,10 @@ export function mergeNewestFirstRuns(
  *
  * A limit of 0 (or any non-positive value) means unlimited.
  */
-export function applyRetentionLimits(transactions: StoredTransaction[], settings: RetentionSettings): StoredTransaction[] {
+export function applyRetentionLimits(
+  transactions: StoredTransaction[],
+  settings: RetentionSettings,
+): StoredTransaction[] {
   if (!Array.isArray(transactions) || transactions.length === 0) {
     return [];
   }
@@ -216,7 +218,9 @@ export function applyRetentionLimits(transactions: StoredTransaction[], settings
     retained = retained.slice(0, settings.count);
   }
 
-  debugLog(`Transaction retention: ${transactions.length} -> ${retained.length} (days: ${settings.days}, count: ${settings.count})`);
+  debugLog(
+    `Transaction retention: ${transactions.length} -> ${retained.length} (days: ${settings.days}, count: ${settings.count})`,
+  );
 
   return retained;
 }

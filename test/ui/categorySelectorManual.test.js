@@ -23,7 +23,18 @@ const transaction = {
 };
 
 // Light-only colors that are unreadable on a dark background
-const HARDCODED_LIGHT_COLORS = ['white', '#fff3cd', '#856404', '#f8f9fa', '#f4f4f4', '#e8f4f8', '#333', '#666', '#888', '#ddd'];
+const HARDCODED_LIGHT_COLORS = [
+  'white',
+  '#fff3cd',
+  '#856404',
+  '#f8f9fa',
+  '#f4f4f4',
+  '#e8f4f8',
+  '#333',
+  '#666',
+  '#888',
+  '#ddd',
+];
 
 /** Strip var(--name, fallback) so only colors outside theme variables remain */
 const stripThemeVars = (style) => style.replace(/var\(--mu-[a-z-]+(?:,[^)]*)?\)/g, '');

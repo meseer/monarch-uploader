@@ -6,11 +6,7 @@
  * default, so an empty value is always safe.
  */
 
-import {
-  buildMonarchTags,
-  MONARCH_CSV_COLUMNS,
-  convertMbnaTransactionsToMonarchCSV,
-} from '../../src/utils/csv';
+import { buildMonarchTags, MONARCH_CSV_COLUMNS, convertMbnaTransactionsToMonarchCSV } from '../../src/utils/csv';
 
 vi.mock('../../src/core/utils', () => ({
   debugLog: vi.fn(),
@@ -84,18 +80,15 @@ describe('buildMonarchTags', () => {
   });
 
   it('emits Pending before the cardholder tag', () => {
-    expect(buildMonarchTags({ isPending: true, cardholderTag: 'Mykhailo Delegan' }))
-      .toBe('Pending,Mykhailo Delegan');
+    expect(buildMonarchTags({ isPending: true, cardholderTag: 'Mykhailo Delegan' })).toBe('Pending,Mykhailo Delegan');
   });
 
   it('appends extra tags after the cardholder tag', () => {
-    expect(buildMonarchTags({ isPending: true, cardholderTag: 'Mike', extraTags: ['EUR'] }))
-      .toBe('Pending,Mike,EUR');
+    expect(buildMonarchTags({ isPending: true, cardholderTag: 'Mike', extraTags: ['EUR'] })).toBe('Pending,Mike,EUR');
   });
 
   it('drops empty and nullish extra tags', () => {
-    expect(buildMonarchTags({ isPending: true, extraTags: [null, undefined, '', 'USD'] }))
-      .toBe('Pending,USD');
+    expect(buildMonarchTags({ isPending: true, extraTags: [null, undefined, '', 'USD'] })).toBe('Pending,USD');
   });
 
   it('drops an empty cardholder tag', () => {
@@ -112,26 +105,20 @@ describe('MBNA CSV — Owner and cardholder tag', () => {
     date: '2026-05-05',
     merchant: 'Grocery Store',
     originalStatement: 'GROCERY STORE',
-    amount: -42.10,
+    amount: -42.1,
     referenceNumber: '00000406124000533681201',
     resolvedMonarchCategory: 'Groceries',
     ...overrides,
   });
 
   it('writes the Owner column', () => {
-    const csv = convertMbnaTransactionsToMonarchCSV(
-      [mbnaTx({ cardholderOwner: 'Mykhailo Delegan' })],
-      'MBNA Card',
-    );
+    const csv = convertMbnaTransactionsToMonarchCSV([mbnaTx({ cardholderOwner: 'Mykhailo Delegan' })], 'MBNA Card');
 
     expect(parseRowAt(csv).Owner).toBe('Mykhailo Delegan');
   });
 
   it('writes the cardholder tag', () => {
-    const csv = convertMbnaTransactionsToMonarchCSV(
-      [mbnaTx({ cardholderTag: 'Liubov Monsar' })],
-      'MBNA Card',
-    );
+    const csv = convertMbnaTransactionsToMonarchCSV([mbnaTx({ cardholderTag: 'Liubov Monsar' })], 'MBNA Card');
 
     const row = parseRowAt(csv);
     expect(row.Tags).toBe('Liubov Monsar');

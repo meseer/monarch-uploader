@@ -14,7 +14,10 @@ import { CASH_TRANSACTION_RULES, formatSpendNotes, getForeignCurrencyCode } from
 import { convertToLocalDate, processCreditCardTransaction } from './transactionsHelpers';
 import { resolveWsTransactionByPendingId } from './transactionIdMatching';
 import {
-  cleanSystemNotesFromNotes, updateSettledDividendNotes, mergeSettledNotes, WS_TX_ID_BODY_PATTERN,
+  cleanSystemNotesFromNotes,
+  updateSettledDividendNotes,
+  mergeSettledNotes,
+  WS_TX_ID_BODY_PATTERN,
 } from './settledNotes';
 import { computeSettledTagIds } from '../../../../services/common/pendingReconciliation';
 import {
@@ -172,9 +175,16 @@ function getTransactionStatusForReconciliation(
  * Transaction types that are investment buy/sell orders needing enrichment data.
  */
 const INVESTMENT_BUY_SELL_TYPES = new Set([
-  'MANAGED_BUY', 'DIY_BUY', 'MANAGED_SELL', 'DIY_SELL',
-  'OPTIONS_BUY', 'OPTIONS_SELL', 'OPTIONS_ASSIGN', 'OPTIONS_SHORT_EXPIRY',
-  'CRYPTO_BUY', 'CRYPTO_SELL',
+  'MANAGED_BUY',
+  'DIY_BUY',
+  'MANAGED_SELL',
+  'DIY_SELL',
+  'OPTIONS_BUY',
+  'OPTIONS_SELL',
+  'OPTIONS_ASSIGN',
+  'OPTIONS_SHORT_EXPIRY',
+  'CRYPTO_BUY',
+  'CRYPTO_SELL',
 ]);
 
 /** Static security IDs that don't need API fetching (cash currencies) */
@@ -325,7 +335,9 @@ export async function regenerateSettledNotes(
     return null;
   }
 
-  debugLog(`[ws-reconciliation:notes] Regenerated notes via rule "${ruleResult.ruleId}": "${notes.substring(0, 80)}..."`);
+  debugLog(
+    `[ws-reconciliation:notes] Regenerated notes via rule "${ruleResult.ruleId}": "${notes.substring(0, 80)}..."`,
+  );
   return notes;
 }
 
@@ -372,7 +384,9 @@ async function applySettledTransactionRules(
   let enrichmentMap: Map<string, unknown>;
   if (prefetchedEnrichment) {
     enrichmentMap = prefetchedEnrichment;
-    debugLog(`[ws-reconciliation:notes] Matched rule "${matchedRule.id}" for type=${tx.type}, using prefetched enrichment`);
+    debugLog(
+      `[ws-reconciliation:notes] Matched rule "${matchedRule.id}" for type=${tx.type}, using prefetched enrichment`,
+    );
   } else {
     debugLog(`[ws-reconciliation:notes] Matched rule "${matchedRule.id}" for type=${tx.type}, fetching enrichment...`);
     try {
@@ -430,10 +444,7 @@ function resolveSettledMerchantName(
   }
 
   if (accountType === 'CREDIT_CARD') {
-    const processed = processCreditCardTransaction(
-      wsTx as unknown as WealthsimpleTransaction,
-      { stripStoreNumbers },
-    );
+    const processed = processCreditCardTransaction(wsTx as unknown as WealthsimpleTransaction, { stripStoreNumbers });
     return processed.merchant || null;
   }
 
@@ -523,8 +534,12 @@ async function applySettledTags({
  * Transaction types whose settlement date comes from `extendedOrder.filledAt` (DIY/options orders).
  */
 const FILLED_AT_DATE_TYPES = new Set([
-  'DIY_BUY', 'DIY_SELL',
-  'OPTIONS_BUY', 'OPTIONS_SELL', 'OPTIONS_ASSIGN', 'OPTIONS_SHORT_EXPIRY',
+  'DIY_BUY',
+  'DIY_SELL',
+  'OPTIONS_BUY',
+  'OPTIONS_SELL',
+  'OPTIONS_ASSIGN',
+  'OPTIONS_SHORT_EXPIRY',
 ]);
 
 /**
@@ -539,10 +554,7 @@ const FILLED_AT_DATE_TYPES = new Set([
  * @param enrichmentMap - Enrichment map keyed by externalCanonicalId
  * @returns Settlement date in YYYY-MM-DD format, or null if no date can be derived
  */
-export function getSettlementDate(
-  wsTx: Record<string, unknown>,
-  enrichmentMap: Map<string, unknown>,
-): string | null {
+export function getSettlementDate(wsTx: Record<string, unknown>, enrichmentMap: Map<string, unknown>): string | null {
   const type = wsTx.type as string | undefined;
 
   // Dividends: use payableDate (matches upload-time behavior)
@@ -721,7 +733,9 @@ async function settleMonarchTransaction({
     });
 
     if (mergedNotes !== cleanedNotes) {
-      debugLog(`[ws-reconciliation] Updating notes for ${wsTransactionId}: old="${cleanedNotes.substring(0, 60)}" new="${mergedNotes.substring(0, 60)}"`);
+      debugLog(
+        `[ws-reconciliation] Updating notes for ${wsTransactionId}: old="${cleanedNotes.substring(0, 60)}" new="${mergedNotes.substring(0, 60)}"`,
+      );
       cleanedNotes = mergedNotes;
     }
   }
@@ -747,7 +761,9 @@ async function settleMonarchTransaction({
   const settledMerchant = resolveSettledMerchantName(wsTx, accountType, ruleResult, stripStoreNumbers);
   const currentMerchant = (monarchTx.merchant as Record<string, unknown> | undefined)?.name as string | undefined;
   if (settledMerchant && settledMerchant !== currentMerchant) {
-    debugLog(`[ws-reconciliation] Updating merchant for ${wsTransactionId}: "${currentMerchant}" → "${settledMerchant}"`);
+    debugLog(
+      `[ws-reconciliation] Updating merchant for ${wsTransactionId}: "${currentMerchant}" → "${settledMerchant}"`,
+    );
     await monarchApi.updateTransaction(monarchTxId, {
       name: settledMerchant,
       ownerUserId,
@@ -790,11 +806,7 @@ function buildWsTransactionLookup(
   const lookup = new Map<string, Record<string, unknown>>();
 
   for (const tx of wealthsimpleTransactions) {
-    const keys = [
-      tx.externalCanonicalId,
-      tx.canonicalId,
-      getTransactionId(tx as unknown as WealthsimpleTransaction),
-    ];
+    const keys = [tx.externalCanonicalId, tx.canonicalId, getTransactionId(tx as unknown as WealthsimpleTransaction)];
 
     for (const key of keys) {
       // First writer wins: an alias must never displace an already-mapped id

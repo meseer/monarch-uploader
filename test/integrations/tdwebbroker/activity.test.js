@@ -1,6 +1,12 @@
 import {
-  buildActivityRows, classifyAction, enrichSecuritySymbols, extractOrderNumber,
-  isSecurityTransfer, matchSiblingTransfers, processActivityRow, securityOf,
+  buildActivityRows,
+  classifyAction,
+  enrichSecuritySymbols,
+  extractOrderNumber,
+  isSecurityTransfer,
+  matchSiblingTransfers,
+  processActivityRow,
+  securityOf,
 } from '../../../src/integrations/tdwebbroker/sinks/monarch/activity';
 import { CAD_NO, USD_NO, activity } from './helpers';
 
@@ -39,7 +45,13 @@ describe('buildActivityRows', () => {
     const again = await buildActivityRows(CAD_NO, 'CAD', [[...records].reverse()]);
 
     expect(first.rows.map((r) => r.date)).toEqual(['2026-01-15', '2026-02-01']);
-    expect(first.rows[0]).toMatchObject({ accountId: CAD_NO, currency: 'CAD', actionCode: 'TFR-IN', kind: 'transfer', amount: 100 });
+    expect(first.rows[0]).toMatchObject({
+      accountId: CAD_NO,
+      currency: 'CAD',
+      actionCode: 'TFR-IN',
+      kind: 'transfer',
+      amount: 100,
+    });
     expect(first.rows[0].referenceNumber).toMatch(/^tdwebbroker:[0-9a-f]{16}$/);
     expect(again.rows.map((r) => r.referenceNumber)).toEqual(first.rows.map((r) => r.referenceNumber));
     expect(first.invalid).toEqual([]);
@@ -83,7 +95,12 @@ describe('buildActivityRows', () => {
     const { rows, invalid } = await buildActivityRows(CAD_NO, 'CAD', [bad, [bad[0]]]);
     expect(rows).toEqual([]);
     expect(invalid).toHaveLength(3);
-    expect(invalid[0]).toEqual({ date: '2026-01-15', description: 'SAMPLE ROW', amount: 5, reasons: ['Action "MYSTERY" is not supported yet.'] });
+    expect(invalid[0]).toEqual({
+      date: '2026-01-15',
+      description: 'SAMPLE ROW',
+      amount: 5,
+      reasons: ['Action "MYSTERY" is not supported yet.'],
+    });
     expect(invalid[1]).toMatchObject({ date: undefined, description: 'TFR-IN', reasons: ['It has no trade date.'] });
     expect(invalid[2].reasons).toEqual(['It has no net amount.', 'It has no action code.']);
     expect(invalid[2].amount).toBeUndefined();
@@ -97,21 +114,40 @@ describe('buildActivityRows', () => {
   it('prefers authoritative EOD rows over REAL_TIME rows on covered dates', async () => {
     const eod = [
       activity({
-        tradeDate: '2026-01-15T00:00:00-0500', action: 'BUY', description: 'SAMPLE ETF AB-123456',
-        securityNumber: '12345A', quantity: 102, commission: -9.99, netAmount: -1500, price: 14.6,
+        tradeDate: '2026-01-15T00:00:00-0500',
+        action: 'BUY',
+        description: 'SAMPLE ETF AB-123456',
+        securityNumber: '12345A',
+        quantity: 102,
+        commission: -9.99,
+        netAmount: -1500,
+        price: 14.6,
       }),
     ];
     const recent = [
       activity({
-        tradeDate: '2026-01-16T00:00:00-0500', action: 'TFR-IN', netAmount: 50,
+        tradeDate: '2026-01-16T00:00:00-0500',
+        action: 'TFR-IN',
+        netAmount: 50,
       }),
       activity({
-        tradeDate: '2026-01-15T00:00:00-0500', action: 'BUY', description: 'SAMPLE ETF',
-        securityNumber: '12345A', quantity: 100, netAmount: 0, price: 14.6,
+        tradeDate: '2026-01-15T00:00:00-0500',
+        action: 'BUY',
+        description: 'SAMPLE ETF',
+        securityNumber: '12345A',
+        quantity: 100,
+        netAmount: 0,
+        price: 14.6,
       }),
       activity({
-        tradeDate: '2026-01-15T00:00:00-0500', action: 'BUY', description: 'SAMPLE ETF\nAB-123456',
-        securityNumber: '12345A', quantity: 2, commission: -9.99, netAmount: -1500, price: 14.65,
+        tradeDate: '2026-01-15T00:00:00-0500',
+        action: 'BUY',
+        description: 'SAMPLE ETF\nAB-123456',
+        securityNumber: '12345A',
+        quantity: 2,
+        commission: -9.99,
+        netAmount: -1500,
+        price: 14.65,
       }),
       activity({ tradeDate: 'invalid', effectiveDate: undefined, action: 'BUY', netAmount: -1 }),
     ];
@@ -125,23 +161,44 @@ describe('buildActivityRows', () => {
   it('collapses REAL_TIME $0 partial-fill legs into the sibling non-zero trade leg', async () => {
     const splitLegs = [
       activity({
-        tradeDate: '2026-01-15T00:00:00-0500', action: 'BUY', description: 'SAMPLE ETF',
-        securityNumber: '12345A', quantity: 100, netAmount: 0, price: 14.6,
+        tradeDate: '2026-01-15T00:00:00-0500',
+        action: 'BUY',
+        description: 'SAMPLE ETF',
+        securityNumber: '12345A',
+        quantity: 100,
+        netAmount: 0,
+        price: 14.6,
       }),
       activity({
-        tradeDate: '2026-01-15T00:00:00-0500', action: 'BUY', description: 'SAMPLE ETF\nAB-123456',
-        securityNumber: '12345A', quantity: 2, commission: -9.99, netAmount: -1500, price: 14.65,
+        tradeDate: '2026-01-15T00:00:00-0500',
+        action: 'BUY',
+        description: 'SAMPLE ETF\nAB-123456',
+        securityNumber: '12345A',
+        quantity: 2,
+        commission: -9.99,
+        netAmount: -1500,
+        price: 14.65,
       }),
       // Standalone $0 row with no non-zero sibling is kept as-is
       activity({
-        tradeDate: '2026-01-16T00:00:00-0500', action: 'SELL', description: 'OTHER ETF',
-        securityNumber: '99999Z', quantity: -5, netAmount: 0,
+        tradeDate: '2026-01-16T00:00:00-0500',
+        action: 'SELL',
+        description: 'OTHER ETF',
+        securityNumber: '99999Z',
+        quantity: -5,
+        netAmount: 0,
       }),
     ];
     const eod = [
       activity({
-        tradeDate: '2026-01-15T00:00:00-0500', action: 'BUY', description: 'SAMPLE ETF AB-123456',
-        securityNumber: '12345A', quantity: 102, commission: -9.99, netAmount: -1500, price: 14.6,
+        tradeDate: '2026-01-15T00:00:00-0500',
+        action: 'BUY',
+        description: 'SAMPLE ETF AB-123456',
+        securityNumber: '12345A',
+        quantity: 102,
+        commission: -9.99,
+        netAmount: -1500,
+        price: 14.6,
       }),
     ];
     const fromRealTime = await buildActivityRows(CAD_NO, 'CAD', [splitLegs]);
@@ -155,17 +212,36 @@ describe('buildActivityRows', () => {
   it('collapses paired offsetting security-transfer legs regardless of order', async () => {
     const cadOut = [
       activity({ action: 'TFROUT', description: 'SAMPLE ETF', securityNumber: '', quantity: 0, netAmount: -1500 }),
-      activity({ action: 'TFROUT', description: 'SAMPLE ETF', securityNumber: '12345A', quantity: -100, netAmount: 1500 }),
+      activity({
+        action: 'TFROUT',
+        description: 'SAMPLE ETF',
+        securityNumber: '12345A',
+        quantity: -100,
+        netAmount: 1500,
+      }),
     ];
     const usdInReversed = [
-      activity({ action: 'TFR-IN', description: 'SAMPLE ETF', securityNumber: '12345A', quantity: 100, netAmount: -1100 }),
+      activity({
+        action: 'TFR-IN',
+        description: 'SAMPLE ETF',
+        securityNumber: '12345A',
+        quantity: 100,
+        netAmount: -1100,
+      }),
       activity({ action: 'TFR-IN', description: 'SAMPLE ETF', securityNumber: '', quantity: 0, netAmount: 1100 }),
     ];
     const unmatched = [
       activity({ action: 'TFROUT', description: 'CASH', securityNumber: '', quantity: 0, netAmount: -200 }),
       activity({ action: 'TFROUT', description: 'ZERO', securityNumber: '', quantity: 0, netAmount: 0 }),
       activity({ action: 'TFROUT', description: 'ODD', securityNumber: '12345A', quantity: 0, netAmount: -50 }),
-      activity({ tradeDate: '2026-01-16T00:00:00-0500', action: 'TFROUT', description: 'CASH', securityNumber: '12345A', quantity: -10, netAmount: 200 }),
+      activity({
+        tradeDate: '2026-01-16T00:00:00-0500',
+        action: 'TFROUT',
+        description: 'CASH',
+        securityNumber: '12345A',
+        quantity: -10,
+        netAmount: 200,
+      }),
       activity({ action: 'TFR-IN', description: 'CASH', securityNumber: '12345A', quantity: 10, netAmount: 200 }),
       activity({ action: 'TFROUT', description: 'OTHER', securityNumber: '12345A', quantity: -10, netAmount: 200 }),
       activity({ action: 'TFROUT', description: 'CASH', securityNumber: '12345A', quantity: -10, netAmount: 199 }),
@@ -174,13 +250,19 @@ describe('buildActivityRows', () => {
     const cad = await buildActivityRows(CAD_NO, 'CAD', [cadOut]);
     expect(cad.rows).toHaveLength(1);
     expect(cad.rows[0]).toMatchObject({
-      actionCode: 'TFROUT', securityNumber: '12345A', quantity: -100, amount: -1500,
+      actionCode: 'TFROUT',
+      securityNumber: '12345A',
+      quantity: -100,
+      amount: -1500,
     });
 
     const usd = await buildActivityRows(USD_NO, 'USD', [usdInReversed]);
     expect(usd.rows).toHaveLength(1);
     expect(usd.rows[0]).toMatchObject({
-      actionCode: 'TFR-IN', securityNumber: '12345A', quantity: 100, amount: 1100,
+      actionCode: 'TFR-IN',
+      securityNumber: '12345A',
+      quantity: 100,
+      amount: 1100,
     });
 
     const kept = await buildActivityRows(CAD_NO, 'CAD', [unmatched]);
@@ -190,11 +272,19 @@ describe('buildActivityRows', () => {
 
 describe('security transfer enrichment', () => {
   it('fills missing ticker symbols from a security-number map', async () => {
-    const { rows } = await buildActivityRows(CAD_NO, 'CAD', [[
-      activity({ action: 'TFROUT', description: 'SAMPLE ETF', securityNumber: '12345A', quantity: -100, netAmount: -1500 }),
-      activity({ action: 'TFR-IN', description: 'CASH', securityNumber: '', quantity: 0, netAmount: 500 }),
-      activity({ action: 'TFROUT', description: 'UNKNOWN', securityNumber: '99999Z', quantity: -10, netAmount: -50 }),
-    ]]);
+    const { rows } = await buildActivityRows(CAD_NO, 'CAD', [
+      [
+        activity({
+          action: 'TFROUT',
+          description: 'SAMPLE ETF',
+          securityNumber: '12345A',
+          quantity: -100,
+          netAmount: -1500,
+        }),
+        activity({ action: 'TFR-IN', description: 'CASH', securityNumber: '', quantity: 0, netAmount: 500 }),
+        activity({ action: 'TFROUT', description: 'UNKNOWN', securityNumber: '99999Z', quantity: -10, netAmount: -50 }),
+      ],
+    ]);
     expect(enrichSecuritySymbols(rows, new Map())).toBe(rows);
     const enriched = enrichSecuritySymbols(rows, new Map([['12345A', 'AAA']]));
     expect(enriched[0].symbol).toBe('AAA');
@@ -203,19 +293,64 @@ describe('security transfer enrichment', () => {
   });
 
   it('matches opposite-side security transfers across sibling accounts', async () => {
-    const cad = (await buildActivityRows(CAD_NO, 'CAD', [[
-      activity({ action: 'TFROUT', description: 'SAMPLE ETF', securityNumber: '12345A', quantity: -100, netAmount: -1500 }),
-      activity({ action: 'TFROUT', description: 'BY SYMBOL', symbol: 'BBB', quantity: -50, netAmount: -500 }),
-      activity({ action: 'TFR-IN', description: 'SAME DIR', securityNumber: '12345A', quantity: 100, netAmount: 1500 }),
-      activity({ tradeDate: '2026-01-16T00:00:00-0500', action: 'TFROUT', description: 'DIFF DATE', securityNumber: '12345A', quantity: -100, netAmount: -1500 }),
-      activity({ action: 'TFROUT', description: 'DIFF QTY', securityNumber: '12345A', quantity: -25, netAmount: -250 }),
-      activity({ action: 'TFROUT', description: 'ZERO QTY', securityNumber: '12345A', quantity: 0, netAmount: -10 }),
-      activity({ action: 'TFR-IN', description: 'CASH', securityNumber: '', quantity: 0, netAmount: 500 }),
-    ]])).rows;
-    const usd = (await buildActivityRows(USD_NO, 'USD', [[
-      activity({ action: 'TFR-IN', description: 'SAMPLE ETF', securityNumber: '12345A', quantity: 100, netAmount: 1100 }),
-      activity({ action: 'TFR-IN', description: 'BY SYMBOL', symbol: 'BBB', quantity: 50, netAmount: 360 }),
-    ]])).rows;
+    const cad = (
+      await buildActivityRows(CAD_NO, 'CAD', [
+        [
+          activity({
+            action: 'TFROUT',
+            description: 'SAMPLE ETF',
+            securityNumber: '12345A',
+            quantity: -100,
+            netAmount: -1500,
+          }),
+          activity({ action: 'TFROUT', description: 'BY SYMBOL', symbol: 'BBB', quantity: -50, netAmount: -500 }),
+          activity({
+            action: 'TFR-IN',
+            description: 'SAME DIR',
+            securityNumber: '12345A',
+            quantity: 100,
+            netAmount: 1500,
+          }),
+          activity({
+            tradeDate: '2026-01-16T00:00:00-0500',
+            action: 'TFROUT',
+            description: 'DIFF DATE',
+            securityNumber: '12345A',
+            quantity: -100,
+            netAmount: -1500,
+          }),
+          activity({
+            action: 'TFROUT',
+            description: 'DIFF QTY',
+            securityNumber: '12345A',
+            quantity: -25,
+            netAmount: -250,
+          }),
+          activity({
+            action: 'TFROUT',
+            description: 'ZERO QTY',
+            securityNumber: '12345A',
+            quantity: 0,
+            netAmount: -10,
+          }),
+          activity({ action: 'TFR-IN', description: 'CASH', securityNumber: '', quantity: 0, netAmount: 500 }),
+        ],
+      ])
+    ).rows;
+    const usd = (
+      await buildActivityRows(USD_NO, 'USD', [
+        [
+          activity({
+            action: 'TFR-IN',
+            description: 'SAMPLE ETF',
+            securityNumber: '12345A',
+            quantity: 100,
+            netAmount: 1100,
+          }),
+          activity({ action: 'TFR-IN', description: 'BY SYMBOL', symbol: 'BBB', quantity: 50, netAmount: 360 }),
+        ],
+      ])
+    ).rows;
 
     expect(matchSiblingTransfers(cad, [], 'USD')).toBe(cad);
     const matchedCad = matchSiblingTransfers(cad, usd, 'USD');
@@ -227,7 +362,9 @@ describe('security transfer enrichment', () => {
     expect(matchedCad.find((r) => r.description === 'ZERO QTY').counterpartyCurrency).toBeUndefined();
     expect(matchedCad.find((r) => r.description === 'CASH').counterpartyCurrency).toBeUndefined();
     // Already-matched rows are not overwritten
-    expect(matchSiblingTransfers(matchedCad, usd, 'EUR').find((r) => r.description === 'SAMPLE ETF').counterpartyCurrency).toBe('USD');
+    expect(
+      matchSiblingTransfers(matchedCad, usd, 'EUR').find((r) => r.description === 'SAMPLE ETF').counterpartyCurrency,
+    ).toBe('USD');
 
     const matchedUsd = matchSiblingTransfers(usd, cad, 'CAD');
     expect(matchedUsd[0].counterpartyCurrency).toBe('CAD');
@@ -237,13 +374,29 @@ describe('security transfer enrichment', () => {
 });
 
 describe('processActivityRow', () => {
-  const build = async (overrides, currency = 'CAD') => (await buildActivityRows(CAD_NO, currency, [[activity(overrides)]])).rows[0];
+  const build = async (overrides, currency = 'CAD') =>
+    (await buildActivityRows(CAD_NO, currency, [[activity(overrides)]])).rows[0];
 
   it('uploads a trade with its details in notes and normalizes negative commission', async () => {
-    const row = await build({ action: 'BUY', symbol: 'AAA', quantity: 10, price: 12.5, commission: -9.99, netAmount: -134.99 });
+    const row = await build({
+      action: 'BUY',
+      symbol: 'AAA',
+      quantity: 10,
+      price: 12.5,
+      commission: -9.99,
+      netAmount: -134.99,
+    });
     expect(processActivityRow(row)).toMatchObject({
-      date: '2026-01-15', merchant: 'AAA', originalStatement: 'SAMPLE ROW', amount: -134.99, isPending: false, pendingId: null,
-      autoCategory: 'Buy', notes: 'BUY 10 AAA @ 12.5, commission 9.99', details: 'BUY, settles 2026-01-16', tags: [],
+      date: '2026-01-15',
+      merchant: 'AAA',
+      originalStatement: 'SAMPLE ROW',
+      amount: -134.99,
+      isPending: false,
+      pendingId: null,
+      autoCategory: 'Buy',
+      notes: 'BUY 10 AAA @ 12.5, commission 9.99',
+      details: 'BUY, settles 2026-01-16',
+      tags: [],
     });
 
     const enriched = {
@@ -280,9 +433,19 @@ describe('processActivityRow', () => {
   });
 
   it('prefers description over opaque securityNumber when symbol is absent, and names cash rows plainly', async () => {
-    const sell = processActivityRow(await build({
-      action: 'SELL', securityNumber: '999', description: 'GLB X US DOLL CURR-A ETF', quantity: -5, netAmount: 50, settlementDate: undefined,
-    }, 'USD'));
+    const sell = processActivityRow(
+      await build(
+        {
+          action: 'SELL',
+          securityNumber: '999',
+          description: 'GLB X US DOLL CURR-A ETF',
+          quantity: -5,
+          netAmount: 50,
+          settlementDate: undefined,
+        },
+        'USD',
+      ),
+    );
     expect(sell).toMatchObject({
       merchant: 'GLB X US DOLL CURR-A ETF',
       notes: 'SELL 5 GLB X US DOLL CURR-A ETF\nAmount in USD',
@@ -290,29 +453,55 @@ describe('processActivityRow', () => {
       tags: ['USD'],
     });
 
-    const noDesc = processActivityRow(await build({ action: 'SELL', securityNumber: '999', description: '', quantity: -5, netAmount: 50 }));
+    const noDesc = processActivityRow(
+      await build({ action: 'SELL', securityNumber: '999', description: '', quantity: -5, netAmount: 50 }),
+    );
     expect(noDesc).toMatchObject({ merchant: '999', notes: 'SELL 5 999' });
 
     expect(processActivityRow(await build({ netAmount: 100 })).merchant).toBe('Transfer In');
     expect(processActivityRow(await build({ action: 'TFR-OUT', netAmount: -100 })).merchant).toBe('Transfer Out');
     expect(processActivityRow(await build({ action: 'INT', netAmount: 1 })).merchant).toBe('Interest');
     expect(processActivityRow(await build({ action: 'FEE', netAmount: -1 })).merchant).toBe('SAMPLE ROW');
-    expect(processActivityRow(await build({ action: 'FEE', netAmount: -1, description: '' })).merchant).toBe('TD Direct Investing');
-    expect(processActivityRow(await build({ action: 'DIV', netAmount: 3, description: '' })).merchant).toBe('Unknown security');
-    expect(processActivityRow(await build({ action: 'DIV', netAmount: 3, description: '' })).originalStatement).toBe('DIV');
-    const trade = processActivityRow(await build({ action: 'BUY', netAmount: -1, quantity: undefined, symbol: 'B', commission: 0 }));
+    expect(processActivityRow(await build({ action: 'FEE', netAmount: -1, description: '' })).merchant).toBe(
+      'TD Direct Investing',
+    );
+    expect(processActivityRow(await build({ action: 'DIV', netAmount: 3, description: '' })).merchant).toBe(
+      'Unknown security',
+    );
+    expect(processActivityRow(await build({ action: 'DIV', netAmount: 3, description: '' })).originalStatement).toBe(
+      'DIV',
+    );
+    const trade = processActivityRow(
+      await build({ action: 'BUY', netAmount: -1, quantity: undefined, symbol: 'B', commission: 0 }),
+    );
     expect(trade.notes).toBe('BUY 0 B');
 
-    const tradeWithOrder = processActivityRow(await build({
-      action: 'BUY', symbol: 'AAA', description: 'SAMPLE ETF AB-123456', quantity: 10, price: 12.5, commission: -9.99, netAmount: -134.99,
-    }));
+    const tradeWithOrder = processActivityRow(
+      await build({
+        action: 'BUY',
+        symbol: 'AAA',
+        description: 'SAMPLE ETF AB-123456',
+        quantity: 10,
+        price: 12.5,
+        commission: -9.99,
+        netAmount: -134.99,
+      }),
+    );
     expect(tradeWithOrder.notes).toBe('BUY 10 AAA @ 12.5, commission 9.99, order AB-123456');
   });
 
   it('formats security transfer merchants with direction, symbol, and optional currency journal arrows', async () => {
-    const cadOut = await build({
-      action: 'TFROUT', description: 'SAMPLE ETF', symbol: 'AAA', securityNumber: '12345A', quantity: -100, netAmount: -1500,
-    }, 'CAD');
+    const cadOut = await build(
+      {
+        action: 'TFROUT',
+        description: 'SAMPLE ETF',
+        symbol: 'AAA',
+        securityNumber: '12345A',
+        quantity: -100,
+        netAmount: -1500,
+      },
+      'CAD',
+    );
     expect(processActivityRow(cadOut)).toMatchObject({
       merchant: 'Transfer Out: AAA',
       notes: 'TRANSFER OUT 100 AAA',
@@ -322,9 +511,17 @@ describe('processActivityRow', () => {
       notes: 'TRANSFER OUT 100 AAA',
     });
 
-    const usdIn = await build({
-      action: 'TFR-IN', description: 'SAMPLE ETF', symbol: 'AAA', securityNumber: '12345A', quantity: 100, netAmount: 1100,
-    }, 'USD');
+    const usdIn = await build(
+      {
+        action: 'TFR-IN',
+        description: 'SAMPLE ETF',
+        symbol: 'AAA',
+        securityNumber: '12345A',
+        quantity: 100,
+        netAmount: 1100,
+      },
+      'USD',
+    );
     expect(processActivityRow(usdIn)).toMatchObject({
       merchant: 'Transfer In: AAA',
       notes: 'TRANSFER IN 100 AAA\nAmount in USD',

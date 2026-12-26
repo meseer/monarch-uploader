@@ -75,10 +75,7 @@ export function resolveMonarchTransactionId({
   pendingId = null,
   fallbackId = null,
 }: MonarchTransactionIdInputs = {}): string {
-  return normalizeId(txHashId)
-    ?? normalizeId(pendingId)
-    ?? normalizeId(fallbackId)
-    ?? '';
+  return normalizeId(txHashId) ?? normalizeId(pendingId) ?? normalizeId(fallbackId) ?? '';
 }
 
 export default {

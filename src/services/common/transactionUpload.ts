@@ -77,12 +77,7 @@ export async function uploadTransactionsAndSaveRefs({
     const accountData = accountService.getAccountData(integrationId, sourceAccountId);
     const existingTransactions = (accountData?.uploadedTransactions as unknown[]) || [];
     const retentionSettings = getRetentionSettingsFromAccount(accountData);
-    const updatedTransactions = mergeAndRetainTransactions(
-      existingTransactions,
-      refs,
-      retentionSettings,
-      txDate,
-    );
+    const updatedTransactions = mergeAndRetainTransactions(existingTransactions, refs, retentionSettings, txDate);
 
     accountService.updateAccountInList(integrationId, sourceAccountId, {
       uploadedTransactions: updatedTransactions,
@@ -97,7 +92,8 @@ export async function uploadTransactionsAndSaveRefs({
   }
 
   const sharedRefs = transactionRefs.map((ref): StoredTransaction => ({
-    ...(typeof ref === 'string' ? { id: ref, date: txDate } : { ...ref, date: ref.date || txDate }), isShared: true,
+    ...(typeof ref === 'string' ? { id: ref, date: txDate } : { ...ref, date: ref.date || txDate }),
+    isShared: true,
   }));
   const recorded = await turn.recordUpload(sharedRefs);
   try {
@@ -109,8 +105,8 @@ export async function uploadTransactionsAndSaveRefs({
     }
     saveRefs(sharedRefs.map((ref) => ({ ...ref, isConfirmed: false })));
     throw new Error(
-      'Monarch did not say whether the transactions arrived. They count as uploaded and are marked "Not confirmed" in the settings, '
-      + 'where you can delete any that is missing in Monarch, so that it is uploaded again.',
+      'Monarch did not say whether the transactions arrived. They count as uploaded and are marked "Not confirmed" in the settings, ' +
+        'where you can delete any that is missing in Monarch, so that it is uploaded again.',
       { cause: error },
     );
   }
@@ -127,7 +123,11 @@ export async function uploadTransactionsAndSaveRefs({
  * @param {number} duplicateCount - Number of transactions skipped (already uploaded)
  * @returns {string} Formatted message
  */
-export function formatTransactionUploadMessage(settledCount: number, pendingCount: number, duplicateCount: number): string {
+export function formatTransactionUploadMessage(
+  settledCount: number,
+  pendingCount: number,
+  duplicateCount: number,
+): string {
   const parts = [];
   if (settledCount > 0) parts.push(`${settledCount} settled`);
   if (pendingCount > 0) parts.push(`${pendingCount} pending`);

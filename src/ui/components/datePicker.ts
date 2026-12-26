@@ -34,9 +34,14 @@ export function showDatePickerPromise(
   options: DatePickerOptions = {},
 ): Promise<string | null> {
   return new Promise((resolve) => {
-    showDatePicker(defaultDate, promptText, (selectedDate) => {
-      resolve(selectedDate);
-    }, options);
+    showDatePicker(
+      defaultDate,
+      promptText,
+      (selectedDate) => {
+        resolve(selectedDate);
+      },
+      options,
+    );
   });
 }
 

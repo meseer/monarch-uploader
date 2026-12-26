@@ -13,7 +13,12 @@ import { SourceNoDataError } from '../../../core/sourceErrors';
 import { debugLog } from '../../../core/utils';
 import { SCOPES, waitForAuthorization } from './auth';
 import type {
-  QuestradeAccount, QuestradeActivity, QuestradeEquityPoint, QuestradeMoney, QuestradeOrder, QuestradeRawAccount,
+  QuestradeAccount,
+  QuestradeActivity,
+  QuestradeEquityPoint,
+  QuestradeMoney,
+  QuestradeOrder,
+  QuestradeRawAccount,
 } from './types';
 
 const BASE_URL = 'https://api.questrade.com';
@@ -65,7 +70,9 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
       throw new QuestradeAuthError('Questrade session not found. Please make sure you are logged in to Questrade.');
     }
     const response = await httpClient.request({
-      method: 'GET', url: `${BASE_URL}${path}`, headers: { Authorization: authorization },
+      method: 'GET',
+      url: `${BASE_URL}${path}`,
+      headers: { Authorization: authorization },
     });
     if (response.status === 401) {
       throw new QuestradeAuthError('Your Questrade session has expired. Please refresh the page.');
@@ -100,8 +107,9 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
    */
   async function getActivity(accountId: string, fromDate: string): Promise<QuestradeActivity[]> {
     const found: QuestradeActivity[] = [];
-    let path: string | null = `/v3/brokerage-accounts-transactions/${accountId}/transactions`
-      + `?fields=AccountDetailType&fields=Action&fields=Symbol&fields=Quantity&fields=Price&limit=${ACTIVITY_PAGE_SIZE}`;
+    let path: string | null =
+      `/v3/brokerage-accounts-transactions/${accountId}/transactions` +
+      `?fields=AccountDetailType&fields=Action&fields=Symbol&fields=Quantity&fields=Price&limit=${ACTIVITY_PAGE_SIZE}`;
 
     while (path) {
       const page: ActivityPage = await get<ActivityPage>(path, SCOPES.TRANSACTIONS);
@@ -122,7 +130,7 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
 
   return {
     async checkConnection() {
-      if (!await waitForAuthorization(SCOPES.ACCOUNTS)) {
+      if (!(await waitForAuthorization(SCOPES.ACCOUNTS))) {
         throw new QuestradeAuthError('Not logged in to Questrade');
       }
     },
@@ -132,28 +140,37 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
 
     async getBalance(accountId) {
       const body = await get<{ totalEquity?: { combined?: QuestradeMoney[] } }>(
-        `/v2/brokerage-accounts-balances/${accountId}/balances?timeOfDay=current`, SCOPES.BALANCES,
+        `/v2/brokerage-accounts-balances/${accountId}/balances?timeOfDay=current`,
+        SCOPES.BALANCES,
       );
       // `combined` is the whole account converted to each currency
       const amount = body?.totalEquity?.combined?.find((entry) => entry.currencyCode === 'CAD')?.amount;
       const currentBalance = Number(amount ?? NaN);
-      if (!Number.isFinite(currentBalance)) throw new SourceNoDataError('Questrade returned no CAD balance for the account');
+      if (!Number.isFinite(currentBalance)) {
+        throw new SourceNoDataError('Questrade returned no CAD balance for the account');
+      }
       return { currentBalance };
     },
 
     async getEquityHistory(accountId, fromDate, toDate) {
-      return requireList(await get<{ data?: QuestradeEquityPoint[] }>(
-        `/v2/brokerage-accounts-balances/${accountId}/historical-balance?granularity=1d&to=${toDate}&from=${fromDate}`,
-        SCOPES.BALANCES,
-      ), 'balance history');
+      return requireList(
+        await get<{ data?: QuestradeEquityPoint[] }>(
+          `/v2/brokerage-accounts-balances/${accountId}/historical-balance?granularity=1d&to=${toDate}&from=${fromDate}`,
+          SCOPES.BALANCES,
+        ),
+        'balance history',
+      );
     },
 
     async getOrders(accountId, fromDate) {
-      return requireList(await get<{ data?: QuestradeOrder[] }>(
-        `/v1/orders?from-date=${fromDate}T00:00:00.000Z&status-group=All&limit=${ORDERS_LIMIT}`
-        + `&sort-by=-createdDateTime&account-uuid=${accountId}`,
-        SCOPES.ORDERS,
-      ), 'order');
+      return requireList(
+        await get<{ data?: QuestradeOrder[] }>(
+          `/v1/orders?from-date=${fromDate}T00:00:00.000Z&status-group=All&limit=${ORDERS_LIMIT}` +
+            `&sort-by=-createdDateTime&account-uuid=${accountId}`,
+          SCOPES.ORDERS,
+        ),
+        'order',
+      );
     },
 
     getActivity,
@@ -161,9 +178,13 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
     getActivityDetails: (transactionUrl) => get<QuestradeActivity>(transactionUrl, SCOPES.TRANSACTIONS),
 
     async getPositions(accountId) {
-      return requireList(await get<{ data?: Record<string, unknown>[] }>(
-        `/v1/positions?sort-by=%2BmarketValue&account-uuid=${accountId}`, SCOPES.POSITIONS,
-      ), 'position');
+      return requireList(
+        await get<{ data?: Record<string, unknown>[] }>(
+          `/v1/positions?sort-by=%2BmarketValue&account-uuid=${accountId}`,
+          SCOPES.POSITIONS,
+        ),
+        'position',
+      );
     },
   };
 }

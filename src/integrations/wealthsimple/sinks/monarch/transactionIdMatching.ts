@@ -64,10 +64,7 @@ export function isSettledVariantOfPendingId(
  * @param idB - Second ID
  * @returns true when the IDs are equal or one is the settled variant of the other
  */
-export function isSameTransactionId(
-  idA: string | null | undefined,
-  idB: string | null | undefined,
-): boolean {
+export function isSameTransactionId(idA: string | null | undefined, idB: string | null | undefined): boolean {
   if (!idA || !idB) {
     return false;
   }

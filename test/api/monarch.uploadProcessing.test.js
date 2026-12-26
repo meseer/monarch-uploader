@@ -75,7 +75,9 @@ describe('Monarch API - upload processing wait', () => {
       } else {
         options.onload({
           status: 200,
-          responseText: JSON.stringify({ data: { uploadStatementSession: response, uploadBalanceHistorySession: response } }),
+          responseText: JSON.stringify({
+            data: { uploadStatementSession: response, uploadBalanceHistorySession: response },
+          }),
         });
       }
     });
@@ -93,7 +95,10 @@ describe('Monarch API - upload processing wait', () => {
       authenticated: true,
       credentials: { csrfToken: 'csrf-token', sessionExpiresAt: '2099-12-31T23:59:59Z' },
     });
-    authService.getMonarchCredentials.mockReturnValue({ csrfToken: 'csrf-token', sessionExpiresAt: '2099-12-31T23:59:59Z' });
+    authService.getMonarchCredentials.mockReturnValue({
+      csrfToken: 'csrf-token',
+      sessionExpiresAt: '2099-12-31T23:59:59Z',
+    });
     // Run every wait immediately, but record how long the code asked to wait.
     vi.spyOn(global, 'setTimeout').mockImplementation((callback, ms) => {
       delays.push(ms);
@@ -107,7 +112,11 @@ describe('Monarch API - upload processing wait', () => {
   });
 
   describe('whether something may have arrived after a failure', () => {
-    const upload = () => uploadTransactionsToMonarch('acc-1', CSV).then(() => null, (error) => error);
+    const upload = () =>
+      uploadTransactionsToMonarch('acc-1', CSV).then(
+        () => null,
+        (error) => error,
+      );
 
     it('rules it out when Monarch never got the file, or refused what was in it', async () => {
       globalThis.GM_xmlhttpRequest = vi.fn(({ onerror }) => onerror({ statusText: 'offline' }));
@@ -121,8 +130,11 @@ describe('Monarch API - upload processing wait', () => {
     it('leaves it open from the moment Monarch was asked to import it', async () => {
       mockMonarch([NETWORK_ERROR]);
       expect(await upload()).not.toBeInstanceOf(NothingUploadedError);
-      globalThis.GM_xmlhttpRequest = vi.fn((options) => (typeof options.data === 'string'
-        ? options.onerror(new Error('Network down')) : options.onload({ status: 200, responseText: '{"session_key":"s"}' })));
+      globalThis.GM_xmlhttpRequest = vi.fn((options) =>
+        typeof options.data === 'string'
+          ? options.onerror(new Error('Network down'))
+          : options.onload({ status: 200, responseText: '{"session_key":"s"}' }),
+      );
       expect(await upload()).not.toBeInstanceOf(NothingUploadedError);
     });
   });
@@ -178,16 +190,14 @@ describe('Monarch API - upload processing wait', () => {
     it.each(['failed', 'errored'])('fails immediately on "%s" without polling again', async (status) => {
       mockMonarch([{ status, errorMessage: 'Bad CSV' }]);
 
-      await expect(uploadTransactionsToMonarch('monarch-1', CSV))
-        .rejects.toThrow('Monarch transaction upload processing failed: Bad CSV');
+      await expect(uploadTransactionsToMonarch('monarch-1', CSV)).rejects.toThrow(
+        'Monarch transaction upload processing failed: Bad CSV',
+      );
       expect(statusChecks).toBe(1);
     });
 
     it('keeps waiting through a status it does not recognize', async () => {
-      mockMonarch([
-        { status: 'processing' },
-        { status: 'completed', uploadedStatement: { transactionCount: 2 } },
-      ]);
+      mockMonarch([{ status: 'processing' }, { status: 'completed', uploadedStatement: { transactionCount: 2 } }]);
       const onProcessingUpdate = vi.fn();
 
       await expect(uploadTransactionsToMonarch('monarch-1', CSV, { onProcessingUpdate })).resolves.toBe(true);
@@ -199,7 +209,9 @@ describe('Monarch API - upload processing wait', () => {
     it('checks often at first, then less and less, for 10 minutes in total', async () => {
       mockMonarch([{ status: 'started' }]);
 
-      await expect(uploadTransactionsToMonarch('monarch-1', CSV)).rejects.toThrow(/still processing the upload after 10 minutes/);
+      await expect(uploadTransactionsToMonarch('monarch-1', CSV)).rejects.toThrow(
+        /still processing the upload after 10 minutes/,
+      );
 
       expect(delays.slice(0, 8)).toEqual([500, 500, 500, 500, 1000, 1000, 1000, 2000]);
       expect(delays.filter((ms) => ms === 2000)).toHaveLength(28);
@@ -213,18 +225,15 @@ describe('Monarch API - upload processing wait', () => {
     it('tells the user to check Monarch before syncing again when it gives up', async () => {
       mockMonarch([{ status: 'started' }]);
 
-      await expect(uploadTransactionsToMonarch('monarch-1', CSV))
-        .rejects.toThrow(/check the account in Monarch before syncing again, or these transactions may be uploaded twice/);
+      await expect(uploadTransactionsToMonarch('monarch-1', CSV)).rejects.toThrow(
+        /check the account in Monarch before syncing again, or these transactions may be uploaded twice/,
+      );
     });
   });
 
   describe('failed status checks', () => {
     it('retries through a few transient errors', async () => {
-      mockMonarch([
-        NETWORK_ERROR,
-        SERVER_ERROR,
-        { status: 'completed', uploadedStatement: { transactionCount: 1 } },
-      ]);
+      mockMonarch([NETWORK_ERROR, SERVER_ERROR, { status: 'completed', uploadedStatement: { transactionCount: 1 } }]);
 
       await expect(uploadTransactionsToMonarch('monarch-1', CSV)).resolves.toBe(true);
       expect(statusChecks).toBe(3);
@@ -234,7 +243,10 @@ describe('Monarch API - upload processing wait', () => {
     it('gives up after 5 failed checks in a row and says the outcome is unconfirmed', async () => {
       mockMonarch([NETWORK_ERROR]);
 
-      const error = await uploadTransactionsToMonarch('monarch-1', CSV).then(() => null, (e) => e);
+      const error = await uploadTransactionsToMonarch('monarch-1', CSV).then(
+        () => null,
+        (e) => e,
+      );
 
       expect(error.message).toMatch(/^Could not confirm the upload with Monarch \(Network down\)\./);
       expect(error.message).toContain('check the account in Monarch before syncing again');
@@ -244,9 +256,15 @@ describe('Monarch API - upload processing wait', () => {
 
     it('resets the error count after a successful check', async () => {
       mockMonarch([
-        NETWORK_ERROR, NETWORK_ERROR, NETWORK_ERROR, NETWORK_ERROR,
+        NETWORK_ERROR,
+        NETWORK_ERROR,
+        NETWORK_ERROR,
+        NETWORK_ERROR,
         { status: 'started' },
-        NETWORK_ERROR, NETWORK_ERROR, NETWORK_ERROR, NETWORK_ERROR,
+        NETWORK_ERROR,
+        NETWORK_ERROR,
+        NETWORK_ERROR,
+        NETWORK_ERROR,
         { status: 'completed', uploadedStatement: { transactionCount: 1 } },
       ]);
 

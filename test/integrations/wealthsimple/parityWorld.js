@@ -9,20 +9,52 @@ const unwrap = (value) => {
   return value;
 };
 const money = (amount, currency = 'CAD') => ({ amount: String(amount), currency });
-const order = (id) => ({ id, status: 'posted', orderType: 'LIMIT', filledQuantity: 5, submittedQuantity: 5, averageFilledPrice: 2, filledTotalFee: 1, limitPrice: 2.5, timeInForce: 'DAY', optionMultiplier: 100, securityCurrency: 'CAD', filledAt: '2026-03-09T15:00:00Z' });
+const order = (id) => ({
+  id,
+  status: 'posted',
+  orderType: 'LIMIT',
+  filledQuantity: 5,
+  submittedQuantity: 5,
+  averageFilledPrice: 2,
+  filledTotalFee: 1,
+  limitPrice: 2.5,
+  timeInForce: 'DAY',
+  optionMultiplier: 100,
+  securityCurrency: 'CAD',
+  filledAt: '2026-03-09T15:00:00Z',
+});
 
 /** GraphQL responses by operation */
 const respond = {
   FetchAllAccounts: (s) => ({
     identity: {
       accounts: {
-        edges: [{ node: { id: 'acc', status: 'open', archivedAt: null, unifiedAccountType: s.type, type: 'raw', nickname: 'My Account', currency: 'CAD', branch: 'WS', createdAt: s.createdAt ?? '2024-05-01T10:00:00Z' } }],
+        edges: [
+          {
+            node: {
+              id: 'acc',
+              status: 'open',
+              archivedAt: null,
+              unifiedAccountType: s.type,
+              type: 'raw',
+              nickname: 'My Account',
+              currency: 'CAD',
+              branch: 'WS',
+              createdAt: s.createdAt ?? '2024-05-01T10:00:00Z',
+            },
+          },
+        ],
         pageInfo: { hasNextPage: false },
       },
     },
   }),
   FetchCreditCardAccountSummary: (s) => ({
-    creditCardAccount: { id: 'acc', creditLimit: s.creditLimit, balance: s.balance === null ? {} : { current: s.balance }, currentCards: [{ cardNumberLast4Digits: '0000' }] },
+    creditCardAccount: {
+      id: 'acc',
+      creditLimit: s.creditLimit,
+      balance: s.balance === null ? {} : { current: s.balance },
+      currentCards: [{ cardNumberLast4Digits: '0000' }],
+    },
   }),
   FetchAccountCombinedFinancialsPreload: (s) => ({
     accounts: [{ id: 'acc', financials: { currentCombined: { netLiquidationValueV2: money(s.balance) } } }],
@@ -31,43 +63,118 @@ const respond = {
     identity: {
       financials: {
         historicalDaily: {
-          edges: unwrap(s.history).filter(([date]) => date >= startDate && (!endDate || date <= endDate)).map(([date, amount]) => ({ node: { date, netLiquidationValueV2: money(amount) } })),
+          edges: unwrap(s.history)
+            .filter(([date]) => date >= startDate && (!endDate || date <= endDate))
+            .map(([date, amount]) => ({ node: { date, netLiquidationValueV2: money(amount) } })),
         },
       },
     },
   }),
-  FetchActivityFeedItems: (s) => ({ activityFeedItems: { edges: unwrap(s.feed).map((node) => ({ node: { ...node } })), pageInfo: { hasNextPage: false } } }),
+  FetchActivityFeedItems: (s) => ({
+    activityFeedItems: {
+      edges: unwrap(s.feed).map((node) => ({ node: { ...node } })),
+      pageInfo: { hasNextPage: false },
+    },
+  }),
   FetchCreditCardActivity: (s, { id }) => ({ creditCardActivity: s.activity?.[id] ? { id, ...s.activity[id] } : null }),
   FetchSpendTransactions: (s, { transactionIds }) => ({
-    spendTransactions: { edges: transactionIds.map((id) => ({ node: { id, hasReward: true, rewardAmount: 0.1, isForeign: false } })), pageInfo: {} },
+    spendTransactions: {
+      edges: transactionIds.map((id) => ({ node: { id, hasReward: true, rewardAmount: 0.1, isForeign: false } })),
+      pageInfo: {},
+    },
   }),
   FetchFundingIntent: (s, { ids }) => ({
-    searchFundingIntents: { edges: ids.map((id) => ({ node: { id, transferMetadata: { memo: 'rent', message: 'thanks', autoDeposit: true, networkPaymentRefId: 'REF' } } })), pageInfo: {} },
+    searchFundingIntents: {
+      edges: ids.map((id) => ({
+        node: {
+          id,
+          transferMetadata: { memo: 'rent', message: 'thanks', autoDeposit: true, networkPaymentRefId: 'REF' },
+        },
+      })),
+      pageInfo: {},
+    },
   }),
-  FetchFundingIntentStatusSummary: (s, { fundingIntentId: id }) => ({ fundingIntentStatusSummary: { id, annotation: 'my annotation' } }),
+  FetchFundingIntentStatusSummary: (s, { fundingIntentId: id }) => ({
+    fundingIntentStatusSummary: { id, annotation: 'my annotation' },
+  }),
   FetchInternalTransfer: (s, { id }) => ({ internalTransfer: { id, status: 'completed', annotation: 'savings goal' } }),
   FetchFundsTransfer: (s, { id }) => ({
-    fundsTransfer: { id, status: 'completed', annotation: 'monthly', source: { bankAccount: { nickname: 'Chequing', accountNumber: '***9', institutionName: 'Example Bank' } } },
+    fundsTransfer: {
+      id,
+      status: 'completed',
+      annotation: 'monthly',
+      source: { bankAccount: { nickname: 'Chequing', accountNumber: '***9', institutionName: 'Example Bank' } },
+    },
   }),
   FetchActivityByOrdersServiceOrderId: (s, { ordersServiceOrderId }) => ({
-    account: { activityByOrdersServiceOrderId: { id: ordersServiceOrderId, quantity: 2, marketPrice: { amount: 5, currency: 'CAD' }, currency: 'CAD', fxRate: 1 } },
+    account: {
+      activityByOrdersServiceOrderId: {
+        id: ordersServiceOrderId,
+        quantity: 2,
+        marketPrice: { amount: 5, currency: 'CAD' },
+        currency: 'CAD',
+        fxRate: 1,
+      },
+    },
   }),
   FetchSoOrdersExtendedOrder: (s, { externalId }) => ({ soOrdersExtendedOrder: order(externalId) }),
-  FetchCryptoOrder: (s, { id }) => ({ cryptoOrder: { id, quantity: 0.5, executedQuantity: 0.5, price: 20, executedValue: 10, fee: 0.1, swapFee: 0.2, totalCost: 10.1, currency: 'CAD' } }),
+  FetchCryptoOrder: (s, { id }) => ({
+    cryptoOrder: {
+      id,
+      quantity: 0.5,
+      executedQuantity: 0.5,
+      price: 20,
+      executedValue: 10,
+      fee: 0.1,
+      swapFee: 0.2,
+      totalCost: 10.1,
+      currency: 'CAD',
+    },
+  }),
   FetchCorporateActionChildActivities: () => ({
-    corporateActionChildActivities: { nodes: [{ canonicalId: 'c1', assetName: 'Example Corp', assetSymbol: 'AAA', entitlementType: 'HOLD', quantity: 5 }, { canonicalId: 'c2', assetName: 'Example Corp', assetSymbol: 'AAA', entitlementType: 'RECEIVE', quantity: 10 }] },
+    corporateActionChildActivities: {
+      nodes: [
+        { canonicalId: 'c1', assetName: 'Example Corp', assetSymbol: 'AAA', entitlementType: 'HOLD', quantity: 5 },
+        { canonicalId: 'c2', assetName: 'Example Corp', assetSymbol: 'AAA', entitlementType: 'RECEIVE', quantity: 10 },
+      ],
+    },
   }),
   FetchShortOptionPositionExpiryDetail: (s, { id }) => ({
-    shortOptionPositionExpiryDetail: { id, decision: 'ASSIGN', reason: 'IN_THE_MONEY', fxRate: 1, securityCurrency: 'CAD', deliverables: [{ quantity: 100, securityId: 'sec-aaa' }, { quantity: 6000, securityId: 'sec-s-cad' }] },
+    shortOptionPositionExpiryDetail: {
+      id,
+      decision: 'ASSIGN',
+      reason: 'IN_THE_MONEY',
+      fxRate: 1,
+      securityCurrency: 'CAD',
+      deliverables: [
+        { quantity: 100, securityId: 'sec-aaa' },
+        { quantity: 6000, securityId: 'sec-s-cad' },
+      ],
+    },
   }),
-  FetchSecurity: (s, { securityId }) => ({ security: { id: securityId, currency: 'CAD', stock: { symbol: 'AAA', name: 'Example Corp' } } }),
-  FetchIdentityPositions: (s) => ({ identity: { financials: { current: { positions: { edges: unwrap(s.positions).map((node) => ({ node })), pageInfo: {} } } } } }),
+  FetchSecurity: (s, { securityId }) => ({
+    security: { id: securityId, currency: 'CAD', stock: { symbol: 'AAA', name: 'Example Corp' } },
+  }),
+  FetchIdentityPositions: (s) => ({
+    identity: {
+      financials: { current: { positions: { edges: unwrap(s.positions).map((node) => ({ node })), pageInfo: {} } } },
+    },
+  }),
   FetchAccountCurrentFinancialPositions: (s) => ({
-    account: { financials: { current: { positions: { edges: unwrap(s.positions).map((p) => ({ node: { ...p, bookValue: money(100) } })) } } } },
+    account: {
+      financials: {
+        current: { positions: { edges: unwrap(s.positions).map((p) => ({ node: { ...p, bookValue: money(100) } })) } },
+      },
+    },
   }),
   FetchAccountsWithBalance: (s) => {
     const { cad, usd } = unwrap(s.cash);
-    const custodian = [['sec-c-cad', cad], ['sec-c-usd', usd]].filter(([, quantity]) => quantity !== null).map(([securityId, quantity]) => ({ securityId, quantity: String(quantity) }));
+    const custodian = [
+      ['sec-c-cad', cad],
+      ['sec-c-usd', usd],
+    ]
+      .filter(([, quantity]) => quantity !== null)
+      .map(([securityId, quantity]) => ({ securityId, quantity: String(quantity) }));
     return { accounts: [{ id: 'acc', custodianAccounts: [{ financials: { balance: custodian } }] }] };
   },
 };
@@ -82,12 +189,14 @@ function readCsv(csv) {
     if (end === '\n') lines.push([]);
   });
   const [header, ...rows] = lines;
-  return rows.map((cellsOfRow) => {
-    const row = Object.fromEntries(header.map((name, i) => [name, cellsOfRow[i]]).filter(([, value]) => value));
-    delete row.Account;
-    delete row['Account Name'];
-    return row;
-  }).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  return rows
+    .map((cellsOfRow) => {
+      const row = Object.fromEntries(header.map((name, i) => [name, cellsOfRow[i]]).filter(([, value]) => value));
+      delete row.Account;
+      delete row['Account Name'];
+      return row;
+    })
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 }
 
 /** Set up storage, the network and Monarch for a scenario */
@@ -95,11 +204,29 @@ export function setUpWorld(scenario) {
   const storage = new Map();
   const log = { requests: [], monarch: [], prompts: [], steps: {}, unexpected: [] };
 
-  GM_deleteValue.mockImplementation((key) => { storage.delete(key); });
+  GM_deleteValue.mockImplementation((key) => {
+    storage.delete(key);
+  });
   GM_getValue.mockImplementation((key, fallback) => storage.get(key) ?? fallback);
-  GM_setValue.mockImplementation((key, value) => { storage.set(key, value); });
+  GM_setValue.mockImplementation((key, value) => {
+    storage.set(key, value);
+  });
   if (scenario.stored) {
-    storage.set(ACCOUNTS_KEY, JSON.stringify([{ wealthsimpleAccount: { id: 'acc', nickname: 'My Account', type: scenario.type, currency: 'CAD', createdAt: scenario.createdAt ?? '2024-05-01T10:00:00Z' }, ...scenario.stored }]));
+    storage.set(
+      ACCOUNTS_KEY,
+      JSON.stringify([
+        {
+          wealthsimpleAccount: {
+            id: 'acc',
+            nickname: 'My Account',
+            type: scenario.type,
+            currency: 'CAD',
+            createdAt: scenario.createdAt ?? '2024-05-01T10:00:00Z',
+          },
+          ...scenario.stored,
+        },
+      ]),
+    );
   }
   setWealthsimpleAuthCookie();
 
@@ -122,7 +249,8 @@ export function setUpWorld(scenario) {
       return typeof result === 'function' ? result(...args) : result;
     });
   };
-  const quiet = (method, result) => monarchApi[method].mockImplementation(async (...args) => (typeof result === 'function' ? result(...args) : result));
+  const quiet = (method, result) =>
+    monarchApi[method].mockImplementation(async (...args) => (typeof result === 'function' ? result(...args) : result));
 
   record('uploadBalance', true, (id, csv) => [id, readCsv(csv)]);
   record('uploadTransactions', true, (id, csv, { filename }) => [id, filename, readCsv(csv)]);
@@ -134,14 +262,32 @@ export function setUpWorld(scenario) {
   record('updateHolding', {});
   record('deleteHolding', true);
   let created = 0;
-  record('createManualHolding', () => { created += 1; return { id: `h-new-${created}` }; });
+  record('createManualHolding', () => {
+    created += 1;
+    return { id: `h-new-${created}` };
+  });
   quiet('getCreditLimit', 1);
-  quiet('getCategoriesAndGroups', { categories: [{ id: 'c1', name: 'Shopping' }, { id: 'c2', name: 'Groceries' }], categoryGroups: [] });
+  quiet('getCategoriesAndGroups', {
+    categories: [
+      { id: 'c1', name: 'Shopping' },
+      { id: 'c2', name: 'Groceries' },
+    ],
+    categoryGroups: [],
+  });
   quiet('getTagByName', (name) => (name === 'Pending' ? { id: 'tag-pending', name } : { id: `tag-${name}`, name }));
-  quiet('getTransactionsList', () => ({ results: scenario.pendingRows ?? [], totalCount: scenario.pendingRows?.length ?? 0 }));
+  quiet('getTransactionsList', () => ({
+    results: scenario.pendingRows ?? [],
+    totalCount: scenario.pendingRows?.length ?? 0,
+  }));
   quiet('searchSecurities', (term) => [{ id: `ms-${term}`, ticker: term, name: term }]);
   quiet('listAccounts', []);
-  quiet('getHoldings', () => ({ aggregateHoldings: { edges: (scenario.holdings ?? []).map(([security, id, ticker]) => ({ node: { security: { id: security }, holdings: [{ id, ticker, isManual: true }] } })) } }));
+  quiet('getHoldings', () => ({
+    aggregateHoldings: {
+      edges: (scenario.holdings ?? []).map(([security, id, ticker]) => ({
+        node: { security: { id: security }, holdings: [{ id, ticker, isManual: true }] },
+      })),
+    },
+  }));
   quiet('getFilteredAccounts', () => {
     if (scenario.monarch === null) return [];
     const fields = scenario.monarch === undefined ? {} : unwrap(scenario.monarch);
@@ -152,25 +298,51 @@ export function setUpWorld(scenario) {
 }
 
 /** One line per call and per CSV row, which keeps the snapshot readable */
-const describeCall = (call) => call.flatMap((part) => (Array.isArray(part) && typeof part[0] === 'object' ? part.map((row) => `  ${JSON.stringify(row)}`) : [part]))
-  .reduce((lines, part) => {
-    if (typeof part === 'string' && part.startsWith('  ')) return [...lines, part];
-    return [...lines.slice(0, -1), `${lines.at(-1)} ${typeof part === 'string' ? part : JSON.stringify(part)}`.trim()];
-  }, ['']);
+const describeCall = (call) =>
+  call
+    .flatMap((part) =>
+      Array.isArray(part) && typeof part[0] === 'object' ? part.map((row) => `  ${JSON.stringify(row)}`) : [part],
+    )
+    .reduce(
+      (lines, part) => {
+        if (typeof part === 'string' && part.startsWith('  ')) return [...lines, part];
+        return [
+          ...lines.slice(0, -1),
+          `${lines.at(-1)} ${typeof part === 'string' ? part : JSON.stringify(part)}`.trim(),
+        ];
+      },
+      [''],
+    );
 
 /** Requests every sync makes; the rest fetch details, and must not be repeated for known transactions */
-const ROUTINE = ['FetchAllAccounts', 'FetchActivityFeedItems', 'FetchAccountCombinedFinancialsPreload', 'FetchCreditCardAccountSummary'];
+const ROUTINE = [
+  'FetchAllAccounts',
+  'FetchActivityFeedItems',
+  'FetchAccountCombinedFinancialsPreload',
+  'FetchCreditCardAccountSummary',
+];
 
 /** Everything written to Monarch, stored, asked and reported, as lines of text */
 export function describeOutcome({ storage, log }) {
   expect(log.unexpected).toEqual([]);
   const requests = {};
-  log.requests.filter((name) => !ROUTINE.includes(name)).sort().forEach((name) => { requests[name] = (requests[name] ?? 0) + 1; });
+  log.requests
+    .filter((name) => !ROUTINE.includes(name))
+    .sort()
+    .forEach((name) => {
+      requests[name] = (requests[name] ?? 0) + 1;
+    });
   const [stored = {}] = JSON.parse(storage.get(ACCOUNTS_KEY) ?? '[]');
   const section = (title, lines) => (lines.length === 0 ? [] : [`${title}:`, ...lines.map((line) => `  ${line}`)]);
-  const entries = (object = {}) => Object.keys(object).sort().map((key) => `${key}: ${JSON.stringify(object[key])}`);
+  const entries = (object = {}) =>
+    Object.keys(object)
+      .sort()
+      .map((key) => `${key}: ${JSON.stringify(object[key])}`);
   return `\n${[
-    ...section('asked', log.prompts.map((prompt) => JSON.stringify(prompt))),
+    ...section(
+      'asked',
+      log.prompts.map((prompt) => JSON.stringify(prompt)),
+    ),
     ...section('Monarch', log.monarch.flatMap(describeCall)),
     ...section('steps', entries(log.steps)),
     ...section('summary', entries({ ...log.summary, ...log.balanceChange })),

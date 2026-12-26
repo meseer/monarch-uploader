@@ -31,7 +31,10 @@ const CORRELATION_ID_STORAGE_KEY = 'UVCRLID';
  */
 function normalizeStorageString(raw: string | null): string | null {
   if (!raw) return null;
-  const trimmed = raw.trim().replace(/^"(.*)"$/, '$1').trim();
+  const trimmed = raw
+    .trim()
+    .replace(/^"(.*)"$/, '$1')
+    .trim();
   return trimmed.length > 0 ? trimmed : null;
 }
 

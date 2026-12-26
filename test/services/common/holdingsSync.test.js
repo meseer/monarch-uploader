@@ -103,9 +103,7 @@ describe('findHoldingById', () => {
   });
 
   test('returns null when holdingId not found', () => {
-    const holdings = buildHoldings([
-      { securityId: 's1', holdings: [{ id: 'h1', ticker: 'AAPL', isManual: true }] },
-    ]);
+    const holdings = buildHoldings([{ securityId: 's1', holdings: [{ id: 'h1', ticker: 'AAPL', isManual: true }] }]);
     expect(findHoldingById('nonexistent', holdings)).toBeNull();
   });
 
@@ -208,8 +206,13 @@ describe('resolveOrCreateHolding', () => {
     ]);
 
     const result = await resolveOrCreateHolding(
-      'test-integration', 'acc-1', 'monarch-acc-1', 'monarch-sec-aapl',
-      position, holdings, hooks,
+      'test-integration',
+      'acc-1',
+      'monarch-acc-1',
+      'monarch-sec-aapl',
+      position,
+      holdings,
+      hooks,
     );
 
     expect(result).toBe('hold-valid');
@@ -227,21 +230,30 @@ describe('resolveOrCreateHolding', () => {
     monarchApi.createManualHolding.mockResolvedValue({ id: 'hold-new' });
 
     const result = await resolveOrCreateHolding(
-      'test-integration', 'acc-1', 'monarch-acc-1', 'monarch-sec-aapl',
-      position, emptyHoldings, hooks,
+      'test-integration',
+      'acc-1',
+      'monarch-acc-1',
+      'monarch-sec-aapl',
+      position,
+      emptyHoldings,
+      hooks,
     );
 
     expect(result).toBe('hold-new');
 
     // First call: clear stale holdingId
     expect(accountService.saveHoldingMapping).toHaveBeenCalledWith(
-      'test-integration', 'acc-1', 'pos-aapl',
+      'test-integration',
+      'acc-1',
+      'pos-aapl',
       expect.objectContaining({ securityId: 'monarch-sec-aapl', holdingId: null }),
     );
 
     // Last call: save new holdingId
     expect(accountService.saveHoldingMapping).toHaveBeenLastCalledWith(
-      'test-integration', 'acc-1', 'pos-aapl',
+      'test-integration',
+      'acc-1',
+      'pos-aapl',
       expect.objectContaining({ holdingId: 'hold-new', securityId: 'monarch-sec-aapl' }),
     );
   });
@@ -258,8 +270,13 @@ describe('resolveOrCreateHolding', () => {
     ]);
 
     const result = await resolveOrCreateHolding(
-      'test-integration', 'acc-1', 'monarch-acc-1', 'monarch-sec-aapl',
-      position, holdings, hooks,
+      'test-integration',
+      'acc-1',
+      'monarch-acc-1',
+      'monarch-sec-aapl',
+      position,
+      holdings,
+      hooks,
     );
 
     expect(result).toBe('hold-existing');
@@ -271,14 +288,21 @@ describe('resolveOrCreateHolding', () => {
     monarchApi.createManualHolding.mockResolvedValue({ id: 'hold-created' });
 
     const result = await resolveOrCreateHolding(
-      'test-integration', 'acc-1', 'monarch-acc-1', 'monarch-sec-aapl',
-      position, emptyHoldings, hooks,
+      'test-integration',
+      'acc-1',
+      'monarch-acc-1',
+      'monarch-sec-aapl',
+      position,
+      emptyHoldings,
+      hooks,
     );
 
     expect(result).toBe('hold-created');
     expect(monarchApi.createManualHolding).toHaveBeenCalledWith('monarch-acc-1', 'monarch-sec-aapl', 10);
     expect(accountService.saveHoldingMapping).toHaveBeenCalledWith(
-      'test-integration', 'acc-1', 'pos-aapl',
+      'test-integration',
+      'acc-1',
+      'pos-aapl',
       expect.objectContaining({ holdingId: 'hold-created', securityId: 'monarch-sec-aapl', symbol: 'AAPL' }),
     );
   });
@@ -291,8 +315,13 @@ describe('resolveOrCreateHolding', () => {
     ]);
 
     const result = await resolveOrCreateHolding(
-      'test-integration', 'acc-1', 'monarch-acc-1', 'monarch-sec-aapl',
-      position, holdings, hooks,
+      'test-integration',
+      'acc-1',
+      'monarch-acc-1',
+      'monarch-sec-aapl',
+      position,
+      holdings,
+      hooks,
     );
 
     expect(result).toBe('hold-found');
@@ -334,9 +363,7 @@ describe('syncPositionToHolding', () => {
     const hooks = buildMockHooks();
     monarchApi.updateHolding.mockRejectedValue(new Error('Update failed'));
 
-    await expect(
-      syncPositionToHolding('hold-1', { symbol: 'X' }, hooks),
-    ).rejects.toThrow('Update failed');
+    await expect(syncPositionToHolding('hold-1', { symbol: 'X' }, hooks)).rejects.toThrow('Update failed');
   });
 });
 
@@ -350,9 +377,9 @@ describe('detectAndRemoveDeletedHoldings', () => {
   test('case 1: keeps holding when mapped position still exists', async () => {
     const positions = [{ id: 'pos-eth', symbol: 'ETH' }];
 
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'sec-eth', holdings: [{ id: 'h-eth', ticker: 'ETH' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'sec-eth', holdings: [{ id: 'h-eth', ticker: 'ETH' }] }]),
+    );
 
     accountService.getHoldingsMappings.mockReturnValue({
       'pos-eth': { securityId: 'sec-eth', holdingId: 'h-eth', symbol: 'ETH' },
@@ -368,9 +395,9 @@ describe('detectAndRemoveDeletedHoldings', () => {
   test('case 2: deletes holding when mapped position no longer exists', async () => {
     const positions = []; // BTC sold
 
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'sec-btc', holdings: [{ id: 'h-btc', ticker: 'BTC' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'sec-btc', holdings: [{ id: 'h-btc', ticker: 'BTC' }] }]),
+    );
     monarchApi.deleteHolding.mockResolvedValue(true);
 
     accountService.getHoldingsMappings.mockReturnValue({
@@ -383,10 +410,11 @@ describe('detectAndRemoveDeletedHoldings', () => {
     expect(monarchApi.deleteHolding).toHaveBeenCalledWith('h-btc');
 
     // Mapping should have holdingId cleared but securityId preserved
-    expect(accountService.saveHoldingMapping).toHaveBeenCalledWith(
-      'int', 'acc', 'pos-btc',
-      { securityId: 'sec-btc', holdingId: null, symbol: 'BTC' },
-    );
+    expect(accountService.saveHoldingMapping).toHaveBeenCalledWith('int', 'acc', 'pos-btc', {
+      securityId: 'sec-btc',
+      holdingId: null,
+      symbol: 'BTC',
+    });
   });
 
   test('prefers the live mapping key when several keys share a holdingId', async () => {
@@ -394,9 +422,9 @@ describe('detectAndRemoveDeletedHoldings', () => {
     // reference the same Monarch holding. The stale key is enumerated first.
     const positions = [{ id: 'sec-s-eemv', symbol: 'EEMV' }];
 
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'monarch-sec-eemv', holdings: [{ id: 'h-eemv', ticker: 'EEMV' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'monarch-sec-eemv', holdings: [{ id: 'h-eemv', ticker: 'EEMV' }] }]),
+    );
 
     accountService.getHoldingsMappings.mockReturnValue({
       'pos-2': { securityId: 'monarch-sec-eemv', holdingId: 'h-eemv', symbol: 'EEMV' },
@@ -416,9 +444,9 @@ describe('detectAndRemoveDeletedHoldings', () => {
     // Same as above but with the live key enumerated first
     const positions = [{ id: 'sec-s-eemv', symbol: 'EEMV' }];
 
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'monarch-sec-eemv', holdings: [{ id: 'h-eemv', ticker: 'EEMV' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'monarch-sec-eemv', holdings: [{ id: 'h-eemv', ticker: 'EEMV' }] }]),
+    );
 
     accountService.getHoldingsMappings.mockReturnValue({
       'sec-s-eemv': { securityId: 'monarch-sec-eemv', holdingId: 'h-eemv', symbol: 'EEMV' },
@@ -433,9 +461,9 @@ describe('detectAndRemoveDeletedHoldings', () => {
 
   test('still deletes when several keys share a holdingId but none is a current position', async () => {
     const positions = []; // EEMV fully sold
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'monarch-sec-eemv', holdings: [{ id: 'h-eemv', ticker: 'EEMV' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'monarch-sec-eemv', holdings: [{ id: 'h-eemv', ticker: 'EEMV' }] }]),
+    );
     monarchApi.deleteHolding.mockResolvedValue(true);
 
     accountService.getHoldingsMappings.mockReturnValue({
@@ -452,9 +480,9 @@ describe('detectAndRemoveDeletedHoldings', () => {
   test('case 3: auto-repairs unmapped holding that matches position by ticker', async () => {
     const positions = [{ id: 'pos-aapl', symbol: 'AAPL' }];
 
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'sec-aapl', holdings: [{ id: 'h-aapl', ticker: 'AAPL' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'sec-aapl', holdings: [{ id: 'h-aapl', ticker: 'AAPL' }] }]),
+    );
 
     accountService.getHoldingsMappings.mockReturnValue({}); // No mapping
 
@@ -463,7 +491,9 @@ describe('detectAndRemoveDeletedHoldings', () => {
     expect(result.deleted).toBe(0);
     expect(result.autoRepaired).toBe(1);
     expect(accountService.saveHoldingMapping).toHaveBeenCalledWith(
-      'int', 'acc', 'pos-aapl',
+      'int',
+      'acc',
+      'pos-aapl',
       expect.objectContaining({ securityId: 'sec-aapl', holdingId: 'h-aapl', symbol: 'AAPL' }),
     );
   });
@@ -471,9 +501,9 @@ describe('detectAndRemoveDeletedHoldings', () => {
   test('case 4: deletes unmapped holding with no matching position', async () => {
     const positions = [{ id: 'pos-eth', symbol: 'ETH' }];
 
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'sec-orphan', holdings: [{ id: 'h-orphan', ticker: 'ORPHAN' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'sec-orphan', holdings: [{ id: 'h-orphan', ticker: 'ORPHAN' }] }]),
+    );
     monarchApi.deleteHolding.mockResolvedValue(true);
 
     accountService.getHoldingsMappings.mockReturnValue({});
@@ -490,12 +520,14 @@ describe('detectAndRemoveDeletedHoldings', () => {
       { id: 'pos-aapl', symbol: 'AAPL' },
     ];
 
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'sec-eth', holdings: [{ id: 'h-eth', ticker: 'ETH' }] },
-      { securityId: 'sec-btc', holdings: [{ id: 'h-btc', ticker: 'BTC' }] },
-      { securityId: 'sec-aapl', holdings: [{ id: 'h-aapl', ticker: 'AAPL' }] },
-      { securityId: 'sec-orphan', holdings: [{ id: 'h-orphan', ticker: 'ORPHAN' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([
+        { securityId: 'sec-eth', holdings: [{ id: 'h-eth', ticker: 'ETH' }] },
+        { securityId: 'sec-btc', holdings: [{ id: 'h-btc', ticker: 'BTC' }] },
+        { securityId: 'sec-aapl', holdings: [{ id: 'h-aapl', ticker: 'AAPL' }] },
+        { securityId: 'sec-orphan', holdings: [{ id: 'h-orphan', ticker: 'ORPHAN' }] },
+      ]),
+    );
     monarchApi.deleteHolding.mockResolvedValue(true);
 
     accountService.getHoldingsMappings.mockReturnValue({
@@ -505,8 +537,8 @@ describe('detectAndRemoveDeletedHoldings', () => {
 
     const result = await detectAndRemoveDeletedHoldings('int', 'acc', 'macc', positions, hooks);
 
-    expect(result.deleted).toBe(2);       // BTC + ORPHAN
-    expect(result.autoRepaired).toBe(1);  // AAPL
+    expect(result.deleted).toBe(2); // BTC + ORPHAN
+    expect(result.autoRepaired).toBe(1); // AAPL
     expect(monarchApi.deleteHolding).toHaveBeenCalledWith('h-btc');
     expect(monarchApi.deleteHolding).toHaveBeenCalledWith('h-orphan');
     expect(monarchApi.deleteHolding).toHaveBeenCalledTimes(2);
@@ -519,9 +551,9 @@ describe('detectAndRemoveDeletedHoldings', () => {
       getTickerForAutoRepair: (p) => p.rawTicker,
     });
 
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'sec-btc', holdings: [{ id: 'h-btc', ticker: 'BTC' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'sec-btc', holdings: [{ id: 'h-btc', ticker: 'BTC' }] }]),
+    );
 
     accountService.getHoldingsMappings.mockReturnValue({});
 
@@ -537,16 +569,18 @@ describe('detectAndRemoveDeletedHoldings', () => {
       getAutoRepairSourceId: (p) => p.sourceSecId,
     });
 
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'sec-aapl', holdings: [{ id: 'h-aapl', ticker: 'AAPL' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'sec-aapl', holdings: [{ id: 'h-aapl', ticker: 'AAPL' }] }]),
+    );
 
     accountService.getHoldingsMappings.mockReturnValue({});
 
     await detectAndRemoveDeletedHoldings('int', 'acc', 'macc', positions, customHooks);
 
     expect(accountService.saveHoldingMapping).toHaveBeenCalledWith(
-      'int', 'acc', 'src-aapl-123',
+      'int',
+      'acc',
+      'src-aapl-123',
       expect.objectContaining({ holdingId: 'h-aapl' }),
     );
   });
@@ -560,9 +594,9 @@ describe('detectAndRemoveDeletedHoldings', () => {
   });
 
   test('handles deletion API errors gracefully', async () => {
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'sec-x', holdings: [{ id: 'h-x', ticker: 'X' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'sec-x', holdings: [{ id: 'h-x', ticker: 'X' }] }]),
+    );
     monarchApi.deleteHolding.mockRejectedValue(new Error('Delete failed'));
 
     accountService.getHoldingsMappings.mockReturnValue({});
@@ -615,7 +649,8 @@ describe('processAccountPositions', () => {
     ];
 
     const hooks = buildMockHooks({
-      resolveSecurityMapping: vi.fn()
+      resolveSecurityMapping: vi
+        .fn()
         .mockResolvedValueOnce('monarch-sec-aapl')
         .mockResolvedValueOnce('monarch-sec-googl'),
     });
@@ -637,28 +672,58 @@ describe('processAccountPositions', () => {
 
   test('keeps holdings without a position when the list may be incomplete', async () => {
     monarchApi.getHoldings.mockResolvedValue({
-      aggregateHoldings: { edges: [{ node: { security: { id: 's-old' }, holdings: [{ id: 'h-old', ticker: 'OLD' }] } }] },
+      aggregateHoldings: {
+        edges: [{ node: { security: { id: 's-old' }, holdings: [{ id: 'h-old', ticker: 'OLD' }] } }],
+      },
     });
     monarchApi.createManualHolding.mockResolvedValue({ id: 'h-1' });
     monarchApi.updateHolding.mockResolvedValue(true);
     monarchApi.deleteHolding.mockResolvedValue(true);
     const hooks = buildMockHooks({ resolveSecurityMapping: vi.fn().mockResolvedValue('s-1') });
-    const run = (options) => processAccountPositions('int', 'acc', 'macc', [{ id: 'pos-1', symbol: 'AAPL', quantity: '1' }], hooks, null, options);
+    const run = (options) =>
+      processAccountPositions(
+        'int',
+        'acc',
+        'macc',
+        [{ id: 'pos-1', symbol: 'AAPL', quantity: '1' }],
+        hooks,
+        null,
+        options,
+      );
 
-    expect(await run({ removeMissing: false })).toMatchObject({ success: true, positionsProcessed: 1, holdingsRemoved: 0 });
+    expect(await run({ removeMissing: false })).toMatchObject({
+      success: true,
+      positionsProcessed: 1,
+      holdingsRemoved: 0,
+    });
     expect(monarchApi.deleteHolding).not.toHaveBeenCalled();
     expect((await run()).holdingsRemoved).toBe(1);
   });
 
   describe('updating', () => {
-    const loaded = (holdings) => monarchApi.getHoldings.mockResolvedValue({
-      aggregateHoldings: { edges: holdings.map((holding) => ({ node: { security: { id: `s-${holding.id}` }, holdings: [{ isManual: true, ticker: holding.id, ...holding }] } })) },
-    });
-    const sync = (positions) => processAccountPositions('int', 'acc', 'macc', positions, buildMockHooks({
-      getDisplaySymbol: (position) => position.id,
-      resolveSecurityMapping: vi.fn(async (_, position) => `s-${position.holding ?? position.id}`),
-      buildHoldingUpdate: ({ update }) => update,
-    }));
+    const loaded = (holdings) =>
+      monarchApi.getHoldings.mockResolvedValue({
+        aggregateHoldings: {
+          edges: holdings.map((holding) => ({
+            node: {
+              security: { id: `s-${holding.id}` },
+              holdings: [{ isManual: true, ticker: holding.id, ...holding }],
+            },
+          })),
+        },
+      });
+    const sync = (positions) =>
+      processAccountPositions(
+        'int',
+        'acc',
+        'macc',
+        positions,
+        buildMockHooks({
+          getDisplaySymbol: (position) => position.id,
+          resolveSecurityMapping: vi.fn(async (_, position) => `s-${position.holding ?? position.id}`),
+          buildHoldingUpdate: ({ update }) => update,
+        }),
+      );
     const updatedIds = () => monarchApi.updateHolding.mock.calls.map(([id]) => id);
 
     beforeEach(() => {
@@ -684,7 +749,10 @@ describe('processAccountPositions', () => {
     });
 
     test('ignores a cost difference that is only the rounding of Monarch', async () => {
-      loaded([{ id: 'rounded', quantity: 2, costBasis: 10.123 }, { id: 'changed', quantity: 2, costBasis: 10.123 }]);
+      loaded([
+        { id: 'rounded', quantity: 2, costBasis: 10.123 },
+        { id: 'changed', quantity: 2, costBasis: 10.123 },
+      ]);
       await sync([
         { id: 'rounded', update: { quantity: 2, costBasis: 10.12345678 } },
         { id: 'changed', update: { quantity: 2, costBasis: 10.125 } },
@@ -699,15 +767,24 @@ describe('processAccountPositions', () => {
     });
 
     test('counts a failed update as skipped and still updates the others', async () => {
-      loaded([{ id: 'a', quantity: 1 }, { id: 'b', quantity: 1 }]);
+      loaded([
+        { id: 'a', quantity: 1 },
+        { id: 'b', quantity: 1 },
+      ]);
       monarchApi.updateHolding.mockRejectedValueOnce(new Error('down'));
-      const result = await sync([{ id: 'a', update: { quantity: 2 } }, { id: 'b', update: { quantity: 2 } }]);
+      const result = await sync([
+        { id: 'a', update: { quantity: 2 } },
+        { id: 'b', update: { quantity: 2 } },
+      ]);
       expect(result).toMatchObject({ success: true, positionsProcessed: 1, positionsSkipped: 1 });
     });
 
     test('uses the last of several positions in one holding', async () => {
       loaded([{ id: 'a', quantity: 2 }]);
-      const result = await sync([{ id: 'p1', holding: 'a', update: { quantity: 1 } }, { id: 'p2', holding: 'a', update: { quantity: 2 } }]);
+      const result = await sync([
+        { id: 'p1', holding: 'a', update: { quantity: 1 } },
+        { id: 'p2', holding: 'a', update: { quantity: 2 } },
+      ]);
       expect(updatedIds()).toEqual([]);
       expect(result.positionsProcessed).toBe(2);
     });
@@ -720,9 +797,7 @@ describe('processAccountPositions', () => {
     ];
 
     const hooks = buildMockHooks({
-      resolveSecurityMapping: vi.fn()
-        .mockResolvedValueOnce('monarch-sec-aapl')
-        .mockResolvedValueOnce(null), // user cancelled
+      resolveSecurityMapping: vi.fn().mockResolvedValueOnce('monarch-sec-aapl').mockResolvedValueOnce(null), // user cancelled
     });
 
     monarchApi.getHoldings.mockResolvedValue({ aggregateHoldings: { edges: [] } });
@@ -802,9 +877,9 @@ describe('processAccountPositions', () => {
     });
 
     monarchApi.getHoldings.mockClear();
-    monarchApi.getHoldings.mockResolvedValue(buildHoldings([
-      { securityId: 'sec-orphan', holdings: [{ id: 'h-orphan', ticker: 'ORPHAN' }] },
-    ]));
+    monarchApi.getHoldings.mockResolvedValue(
+      buildHoldings([{ securityId: 'sec-orphan', holdings: [{ id: 'h-orphan', ticker: 'ORPHAN' }] }]),
+    );
 
     monarchApi.createManualHolding.mockResolvedValue({ id: 'h-new' });
     monarchApi.updateHolding.mockResolvedValue(true);

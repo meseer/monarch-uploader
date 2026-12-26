@@ -18,30 +18,11 @@
  *   literal argument is a domain name (e.g. `'questrade.com'`, `'app.monarch.com'`).
  */
 
-import {
-  isPropertyAccess,
-  parseSource,
-  scanSourceTree,
-  stringLiteralValue,
-  walk,
-} from './sourceScanner';
+import { isPropertyAccess, parseSource, scanSourceTree, stringLiteralValue, walk } from './sourceScanner';
 
-const SUBSTRING_METHODS = new Set([
-  'includes',
-  'indexOf',
-  'lastIndexOf',
-  'startsWith',
-  'endsWith',
-  'search',
-  'match',
-]);
+const SUBSTRING_METHODS = new Set(['includes', 'indexOf', 'lastIndexOf', 'startsWith', 'endsWith', 'search', 'match']);
 
-const DOMAIN_LITERAL_METHODS = new Set([
-  'includes',
-  'indexOf',
-  'lastIndexOf',
-  'endsWith',
-]);
+const DOMAIN_LITERAL_METHODS = new Set(['includes', 'indexOf', 'lastIndexOf', 'endsWith']);
 
 /** Matches domain-like literals such as 'questrade.com', 'app.monarch.com', 'https://questrade.com' */
 const DOMAIN_LITERAL_PATTERN = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+(?:com|ca|org|net|io|co|dev|app|ai|edu|gov)\/?$/i;
@@ -74,11 +55,7 @@ function classifyCall(call, file, text) {
   }
 
   const literal = stringLiteralValue(call.arguments[0]);
-  if (
-    DOMAIN_LITERAL_METHODS.has(info.method)
-    && literal !== null
-    && DOMAIN_LITERAL_PATTERN.test(literal)
-  ) {
+  if (DOMAIN_LITERAL_METHODS.has(info.method) && literal !== null && DOMAIN_LITERAL_PATTERN.test(literal)) {
     return {
       method: info.method,
       reason: `uses .${info.method}('${literal}') which is vulnerable to substring domain spoofing; use isHostnameMatch()`,
@@ -114,28 +91,28 @@ function scanSource(sourceText, file) {
   return findings;
 }
 
-const formatFindings = (findings) => findings
-  .map((f) => `  ${f.file}:${f.line} ${f.reason}: ${f.code}`)
-  .join('\n');
+const formatFindings = (findings) => findings.map((f) => `  ${f.file}:${f.line} ${f.reason}: ${f.code}`).join('\n');
 
 describe('guard: no incomplete URL/hostname substring sanitization (CWE-20)', () => {
   const { files, findings } = scanSourceTree(scanSource);
 
   it('scans the whole source tree', () => {
     expect(files.length).toBeGreaterThan(100);
-    expect(files).toEqual(expect.arrayContaining([
-      'src/index.ts',
-      'src/core/utils.ts',
-      'src/core/integrationRegistry.ts',
-      'src/services/auth.ts',
-    ]));
+    expect(files).toEqual(
+      expect.arrayContaining([
+        'src/index.ts',
+        'src/core/utils.ts',
+        'src/core/integrationRegistry.ts',
+        'src/services/auth.ts',
+      ]),
+    );
   });
 
   it('finds no incomplete URL/hostname substring checks in src/', () => {
     if (findings.length > 0) {
       throw new Error(
-        'Incomplete URL/hostname substring checks are forbidden (use isHostnameMatch from src/core/domainMatch.ts):\n'
-        + formatFindings(findings),
+        'Incomplete URL/hostname substring checks are forbidden (use isHostnameMatch from src/core/domainMatch.ts):\n' +
+          formatFindings(findings),
       );
     }
   });
@@ -166,7 +143,11 @@ describe('guard: no incomplete URL/hostname substring sanitization (CWE-20)', ()
       ['scheme check with startsWith', "url.startsWith('https://');"],
       ['storage key prefix check', "key.startsWith('oidc.user:https://login.questrade.com/');"],
       ['commented out check', "// window.location.hostname.includes('questrade.com');"],
-      ['implementation inside domainMatch.ts', "normalizedHost.endsWith(`.${normalizedDomain}`);", 'src/core/domainMatch.ts'],
+      [
+        'implementation inside domainMatch.ts',
+        'normalizedHost.endsWith(`.${normalizedDomain}`);',
+        'src/core/domainMatch.ts',
+      ],
     ])('does not report %s', (_label, code, file) => {
       expect(scan(code, file)).toEqual([]);
     });

@@ -82,10 +82,10 @@ export function showBusyOverlay(message: string): BusyOverlay {
     `;
     // Web Animations API: no global @keyframes stylesheet to add to the host page.
     if (typeof spinner.animate === 'function') {
-      spinner.animate(
-        [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
-        { duration: 900, iterations: Infinity },
-      );
+      spinner.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], {
+        duration: 900,
+        iterations: Infinity,
+      });
     }
 
     const text = document.createElement('div');

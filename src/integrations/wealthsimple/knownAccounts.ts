@@ -22,8 +22,10 @@ export function rememberAccounts(accounts: KnownAccount[]): void {
 }
 
 export function findKnownAccount(matches: (account: KnownAccount) => boolean): KnownAccount | undefined {
-  const stored = () => accountService.getAccounts('wealthsimple')
-    .map((entry) => entry.wealthsimpleAccount as KnownAccount | undefined)
-    .filter((account) => account !== undefined);
+  const stored = () =>
+    accountService
+      .getAccounts('wealthsimple')
+      .map((entry) => entry.wealthsimpleAccount as KnownAccount | undefined)
+      .filter((account) => account !== undefined);
   return listed.find(matches) ?? stored().find(matches);
 }

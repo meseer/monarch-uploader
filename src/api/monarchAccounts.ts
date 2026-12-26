@@ -329,7 +329,9 @@ export async function createManualAccount(accountData: CreateManualAccountInput)
  * @returns The ID of the created account
  * @throws If account creation fails or validation errors occur
  */
-export async function createManualInvestmentsAccount(accountData: CreateManualInvestmentsAccountInput): Promise<string> {
+export async function createManualInvestmentsAccount(
+  accountData: CreateManualInvestmentsAccountInput,
+): Promise<string> {
   const { name, subtype, initialHoldings } = accountData;
 
   // Validate required fields
@@ -389,11 +391,14 @@ export async function createManualInvestmentsAccount(accountData: CreateManualIn
   );
 
   if (result.createManualInvestmentsAccount.errors) {
-    const errorMsg = result.createManualInvestmentsAccount.errors.message || 'Failed to create manual investments account';
+    const errorMsg =
+      result.createManualInvestmentsAccount.errors.message || 'Failed to create manual investments account';
     throw new Error(errorMsg);
   }
 
-  debugLog(`Successfully created manual investments account: ${name} (ID: ${result.createManualInvestmentsAccount.account.id})`);
+  debugLog(
+    `Successfully created manual investments account: ${name} (ID: ${result.createManualInvestmentsAccount.account.id})`,
+  );
   return result.createManualInvestmentsAccount.account.id;
 }
 
@@ -660,7 +665,9 @@ fragment PayloadErrorFields on PayloadError {
     throw new Error(errorMsg);
   }
 
-  debugLog(`Successfully updated account: ${result.updateAccount.account.displayName} (ID: ${result.updateAccount.account.id})`);
+  debugLog(
+    `Successfully updated account: ${result.updateAccount.account.displayName} (ID: ${result.updateAccount.account.id})`,
+  );
   return result.updateAccount.account;
 }
 
@@ -970,10 +977,7 @@ function buildUpdateAccountInput(
  * @returns Updated account object
  * @throws If account ID is missing, date is malformed, or the update fails
  */
-export async function closeAccount(
-  accountId: string,
-  deactivatedAt: string,
-): Promise<UpdatedAccountResult> {
+export async function closeAccount(accountId: string, deactivatedAt: string): Promise<UpdatedAccountResult> {
   if (!accountId) {
     throw new Error('Account ID is required');
   }
@@ -988,7 +992,9 @@ export async function closeAccount(
     id: accountId,
     deactivatedAt,
   });
-  debugLog(`Successfully closed Monarch account ${updatedAccount.displayName} (deactivatedAt=${updatedAccount.deactivatedAt})`);
+  debugLog(
+    `Successfully closed Monarch account ${updatedAccount.displayName} (deactivatedAt=${updatedAccount.deactivatedAt})`,
+  );
 
   return updatedAccount;
 }

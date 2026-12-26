@@ -63,7 +63,17 @@ vi.mock('../../../src/services/common/pendingReconciliation', () => ({
 }));
 vi.mock('../../../src/utils/csv', () => ({
   convertToCSV: vi.fn(() => 'Date,Merchant\n2024-01-14,Store'),
-  MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Category', 'Account', 'Original Statement', 'Notes', 'Amount', 'Tags', 'Owner'],
+  MONARCH_CSV_COLUMNS: [
+    'Date',
+    'Merchant',
+    'Category',
+    'Account',
+    'Original Statement',
+    'Notes',
+    'Amount',
+    'Tags',
+    'Owner',
+  ],
   MONARCH_CSV_COLUMNS_WITHOUT_ID: ['Date', 'Merchant'],
   buildMonarchTags: vi.fn(() => ''),
 }));
@@ -127,8 +137,7 @@ async function run(fetchResult) {
     fromDate: '2024-01-01',
     progressDialog,
   });
-  const transactionStatuses = progressDialog.updateStepStatus.mock.calls
-    .filter(([, step]) => step === 'transactions');
+  const transactionStatuses = progressDialog.updateStepStatus.mock.calls.filter(([, step]) => step === 'transactions');
   return { result, progressDialog, finalTransactionStatus: transactionStatuses.at(-1) };
 }
 
@@ -140,7 +149,10 @@ beforeEach(() => {
 describe('orchestrator handling of invalid source transactions', () => {
   it('uploads valid transactions, skips invalid ones, and keeps syncing', async () => {
     const { result, finalTransactionStatus } = await run({
-      settled: [VALID_TX], pending: [], metadata: {}, invalid: [INVALID_TX],
+      settled: [VALID_TX],
+      pending: [],
+      metadata: {},
+      invalid: [INVALID_TX],
     });
 
     expect(result.success).toBe(true);
@@ -171,7 +183,10 @@ describe('orchestrator handling of invalid source transactions', () => {
 
   it('reports invalid transactions even when nothing valid is new', async () => {
     const { finalTransactionStatus } = await run({
-      settled: [], pending: [], metadata: {}, invalid: [INVALID_TX],
+      settled: [],
+      pending: [],
+      metadata: {},
+      invalid: [INVALID_TX],
     });
 
     expect(uploadTransactionsAndSaveRefs).not.toHaveBeenCalled();

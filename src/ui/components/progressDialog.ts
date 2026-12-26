@@ -110,8 +110,7 @@ function formatShortDate(dateString: string): string {
       return dateString;
     }
 
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return `${monthNames[date.getMonth()]} ${date.getDate()}`;
   } catch {
     return dateString;
@@ -199,7 +198,10 @@ function balanceChangeColors(
     return { backgroundColor: 'var(--mu-balance-info-bg, #e3f2fd)', textColor: 'var(--mu-balance-info-text, #1565c0)' };
   }
   if (changePercent === 0) {
-    return { backgroundColor: 'var(--mu-balance-neutral-bg, #f5f5f5)', textColor: 'var(--mu-balance-neutral-text, #666)' };
+    return {
+      backgroundColor: 'var(--mu-balance-neutral-bg, #f5f5f5)',
+      textColor: 'var(--mu-balance-neutral-text, #666)',
+    };
   }
   const isPositiveChange = debtAsPositive ? changePercent < 0 : changePercent > 0;
   return isPositiveChange
@@ -211,14 +213,10 @@ function balanceChangeColors(
  * Format balance change summary for collapsed row display
  */
 function formatCollapsedBalanceSummary(balanceChangeData: BalanceChangeData): { text: string; color: string | null } {
-  const {
-    accountType, changePercent, oldBalance, newBalance,
-    transactionCount, debtAsPositive,
-  } = balanceChangeData;
+  const { accountType, changePercent, oldBalance, newBalance, transactionCount, debtAsPositive } = balanceChangeData;
 
   if (accountType === 'investment') {
-    if (oldBalance !== undefined && oldBalance !== null
-        && newBalance !== undefined && newBalance !== null) {
+    if (oldBalance !== undefined && oldBalance !== null && newBalance !== undefined && newBalance !== null) {
       const dollarChange = newBalance - oldBalance;
       const formattedDollarChange = formatCurrency(dollarChange, true);
       const changeSymbol = (changePercent || 0) > 0 ? '+' : '';
@@ -234,9 +232,10 @@ function formatCollapsedBalanceSummary(balanceChangeData: BalanceChangeData): { 
       }
 
       const balanceText = `${formattedDollarChange} / ${formattedPercent}`;
-      const txPrefix = (transactionCount !== null && transactionCount !== undefined && transactionCount > 0)
-        ? `${transactionCount} new • `
-        : '';
+      const txPrefix =
+        transactionCount !== null && transactionCount !== undefined && transactionCount > 0
+          ? `${transactionCount} new • `
+          : '';
       return { text: `${txPrefix}${balanceText}`, color };
     }
     // Without a baseline (first sync) fall through to the balance-only summary
@@ -315,17 +314,17 @@ const SYSTEM_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", Robot
 
 function getStepIcon(status: string): string {
   switch (status) {
-  case 'processing':
-    return '↻';
-  case 'success':
-    return '✓';
-  case 'error':
-    return '✗';
-  case 'skipped':
-    return '○';
-  case 'pending':
-  default:
-    return '○';
+    case 'processing':
+      return '↻';
+    case 'success':
+      return '✓';
+    case 'error':
+      return '✗';
+    case 'skipped':
+      return '○';
+    case 'pending':
+    default:
+      return '○';
   }
 }
 
@@ -334,17 +333,17 @@ function getStepIcon(status: string): string {
  */
 function getStepColor(status: string): string {
   switch (status) {
-  case 'processing':
-    return 'var(--mu-status-processing-text, #1565c0)';
-  case 'success':
-    return 'var(--mu-status-success-text, #2e7d32)';
-  case 'error':
-    return 'var(--mu-status-error-text, #c62828)';
-  case 'skipped':
-    return 'var(--mu-text-muted, #888)';
-  case 'pending':
-  default:
-    return 'var(--mu-text-muted, #888)';
+    case 'processing':
+      return 'var(--mu-status-processing-text, #1565c0)';
+    case 'success':
+      return 'var(--mu-status-success-text, #2e7d32)';
+    case 'error':
+      return 'var(--mu-status-error-text, #c62828)';
+    case 'skipped':
+      return 'var(--mu-text-muted, #888)';
+    case 'pending':
+    default:
+      return 'var(--mu-text-muted, #888)';
   }
 }
 
@@ -376,7 +375,8 @@ export function showProgressDialog(
 
   const titleRow = document.createElement('div');
   titleRow.id = `balance-uploader-title-row-${timestamp}`;
-  titleRow.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; flex-shrink: 0;';
+  titleRow.style.cssText =
+    'display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; flex-shrink: 0;';
   const header = document.createElement('h2');
   header.id = `balance-uploader-header-${timestamp}`;
   header.style.cssText = 'margin: 0; font-size: 1.2em;';
@@ -423,11 +423,13 @@ export function showProgressDialog(
 
     const accountContainer = document.createElement('div');
     accountContainer.id = `balance-uploader-account-container-${accountKey}`;
-    accountContainer.style.cssText = 'border: 1px solid var(--mu-border-light, #eee); border-radius: 6px; margin-bottom: 8px; overflow: hidden;';
+    accountContainer.style.cssText =
+      'border: 1px solid var(--mu-border-light, #eee); border-radius: 6px; margin-bottom: 8px; overflow: hidden;';
 
     const accountRow = document.createElement('div');
     accountRow.id = `balance-uploader-account-row-${accountKey}`;
-    accountRow.style.cssText = 'display: flex; align-items: center; padding: 12px; cursor: pointer; transition: background-color 0.2s;';
+    accountRow.style.cssText =
+      'display: flex; align-items: center; padding: 12px; cursor: pointer; transition: background-color 0.2s;';
 
     const expandIcon = document.createElement('span');
     expandIcon.id = `balance-uploader-expand-icon-${accountKey}`;
@@ -458,7 +460,8 @@ export function showProgressDialog(
     if (isClosed) {
       const closedBadge = document.createElement('span');
       closedBadge.id = `balance-uploader-closed-badge-${accountKey}`;
-      closedBadge.style.cssText = 'background: var(--mu-closed-badge-bg, #9e9e9e); color: white; font-size: 0.7em; padding: 2px 6px; border-radius: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;';
+      closedBadge.style.cssText =
+        'background: var(--mu-closed-badge-bg, #9e9e9e); color: white; font-size: 0.7em; padding: 2px 6px; border-radius: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px;';
       closedBadge.textContent = 'Closed';
       accountNameRow.appendChild(closedBadge);
       accountRow.style.opacity = '0.7';
@@ -477,7 +480,8 @@ export function showProgressDialog(
 
     const statusText = document.createElement('div');
     statusText.id = `balance-uploader-account-status-${accountKey}`;
-    statusText.style.cssText = 'margin-left: 10px; color: var(--mu-text-muted, #888); min-width: 120px; max-width: 180px; word-wrap: break-word; text-align: right; font-size: 0.9em;';
+    statusText.style.cssText =
+      'margin-left: 10px; color: var(--mu-text-muted, #888); min-width: 120px; max-width: 180px; word-wrap: break-word; text-align: right; font-size: 0.9em;';
     statusText.textContent = 'Pending';
     accountRow.appendChild(statusText);
 
@@ -485,12 +489,14 @@ export function showProgressDialog(
 
     const stepsContainer = document.createElement('div');
     stepsContainer.id = `balance-uploader-steps-container-${accountKey}`;
-    stepsContainer.style.cssText = 'display: none; background: var(--mu-bg-secondary, #f9f9f9); border-top: 1px solid var(--mu-border-light, #eee); padding: 0;';
+    stepsContainer.style.cssText =
+      'display: none; background: var(--mu-bg-secondary, #f9f9f9); border-top: 1px solid var(--mu-border-light, #eee); padding: 0;';
     accountContainer.appendChild(stepsContainer);
 
     const balanceChangeDiv = document.createElement('div');
     balanceChangeDiv.id = `balance-uploader-balance-change-${accountKey}`;
-    balanceChangeDiv.style.cssText = 'display: none; padding: 8px 15px; margin: 8px 12px; border-radius: 4px; font-size: 0.9em; font-weight: 500; text-align: center;';
+    balanceChangeDiv.style.cssText =
+      'display: none; padding: 8px 15px; margin: 8px 12px; border-radius: 4px; font-size: 0.9em; font-weight: 500; text-align: center;';
 
     let isExpanded = false;
 
@@ -546,7 +552,8 @@ export function showProgressDialog(
 
   const errorContainer = document.createElement('div');
   errorContainer.id = `balance-uploader-error-container-${timestamp}`;
-  errorContainer.style.cssText = 'border: 1px solid var(--mu-error-border, #f44336); border-radius: 5px; padding: 15px; margin-bottom: 20px; display: none; background: var(--mu-bg-primary, white);';
+  errorContainer.style.cssText =
+    'border: 1px solid var(--mu-error-border, #f44336); border-radius: 5px; padding: 15px; margin-bottom: 20px; display: none; background: var(--mu-bg-primary, white);';
   modal.appendChild(errorContainer);
 
   const summary = document.createElement('div');
@@ -601,7 +608,8 @@ export function showProgressDialog(
 
     const stepDiv = document.createElement('div');
     stepDiv.id = `balance-uploader-step-${accountId}-${step.key}`;
-    stepDiv.style.cssText = 'display: flex; align-items: flex-start; padding: 8px 12px 8px 36px; border-bottom: 1px solid var(--mu-border-light, #eee); font-size: 0.9em;';
+    stepDiv.style.cssText =
+      'display: flex; align-items: flex-start; padding: 8px 12px 8px 36px; border-bottom: 1px solid var(--mu-border-light, #eee); font-size: 0.9em;';
 
     const stepIconSpan = document.createElement('span');
     stepIconSpan.id = `balance-uploader-step-icon-${accountId}-${step.key}`;
@@ -648,8 +656,9 @@ export function showProgressDialog(
    * once with the final figures instead of while later steps still run.
    */
   function isAccountFinished(el: AccountElement): boolean {
-    return el.finished || el.steps.every((s) =>
-      s.status === 'success' || s.status === 'error' || s.status === 'skipped');
+    return (
+      el.finished || el.steps.every((s) => s.status === 'success' || s.status === 'error' || s.status === 'skipped')
+    );
   }
 
   function revealBalanceChangeIfFinished(accountId: string): void {
@@ -660,22 +669,22 @@ export function showProgressDialog(
 
   function renderBalanceChange(accountId: string, el: AccountElement, balanceChangeData: BalanceChangeData): void {
     try {
-      const {
-        oldBalance, newBalance, lastUploadDate, changePercent, debtAsPositive,
-      } = balanceChangeData;
+      const { oldBalance, newBalance, lastUploadDate, changePercent, debtAsPositive } = balanceChangeData;
 
       let displayText = '';
       let effectiveChangePercent = changePercent;
 
-      if (oldBalance !== undefined && oldBalance !== null
-          && newBalance !== undefined && newBalance !== null
-          && lastUploadDate) {
+      if (
+        oldBalance !== undefined &&
+        oldBalance !== null &&
+        newBalance !== undefined &&
+        newBalance !== null &&
+        lastUploadDate
+      ) {
         const dollarChange = newBalance - oldBalance;
 
         if (effectiveChangePercent === undefined || effectiveChangePercent === null) {
-          effectiveChangePercent = oldBalance !== 0
-            ? ((newBalance - oldBalance) / Math.abs(oldBalance)) * 100
-            : 0;
+          effectiveChangePercent = oldBalance !== 0 ? ((newBalance - oldBalance) / Math.abs(oldBalance)) * 100 : 0;
         }
 
         // For debtAsPositive accounts, invert the display values
@@ -790,8 +799,7 @@ export function showProgressDialog(
       }
 
       if (autoScrollEnabled) {
-        const allDone = el.steps.every((s) =>
-          s.status === 'success' || s.status === 'error' || s.status === 'skipped');
+        const allDone = el.steps.every((s) => s.status === 'success' || s.status === 'error' || s.status === 'skipped');
 
         if (accountStatus === 'processing' && status === 'processing') {
           if (!isScrollMonitoringActive) {
@@ -809,8 +817,7 @@ export function showProgressDialog(
         } else if (allDone && el.isExpanded()) {
           const allAccountsDone = Object.values(accountElements).every((acctEl) => {
             if (!acctEl.steps || acctEl.steps.length === 0) return true;
-            return acctEl.steps.every((s) =>
-              s.status === 'success' || s.status === 'error' || s.status === 'skipped');
+            return acctEl.steps.every((s) => s.status === 'success' || s.status === 'error' || s.status === 'skipped');
           });
 
           if (!allAccountsDone) {

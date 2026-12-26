@@ -89,7 +89,11 @@ function paintCard(card: HTMLElement, isSelected: boolean): void {
  * block is what flexes, not the card.
  */
 function createOptionCard({
-  id, value, label, sublabel, isSuggested,
+  id,
+  value,
+  label,
+  sublabel,
+  isSuggested,
 }: {
   id: string;
   value: string;
@@ -131,15 +135,17 @@ function createOptionCard({
   textWrapper.style.cssText = 'flex-grow: 1; min-width: 0; overflow: hidden;';
 
   const labelDiv = document.createElement('div');
-  labelDiv.style.cssText = 'font-weight: 600; font-size: 14px; color: var(--mu-text-primary, #333); '
-    + 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+  labelDiv.style.cssText =
+    'font-weight: 600; font-size: 14px; color: var(--mu-text-primary, #333); ' +
+    'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
   labelDiv.textContent = label;
   textWrapper.appendChild(labelDiv);
 
   if (sublabel) {
     const sublabelDiv = document.createElement('div');
-    sublabelDiv.style.cssText = 'font-size: 11px; color: var(--mu-text-secondary, #666); margin-top: 2px; '
-      + 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+    sublabelDiv.style.cssText =
+      'font-size: 11px; color: var(--mu-text-secondary, #666); margin-top: 2px; ' +
+      'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
     sublabelDiv.textContent = sublabel;
     textWrapper.appendChild(sublabelDiv);
   }
@@ -198,16 +204,24 @@ function createActionButton(id: string, text: string, isPrimary: boolean): HTMLB
       border: none; border-radius: 4px; cursor: pointer;
       font-size: 0.95em; font-weight: bold; transition: background-color 0.2s;
     `;
-    btn.addEventListener('mouseover', () => { btn.style.backgroundColor = '#218838'; });
-    btn.addEventListener('mouseout', () => { btn.style.backgroundColor = '#28a745'; });
+    btn.addEventListener('mouseover', () => {
+      btn.style.backgroundColor = '#218838';
+    });
+    btn.addEventListener('mouseout', () => {
+      btn.style.backgroundColor = '#28a745';
+    });
   } else {
     btn.style.cssText = `
       padding: 10px 20px; background-color: var(--mu-bg-tertiary, #f5f5f5);
       color: var(--mu-text-primary, #333); border: none; border-radius: 4px;
       cursor: pointer; font-size: 0.95em; transition: background-color 0.2s;
     `;
-    btn.addEventListener('mouseover', () => { btn.style.backgroundColor = 'var(--mu-hover-bg, #e0e0e0)'; });
-    btn.addEventListener('mouseout', () => { btn.style.backgroundColor = 'var(--mu-bg-tertiary, #f5f5f5)'; });
+    btn.addEventListener('mouseover', () => {
+      btn.style.backgroundColor = 'var(--mu-hover-bg, #e0e0e0)';
+    });
+    btn.addEventListener('mouseout', () => {
+      btn.style.backgroundColor = 'var(--mu-bg-tertiary, #f5f5f5)';
+    });
   }
 
   return btn;
@@ -274,9 +288,11 @@ export function showCardholderSelector({
 
     const explanation = document.createElement('div');
     explanation.id = 'cardholder-selector-explanation';
-    explanation.textContent = 'Transactions from this card will be assigned to the selected Monarch member. '
-      + 'Choose Shared if this cardholder is not a member of your Monarch household.';
-    explanation.style.cssText = 'font-size: 12px; color: var(--mu-text-secondary, #666); margin-top: 8px; line-height: 1.4;';
+    explanation.textContent =
+      'Transactions from this card will be assigned to the selected Monarch member. ' +
+      'Choose Shared if this cardholder is not a member of your Monarch household.';
+    explanation.style.cssText =
+      'font-size: 12px; color: var(--mu-text-secondary, #666); margin-top: 8px; line-height: 1.4;';
     header.appendChild(explanation);
 
     modal.appendChild(header);
@@ -289,13 +305,15 @@ export function showCardholderSelector({
     const hasSuggestion = Boolean(suggestedMemberId);
 
     // "Shared" is always the first option; pre-selected when nothing matched.
-    optionsContainer.appendChild(createOptionCard({
-      id: 'cardholder-option-shared',
-      value: SHARED_VALUE,
-      label: CARDHOLDER.SHARED_OWNER,
-      sublabel: 'No specific owner',
-      isSuggested: !hasSuggestion,
-    }));
+    optionsContainer.appendChild(
+      createOptionCard({
+        id: 'cardholder-option-shared',
+        value: SHARED_VALUE,
+        label: CARDHOLDER.SHARED_OWNER,
+        sublabel: 'No specific owner',
+        isSuggested: !hasSuggestion,
+      }),
+    );
 
     members.forEach((member) => {
       const isSuggested = member.id === suggestedMemberId;
@@ -309,13 +327,15 @@ export function showCardholderSelector({
         sublabelParts.push(describeMatchType(suggestedMatchType));
       }
 
-      optionsContainer.appendChild(createOptionCard({
-        id: `cardholder-option-${member.id}`,
-        value: member.id,
-        label: member.name,
-        sublabel: sublabelParts.length > 0 ? sublabelParts.join(' · ') : null,
-        isSuggested,
-      }));
+      optionsContainer.appendChild(
+        createOptionCard({
+          id: `cardholder-option-${member.id}`,
+          value: member.id,
+          label: member.name,
+          sublabel: sublabelParts.length > 0 ? sublabelParts.join(' · ') : null,
+          isSuggested,
+        }),
+      );
     });
 
     wireCardSelection(optionsContainer);

@@ -13,6 +13,12 @@
  *   is judged by its branches: all taken is a hit, some a partial, none a miss,
  * - patch coverage = hits / (hits + misses + partials).
  *
+ * A modified source file is compared with its base version as the formatter
+ * (oxfmt, with this repo's `.oxfmtrc.json`) would write it. A line only
+ * reformatted is not a change, so reformatting untested code, or a formatter
+ * update that rewrites it, does not count against the patch. Any other edit,
+ * including one inside a reformatted line, still counts.
+ *
  * The target is read from `coverage.status.patch.default.target` in
  * `codecov.yml`, so CI and the local build enforce the same number.
  *
@@ -21,14 +27,20 @@
  * Run `npm run test:coverage` first.
  */
 
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const LCOV_PATH = path.join(ROOT, 'coverage', 'lcov.info');
 const CODECOV_PATH = path.join(ROOT, 'codecov.yml');
 const DEFAULT_BASE = 'origin/main';
+const OXFMT_PATH = path.join(ROOT, 'node_modules', '.bin', 'oxfmt');
+const OXFMT_CONFIG_PATH = path.join(ROOT, '.oxfmtrc.json');
+
+/** Source files compared with their formatted base version */
+const FORMATTED_SOURCE_PATTERN = /^src\/.+\.(ts|js|mjs|cjs)$/;
 
 /**
  * Read the patch target percentage from codecov.yml.
@@ -106,7 +118,10 @@ function parseLcov(lcovText, root) {
   for (const raw of lcovText.split('\n')) {
     const line = raw.trim();
     if (line.startsWith('SF:')) {
-      const file = path.relative(root, path.resolve(root, line.slice(3))).split(path.sep).join('/');
+      const file = path
+        .relative(root, path.resolve(root, line.slice(3)))
+        .split(path.sep)
+        .join('/');
       lines = new Map();
       files.set(file, lines);
     } else if (line.startsWith('DA:') && lines) {
@@ -175,6 +190,53 @@ function git(args) {
 }
 
 /**
+ * Changed lines of each file compared with its base text as the formatter
+ * would write it.
+ *
+ * @param {Map<string, string>} baseTexts - Repo-relative path → base contents
+ * @param {string} headRoot - Directory holding the current version of each path
+ * @returns {Map<string, Set<number>>} Changed lines per file (empty set if only reformatted)
+ */
+function diffAgainstFormattedBase(baseTexts, headRoot) {
+  const changed = new Map();
+  if (baseTexts.size === 0) return changed;
+
+  const baseRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'patch-coverage-'));
+  try {
+    for (const [file, text] of baseTexts) {
+      fs.mkdirSync(path.dirname(path.join(baseRoot, file)), { recursive: true });
+      fs.writeFileSync(path.join(baseRoot, file), text);
+    }
+    execFileSync(OXFMT_PATH, ['-c', OXFMT_CONFIG_PATH, '--no-ignore', baseRoot], { stdio: 'pipe' });
+
+    for (const file of baseTexts.keys()) {
+      const result = spawnSync(
+        'git',
+        [
+          'diff',
+          '--no-index',
+          '-U0',
+          '--no-color',
+          '--no-ext-diff',
+          path.join(baseRoot, file),
+          path.join(headRoot, file),
+        ],
+        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+      );
+      // git diff --no-index exits 1 when the files differ
+      if (result.status !== 0 && result.status !== 1) {
+        throw new Error(`git diff failed for ${file}: ${result.stderr}`);
+      }
+      const [lines] = parseChangedLines(result.stdout).values();
+      changed.set(file, lines || new Set());
+    }
+  } finally {
+    fs.rmSync(baseRoot, { recursive: true, force: true });
+  }
+  return changed;
+}
+
+/**
  * Collect changed lines since the merge-base with `baseRef`, including
  * uncommitted edits and untracked files (every line of those counts).
  *
@@ -190,6 +252,13 @@ function collectChangedLines(baseRef) {
   }
 
   const changed = parseChangedLines(git(['diff', '-U0', '--no-color', '--no-ext-diff', mergeBase, '--']));
+
+  const modified = git(['diff', '--name-only', '--no-renames', '--diff-filter=M', mergeBase, '--'])
+    .split('\n')
+    .filter((file) => FORMATTED_SOURCE_PATTERN.test(file));
+  const baseTexts = new Map(modified.map((file) => [file, git(['show', `${mergeBase}:${file}`])]));
+  for (const [file, lines] of diffAgainstFormattedBase(baseTexts, ROOT)) changed.set(file, lines);
+
   const untracked = git(['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean);
   for (const file of untracked) {
     const lineCount = fs.readFileSync(path.join(ROOT, file), 'utf8').split('\n').length;
@@ -211,8 +280,8 @@ function formatReport(result, target, baseRef) {
     return `Patch coverage: no coverable source lines changed since ${baseRef}.`;
   }
   const lines = [
-    `Patch coverage: ${result.percent.toFixed(2)}% (target ${target}%) — `
-      + `${result.hits} hit, ${result.misses} missed, ${result.partials} partial, against ${baseRef}`,
+    `Patch coverage: ${result.percent.toFixed(2)}% (target ${target}%) — ` +
+      `${result.hits} hit, ${result.misses} missed, ${result.partials} partial, against ${baseRef}`,
   ];
   for (const { file, line, kind } of result.uncovered) {
     lines.push(`  ${kind === 'miss' ? 'missed ' : 'partial'} ${file}:${line}`);
@@ -233,7 +302,9 @@ function main() {
 
   console.log(formatReport(result, target, baseRef));
   if (result.percent !== null && result.percent < target) {
-    console.error(`Patch coverage ${result.percent.toFixed(2)}% is below the ${target}% target. Add tests for the lines above.`);
+    console.error(
+      `Patch coverage ${result.percent.toFixed(2)}% is below the ${target}% target. Add tests for the lines above.`,
+    );
     process.exit(1);
   }
 }
@@ -252,5 +323,6 @@ module.exports = {
   parseChangedLines,
   parseLcov,
   computePatchCoverage,
+  diffAgainstFormattedBase,
   formatReport,
 };
