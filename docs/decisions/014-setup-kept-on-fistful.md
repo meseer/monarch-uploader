@@ -1,0 +1,46 @@
+# ADR-014: The Setup Is Kept on Fistful in Parts, and Locked Where It Is About Accounts
+
+> **Status:** Accepted  
+> **Date:** 2026-12-26  
+> **Author:** @meseer  
+> **Supersedes:** —  
+> **Superseded by:** —  
+
+## Context
+
+The setup (settings, category choices, accounts and their mappings) lives in the
+userscript manager's storage of one browser. A second browser starts from
+nothing, and a lost storage loses it all. Users who sign in to Fistful
+(ADR-012) can have it kept there. It names their bank accounts, so Fistful
+should not be able to read all of it.
+
+## Decision
+
+**It is optional, and a sync never waits for Fistful.** Only a user who turned
+it on has a copy. The setup in this browser stays, and every change is saved to
+both.
+
+**The setup is kept in parts.** Each institution's settings and category
+choices are one part each and readable. Everything about accounts is locked in
+the browser, with a key that comes from a passkey only the user has.
+
+**The key is held in memory only.** A window of fistful.app gives it to the
+page, locked with a one-time code that only the two know, and closes by itself.
+Without the key, settings are still saved, and accounts wait for the next sync.
+This follows ADR-010: nothing that opens something is ever stored.
+
+**Changes are merged setting by setting.** The script remembers what both sides
+agreed on last. That tells it which side changed what. When both changed the
+same setting, the later save wins. When two setups meet for the first time,
+gaps are filled from both sides, and Fistful's value wins where they differ.
+
+**What never leaves the browser:** Monarch's request token, credentials that old
+versions left behind, and, for now, the record of uploaded transactions.
+
+## Consequences
+
+- A window opens at the first sync after a page load.
+- A version that finds parts in a newer shape leaves them alone and asks for an
+  update.
+- `src/core/storageAdapter.ts` decides what belongs to the setup. A new stored
+  value has to go to the right one of its two stores.

@@ -10,11 +10,15 @@ import {
 import {
   createAccountLine, createButton, createCountNote, createGoogleButton, createStatus, FISTFUL_LOGO, signInWithGoogle,
 } from './fistfulSignIn';
+import { createSetupCopySetting } from './setupCopy';
 import { createSection } from './settingsModalHelpers';
 import { createSyncSharingSetting } from './syncSharing';
 
 function showSignedIn(body: HTMLElement, connection: FistfulConnection): void {
-  body.replaceChildren(createAccountLine(connection, () => showSignedOut(body)));
+  body.replaceChildren(
+    createAccountLine(connection, () => showSignedOut(body)),
+    ...(connection.canKeepSetup ? [createSetupCopySetting()] : []),
+  );
 }
 
 function showSignedOut(body: HTMLElement): void {

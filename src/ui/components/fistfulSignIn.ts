@@ -6,6 +6,7 @@
 import { API } from '../../core/config';
 import { debugLog } from '../../core/utils';
 import { countDevice, disconnectFistful, waitForFistfulConnection, type FistfulConnection } from '../../services/fistful';
+import { turnOffSetupCopy } from '../../services/setup/setupSession';
 import toast from '../toast';
 
 declare function GM_addElement(parent: HTMLElement, tagName: string, attributes: Record<string, string>): HTMLElement;
@@ -102,6 +103,7 @@ function createSignOutButton(onSignedOut: () => void): HTMLButtonElement {
     button.disabled = true;
     try {
       await disconnectFistful();
+      turnOffSetupCopy();
       onSignedOut();
     } catch (error) {
       debugLog('Error signing out of Fistful:', error);
@@ -199,16 +201,19 @@ function createPrivacyLink(id: string): HTMLAnchorElement {
   return link;
 }
 
-/** Open fistful.app's connect page. Must run inside the click, or the browser blocks the window. */
-function openConnectWindow(): Window | null {
+/**
+ * Open fistful.app's connect page. Must run inside the click, or the browser blocks the window.
+ * @param code - Asks for the key to the setup as well
+ */
+export function openConnectWindow(code?: string): Window | null {
   const width = 520;
   const height = 720;
   const left = Math.round((window.screen.width - width) / 2);
   const top = Math.round((window.screen.height - height) / 2);
-  return window.open(`${API.FISTFUL_URL}/connect`, 'fistfulConnect', `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`);
+  return window.open(`${API.FISTFUL_URL}/connect${code ? `#${code}` : ''}`, 'fistfulConnect', `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`);
 }
 
-function closeWindow(signInWindow: Window): void {
+export function closeWindow(signInWindow: Window): void {
   try {
     signInWindow.close();
   } catch (error) {

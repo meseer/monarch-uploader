@@ -18,6 +18,7 @@ import {
 import { isHostnameMatch } from './core/domainMatch';
 import { clearSavedCategoryMappings } from './mappers/category';
 import { migrateAllLegacyStorage } from './services/common/legacyMigration';
+import { watchSetup } from './services/setup/setupSession';
 import stateManager from './core/state';
 import { registerIntegration, getIntegration, getIntegrationForHostname } from './core/integrationRegistry';
 import { createGMHttpClient } from './core/httpClient';
@@ -99,6 +100,7 @@ import { initGenericUI } from './ui/generic/uiManager';
 
     // Run eager migration of all legacy storage keys to configStore
     migrateAllLegacyStorage();
+    watchSetup();
 
     // Register modular integrations in the runtime registry
     // This must happen before any UI renders so settings tabs and
@@ -109,7 +111,7 @@ import { initGenericUI } from './ui/generic/uiManager';
       registerIntegration({
         manifest: integration.manifest,
         api: integration.createApi(httpClient, storage),
-        auth: integration === siteIntegration && siteAuth ? siteAuth : integration.createAuth(storage),
+        auth: integration === siteIntegration && siteAuth ? siteAuth : integration.createAuth(browserStorage),
         injectionPoint: integration.injectionPoint,
         monarchMapper: integration.monarchMapper || null,
         syncHooks: integration.syncHooks || null,

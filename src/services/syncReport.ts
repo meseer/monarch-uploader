@@ -11,7 +11,7 @@
 import { STORAGE } from '../core/config';
 import { debugLog } from '../core/utils';
 import { sendSyncOutcome } from '../api/fistful';
-import { browserStorage } from '../core/storageAdapter';
+import { browserStorage, setupStorage } from '../core/storageAdapter';
 
 /** Where a sync first failed, or that it was for being signed out or offline */
 export type SyncProblem = 'signed_out' | 'network' | 'load_accounts' | 'load_transactions' | 'upload_transactions' | 'balance' | 'other';
@@ -29,11 +29,11 @@ export interface SyncOutcome {
 }
 
 export function isSyncSharingOn(): boolean {
-  return browserStorage.get(STORAGE.SYNC_SHARING_OFF, false) !== true;
+  return setupStorage.get(STORAGE.SYNC_SHARING_OFF, false) !== true;
 }
 
 export function setSyncSharing(isOn: boolean): void {
-  browserStorage.set(STORAGE.SYNC_SHARING_OFF, !isOn);
+  setupStorage.set(STORAGE.SYNC_SHARING_OFF, !isOn);
 }
 
 /** Whether the user has seen the note about it */

@@ -51,11 +51,33 @@ function createGMStorageAdapter(): StorageAdapter {
   };
 }
 
+let setupListener: () => void = () => {};
+
+/** @param listener - Runs after each write to the setup. There is one. */
+export function onSetupChange(listener: () => void): void {
+  setupListener = listener;
+}
+
+function createSetupStorage(): StorageAdapter {
+  const stored = createGMStorageAdapter();
+  return {
+    ...stored,
+    set(key: string, value: unknown): void {
+      stored.set(key, value);
+      setupListener();
+    },
+    delete(key: string): void {
+      stored.delete(key);
+      setupListener();
+    },
+  };
+}
+
 /**
  * The user's setup: accounts, mappings, settings, and what was uploaded already.
  * It could move to another browser as a whole.
  */
-export const setupStorage: StorageAdapter = createGMStorageAdapter();
+export const setupStorage: StorageAdapter = createSetupStorage();
 
 /**
  * What belongs to this browser alone and is never part of the setup, such as

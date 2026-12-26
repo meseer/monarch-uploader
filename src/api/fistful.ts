@@ -24,11 +24,16 @@ export interface FistfulConnection {
   browserLabel: string;
   /** ISO timestamp after which the user has to connect again */
   expiresAt: string;
+  /** Stands for this connection. Signing in again gives a new one. */
+  browserId: string;
+  /** Whether Fistful keeps this person's setup */
+  canKeepSetup: boolean;
 }
 
 interface ConnectionResponse {
   person: { name: string; picture?: string };
   browser: { id: string; label: string; expiresAt: string };
+  setup?: boolean;
 }
 
 /** Fistful no longer answers this version of the script. Only an update helps. */
@@ -66,6 +71,7 @@ function throwFailure(what: string, response: HttpResponse): never {
 function isConnection(body: unknown): body is ConnectionResponse {
   const { person, browser } = (body ?? {}) as Partial<ConnectionResponse>;
   return typeof person?.name === 'string'
+    && typeof browser?.id === 'string'
     && typeof browser?.label === 'string'
     && typeof browser?.expiresAt === 'string'
     && !Number.isNaN(Date.parse(browser.expiresAt));
@@ -95,6 +101,8 @@ export async function fetchFistfulConnection(): Promise<FistfulConnection | null
     ...(typeof picture === 'string' && picture.startsWith('https://') ? { pictureUrl: picture } : {}),
     browserLabel: body.browser.label,
     expiresAt: body.browser.expiresAt,
+    browserId: body.browser.id,
+    canKeepSetup: body.setup === true,
   };
 }
 
