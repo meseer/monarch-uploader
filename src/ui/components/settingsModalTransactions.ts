@@ -16,6 +16,7 @@ import { debugLog, getTodayLocal } from '../../core/utils';
 import toast from '../toast';
 import { getCapabilities } from '../../core/integrationCapabilities';
 import accountService from '../../services/common/accountService';
+import { forgetUploads } from '../../services/setup/accountRecord';
 import { type StoredTransaction } from '../../utils/transactionStorage';
 import { showConfirmDialog } from './settingsModalHelpers';
 import { createCollapsibleHeader, setupCollapsible, createSmallButton } from './settingsModalCollapsible';
@@ -53,10 +54,11 @@ export function renderTransactionsManagementSection(
 
   const uploadedTransactions: StoredTransaction[] = (accountEntry.uploadedTransactions || []) as StoredTransaction[];
 
+  const unconfirmedCount = uploadedTransactions.filter(({ isConfirmed }) => isConfirmed === false).length;
   const sectionHeader = createCollapsibleHeader(
     `transactions-${integrationId}-${accountId}`,
     'Uploaded Transactions',
-    `(${uploadedTransactions.length} stored)`,
+    unconfirmedCount > 0 ? `(${uploadedTransactions.length} stored, ${unconfirmedCount} not confirmed)` : `(${uploadedTransactions.length} stored)`,
   );
   sectionContainer.appendChild(sectionHeader.header);
 
@@ -225,6 +227,14 @@ function buildTransactionRow(
       txDisplay.appendChild(dateBadge);
     }
 
+    if (tx.isConfirmed === false) {
+      const badge = document.createElement('span');
+      badge.id = `transaction-unconfirmed-${integrationId}-${accountId}-${rowIndex}`;
+      badge.textContent = 'Not confirmed';
+      badge.style.cssText = 'background-color: #fff3cd; color: #664d03; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; flex-shrink: 0;';
+      txDisplay.appendChild(badge);
+    }
+
     // Merchant is absent on legacy entries stored before it was tracked.
     const merchantText = document.createElement('span');
     merchantText.id = `transaction-merchant-${integrationId}-${accountId}-${rowIndex}`;
@@ -276,6 +286,14 @@ function buildTransactionsContent(
 
   const addInput = buildAddInputArea(integrationId, accountId);
   container.appendChild(addInput.container);
+
+  if (uploadedTransactions.some(({ isConfirmed }) => isConfirmed === false)) {
+    const note = document.createElement('p');
+    note.id = `transactions-unconfirmed-note-${integrationId}-${accountId}`;
+    note.textContent = 'Not confirmed: Monarch did not say whether these arrived. If one is missing in Monarch, delete it here and sync again.';
+    note.style.cssText = 'margin: 0 0 10px 0; font-size: 13px; line-height: 1.4; color: var(--mu-text-secondary, #666);';
+    container.appendChild(note);
+  }
 
   const filterBar = buildFilterBar(integrationId, accountId, uploadedTransactions.length);
   container.appendChild(filterBar.container);
@@ -436,13 +454,7 @@ function buildTransactionsContent(
 
     // Delete by ID, not by row index: rows may be filtered, so display indices
     // do not reliably map to storage positions.
-    const idsToRemove = new Set(selectedCheckboxes.map((cb) => cb.dataset.txId));
-    const updatedTransactions = uploadedTransactions.filter((tx) => {
-      const txId = typeof tx === 'object' && tx !== null ? tx.id : String(tx);
-      return !idsToRemove.has(txId);
-    });
-
-    const success = accountService.updateAccountInList(integrationId, accountId, { uploadedTransactions: updatedTransactions });
+    const success = forgetUploads(integrationId, accountId, new Set(selectedCheckboxes.map((cb) => cb.dataset.txId)));
     if (success) {
       toast.show(`Deleted ${selectedCheckboxes.length} transaction reference(s)`, 'info');
       if (onRefresh) setTimeout(onRefresh, 300);
@@ -456,7 +468,7 @@ function buildTransactionsContent(
     const confirmed = await showConfirmDialog(`Are you sure you want to delete ALL ${uploadedTransactions.length} transaction references?\n\nThis will allow all transactions to be re-uploaded.`);
     if (!confirmed) return;
 
-    const success = accountService.updateAccountInList(integrationId, accountId, { uploadedTransactions: [] });
+    const success = forgetUploads(integrationId, accountId);
     if (success) {
       toast.show('All transaction references cleared', 'info');
       if (onRefresh) setTimeout(onRefresh, 300);

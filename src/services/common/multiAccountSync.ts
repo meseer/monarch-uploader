@@ -13,7 +13,7 @@ import { debugLog } from '../../core/utils';
 import { withReadCache } from '../../core/readCache';
 import { showProgressDialog } from '../../ui/components/progressDialog';
 import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../ui/components/fistfulOffer';
-import { offerSetupCopyBeforeSync, saveSetupAfterSync } from '../../ui/components/setupCopy';
+import { offerSetupCopyBeforeSync, openSetupBeforeSync, saveSetupAfterSync } from '../../ui/components/setupCopy';
 import { showSyncSharingNote } from '../../ui/components/syncSharing';
 import { ACCOUNT_STATUS } from '../../core/config';
 import { isSyncSharingKnown, shareSyncOutcome, type SyncProblem } from '../syncReport';
@@ -247,6 +247,10 @@ export async function syncAccountsTogether({
   // The first sync waits here until the user signs in or skips
   const askedAboutFistful = await offerFistfulBeforeFirstSync();
   await offerSetupCopyBeforeSync();
+  if (!await openSetupBeforeSync()) {
+    result.cancelled = true;
+    return result;
+  }
   const prepared = await prepareTasks(params, result);
   // Data is shared only from here on: the dialogs before can stay open for long
   if (prepared.tasks.length === 0) return result;

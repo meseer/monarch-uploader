@@ -19,6 +19,7 @@ vi.mock('../../src/core/integrationCapabilities', () => ({
 
 vi.mock('../../src/services/common/accountService', () => ({
   default: {
+    getAccountData: vi.fn(() => null),
     updateAccountInList: vi.fn(() => true),
   },
 }));
@@ -49,6 +50,7 @@ function storedTransactions() {
 }
 
 function render(uploadedTransactions, onRefresh = null) {
+  accountService.getAccountData.mockReturnValue({ uploadedTransactions });
   const section = renderTransactionsManagementSection(
     INTEGRATION,
     { uploadedTransactions },
@@ -375,6 +377,21 @@ describe('renderTransactionsManagementSection', () => {
       expect(accountService.updateAccountInList).toHaveBeenCalledWith(INTEGRATION, ACCOUNT, {
         uploadedTransactions: [],
       });
+    });
+  });
+
+  describe('uploads that Monarch did not confirm', () => {
+    it('are marked and counted, with what to do about them', () => {
+      const [first, ...rest] = storedTransactions();
+      const section = render([{ ...first, isConfirmed: false }, ...rest]);
+      expect(section.textContent).toContain('(3 stored, 1 not confirmed)');
+      expect(document.getElementById(`transaction-unconfirmed-${INTEGRATION}-${ACCOUNT}-0`).textContent).toBe('Not confirmed');
+      expect(document.getElementById(`transactions-unconfirmed-note-${INTEGRATION}-${ACCOUNT}`).textContent).toContain('delete it here and sync again');
+    });
+
+    it('are not mentioned when there are none', () => {
+      const section = render(storedTransactions());
+      expect(section.textContent).not.toContain('confirmed');
     });
   });
 

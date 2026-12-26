@@ -62,7 +62,8 @@ function readBody(response: HttpResponse): Record<string, unknown> {
   }
 }
 
-async function call(method: 'GET' | 'PUT', path: string, data?: object): Promise<Record<string, unknown>> {
+/** @returns The body of the answer, or nothing if it has none */
+export async function callFistful(method: 'GET' | 'PUT' | 'DELETE', path: string, data?: object): Promise<Record<string, unknown>> {
   const response = await createGMHttpClient().request({
     method,
     url: `${BASE_URL}/${path}`,
@@ -74,29 +75,29 @@ async function call(method: 'GET' | 'PUT', path: string, data?: object): Promise
   throw new FistfulRefusedError(typeof body.type === 'string' ? body.type : 'unknown', response.status);
 }
 
-function expect(isAsExpected: boolean): void {
+export function expectAnswer(isAsExpected: boolean): void {
   if (!isAsExpected) throw new Error('Fistful returned an unexpected answer');
 }
 
 /** @param since - Only what changed after this revision */
 export async function readStoredSetup(since: number): Promise<StoredSetup> {
-  const body = await call('GET', `setup?since=${since}`);
-  expect(typeof body.revision === 'number' && typeof body.generation === 'number' && Array.isArray(body.parts));
+  const body = await callFistful('GET', `setup?since=${since}`);
+  expectAnswer(typeof body.revision === 'number' && typeof body.generation === 'number' && Array.isArray(body.parts));
   return body as unknown as StoredSetup;
 }
 
 /** @param save - An id for this save. Sent again with the same one, it is saved once. */
 export async function saveStoredSetup(save: string, generation: number, changes: PartChange[]): Promise<SaveResult> {
-  const body = await call('PUT', `setup/saves/${save}`, { generation, changes });
-  expect(typeof body.revision === 'number' && Array.isArray(body.saved) && Array.isArray(body.changed));
+  const body = await callFistful('PUT', `setup/saves/${save}`, { generation, changes });
+  expectAnswer(typeof body.revision === 'number' && Array.isArray(body.saved) && Array.isArray(body.changed));
   return body as unknown as SaveResult;
 }
 
 /** What fistful.app's window left for this page, or null if it is not there yet */
 export async function takeHandover(id: string): Promise<string | null> {
   try {
-    const body = await call('GET', `handovers/${id}`);
-    expect(typeof body.locked === 'string');
+    const body = await callFistful('GET', `handovers/${id}`);
+    expectAnswer(typeof body.locked === 'string');
     return body.locked as string;
   } catch (error) {
     if (error instanceof FistfulRefusedError && error.type === 'not_found') return null;

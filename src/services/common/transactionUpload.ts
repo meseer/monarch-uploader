@@ -9,8 +9,9 @@
  */
 
 import { getTodayLocal } from '../../core/utils';
-import monarchApi, { type UploadProcessingUpdate } from '../../api/monarch';
+import monarchApi, { NothingUploadedError, type UploadProcessingUpdate } from '../../api/monarch';
 import accountService from './accountService';
+import type { AccountTurn } from '../setup/accountTurn';
 import {
   mergeAndRetainTransactions,
   getRetentionSettingsFromAccount,
@@ -33,6 +34,7 @@ import {
  *   Either bare ID strings or `{ id, date, merchant }` records. MUST be ordered
  *   oldest-first, matching the oldest-first `uploadedTransactions` storage invariant.
  * @param {Array} params.transactions - Transactions (used to determine the fallback date)
+ * @param {AccountTurn|null} [params.turn] - Set when Fistful keeps the record of uploads
  * @param {Function} [params.onProcessingUpdate] - Progress callback while Monarch processes the upload
  * @returns {Promise<boolean>} True if upload succeeded. `lastSyncDate` is left
  *   to the caller, which knows whether the other steps succeeded too.
@@ -45,6 +47,7 @@ interface UploadTransactionsParams {
   filename: string;
   transactionRefs: Array<string | StoredTransaction>;
   transactions: Array<{ date?: string; [key: string]: unknown }>;
+  turn?: AccountTurn | null;
   onProcessingUpdate?: (update: UploadProcessingUpdate) => void;
 }
 
@@ -56,31 +59,27 @@ export async function uploadTransactionsAndSaveRefs({
   filename,
   transactionRefs,
   transactions,
+  turn = null,
   onProcessingUpdate,
 }: UploadTransactionsParams): Promise<boolean> {
-  const uploadSuccess = await monarchApi.uploadTransactions(monarchAccountId, csvData, { filename, onProcessingUpdate });
-
-  if (!uploadSuccess) {
-    return false;
+  // Fallback date, used only for refs that arrive as bare strings (no date of
+  // their own). Record refs carry their real transaction date.
+  let txDate = getTodayLocal();
+  const withDates = transactions.filter((tx) => tx.date);
+  if (withDates.length > 0) {
+    const sortedDates = [...withDates].sort((a, b) => b.date.localeCompare(a.date));
+    txDate = sortedDates[0].date;
   }
 
   // Save transaction IDs to dedup store
-  if (transactionRefs.length > 0) {
-    // Fallback date, used only for refs that arrive as bare strings (no date of
-    // their own). Record refs carry their real transaction date.
-    let txDate = getTodayLocal();
-    const withDates = transactions.filter((tx) => tx.date);
-    if (withDates.length > 0) {
-      const sortedDates = [...withDates].sort((a, b) => b.date.localeCompare(a.date));
-      txDate = sortedDates[0].date;
-    }
-
+  function saveRefs(refs: Array<string | StoredTransaction>): void {
+    if (refs.length === 0) return;
     const accountData = accountService.getAccountData(integrationId, sourceAccountId);
     const existingTransactions = (accountData?.uploadedTransactions as unknown[]) || [];
     const retentionSettings = getRetentionSettingsFromAccount(accountData);
     const updatedTransactions = mergeAndRetainTransactions(
       existingTransactions,
-      transactionRefs,
+      refs,
       retentionSettings,
       txDate,
     );
@@ -90,6 +89,33 @@ export async function uploadTransactionsAndSaveRefs({
     });
   }
 
+  const upload = () => monarchApi.uploadTransactions(monarchAccountId, csvData, { filename, onProcessingUpdate });
+  if (!turn) {
+    const isUploaded = await upload();
+    if (isUploaded) saveRefs(transactionRefs);
+    return isUploaded;
+  }
+
+  const sharedRefs = transactionRefs.map((ref): StoredTransaction => ({
+    ...(typeof ref === 'string' ? { id: ref, date: txDate } : { ...ref, date: ref.date || txDate }), isShared: true,
+  }));
+  const recorded = await turn.recordUpload(sharedRefs);
+  try {
+    await upload();
+  } catch (error) {
+    if (error instanceof NothingUploadedError) {
+      await recorded.didNotArrive();
+      throw error;
+    }
+    saveRefs(sharedRefs.map((ref) => ({ ...ref, isConfirmed: false })));
+    throw new Error(
+      'Monarch did not say whether the transactions arrived. They count as uploaded and are marked "Not confirmed" in the settings, '
+      + 'where you can delete any that is missing in Monarch, so that it is uploaded again.',
+      { cause: error },
+    );
+  }
+  saveRefs(sharedRefs);
+  await recorded.arrived();
   return true;
 }
 

@@ -72,6 +72,7 @@ vi.mock('../../../src/services/common/transactionUpload', () => ({
   uploadTransactionsAndSaveRefs: vi.fn(() => Promise.resolve(true)),
   formatTransactionUploadMessage: vi.fn(() => '1 settled uploaded'),
 }));
+vi.mock('../../../src/services/setup/accountTurn', () => ({ startAccountTurn: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('../../../src/services/common/deduplication', () => ({
   filterDuplicateSettledTransactions: vi.fn((i, a, txs) => ({ newTransactions: txs, duplicateCount: 0 })),
   filterDuplicatePendingTransactions: vi.fn((i, a, txs) => ({ newTransactions: txs, duplicateCount: 0 })),
@@ -108,6 +109,7 @@ vi.mock('../../../src/services/common/cardholders', () => ({
 // ── Setup ───────────────────────────────────────────────────
 
 import accountService from '../../../src/services/common/accountService';
+import { startAccountTurn } from '../../../src/services/setup/accountTurn';
 import { uploadTransactionsAndSaveRefs } from '../../../src/services/common/transactionUpload';
 import { fetchMonarchPendingTransactions, generatePendingTransactionId } from '../../../src/services/common/pendingReconciliation';
 import * as cryptoModule from 'crypto';
@@ -249,5 +251,35 @@ describe('pending transactions already in Monarch', () => {
     await run();
 
     expect(uploadedPendingIds()).toEqual([uploadedId, newId]);
+  });
+});
+
+describe('a turn shared with other browsers', () => {
+  const turn = { recordUpload: vi.fn(), shareKnown: vi.fn(() => Promise.resolve()), finish: vi.fn(() => Promise.resolve()) };
+
+  beforeEach(() => {
+    fetchMonarchPendingTransactions.mockResolvedValue({ noPendingTag: true });
+  });
+
+  it('is held for the whole sync, and given to the upload', async () => {
+    startAccountTurn.mockResolvedValueOnce(turn);
+    await run();
+    expect(startAccountTurn).toHaveBeenCalledWith('test', 'acc-1');
+    expect(uploadTransactionsAndSaveRefs.mock.calls[0][0].turn).toBe(turn);
+    expect(turn.finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('is given back when the sync fails', async () => {
+    startAccountTurn.mockResolvedValueOnce(turn);
+    uploadTransactionsAndSaveRefs.mockRejectedValueOnce(new Error('refused'));
+    expect(await run()).toMatchObject({ success: false });
+    expect(turn.finish).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops the sync before anything is read or uploaded when another browser has it', async () => {
+    startAccountTurn.mockRejectedValueOnce(new Error('Another browser is syncing this account'));
+    expect(await run()).toMatchObject({ success: false, message: 'Another browser is syncing this account' });
+    expect(fetchMonarchPendingTransactions).not.toHaveBeenCalled();
+    expect(uploadTransactionsAndSaveRefs).not.toHaveBeenCalled();
   });
 });
