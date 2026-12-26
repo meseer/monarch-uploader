@@ -1,25 +1,26 @@
 /**
  * Fistful connection service.
  *
- * Fistful is optional and off until the user signs in. While it is off, the
- * script makes no request to fistful.app at all. Only on or off is stored, and
- * when the user said "Not now"; who is signed in is always asked, never remembered (ADR-010, ADR-012).
+ * Fistful is optional and off until the user signs in. While it is off, all the
+ * script sends to fistful.app is a random number once a day, for counting
+ * devices. Only on or off is stored, that number, and that the
+ * user answered the first offer; who is signed in is always asked, never remembered (ADR-010, ADR-012).
  */
 
 import { STORAGE } from '../core/config';
 import { debugLog } from '../core/utils';
 import {
-  deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError, type FistfulConnection,
+  deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError, reportFistfulUse, type FistfulConnection,
 } from '../api/fistful';
 
 declare function GM_getValue(key: string, defaultValue?: unknown): unknown;
 declare function GM_setValue(key: string, value: unknown): void;
+declare function GM_deleteValue(key: string): void;
 
 export { FistfulUpdateNeededError, type FistfulConnection };
 
 const POLL_INTERVAL_MS = 2000;
 const CONNECT_TIMEOUT_MS = 10 * 60 * 1000;
-const OFFER_SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Whether somebody was signed in the last time Fistful was asked */
 export function isFistfulEnabled(): boolean {
@@ -30,14 +31,42 @@ function setEnabled(enabled: boolean): void {
   if (enabled !== isFistfulEnabled()) GM_setValue(STORAGE.FISTFUL_ENABLED, enabled);
 }
 
-/** Whether the user said "Not now" to the offer less than 30 days ago */
-export function isFistfulOfferSnoozed(): boolean {
-  return Date.now() < Number(GM_getValue(STORAGE.FISTFUL_OFFER_SNOOZED_UNTIL, 0));
+/** Whether the user has answered the offer that the first sync waits for */
+export function isFirstFistfulOfferDone(): boolean {
+  return GM_getValue(STORAGE.FISTFUL_FIRST_OFFER_DONE, false) === true;
 }
 
-/** Leave the user alone with the offer for 30 days */
-export function snoozeFistfulOffer(): void {
-  GM_setValue(STORAGE.FISTFUL_OFFER_SNOOZED_UNTIL, Date.now() + OFFER_SNOOZE_MS);
+export function finishFirstFistfulOffer(): void {
+  GM_setValue(STORAGE.FISTFUL_FIRST_OFFER_DONE, true);
+}
+
+/**
+ * Count this device among those that are not signed in, at most once a day, and
+ * take it out of the count once somebody is. The number is made for this alone,
+ * and a new one is made when the user signs out again.
+ *
+ * Never throws: nothing in the script depends on it. What did not get through
+ * is sent again the next time.
+ */
+export async function countDevice(signedIn: boolean): Promise<void> {
+  try {
+    const { id, sentOn } = GM_getValue(STORAGE.FISTFUL_DEVICE, {}) as { id?: string; sentOn?: string };
+    if (signedIn) {
+      if (!id) return;
+      await reportFistfulUse(id, true);
+      GM_deleteValue(STORAGE.FISTFUL_DEVICE);
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (sentOn === today) return;
+    const device = id ?? crypto.randomUUID();
+    // Kept before it is sent, so a lost answer does not make this device count twice
+    if (!id) GM_setValue(STORAGE.FISTFUL_DEVICE, { id: device });
+    await reportFistfulUse(device, false);
+    GM_setValue(STORAGE.FISTFUL_DEVICE, { id: device, sentOn: today });
+  } catch (error) {
+    debugLog('Could not count this device:', error);
+  }
 }
 
 /** Who this browser is connected to, or null */

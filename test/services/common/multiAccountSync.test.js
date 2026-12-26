@@ -2,14 +2,14 @@ import { syncAccountsTogether } from '../../../src/services/common/multiAccountS
 import { prepareAccountForSync, syncAccount } from '../../../src/services/common/syncOrchestrator';
 import { closeAccountWithProgress, reportClosures } from '../../../src/services/common/accountClosure';
 import { showProgressDialog } from '../../../src/ui/components/progressDialog';
-import { offerFistful } from '../../../src/ui/components/fistfulOffer';
+import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../../src/ui/components/fistfulOffer';
 
 vi.mock('../../../src/services/common/syncOrchestrator', () => ({
   prepareAccountForSync: vi.fn(),
   syncAccount: vi.fn(),
 }));
 vi.mock('../../../src/ui/components/progressDialog', () => ({ showProgressDialog: vi.fn() }));
-vi.mock('../../../src/ui/components/fistfulOffer', () => ({ offerFistful: vi.fn() }));
+vi.mock('../../../src/ui/components/fistfulOffer', () => ({ offerFistfulBeforeFirstSync: vi.fn(), showFistfulDuringSync: vi.fn() }));
 vi.mock('../../../src/services/common/accountClosure', () => ({
   CLOSE_STEP: { key: 'closeAccount', name: 'Close account' }, closeAccountWithProgress: vi.fn(), reportClosures: vi.fn(),
 }));
@@ -39,6 +39,8 @@ describe('syncAccountsTogether', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dialog = mockDialog();
+    offerFistfulBeforeFirstSync.mockResolvedValue(false);
+    showFistfulDuringSync.mockResolvedValue(undefined);
     prepareAccountForSync.mockImplementation(async ({ account }) => prepared(account.accountId));
     syncAccount.mockResolvedValue({ success: true, message: 'ok' });
   });
@@ -53,11 +55,23 @@ describe('syncAccountsTogether', () => {
     expect(order).toEqual(['prepare a', 'prepare b', 'dialog', 'sync a', 'sync b']);
   });
 
-  it('offers to sign in to Fistful in the dialog, and does not wait for an answer', async () => {
-    offerFistful.mockReturnValue(new Promise(() => {}));
+  it('waits for the answer to the Fistful offer before it does anything', async () => {
+    let answer;
+    offerFistfulBeforeFirstSync.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const running = run(accountsToSync('a'));
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(prepareAccountForSync).not.toHaveBeenCalled();
+    answer(true);
+    await running;
+    expect(syncAccount).toHaveBeenCalledTimes(1);
+    expect(showFistfulDuringSync).toHaveBeenCalledWith(dialog.addNotice, true);
+  });
+
+  it('shows Fistful in the dialog, and does not wait for it', async () => {
+    showFistfulDuringSync.mockReturnValue(new Promise(() => {}));
     await run(accountsToSync('a', 'b'));
-    expect(offerFistful).toHaveBeenCalledTimes(1);
-    expect(offerFistful).toHaveBeenCalledWith(dialog.addNotice);
+    expect(showFistfulDuringSync).toHaveBeenCalledTimes(1);
+    expect(showFistfulDuringSync).toHaveBeenCalledWith(dialog.addNotice, false);
     expect(syncAccount).toHaveBeenCalledTimes(2);
   });
 

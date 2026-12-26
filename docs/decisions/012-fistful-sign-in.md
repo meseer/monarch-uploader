@@ -8,17 +8,18 @@
 
 ## Context
 
-Users can sign in to Fistful (fistful.app) from the settings, or from an offer
-that shows while a sync runs. It is optional,
-and uploads to Monarch do not depend on it. The script runs on the banks'
-pages, and ADR-010 forbids it to store a credential.
+Users can sign in to Fistful (fistful.app) from the settings, or when they sync.
+The first sync waits until they sign in or skip it, later ones never wait. It is
+optional, and uploads to Monarch do not depend on it. The script runs on the
+banks' pages, and ADR-010 forbids it to store a credential.
 
 ## Decision
 
 **The user signs in on fistful.app, never inside the script.** The script opens
 that page in its own window, and stores only whether somebody is signed in, and
-when the user said "Not now" to the offer, which then stays away for 30 days. Until
-somebody signs in, the script sends nothing to fistful.app.
+that the user answered the first offer. Until somebody signs in, all it sends to
+fistful.app is a random number once a day, without cookies, so that devices can
+be counted. The first offer and the settings say so.
 
 ## Consequences
 

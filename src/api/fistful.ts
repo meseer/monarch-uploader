@@ -1,19 +1,24 @@
 /**
- * Fistful API client: who this browser is connected to.
+ * Fistful API client: who this browser is connected to, and the count of
+ * devices that are not signed in.
  *
  * The user signs in on fistful.app. The script never sees or stores a
  * credential (ADR-010, ADR-012).
  */
 
 import { API } from '../core/config';
+import scriptInfo from '../scriptInfo.json';
 import { createGMHttpClient, type HttpResponse } from '../core/httpClient';
 
 const CONNECTION_URL = `${API.FISTFUL_URL}/uploader/v1/connection`;
+const REPORTS_URL = `${API.FISTFUL_URL}/telemetry/v1/reports`;
 const TIMEOUT_MS = 15 * 1000;
 
 export interface FistfulConnection {
   /** Name of the person who signed in, as Google gave it to Fistful */
   personName: string;
+  /** Address of their Google picture, if they have one */
+  pictureUrl?: string;
   /** Name of this browser on fistful.app */
   browserLabel: string;
   /** ISO timestamp after which the user has to connect again */
@@ -21,7 +26,7 @@ export interface FistfulConnection {
 }
 
 interface ConnectionResponse {
-  person: { name: string };
+  person: { name: string; picture?: string };
   browser: { id: string; label: string; expiresAt: string };
 }
 
@@ -83,8 +88,10 @@ export async function fetchFistfulConnection(): Promise<FistfulConnection | null
   if (!isConnection(body)) {
     throw new Error('Fistful connection check returned an unexpected answer');
   }
+  const { name, picture } = body.person;
   return {
-    personName: body.person.name,
+    personName: name,
+    ...(typeof picture === 'string' && picture.startsWith('https://') ? { pictureUrl: picture } : {}),
     browserLabel: body.browser.label,
     expiresAt: body.browser.expiresAt,
   };
@@ -97,4 +104,23 @@ export async function deleteFistfulConnection(): Promise<void> {
   const response = await request('DELETE');
   if (response.status === 204 || isSignedOut(response)) return;
   throwFailure('disconnect', response);
+}
+
+/**
+ * Tell Fistful that this device was used, so that it can count devices
+ * @param device - A random number that stands for this device and nothing else
+ * @param signedIn - True takes the device out of the count again
+ */
+export async function reportFistfulUse(device: string, signedIn: boolean): Promise<void> {
+  const response = await createGMHttpClient().request({
+    method: 'POST',
+    url: REPORTS_URL,
+    headers: { 'Content-Type': 'application/json' },
+    data: JSON.stringify({
+      program: 'uploader', version: scriptInfo.version, device, events: [{ type: 'used', signedIn }],
+    }),
+    timeout: TIMEOUT_MS,
+    anonymous: true,
+  });
+  if (response.status !== 204) throwFailure('count', response);
 }

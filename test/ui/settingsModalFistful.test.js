@@ -8,6 +8,7 @@ vi.mock('../../src/services/fistful', () => ({
   getFistfulConnection: vi.fn(),
   disconnectFistful: vi.fn(),
   waitForFistfulConnection: vi.fn(),
+  countDevice: vi.fn(),
   FistfulUpdateNeededError: class extends Error {},
 }));
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
@@ -35,7 +36,8 @@ describe('Fistful section of the settings', () => {
     document.body.appendChild(createSettingsModal());
     await settle();
     const button = byId('fistful-sign-in-button');
-    expect(button.textContent).toBe('Sign in with Google');
+    expect(button.textContent.trim()).toBe('Sign in with Google');
+    expect(byId('settings-fistful-container').textContent).toContain('sends Fistful a random number once a day');
     expect(button.compareDocumentPosition(byId('settings-log-level-select')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(fistful.getFistfulConnection).not.toHaveBeenCalled();
   });

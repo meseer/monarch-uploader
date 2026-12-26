@@ -21,6 +21,7 @@ import { describeOutcome, setUpWorld } from './parityWorld';
 
 vi.mock('../../../src/api/monarch');
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
+vi.mock('../../../src/ui/components/fistfulOffer', () => ({ offerFistfulBeforeFirstSync: vi.fn(), showFistfulDuringSync: vi.fn() }));
 vi.mock('../../../src/ui/components/accountSelectorWithCreate', () => ({ showMonarchAccountSelectorWithCreate: vi.fn() }));
 vi.mock('../../../src/ui/components/categorySelector', () => ({ showManualTransactionCategorization: vi.fn(), showMonarchCategorySelector: vi.fn() }));
 vi.mock('../../../src/ui/components/datePicker', () => ({ showDatePickerWithOptionsPromise: vi.fn() }));

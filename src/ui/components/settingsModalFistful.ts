@@ -9,7 +9,7 @@ import {
 } from '../../services/fistful';
 import toast from '../toast';
 import {
-  createButton, createPrivacyLink, createStatus, FISTFUL_LOGO, signInWithGoogle,
+  createAccount, createButton, createCountNote, createGoogleButton, createPrivacyLink, createStatus, FISTFUL_LOGO, signInWithGoogle,
 } from './fistfulSignIn';
 import { createSection } from './settingsModalHelpers';
 
@@ -32,11 +32,13 @@ function showSignedIn(body: HTMLElement, connection: FistfulConnection): void {
       button.disabled = false;
     }
   });
-  body.replaceChildren(createStatus(`Signed in as ${connection.personName}`, 'success'), button);
+  const account = createAccount(connection);
+  account.style.margin = '15px 0';
+  body.replaceChildren(account, button);
 }
 
 function showSignedOut(body: HTMLElement): void {
-  body.replaceChildren(createButton('fistful-sign-in-button', 'Sign in with Google', '#0073b1', () => signIn(body)), createPrivacyNote());
+  body.replaceChildren(createGoogleButton('fistful-sign-in-button', () => signIn(body)), createCountNote(), createPrivacyNote());
 }
 
 function showUpdateNeeded(body: HTMLElement): void {

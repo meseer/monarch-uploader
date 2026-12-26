@@ -1,4 +1,5 @@
-import { deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError } from '../../src/api/fistful';
+import scriptInfo from '../../src/scriptInfo.json';
+import { deleteFistfulConnection, fetchFistfulConnection, FistfulUpdateNeededError, reportFistfulUse } from '../../src/api/fistful';
 
 const URL = 'https://fistful.app/uploader/v1/connection';
 const SIGNED_OUT = JSON.stringify({ type: 'signed_out', title: 'Sign in on the website to connect this browser', status: 401 });
@@ -20,6 +21,17 @@ describe('Fistful API client', () => {
       await expect(fetchFistfulConnection()).resolves.toEqual({
         personName: 'Sam Maple', browserLabel: 'Firefox on Linux', expiresAt: '2026-06-30T00:00:00.000Z',
       });
+    });
+
+    it.each([
+      ['https://lh3.googleusercontent.com/a/x=s96-c', { pictureUrl: 'https://lh3.googleusercontent.com/a/x=s96-c' }],
+      ['javascript:alert(1)', {}],
+      [7, {}],
+    ])('takes the picture %j only if it is a web address', async (picture, expected) => {
+      const answer = JSON.parse(CONNECTED);
+      answerWith(200, JSON.stringify({ ...answer, person: { ...answer.person, picture } }));
+      const { pictureUrl } = await fetchFistfulConnection();
+      expect({ ...(pictureUrl === undefined ? {} : { pictureUrl }) }).toEqual(expected);
     });
 
     it('lets the browser attach the cookie, and sends no credential of its own', async () => {
@@ -90,6 +102,23 @@ describe('Fistful API client', () => {
     it('fails when Fistful did not confirm', async () => {
       answerWith(503);
       await expect(deleteFistfulConnection()).rejects.toThrow('status 503');
+    });
+  });
+
+  describe('reportFistfulUse', () => {
+    it('sends the number and the version, without cookies', async () => {
+      answerWith(204);
+      await reportFistfulUse('some-number', false);
+      const request = global.GM_xmlhttpRequest.mock.calls[0][0];
+      expect(request).toMatchObject({ method: 'POST', url: 'https://fistful.app/telemetry/v1/reports', anonymous: true });
+      expect(JSON.parse(request.data)).toEqual({
+        program: 'uploader', version: scriptInfo.version, device: 'some-number', events: [{ type: 'used', signedIn: false }],
+      });
+    });
+
+    it('fails when Fistful did not take it', async () => {
+      answerWith(429);
+      await expect(reportFistfulUse('some-number', true)).rejects.toThrow('status 429');
     });
   });
 });

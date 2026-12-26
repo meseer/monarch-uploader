@@ -18,6 +18,7 @@ vi.mock('../../../src/api/monarch', () => ({
   default: { uploadBalance: vi.fn(async () => true), uploadTransactions: vi.fn(async () => true), getHoldings: vi.fn(async () => null), closeAccount: vi.fn() },
 }));
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
+vi.mock('../../../src/ui/components/fistfulOffer', () => ({ offerFistfulBeforeFirstSync: vi.fn(), showFistfulDuringSync: vi.fn() }));
 vi.mock('../../../src/ui/components/closedAccountsDialog', () => ({ showClosedAccountsDialog: vi.fn() }));
 vi.mock('../../../src/ui/components/progressDialog', () => ({
   showProgressDialog: () => ({
