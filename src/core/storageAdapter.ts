@@ -38,7 +38,9 @@ function createGMStorageAdapter(): StorageAdapter {
     },
 
     set(key: string, value: unknown): void {
-      GM_setValue(key, value);
+      // GM_setValue stores any JSON-serializable value; the adapter accepts
+      // unknown so callers need not import Tampermonkey's types.
+      GM_setValue(key, value as Tampermonkey.StorageValue);
     },
 
     delete(key: string): void {
