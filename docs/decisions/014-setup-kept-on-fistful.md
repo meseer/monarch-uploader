@@ -11,8 +11,8 @@
 The setup (settings, category choices, accounts and their mappings) lives in the
 userscript manager's storage of one browser. A second browser starts from
 nothing, and a lost storage loses it all. Users who sign in to Fistful
-(ADR-012) can have it kept there. It names their bank accounts, so Fistful
-should not be able to read all of it.
+(ADR-012) can have it kept there. It names their bank accounts and some of the
+shops they use, so Fistful should not be able to read all of it.
 
 ## Decision
 
@@ -25,13 +25,15 @@ alone can't tell what another one has uploaded
 reached, the user can try again or turn the copy off, and nothing is uploaded
 until then.
 
-**The setup is kept in parts.** Each institution's settings and category
-choices are one part each and readable. Everything about accounts is locked in
-the browser, with a key that comes from a passkey only the user has.
+**The setup is kept in parts.** Each institution's settings are one part and
+readable. Category choices and everything about accounts are locked in the
+browser, with a key that comes from a passkey only the user has. Category
+choices are locked because some institutions name no category, and then the
+choice is kept under the shop's name.
 
 **The key is held in memory only.** A window of fistful.app gives it to the
 page, locked with a one-time code that only the two know, and closes by itself.
-Without the key, settings are still saved, and accounts wait for the next sync.
+Without the key, settings are still saved, and the rest waits for the next sync.
 This follows ADR-010: nothing that opens something is ever stored.
 
 **Changes are merged setting by setting.** The script remembers what both sides

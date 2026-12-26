@@ -1,5 +1,7 @@
 import { webcrypto } from 'node:crypto';
 import { registerIntegration, clearRegistry } from '../../../src/core/integrationRegistry';
+import { setCategoryMapping } from '../../../src/services/common/configStore';
+import { AVAILABLE_INTEGRATIONS } from '../../../src/integrations';
 import questrade from '../../../src/integrations/questrade/manifest';
 import rogersbank from '../../../src/integrations/rogersbank/manifest';
 import {
@@ -56,12 +58,24 @@ describe('setup copy', () => {
     expect(hasUnsavedSetup(true)).toBe(false);
   });
 
-  it('shows Fistful the settings and categories, and nothing about accounts', async () => {
+  it('shows Fistful the settings, and nothing about accounts', async () => {
     await start(laptop);
     const sent = JSON.stringify(fistful.requests);
     expect(sent).toContain('lookbackDays');
-    expect(sent).toContain('Groceries');
     expect(sent).not.toMatch(/nickname|TFSA|Account 1|monarchAccount|account-/);
+  });
+
+  it('shows Fistful no category choice, because it can name a shop', async () => {
+    clearRegistry();
+    AVAILABLE_INTEGRATIONS.forEach(({ manifest }) => registerIntegration({ manifest, api: {}, auth: {}, injectionPoint: {} }));
+    fistful.use(laptop);
+    AVAILABLE_INTEGRATIONS.forEach(({ manifest }) => setCategoryMapping(manifest.id, 'DR SMITH CLINIC', 'Medical'));
+    await start(laptop);
+    await start(desktop);
+    AVAILABLE_INTEGRATIONS.forEach(({ manifest }) => {
+      expect(JSON.parse(desktop[manifest.storageKeys.config]).categoryMappings).toMatchObject({ 'DR SMITH CLINIC': 'Medical' });
+    });
+    expect(JSON.stringify(fistful.requests)).not.toMatch(/SMITH|Medical|Groceries|categories-/);
   });
 
   it('keeps old credentials and the record of uploads in this browser', async () => {

@@ -4,8 +4,9 @@
  * The user's setup as Fistful keeps it: in parts, so that two browsers can
  * change different things at the same time.
  *
- * Settings and category choices are readable. Everything about accounts is
- * locked. The record of uploaded transactions is not part of it.
+ * Settings are readable. Everything about accounts is locked, and so are
+ * category choices, because some are kept under a shop's name. The record of
+ * uploaded transactions is not part of it.
  */
 
 import { STORAGE } from '../../core/config';
@@ -74,7 +75,7 @@ export function readParts(): Part[] {
     // Left by old versions, and never to leave this browser (ADR-010)
     delete others.auth;
     add(`settings-${manifest.id}`, false, isRecord(settings) ? settings : {});
-    add(`categories-${manifest.id}`, false, isRecord(categoryMappings) ? categoryMappings : {});
+    add(`categories-${manifest.id}`, true, isRecord(categoryMappings) ? categoryMappings : {});
     add(`others-${manifest.id}`, true, others);
     for (const account of readAccounts(manifest)) {
       const id = accountIdOf(manifest, account);
