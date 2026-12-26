@@ -1,9 +1,10 @@
 # Backend — Low-Level Design
 
-> **Status:** Draft  
+> **Status:** Superseded  
 > **Updated:** 2026-02-25  
 > **Author:** @meseer  
-> **Note:** Low-level design for the own backend service. Part of the [Mobile App Architecture](./architecture.md).
+> **Note:** Low-level design for the own backend service. Part of the [Mobile App Architecture](./architecture.md).  
+> **Superseded by:** the Fistful backend ([ADR-012](../../decisions/012-fistful-sign-in.md))
 
 ---
 
