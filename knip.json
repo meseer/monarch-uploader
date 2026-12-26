@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
-  "project": ["src/**/*.{ts,js}"],
+  "project": ["src/**/*.{ts,js}", "test/**/*.js"],
   "ignore": ["src/sinks/types.ts"],
   "vite": {
     "config": ["vite.config.mjs"]

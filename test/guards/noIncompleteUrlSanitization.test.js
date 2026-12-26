@@ -9,8 +9,8 @@
  * `src/core/domainMatch.ts` (or `getIntegrationForHostname()` for modular
  * integrations).
  *
- * This suite parses every file under `src/` with the TypeScript compiler (so
- * comments and non-matching strings never count) and reports:
+ * This suite parses every file under `src/` (so comments and non-matching
+ * strings never count) and reports:
  * - any substring/prefix/suffix/regex method (`includes`, `indexOf`, `lastIndexOf`,
  *   `startsWith`, `endsWith`, `search`, `match`) called on a `hostname`, `host`,
  *   or `origin` expression outside `src/core/domainMatch.ts`;
@@ -18,15 +18,13 @@
  *   literal argument is a domain name (e.g. `'questrade.com'`, `'app.monarch.com'`).
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, '..', '..');
-const SRC_DIR = path.join(ROOT, 'src');
-const SOURCE_EXTENSIONS = new Set(['.ts', '.js', '.cjs', '.mjs']);
+import {
+  isPropertyAccess,
+  parseSource,
+  scanSourceTree,
+  stringLiteralValue,
+  walk,
+} from './sourceScanner';
 
 const SUBSTRING_METHODS = new Set([
   'includes',
@@ -54,18 +52,18 @@ const HOST_RECEIVER_PATTERN = /(^|\.)(hostname|host|origin)$/i;
 /** Files allowed to implement low-level hostname suffix matching */
 const ALLOWED_FILES = new Set(['src/core/domainMatch.ts']);
 
-function getReceiverText(callee) {
-  if (!ts.isPropertyAccessExpression(callee)) return null;
+function getReceiverText(callee, text) {
+  if (!isPropertyAccess(callee)) return null;
   return {
-    method: callee.name.text,
-    receiver: callee.expression.getText(),
+    method: callee.property.name,
+    receiver: text(callee.object),
   };
 }
 
-function classifyCall(call, file) {
+function classifyCall(call, file, text) {
   if (ALLOWED_FILES.has(file)) return null;
 
-  const info = getReceiverText(call.expression);
+  const info = getReceiverText(call.callee, text);
   if (!info || !SUBSTRING_METHODS.has(info.method)) return null;
 
   if (HOST_RECEIVER_PATTERN.test(info.receiver)) {
@@ -75,16 +73,15 @@ function classifyCall(call, file) {
     };
   }
 
-  const [firstArg] = call.arguments;
+  const literal = stringLiteralValue(call.arguments[0]);
   if (
     DOMAIN_LITERAL_METHODS.has(info.method)
-    && firstArg
-    && ts.isStringLiteralLike(firstArg)
-    && DOMAIN_LITERAL_PATTERN.test(firstArg.text)
+    && literal !== null
+    && DOMAIN_LITERAL_PATTERN.test(literal)
   ) {
     return {
       method: info.method,
-      reason: `uses .${info.method}('${firstArg.text}') which is vulnerable to substring domain spoofing; use isHostnameMatch()`,
+      reason: `uses .${info.method}('${literal}') which is vulnerable to substring domain spoofing; use isHostnameMatch()`,
     };
   }
 
@@ -98,42 +95,23 @@ function classifyCall(call, file) {
  * @returns {Array<{file: string, line: number, method: string, reason: string, code: string}>}
  */
 function scanSource(sourceText, file) {
-  const scriptKind = file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-  const sourceFile = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, scriptKind);
+  const { program, text, lineOf } = parseSource(sourceText, file);
   const findings = [];
 
-  const visit = (node) => {
-    if (ts.isCallExpression(node)) {
-      const finding = classifyCall(node, file);
-      if (finding) {
-        const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
-        findings.push({
-          file,
-          line: line + 1,
-          ...finding,
-          code: node.getText(sourceFile).split('\n')[0],
-        });
-      }
+  walk(program, (node) => {
+    if (node.type !== 'CallExpression') return;
+    const finding = classifyCall(node, file, text);
+    if (finding) {
+      findings.push({
+        file,
+        line: lineOf(node),
+        ...finding,
+        code: text(node).split('\n')[0],
+      });
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
+  });
 
   return findings;
-}
-
-function listSourceFiles(dir) {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) return listSourceFiles(fullPath);
-    return SOURCE_EXTENSIONS.has(path.extname(entry.name)) ? [fullPath] : [];
-  });
-}
-
-function scanSourceTree() {
-  const files = listSourceFiles(SRC_DIR).map((fullPath) => path.relative(ROOT, fullPath).split(path.sep).join('/'));
-  const findings = files.flatMap((file) => scanSource(fs.readFileSync(path.join(ROOT, file), 'utf8'), file));
-  return { files, findings };
 }
 
 const formatFindings = (findings) => findings
@@ -141,7 +119,7 @@ const formatFindings = (findings) => findings
   .join('\n');
 
 describe('guard: no incomplete URL/hostname substring sanitization (CWE-20)', () => {
-  const { files, findings } = scanSourceTree();
+  const { files, findings } = scanSourceTree(scanSource);
 
   it('scans the whole source tree', () => {
     expect(files.length).toBeGreaterThan(100);
