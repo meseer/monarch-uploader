@@ -59,16 +59,24 @@ past uploads cannot be confirmed, and what makes that safe?*
 Proposed: **Monarch itself becomes the record that decides whether a
 transaction was already uploaded.**
 
-1. Every uploaded transaction, settled or pending, carries its
-   `{prefix}:{hash}` ID in its Monarch notes, and the ID stays when a pending
-   row settles.
+1. Every uploaded transaction, settled or pending, carries an ID in its Monarch
+   notes, and the ID stays when a pending row settles. Where the bank gives a
+   reference number, the ID is that reference; otherwise it is the
+   `{prefix}:{hash}` hash.
 2. Before uploading, a sync reads the account's Monarch transactions for the
-   fetch window and skips any transaction whose ID is already there. The GM
-   record becomes a cache that only saves work; losing it no longer causes a
-   duplicate.
-3. The sync always goes ahead (ADR-012). When the Monarch check fails, it stops
-   the upload step rather than uploading unchecked.
-4. For signed-in users, the Fistful backend may hold a copy of the record, but a
+   fetch window. A transaction is skipped when its ID is found in **either**
+   record: Monarch's notes or the GM record. Losing the GM record therefore no
+   longer causes a duplicate, and a transaction the user deleted in Monarch
+   stays deleted for as long as the GM record remembers it (today's behaviour).
+3. **Equal IDs are matched by count, not by presence.** Two identical purchases
+   on the same day (two equal transit fares) hash to the same ID. The sync
+   counts the transactions with each ID at the bank and in Monarch, and uploads
+   only the difference: two at the bank and one in Monarch uploads one. A hashed
+   ID never makes a second identical purchase disappear. Integrations may also
+   add an occurrence number to the hash, as iA already does.
+4. A sync never waits for sign-in (ADR-012). If Monarch can't be checked,
+   transactions are not uploaded this time; balances and other steps go ahead.
+5. For signed-in users, the Fistful backend may hold a copy of the record, but a
    sync never requires it.
 
 ## Consequences
@@ -85,6 +93,13 @@ transaction was already uploaded.**
 - Each sync makes at least one more Monarch query, paged over the fetch window.
 - A user who edits or clears the notes removes the ID, and that transaction can
   be uploaded again.
+- **Deleted and moved rows can come back after a lost save.** A transaction the
+  user deleted in Monarch, or moved to another account (the check reads one
+  account), is protected only by the GM record. If that record is also lost,
+  the transaction is uploaded again. This is no worse than today, where a lost
+  save already re-uploads it.
+- Counting equal IDs means an identical purchase the user deleted in Monarch is
+  uploaded again when only Monarch can be counted.
 - Transactions uploaded before this change have no ID in Monarch. They stay
   covered only by the GM record until they leave the lookback window.
 
@@ -93,6 +108,9 @@ transaction was already uploaded.**
   with it.
 - Follow-on choices: whether the notes ID can be hidden or shortened, and
   whether the Fistful copy of the record is worth building.
+- Before this ADR is accepted: confirm that counting handles every
+  integration's hash, and that settled collisions stay "all kept" as
+  `syncOrchestrator.ts` handles them today.
 
 ## Alternatives Considered
 
