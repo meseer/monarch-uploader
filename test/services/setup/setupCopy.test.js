@@ -456,6 +456,13 @@ describe('setup copy', () => {
     expect(getSetupCopyState().needsUpdate).toBe(true);
   });
 
+  it('takes no part for another version of itself', async () => {
+    await start(laptop);
+    const [id, part] = [...fistful.parts].find(([, { locked }]) => locked);
+    fistful.parts.set(id, { ...part, format: 0 });
+    await expect(start(desktop)).rejects.toThrow('locked with another key');
+  });
+
   describe('after the user made a new key', () => {
     let newLock;
 

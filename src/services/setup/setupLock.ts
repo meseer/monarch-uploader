@@ -61,6 +61,9 @@ function unpad(padded: Bytes): Bytes {
   return padded.slice(LENGTH_BYTES, LENGTH_BYTES + new DataView(padded.buffer).getUint32(0));
 }
 
+/** Where a part of the setup belongs. With its format, so that nobody can pass one off as another. */
+export const partPlace = (id: string, format: number): string => `${id} ${format}`;
+
 /** @param place - Where the value belongs. Put anywhere else, it does not open. */
 async function lock(key: CryptoKey, contents: unknown, place: string): Promise<string> {
   const iv = random(IV_BYTES);

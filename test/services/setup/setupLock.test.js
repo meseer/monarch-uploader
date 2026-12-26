@@ -1,5 +1,5 @@
 import { webcrypto } from 'node:crypto';
-import { createHandover, createSetupLock, newHandoverCode } from '../../../src/services/setup/setupLock';
+import { createHandover, createSetupLock, newHandoverCode, partPlace } from '../../../src/services/setup/setupLock';
 
 // Made with Fistful's own code, so both sides have to agree on every byte
 const KNOWN = {
@@ -10,7 +10,7 @@ const KNOWN = {
   name: 'account-questrade-51234567',
   partId: '646332e42f2fcb74c5535b6db556c8a4',
   locked:
-    '01ecdf879c4ba338f749594e410bc5a64100caa77599fdc59a9f29705bf0fd0863c5da8758fafc5382979dcdb1a87fb36ddad296639f89fbf86aed781d8fc972a82a2c5de47f98741c3917978c256d70d04c403db98baded61f4bd58ae170f5f67604d36f4917efb9e939756917ab807a425951567a7b5c62cd71a52f392a3a9d2f4f4396fb68fcab4bedb09e88fd005f46f9bc85ae17cee6630e9a1b0',
+    '016bec4871e14a92fb32cdbb4bc5a96b42fc514ea08cd99f50747af6fab19b87118dff3b873041706efe4ada7c770ba728da2063ac805e68451a6a4f4cecff7f3b23582b32b84961c73d35a8dc489aee43ee39619141bf2eaeb336d417e0a518f91a94611e516cb49c578f08f8f8931a1ec78011ed49f845a12e57ec579147ca1ea608cd1f28482a7cdef442ea447f2fb95d0b78c79a0467034fe4dd67',
 };
 const KEY = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
@@ -23,7 +23,11 @@ describe('setup lock', () => {
     expect(handover.id).toBe(KNOWN.id);
     const lock = await handover.open(KNOWN.handedOver);
     expect(await lock.nameFor(KNOWN.name)).toBe(KNOWN.partId);
-    expect(await lock.open(KNOWN.partId, KNOWN.locked)).toEqual({ name: KNOWN.name, contents: { note: 'é' } });
+    expect(await lock.open(partPlace(KNOWN.partId, 1), KNOWN.locked)).toEqual({
+      name: KNOWN.name,
+      contents: { note: 'é' },
+    });
+    await expect(lock.open(partPlace(KNOWN.partId, 2), KNOWN.locked)).rejects.toThrow();
   });
 
   it('opens its own again, in its own place only', async () => {
@@ -45,7 +49,10 @@ describe('setup lock', () => {
 
   it.each([
     ['a code for another window', async () => (await createHandover(newHandoverCode())).open(KNOWN.handedOver)],
-    ['a newer format', async () => (await createSetupLock(KEY)).open(KNOWN.partId, `02${KNOWN.locked.slice(2)}`)],
+    [
+      'a newer format',
+      async () => (await createSetupLock(KEY)).open(partPlace(KNOWN.partId, 1), `02${KNOWN.locked.slice(2)}`),
+    ],
     ['something that is not hex', async () => (await createSetupLock(KEY)).open('p', 'zz')],
     ['a key of the wrong length', () => createSetupLock('00')],
   ])('refuses %s', async (_what, act) => {
