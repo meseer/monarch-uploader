@@ -136,7 +136,7 @@ async function runTasks({
       : `Syncing ${manifest.displayName} Accounts to Monarch Money`,
   );
   // Not awaited: the sync goes on whatever the user does there
-  showFistfulDuringSync(progressDialog.addNotice, askedAboutFistful);
+  showFistfulDuringSync(progressDialog.addCorner, askedAboutFistful);
   shownSkipped.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Sync turned off'));
   closures.keptOpen.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'));
 

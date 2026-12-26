@@ -10,6 +10,7 @@ vi.mock('../../src/services/fistful', () => ({
   getFistfulConnection: vi.fn(),
   waitForFistfulConnection: vi.fn(),
   countDevice: vi.fn(),
+  disconnectFistful: vi.fn(),
   FistfulUpdateNeededError: class extends Error {},
 }));
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
@@ -17,6 +18,7 @@ vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 0); });
 const byId = (id) => document.getElementById(id);
 const status = () => byId('fistful-status').textContent;
+const isMenuOpen = () => !byId('fistful-account-menu').hidden && byId('fistful-account-button').getAttribute('aria-expanded') === 'true';
 
 describe('Fistful offer during a sync', () => {
   let dialog;
@@ -45,12 +47,13 @@ describe('Fistful offer during a sync', () => {
     expect(fistful.countDevice).not.toHaveBeenCalled();
   });
 
-  const offer = (askedJustNow = false) => showFistfulDuringSync(dialog.addNotice, askedJustNow);
+  const offer = (askedJustNow = false) => showFistfulDuringSync(dialog.addCorner, askedJustNow);
 
-  it('stands above the accounts, and asks Fistful nothing', async () => {
+  it('is one small button beside the title, and asks Fistful nothing', async () => {
     await offer();
-    expect(byId('fistful-offer').compareDocumentPosition(byId('balance-uploader-account-container-a')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(byId('fistful-offer-sign-in').textContent.trim()).toBe('Sign in with Google');
+    expect(byId('fistful-offer').previousElementSibling.tagName).toBe('H2');
+    expect(byId('fistful-offer').textContent.trim()).toBe('Sign in');
+    expect(byId('fistful-offer-sign-in').getAttribute('aria-label')).toBe('Sign in with Google');
     expect(fistful.getFistfulConnection).not.toHaveBeenCalled();
   });
 
@@ -84,9 +87,10 @@ describe('Fistful offer during a sync', () => {
       });
     });
 
-    it('shows the account with its picture', async () => {
-        await show({ personName: 'Sam Maple', pictureUrl: PICTURE });
-      expect(status()).toBe('Signed in as Sam Maple');
+    it('shows only the picture, which says who it is', async () => {
+      await show({ personName: 'Sam Maple', pictureUrl: PICTURE });
+      expect(byId('fistful-account-button').getAttribute('aria-label')).toBe('Signed in to Fistful as Sam Maple');
+      expect(isMenuOpen()).toBe(false);
       expect(fistful.countDevice).toHaveBeenCalledWith(true);
       const picture = byId('fistful-avatar').querySelector('img');
       expect(picture.getAttribute('src')).toBe(PICTURE);
@@ -108,7 +112,50 @@ describe('Fistful offer during a sync', () => {
     it('does without the picture when the page refuses it', async () => {
       global.GM_addElement = vi.fn(() => { throw new Error('refused'); });
       await show({ personName: 'Sam Maple', pictureUrl: PICTURE });
-      expect(status()).toBe('Signed in as Sam Maple');
+      expect(byId('fistful-avatar').textContent).toBe('S');
+    });
+
+    describe('the menu', () => {
+      beforeEach(async () => {
+        await show({ personName: 'Sam Maple' });
+        byId('fistful-account-button').click();
+      });
+
+      it('opens with the name, what is kept, and the way out', () => {
+        expect(isMenuOpen()).toBe(true);
+        expect(status()).toBe('Signed in as Sam Maple');
+        expect(byId('fistful-account-privacy-link').href).toBe('https://fistful.app/privacy');
+      });
+
+      it('closes on a second press, a press elsewhere and Escape', () => {
+        byId('fistful-account-button').click();
+        expect(isMenuOpen()).toBe(false);
+        byId('fistful-account-button').click();
+        byId('fistful-status').click();
+        expect(isMenuOpen()).toBe(true);
+        document.body.click();
+        expect(isMenuOpen()).toBe(false);
+        byId('fistful-account-button').click();
+        byId('fistful-sign-out-button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(isMenuOpen()).toBe(false);
+        expect(document.activeElement).toBe(byId('fistful-account-button'));
+      });
+
+      it('signs out, and offers to sign in again', async () => {
+        byId('fistful-sign-out-button').click();
+        await settle();
+        expect(fistful.disconnectFistful).toHaveBeenCalledTimes(1);
+        expect(byId('fistful-account')).toBeNull();
+        expect(byId('fistful-offer-sign-in')).not.toBeNull();
+      });
+
+      it('stays when signing out did not work', async () => {
+        fistful.disconnectFistful.mockRejectedValueOnce(new Error('offline'));
+        byId('fistful-sign-out-button').click();
+        await settle();
+        expect(byId('fistful-sign-out-button').disabled).toBe(false);
+        expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('still signed in'), 'error');
+      });
     });
   });
 
@@ -143,28 +190,13 @@ describe('Fistful offer during a sync', () => {
       byId('fistful-offer-sign-in').click();
     });
 
-    it('takes one click, then names the person', async () => {
+    it('takes one click, then shows the person', async () => {
       expect(window.open).toHaveBeenCalledWith('https://fistful.app/connect', 'fistfulConnect', expect.any(String));
-      expect(status()).toContain('Finish signing in');
       finish({ personName: 'Sam Maple' });
       await settle();
       expect(popup.close).toHaveBeenCalled();
-      expect(status()).toBe('Signed in as Sam Maple');
-      expect(toast.show).not.toHaveBeenCalled();
-    });
-
-    it('says so on the page when the dialog was closed first', async () => {
-      dialog.close();
-      finish({ personName: 'Sam Maple' });
-      await settle();
+      expect(byId('fistful-account-button')).not.toBeNull();
       expect(toast.show).toHaveBeenCalledWith('Signed in as Sam Maple', 'info');
-    });
-
-    it('also says on the page that an update is needed', async () => {
-      dialog.close();
-      fail(new fistful.FistfulUpdateNeededError());
-      await settle();
-      expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('Update Monarch Uploader'), 'error');
     });
 
     it('offers again after Cancel', async () => {
@@ -176,7 +208,7 @@ describe('Fistful offer during a sync', () => {
     it('asks for an update when this version is too old', async () => {
       fail(new fistful.FistfulUpdateNeededError());
       await settle();
-      expect(status()).toContain('Update Monarch Uploader');
+      expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('Update Monarch Uploader'), 'error');
     });
   });
 

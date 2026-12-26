@@ -24,7 +24,7 @@ const prepared = (id) => ({
 
 function mockDialog() {
   const dialog = {
-    addNotice: vi.fn(), isCancelled: vi.fn(() => false), hideCancel: vi.fn(), showSummary: vi.fn(), initSteps: vi.fn(), updateProgress: vi.fn(), updateStepStatus: vi.fn(),
+    addCorner: vi.fn(), isCancelled: vi.fn(() => false), hideCancel: vi.fn(), showSummary: vi.fn(), initSteps: vi.fn(), updateProgress: vi.fn(), updateStepStatus: vi.fn(),
   };
   showProgressDialog.mockReturnValue(dialog);
   return dialog;
@@ -64,14 +64,14 @@ describe('syncAccountsTogether', () => {
     answer(true);
     await running;
     expect(syncAccount).toHaveBeenCalledTimes(1);
-    expect(showFistfulDuringSync).toHaveBeenCalledWith(dialog.addNotice, true);
+    expect(showFistfulDuringSync).toHaveBeenCalledWith(dialog.addCorner, true);
   });
 
   it('shows Fistful in the dialog, and does not wait for it', async () => {
     showFistfulDuringSync.mockReturnValue(new Promise(() => {}));
     await run(accountsToSync('a', 'b'));
     expect(showFistfulDuringSync).toHaveBeenCalledTimes(1);
-    expect(showFistfulDuringSync).toHaveBeenCalledWith(dialog.addNotice, false);
+    expect(showFistfulDuringSync).toHaveBeenCalledWith(dialog.addCorner, false);
     expect(syncAccount).toHaveBeenCalledTimes(2);
   });
 
