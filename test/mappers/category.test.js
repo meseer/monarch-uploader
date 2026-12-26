@@ -82,9 +82,11 @@ describe('Category Mapper', () => {
     });
 
     test('should return saved mapping when exists', () => {
-      globalThis.GM_getValue.mockReturnValue(JSON.stringify({
-        RESTAURANTS: 'Dining',
-      }));
+      globalThis.GM_getValue.mockReturnValue(
+        JSON.stringify({
+          RESTAURANTS: 'Dining',
+        }),
+      );
 
       const result = applyCategoryMapping('Restaurants', mockAvailableCategories);
       expect(result).toBe('Dining');
@@ -112,10 +114,7 @@ describe('Category Mapper', () => {
 
       expect(result).toBe('Dining');
       // Now writes to configStore (rogersbank_config) instead of legacy key
-      expect(globalThis.GM_setValue).toHaveBeenCalledWith(
-        'rogersbank_config',
-        expect.stringContaining('RESTAURANT'),
-      );
+      expect(globalThis.GM_setValue).toHaveBeenCalledWith('rogersbank_config', expect.stringContaining('RESTAURANT'));
     });
 
     test('should request manual selection for low similarity score', () => {
@@ -142,18 +141,22 @@ describe('Category Mapper', () => {
     });
 
     test('should handle trimming whitespace', () => {
-      globalThis.GM_getValue.mockReturnValue(JSON.stringify({
-        TEST: 'Shopping',
-      }));
+      globalThis.GM_getValue.mockReturnValue(
+        JSON.stringify({
+          TEST: 'Shopping',
+        }),
+      );
 
       const result = applyCategoryMapping('  Test  ', mockAvailableCategories);
       expect(result).toBe('Shopping');
     });
 
     test('should handle case-insensitive saved mappings', () => {
-      globalThis.GM_getValue.mockReturnValue(JSON.stringify({
-        DINING: 'Restaurants',
-      }));
+      globalThis.GM_getValue.mockReturnValue(
+        JSON.stringify({
+          DINING: 'Restaurants',
+        }),
+      );
 
       const result = applyCategoryMapping('dining', mockAvailableCategories);
       expect(result).toBe('Restaurants');
@@ -165,10 +168,7 @@ describe('Category Mapper', () => {
       applyCategoryMapping('Gas Station', mockAvailableCategories);
 
       // Now writes to configStore (rogersbank_config) instead of legacy key
-      expect(globalThis.GM_setValue).toHaveBeenCalledWith(
-        'rogersbank_config',
-        expect.stringContaining('GAS STATION'),
-      );
+      expect(globalThis.GM_setValue).toHaveBeenCalledWith('rogersbank_config', expect.stringContaining('GAS STATION'));
     });
 
     test('should handle JSON parse errors gracefully', () => {
@@ -191,23 +191,20 @@ describe('Category Mapper', () => {
       saveUserCategorySelection('Fast Food', 'Dining');
 
       // Now writes to configStore (rogersbank_config) only — no legacy key
-      expect(globalThis.GM_setValue).toHaveBeenCalledWith(
-        'rogersbank_config',
-        expect.stringContaining('FAST FOOD'),
-      );
+      expect(globalThis.GM_setValue).toHaveBeenCalledWith('rogersbank_config', expect.stringContaining('FAST FOOD'));
     });
 
     test('should update existing mappings', () => {
-      globalThis.GM_getValue.mockReturnValue(JSON.stringify({
-        EXISTING: 'Old Category',
-      }));
+      globalThis.GM_getValue.mockReturnValue(
+        JSON.stringify({
+          EXISTING: 'Old Category',
+        }),
+      );
 
       saveUserCategorySelection('New Category', 'Shopping');
 
       // Now writes to configStore (rogersbank_config) only — no legacy key
-      const configCall = globalThis.GM_setValue.mock.calls.find(
-        (call) => call[0] === 'rogersbank_config',
-      );
+      const configCall = globalThis.GM_setValue.mock.calls.find((call) => call[0] === 'rogersbank_config');
       expect(configCall).toBeTruthy();
       expect(configCall[1]).toContain('NEW CATEGORY');
     });
@@ -417,9 +414,7 @@ describe('Category Mapper', () => {
     });
 
     test('should handle categories without groups', () => {
-      const categoriesWithoutGroups = [
-        { id: 1, name: 'No Group Category' },
-      ];
+      const categoriesWithoutGroups = [{ id: 1, name: 'No Group Category' }];
 
       const result = calculateAllCategorySimilarities('test', categoriesWithoutGroups);
 
@@ -433,16 +428,16 @@ describe('Category Mapper', () => {
         {
           id: 1,
           merchant: { categoryDescription: 'Restaurants' },
-          amount: -25.00,
+          amount: -25.0,
         },
         {
           id: 2,
           merchant: { category: 'Gas Stations' },
-          amount: -45.00,
+          amount: -45.0,
         },
         {
           id: 3,
-          amount: -15.00,
+          amount: -15.0,
           // No merchant category
         },
       ];
@@ -501,9 +496,9 @@ describe('Category Mapper', () => {
 
     test('should handle transactions without merchant info', () => {
       const transactions = [
-        { id: 1, amount: -10.00 },
-        { id: 2, merchant: {}, amount: -20.00 },
-        { id: 3, merchant: null, amount: -30.00 },
+        { id: 1, amount: -10.0 },
+        { id: 2, merchant: {}, amount: -20.0 },
+        { id: 3, merchant: null, amount: -30.0 },
       ];
 
       const result = applyCategoryMappingBatch(transactions, mockAvailableCategories);
@@ -523,7 +518,7 @@ describe('Category Mapper', () => {
         {
           id: 1,
           merchant: { categoryDescription: 'Restaurants' },
-          amount: -25.00,
+          amount: -25.0,
           date: '2024-01-15',
           description: 'Test Restaurant',
         },
@@ -533,7 +528,7 @@ describe('Category Mapper', () => {
 
       expect(result[0]).toMatchObject({
         id: 1,
-        amount: -25.00,
+        amount: -25.0,
         date: '2024-01-15',
         description: 'Test Restaurant',
         merchant: { categoryDescription: 'Restaurants' },
@@ -629,9 +624,7 @@ describe('Category Mapper', () => {
         saveUserWealthsimpleCategorySelection('New Merchant', 'Shopping');
 
         // Now writes to configStore (wealthsimple_config) only — no legacy key
-        const configCall = globalThis.GM_setValue.mock.calls.find(
-          (call) => call[0] === 'wealthsimple_config',
-        );
+        const configCall = globalThis.GM_setValue.mock.calls.find((call) => call[0] === 'wealthsimple_config');
         expect(configCall).toBeTruthy();
         expect(configCall[1]).toContain('NEW MERCHANT');
       });
@@ -644,10 +637,7 @@ describe('Category Mapper', () => {
         saveUserCategorySelection('Rogers Category', 'Dining');
 
         // Now writes to configStore (rogersbank_config)
-        expect(globalThis.GM_setValue).toHaveBeenCalledWith(
-          'rogersbank_config',
-          expect.any(String),
-        );
+        expect(globalThis.GM_setValue).toHaveBeenCalledWith('rogersbank_config', expect.any(String));
 
         vi.clearAllMocks();
 
@@ -661,10 +651,7 @@ describe('Category Mapper', () => {
         saveUserWealthsimpleCategorySelection('Wealthsimple Merchant', 'Shopping');
 
         // Now writes to configStore (wealthsimple_config)
-        expect(globalThis.GM_setValue).toHaveBeenCalledWith(
-          'wealthsimple_config',
-          expect.any(String),
-        );
+        expect(globalThis.GM_setValue).toHaveBeenCalledWith('wealthsimple_config', expect.any(String));
       });
     });
   });

@@ -157,4 +157,3 @@ export function resolveNotesTransactionId({
 
   return '';
 }
-

@@ -32,9 +32,7 @@ import type { AccountMappingOptions, IntegrationAccountDefaults, IntegrationApi 
  * without the capability, or an existing account was selected), so the mapping
  * payload is unchanged for everyone else.
  */
-function extractCardholderSettings(
-  monarchAccount: Record<string, unknown>,
-): Record<string, string> {
+function extractCardholderSettings(monarchAccount: Record<string, unknown>): Record<string, string> {
   const settings: Record<string, string> = {};
 
   const ownerMode = monarchAccount[ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE];
@@ -107,7 +105,8 @@ function toStoredMonarchAccount(account: Record<string, unknown>): Record<string
  * deleted. When Monarch cannot be asked, the stored one is trusted.
  */
 async function refreshMonarchAccount(
-  stored: Record<string, unknown>, loadMonarchAccounts: () => Promise<MonarchAccounts>,
+  stored: Record<string, unknown>,
+  loadMonarchAccounts: () => Promise<MonarchAccounts>,
 ): Promise<Record<string, unknown> | null> {
   try {
     const accounts = await loadMonarchAccounts();
@@ -120,7 +119,10 @@ async function refreshMonarchAccount(
 }
 
 /** The account's balance for the selector, or nothing when it cannot be loaded */
-async function loadBalance(api: ResolveAccountMappingParams['api'], accountId: string): Promise<Record<string, unknown>> {
+async function loadBalance(
+  api: ResolveAccountMappingParams['api'],
+  accountId: string,
+): Promise<Record<string, unknown>> {
   const busy = showBusyOverlay('Loading the balance...');
   try {
     const balance = await api?.getBalance?.(accountId);
@@ -157,7 +159,12 @@ async function loadBalance(api: ResolveAccountMappingParams['api'], accountId: s
  * @returns {Promise<{monarchAccount?: Object, skipped?: boolean, cancelled?: boolean}>}
  */
 export async function resolveAccountMapping({
-  integrationId, manifest, api, account, accountDisplayName, buildAccountEntry,
+  integrationId,
+  manifest,
+  api,
+  account,
+  accountDisplayName,
+  buildAccountEntry,
   loadMonarchAccounts = createMonarchAccountsLoader(),
 }: ResolveAccountMappingParams): Promise<ResolveAccountMappingResult> {
   const accountId = account.accountId;
@@ -171,10 +178,12 @@ export async function resolveAccountMapping({
 
   // 2. Check existing mapping
   const stored = accountService.getMonarchAccountMapping(integrationId, accountId) as Record<string, unknown> | null;
-  const existing = stored && manifest.accountMapping?.refresh ? await refreshMonarchAccount(stored, loadMonarchAccounts) : stored;
+  const existing =
+    stored && manifest.accountMapping?.refresh ? await refreshMonarchAccount(stored, loadMonarchAccounts) : stored;
   if (stored && existing && manifest.accountMapping?.refresh) {
     accountService.updateAccountInList(integrationId, accountId, {
-      monarchAccount: existing, [manifest.accountKeyName]: buildAccountEntry(account),
+      monarchAccount: existing,
+      [manifest.accountKeyName]: buildAccountEntry(account),
     });
   }
   if (existing) {
@@ -183,9 +192,14 @@ export async function resolveAccountMapping({
     // own choice from the settings toggle, so it is never overwritten.
     const accountDefaults = manifest.accountDefaultsForAccount?.(account);
     const defaultInvertBalance = accountDefaults?.settings?.invertBalance;
-    if (typeof defaultInvertBalance === 'boolean' && storedAccount
-      && typeof storedAccount.invertBalance !== 'boolean') {
-      const updated = accountService.updateAccountInList(integrationId, accountId, { invertBalance: defaultInvertBalance });
+    if (
+      typeof defaultInvertBalance === 'boolean' &&
+      storedAccount &&
+      typeof storedAccount.invertBalance !== 'boolean'
+    ) {
+      const updated = accountService.updateAccountInList(integrationId, accountId, {
+        invertBalance: defaultInvertBalance,
+      });
       if (!updated) throw new Error(`Failed to update balance direction for ${integrationId} account ${accountId}`);
     }
 
@@ -206,9 +220,11 @@ export async function resolveAccountMapping({
     // Monarch-account UI and only needs to know whether to offer the controls.
     supportsCardholders: hasCapability(integrationId, 'hasCardholders'),
     ...(manifest.accountMapping?.showBalance ? await loadBalance(api, accountId) : {}),
-    ...(stored ? {
-      warningMessage: `The previously mapped account "${stored.displayName}" was not found in Monarch and may have been deleted. Please select or create a new account.`,
-    } : {}),
+    ...(stored
+      ? {
+          warningMessage: `The previously mapped account "${stored.displayName}" was not found in Monarch and may have been deleted. Please select or create a new account.`,
+        }
+      : {}),
   } as Record<string, unknown>;
 
   const monarchAccountRaw = await new Promise((resolve) => {
@@ -259,7 +275,7 @@ export async function resolveAccountMapping({
       monarchAccount: toStoredMonarchAccount(monarchAccount),
       syncEnabled: true,
       // Another Monarch account in place of a deleted one goes on from the last sync
-      lastSyncDate: stored ? storedAccount?.lastSyncDate ?? null : null,
+      lastSyncDate: stored ? (storedAccount?.lastSyncDate ?? null) : null,
       ...settingsDefaults,
       ...cardholderSettings,
     };

@@ -45,9 +45,10 @@ export function readAuthorization(scope: string): string | null {
     if (!key?.startsWith(TOKEN_KEY_PREFIX)) continue;
     try {
       const entry = JSON.parse(sessionStorage.getItem(key) || '{}') as OidcEntry;
-      const isUsable = Boolean(entry.access_token)
-        && (entry.scope || '').split(' ').includes(scope)
-        && (entry.expires_at ?? 0) * 1000 > Date.now();
+      const isUsable =
+        Boolean(entry.access_token) &&
+        (entry.scope || '').split(' ').includes(scope) &&
+        (entry.expires_at ?? 0) * 1000 > Date.now();
       if (isUsable && (entry.expires_at ?? 0) > (best?.expires_at ?? 0)) best = entry;
     } catch {
       debugLog('[Questrade] Skipping an unreadable session entry');
@@ -67,7 +68,9 @@ export async function waitForAuthorization(scope: string): Promise<string | null
   let authorization = readAuthorization(scope);
   for (const delay of RETRY_DELAYS_MS) {
     if (authorization) break;
-    await new Promise((resolve) => { setTimeout(resolve, delay); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, delay);
+    });
     authorization = readAuthorization(scope);
   }
   return authorization;

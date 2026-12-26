@@ -11,11 +11,26 @@
 import { readStoredSetup, saveStoredSetup, type PartChange, type StoredPart } from '../../api/fistfulSetup';
 import { STORAGE } from '../../core/config';
 import {
-  browserStorage, dropSetupInMemory, getSetupOnlyOnFistful, moveSetupToMemory, moveSetupToStorage, type SetupOwner,
+  browserStorage,
+  dropSetupInMemory,
+  getSetupOnlyOnFistful,
+  moveSetupToMemory,
+  moveSetupToStorage,
+  type SetupOwner,
 } from '../../core/storageAdapter';
 import type { SetupLock } from './setupLock';
 import {
-  getSetupKeys, isAccountPart, isKnownPart, isOnlyProgress, isPlaceIntact, isSame, mergeContents, readParts, writePart, type Contents, type Part,
+  getSetupKeys,
+  isAccountPart,
+  isKnownPart,
+  isOnlyProgress,
+  isPlaceIntact,
+  isSame,
+  mergeContents,
+  readParts,
+  writePart,
+  type Contents,
+  type Part,
 } from './setupParts';
 
 /** The shape of the contents that this version writes. It leaves parts in a newer one alone. */
@@ -72,7 +87,10 @@ export class OldSetupKeyError extends Error {
 }
 
 const startOver = (personId: string): Agreement => ({
-  personId, revision: 0, generation: 0, parts: {},
+  personId,
+  revision: 0,
+  generation: 0,
+  parts: {},
 });
 
 /** It holds the whole setup, so it is stored in this browser only if the setup is */
@@ -147,7 +165,9 @@ export function hasNewSetupKey(): boolean {
 
 export function acceptNewSetupKey(): void {
   const agreement = readAgreement();
-  if (agreement && getSetupOnlyOnFistful()) browserStorage.set(STORAGE.FISTFUL_SETUP_ONLY, { owner: agreement.personId, generation: agreement.generation });
+  if (agreement && getSetupOnlyOnFistful()) {
+    browserStorage.set(STORAGE.FISTFUL_SETUP_ONLY, { owner: agreement.personId, generation: agreement.generation });
+  }
 }
 
 /** Store the setup in this browser again, beside the copy on Fistful */
@@ -171,7 +191,10 @@ export function hasUnsavedSetup(withLocked: boolean): boolean {
     .map(([, { name, contents }]) => ({ name, contents }));
   const here = readParts().filter(({ isLocked }) => withLocked || !isLocked);
   const contentsHere = new Map(here.map(({ name, contents }) => [name, contents]));
-  return here.length !== agreed.length || agreed.some(({ name, contents }) => !isSame(contentsHere.get(name) ?? null, contents));
+  return (
+    here.length !== agreed.length ||
+    agreed.some(({ name, contents }) => !isSame(contentsHere.get(name) ?? null, contents))
+  );
 }
 
 /**
@@ -180,8 +203,12 @@ export function hasUnsavedSetup(withLocked: boolean): boolean {
  * in every browser.
  */
 function dropLostParts(agreement: Agreement): boolean {
-  const lost = Object.keys(agreement.parts).filter((id) => agreement.parts[id].contents !== null && !isPlaceIntact(agreement.parts[id].name));
-  lost.forEach((id) => { delete agreement.parts[id]; });
+  const lost = Object.keys(agreement.parts).filter(
+    (id) => agreement.parts[id].contents !== null && !isPlaceIntact(agreement.parts[id].name),
+  );
+  lost.forEach((id) => {
+    delete agreement.parts[id];
+  });
   if (lost.length > 0) agreement.revision = 0;
   return lost.length > 0;
 }
@@ -193,12 +220,14 @@ export function noticeLostSetup(): void {
 }
 
 /** Fistful's parts, opened. Those this version can't place or read are left out. */
-async function openParts(stored: StoredPart[], agreement: Agreement, lock: SetupLock | null): Promise<Array<AgreedPart & { id: string }>> {
+async function openParts(
+  stored: StoredPart[],
+  agreement: Agreement,
+  lock: SetupLock | null,
+): Promise<Array<AgreedPart & { id: string }>> {
   const opened: Array<AgreedPart & { id: string }> = [];
   const newer = new Set(agreement.newer);
-  for (const {
-    id, version, format, open, locked,
-  } of stored) {
+  for (const { id, version, format, open, locked } of stored) {
     if (format > FORMAT) {
       newer.add(id);
     } else if (open !== undefined) {
@@ -207,7 +236,9 @@ async function openParts(stored: StoredPart[], agreement: Agreement, lock: Setup
       const name = agreement.parts[id]?.name;
       if (name) opened.push({ id, name, version, contents: null });
     } else if (lock) {
-      const { name, contents } = await lock.open(id, locked).catch(() => { throw new OldSetupKeyError(); }) as { name: string; contents: Contents };
+      const { name, contents } = (await lock.open(id, locked).catch(() => {
+        throw new OldSetupKeyError();
+      })) as { name: string; contents: Contents };
       opened.push({ id, name, version, contents });
     }
   }
@@ -243,7 +274,11 @@ function takeIn(agreement: Agreement, incoming: Array<AgreedPart & { id: string 
 }
 
 /** What this browser has that Fistful has not */
-async function collectChanges(agreement: Agreement, here: Part[], lock: SetupLock | null): Promise<Array<{ change: PartChange; part: AgreedPart }>> {
+async function collectChanges(
+  agreement: Agreement,
+  here: Part[],
+  lock: SetupLock | null,
+): Promise<Array<{ change: PartChange; part: AgreedPart }>> {
   const changes: Array<{ change: PartChange; part: AgreedPart }> = [];
   const newer = new Set(agreement.newer);
   const seen = new Set<string>();
@@ -258,7 +293,9 @@ async function collectChanges(agreement: Agreement, here: Part[], lock: SetupLoc
         id,
         replaces: before?.version ?? 0,
         format: FORMAT,
-        ...(isLocked && lock ? { locked: await lock.lock(id, { name, contents }) } : { open: JSON.stringify(contents) }),
+        ...(isLocked && lock
+          ? { locked: await lock.lock(id, { name, contents }) }
+          : { open: JSON.stringify(contents) }),
         ...(before?.contents && isOnlyProgress(before.contents, contents) ? { keepOld: false } : {}),
       },
       part: { name, version: 0, contents },
@@ -266,7 +303,15 @@ async function collectChanges(agreement: Agreement, here: Part[], lock: SetupLoc
   }
   for (const [id, before] of Object.entries(agreement.parts)) {
     const isReadable = id === before.name;
-    if (before.contents === null || seen.has(id) || newer.has(id) || (!isReadable && !lock) || !isPlaceIntact(before.name)) continue;
+    if (
+      before.contents === null ||
+      seen.has(id) ||
+      newer.has(id) ||
+      (!isReadable && !lock) ||
+      !isPlaceIntact(before.name)
+    ) {
+      continue;
+    }
     changes.push({ change: { id, replaces: before.version, format: FORMAT }, part: { ...before, contents: null } });
   }
   return changes.slice(0, MOST_CHANGES_PER_SAVE);
@@ -296,7 +341,10 @@ async function exchange(personId: string, lock: SetupLock | null): Promise<void>
     // Turned off meanwhile
     if (!readAgreement()) return;
     const known = agreement.differences ?? [];
-    agreement.differences = [...known, ...takeIn(agreement, incoming).filter(({ name }) => !known.some((one) => one.name === name))];
+    agreement.differences = [
+      ...known,
+      ...takeIn(agreement, incoming).filter(({ name }) => !known.some((one) => one.name === name)),
+    ];
     // Without the key some of it was left out, so it has to be asked for again
     if (lock) agreement.revision = stored.revision;
     // Before anything waits: what was taken in has replaced this browser's choices
@@ -311,7 +359,11 @@ async function exchange(personId: string, lock: SetupLock | null): Promise<void>
       return;
     }
 
-    const result = await saveStoredSetup(crypto.randomUUID(), agreement.generation, changes.map(({ change }) => change));
+    const result = await saveStoredSetup(
+      crypto.randomUUID(),
+      agreement.generation,
+      changes.map(({ change }) => change),
+    );
     if (!readAgreement()) return;
     for (const { change, part } of changes) {
       if (result.saved.includes(change.id)) agreement.parts[change.id] = { ...part, version: result.revision };
@@ -364,7 +416,9 @@ export async function isSetupOnFistful(): Promise<boolean> {
 export async function readAccountsOnFistful(lock: SetupLock): Promise<Contents[]> {
   const { parts, generation } = await readStoredSetup(0);
   checkGeneration(lock, generation);
-  return (await openParts(parts, startOver(''), lock)).flatMap(({ name, contents }) => (isAccountPart(name) && contents ? [contents] : []));
+  return (await openParts(parts, startOver(''), lock)).flatMap(({ name, contents }) =>
+    isAccountPart(name) && contents ? [contents] : [],
+  );
 }
 
 /** Where the user still has to say whose choices to use */
@@ -380,7 +434,9 @@ export function settleDifferences(useMine: boolean): void {
   if (useMine) {
     const here = new Map(readParts().map(({ name, contents }) => [name, contents]));
     // What changed since, such as the date of the last sync, stays
-    getDifferences().forEach(({ name, theirs, mine }) => writePart(name, mergeContents(theirs, mine, here.get(name) ?? theirs)));
+    getDifferences().forEach(({ name, theirs, mine }) =>
+      writePart(name, mergeContents(theirs, mine, here.get(name) ?? theirs)),
+    );
   }
   writeAgreement({ ...agreement, differences: [] });
 }

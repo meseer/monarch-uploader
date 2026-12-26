@@ -232,7 +232,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
 
       const result = formatManagedOrderNotes(activity, managedActivity, false);
 
-      expect(result).toBe('Bought 0.8257 shares of iShares Edge MSCI Min Vol Emerging Mkt ETF (EEMV) at CAD$11.165 per share\nTotal CAD$9.22');
+      expect(result).toBe(
+        'Bought 0.8257 shares of iShares Edge MSCI Min Vol Emerging Mkt ETF (EEMV) at CAD$11.165 per share\nTotal CAD$9.22',
+      );
     });
 
     it('should format sell order with all fields correctly', () => {
@@ -251,7 +253,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
 
       const result = formatManagedOrderNotes(activity, managedActivity, true);
 
-      expect(result).toBe('Sold 5.5 shares of iShares Core MSCI All Country World ex Canada Index ETF (XAW) at CAD$27.32 per share\nTotal CAD$150.25');
+      expect(result).toBe(
+        'Sold 5.5 shares of iShares Core MSCI All Country World ex Canada Index ETF (XAW) at CAD$27.32 per share\nTotal CAD$150.25',
+      );
     });
 
     it('should handle USD currency', () => {
@@ -259,7 +263,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
         currency: 'USD',
         assetSymbol: 'VTI',
         assetQuantity: 2.0,
-        amount: 500.00,
+        amount: 500.0,
         assetName: 'Vanguard Total Stock Market ETF',
       };
       const managedActivity = {
@@ -270,7 +274,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
 
       const result = formatManagedOrderNotes(activity, managedActivity, false);
 
-      expect(result).toBe('Bought 2 shares of Vanguard Total Stock Market ETF (VTI) at USD$250 per share\nTotal USD$500');
+      expect(result).toBe(
+        'Bought 2 shares of Vanguard Total Stock Market ETF (VTI) at USD$250 per share\nTotal USD$500',
+      );
     });
 
     it('should return basic notes when managedActivity is null', () => {
@@ -278,7 +284,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
         currency: 'CAD',
         assetSymbol: 'EEMV',
         assetQuantity: 1,
-        amount: 15.00,
+        amount: 15.0,
         assetName: 'iShares Edge MSCI Min Vol Emerging Mkt ETF',
       };
 
@@ -292,7 +298,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
         currency: 'CAD',
         assetSymbol: 'XAW',
         assetQuantity: 2,
-        amount: 50.00,
+        amount: 50.0,
         assetName: 'Some ETF',
       };
 
@@ -306,7 +312,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
         currency: 'CAD',
         assetSymbol: 'VFV',
         assetQuantity: 3,
-        amount: 300.00,
+        amount: 300.0,
         assetName: null,
       };
       const managedActivity = {
@@ -325,7 +331,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
         currency: 'CAD',
         assetSymbol: 'EEMV',
         assetQuantity: 1,
-        amount: 15.00,
+        amount: 15.0,
         assetName: 'Some ETF',
       };
       const managedActivity = {
@@ -356,7 +362,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
         currency: 'CAD',
         assetSymbol: 'VFV',
         assetQuantity: 5, // This should be ignored
-        amount: 500.00,
+        amount: 500.0,
         assetName: 'Vanguard S&P 500 Index ETF',
       };
       const managedActivity = {
@@ -367,7 +373,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
 
       const result = formatManagedOrderNotes(activity, managedActivity, false);
 
-      expect(result).toBe('Bought 3.5 shares of Vanguard S&P 500 Index ETF (VFV) at CAD$142.86 per share\nTotal CAD$500');
+      expect(result).toBe(
+        'Bought 3.5 shares of Vanguard S&P 500 Index ETF (VFV) at CAD$142.86 per share\nTotal CAD$500',
+      );
     });
   });
 
@@ -388,7 +396,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
 
       const result = formatManagedOrderNotes(activity, managedActivity, true);
 
-      expect(result).toBe('Sold 1.1279 shares of Global Sustainable World Equity Fund (GSWO) at USD$62.57 per share\nTotal USD$70.63');
+      expect(result).toBe(
+        'Sold 1.1279 shares of Global Sustainable World Equity Fund (GSWO) at USD$62.57 per share\nTotal USD$70.63',
+      );
     });
 
     it('should use absolute value of negative quantity for buy orders too', () => {
@@ -396,7 +406,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
         type: 'MANAGED_BUY',
         currency: 'CAD',
         assetSymbol: 'VFV',
-        amount: 100.00,
+        amount: 100.0,
         assetName: 'Vanguard S&P 500 Index ETF',
       };
       const managedActivity = {
@@ -429,7 +439,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
 
       const result = formatInvestmentOrderNotes(activity, extendedOrder);
 
-      expect(result).toBe('Sold 1.1279 shares of Global Sustainable World Equity Fund (GSWO) at USD$62.57 per share\nTotal USD$70.63');
+      expect(result).toBe(
+        'Sold 1.1279 shares of Global Sustainable World Equity Fund (GSWO) at USD$62.57 per share\nTotal USD$70.63',
+      );
     });
 
     it('should pass isSell=false for MANAGED_BUY transactions', () => {
@@ -449,7 +461,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
 
       const result = formatInvestmentOrderNotes(activity, extendedOrder);
 
-      expect(result).toBe('Bought 0.8257 shares of iShares Edge MSCI Min Vol Emerging Mkt ETF (EEMV) at CAD$11.165 per share\nTotal CAD$9.22');
+      expect(result).toBe(
+        'Bought 0.8257 shares of iShares Edge MSCI Min Vol Emerging Mkt ETF (EEMV) at CAD$11.165 per share\nTotal CAD$9.22',
+      );
     });
 
     it('should pass isSell=true for DIY_SELL transactions with managed order data', () => {
@@ -469,7 +483,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
 
       const result = formatInvestmentOrderNotes(activity, extendedOrder);
 
-      expect(result).toBe('Sold 5.5 shares of iShares Core MSCI All Country World ex Canada Index ETF (XAW) at CAD$27.32 per share\nTotal CAD$150.25');
+      expect(result).toBe(
+        'Sold 5.5 shares of iShares Core MSCI All Country World ex Canada Index ETF (XAW) at CAD$27.32 per share\nTotal CAD$150.25',
+      );
     });
   });
 
@@ -495,7 +511,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
       const result = rule.process(tx, enrichmentMap);
 
       expect(result.category).toBe('Sell');
-      expect(result.notes).toBe('Sold 1.1279 shares of Global Sustainable World Equity Fund (GSWO) at USD$62.57 per share\nTotal USD$70.63');
+      expect(result.notes).toBe(
+        'Sold 1.1279 shares of Global Sustainable World Equity Fund (GSWO) at USD$62.57 per share\nTotal USD$70.63',
+      );
     });
 
     it('should produce Bought notes for MANAGED_BUY with enrichment data', () => {
@@ -519,7 +537,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
       const result = rule.process(tx, enrichmentMap);
 
       expect(result.category).toBe('Buy');
-      expect(result.notes).toBe('Bought 0.8257 shares of iShares Edge MSCI Min Vol Emerging Mkt ETF (EEMV) at CAD$11.165 per share\nTotal CAD$9.22');
+      expect(result.notes).toBe(
+        'Bought 0.8257 shares of iShares Edge MSCI Min Vol Emerging Mkt ETF (EEMV) at CAD$11.165 per share\nTotal CAD$9.22',
+      );
     });
   });
 
@@ -740,8 +760,8 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
 
       expect(result).toBe(
         'Market order Buy 0.000109 BTC\n' +
-        'Filled 0.00010891 @ CAD$91358.8685646, fees: CAD$0.0897908481 (fee: CAD$0.04, swap: CAD$0.0497908481)\n' +
-        'Total CAD$10',
+          'Filled 0.00010891 @ CAD$91358.8685646, fees: CAD$0.0897908481 (fee: CAD$0.04, swap: CAD$0.0497908481)\n' +
+          'Total CAD$10',
       );
     });
 
@@ -768,8 +788,8 @@ describe('Wealthsimple Transaction Rules Engine - Investment Grants & Crypto', (
 
       expect(result).toBe(
         'Limit order Buy 0.001 BTC @ 90000 Limit day\n' +
-        'Filled 0.001 @ CAD$89500, fees: CAD$0.09 (fee: CAD$0.04, swap: CAD$0.05)\n' +
-        'Total CAD$89.59',
+          'Filled 0.001 @ CAD$89500, fees: CAD$0.09 (fee: CAD$0.04, swap: CAD$0.05)\n' +
+          'Total CAD$89.59',
       );
     });
 

@@ -4,10 +4,26 @@ import { buildSettledRows, processRow } from '../../../src/integrations/ia/sinks
 const contract = { no: '7654321', type: 'PART' };
 
 const cashRow = (overrides = {}) => ({
-  date: '2025-01-15', typeLabel: 'Contribution', amount: 100, accountLabel: 'Regular account', subKey: 'regular', unitValue: 0, option: 'Transitory Account', units: 0, ...overrides,
+  date: '2025-01-15',
+  typeLabel: 'Contribution',
+  amount: 100,
+  accountLabel: 'Regular account',
+  subKey: 'regular',
+  unitValue: 0,
+  option: 'Transitory Account',
+  units: 0,
+  ...overrides,
 });
 const fundRow = (overrides = {}) => ({
-  date: '2025-01-15', typeLabel: 'Contribution investment', amount: 60, accountLabel: 'Regular account', subKey: 'regular', unitValue: 20, option: 'Fund 1', units: 3, ...overrides,
+  date: '2025-01-15',
+  typeLabel: 'Contribution investment',
+  amount: 60,
+  accountLabel: 'Regular account',
+  subKey: 'regular',
+  unitValue: 20,
+  option: 'Fund 1',
+  units: 3,
+  ...overrides,
 });
 
 describe('buildSettledRows', () => {
@@ -37,7 +53,9 @@ describe('buildSettledRows', () => {
   it('keeps ids for earlier rows unchanged when a new identical row is added later', async () => {
     const before = await buildSettledRows(contract, 'regular', [cashRow(), cashRow()]);
     const after = await buildSettledRows(contract, 'regular', [cashRow(), cashRow(), cashRow()]);
-    expect(after.settled.slice(0, 2).map((r) => r.referenceNumber)).toEqual(before.settled.map((r) => r.referenceNumber));
+    expect(after.settled.slice(0, 2).map((r) => r.referenceNumber)).toEqual(
+      before.settled.map((r) => r.referenceNumber),
+    );
   });
 
   it('does not depend on localized labels, so switching the portal language creates no duplicates', async () => {
@@ -61,13 +79,18 @@ describe('buildSettledRows', () => {
   });
 
   it('reports unclassifiable rows as invalid, without amounts or account details', async () => {
-    const { settled, invalid } = await buildSettledRows(contract, 'regular', [cashRow({ typeLabel: 'Adjustment' }), cashRow()]);
+    const { settled, invalid } = await buildSettledRows(contract, 'regular', [
+      cashRow({ typeLabel: 'Adjustment' }),
+      cashRow(),
+    ]);
     expect(settled).toHaveLength(1);
-    expect(invalid).toEqual([{
-      date: '2025-01-15',
-      description: 'Adjustment',
-      reasons: ['Skipped because the direction of this cash transaction is unknown.'],
-    }]);
+    expect(invalid).toEqual([
+      {
+        date: '2025-01-15',
+        description: 'Adjustment',
+        reasons: ['Skipped because the direction of this cash transaction is unknown.'],
+      },
+    ]);
   });
 });
 
@@ -77,7 +100,13 @@ describe('processRow', () => {
   it('maps a contribution to a positive Transfer', async () => {
     const tx = processRow(await settle(cashRow()));
     expect(tx).toMatchObject({
-      date: '2025-01-15', merchant: 'Contribution', amount: 100, autoCategory: 'Transfer', isPending: false, pendingId: null, notes: '',
+      date: '2025-01-15',
+      merchant: 'Contribution',
+      amount: 100,
+      autoCategory: 'Transfer',
+      isPending: false,
+      pendingId: null,
+      notes: '',
     });
     expect(tx.originalStatement).toBe('Contribution | Regular account');
   });
@@ -89,13 +118,28 @@ describe('processRow', () => {
   });
 
   it('maps outflows with the opposite signs', async () => {
-    expect(processRow(await settle(fundRow({ typeLabel: 'Withdrawal investment', units: -3 })))).toMatchObject({ amount: 60, autoCategory: 'Sell' });
-    expect(processRow(await settle(cashRow({ typeLabel: 'Withdrawal' })))).toMatchObject({ amount: -100, autoCategory: 'Transfer', merchant: 'Withdrawal' });
-    expect(processRow(await settle(cashRow({ typeLabel: 'Fees', amount: 12.5 })))).toMatchObject({ amount: -12.5, autoCategory: 'Financial Fees', merchant: 'Fees' });
+    expect(processRow(await settle(fundRow({ typeLabel: 'Withdrawal investment', units: -3 })))).toMatchObject({
+      amount: 60,
+      autoCategory: 'Sell',
+    });
+    expect(processRow(await settle(cashRow({ typeLabel: 'Withdrawal' })))).toMatchObject({
+      amount: -100,
+      autoCategory: 'Transfer',
+      merchant: 'Withdrawal',
+    });
+    expect(processRow(await settle(cashRow({ typeLabel: 'Fees', amount: 12.5 })))).toMatchObject({
+      amount: -12.5,
+      autoCategory: 'Financial Fees',
+      merchant: 'Fees',
+    });
   });
 
   it('nets a contribution to zero across its Transfer and Buy rows', async () => {
-    const { settled } = await buildSettledRows(contract, 'regular', [cashRow(), fundRow({ amount: 60 }), fundRow({ amount: 40, option: 'Fund 2', units: 2 })]);
+    const { settled } = await buildSettledRows(contract, 'regular', [
+      cashRow(),
+      fundRow({ amount: 60 }),
+      fundRow({ amount: 40, option: 'Fund 2', units: 2 }),
+    ]);
     const total = settled.map((r) => processRow(r).amount).reduce((a, b) => a + b, 0);
     expect(total).toBeCloseTo(0, 2);
   });
@@ -145,8 +189,15 @@ describe('syncHooks', () => {
   it('always notes fund details and adds the contribution type only when asked', () => {
     const tx = { notes: '2 units @ 20', details: 'Regular account' };
     expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: false })).toBe('2 units @ 20');
-    expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: true })).toBe('2 units @ 20\nRegular account');
-    expect(syncHooks.buildTransactionNotes({ notes: '', details: 'Regular account' }, { storeTransactionDetailsInNotes: false })).toBe('');
+    expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: true })).toBe(
+      '2 units @ 20\nRegular account',
+    );
+    expect(
+      syncHooks.buildTransactionNotes(
+        { notes: '', details: 'Regular account' },
+        { storeTransactionDetailsInNotes: false },
+      ),
+    ).toBe('');
   });
 
   it('suggests the oldest transaction date of the account as the first sync date', async () => {
@@ -158,7 +209,8 @@ describe('syncHooks', () => {
       }),
     };
     expect(await syncHooks.suggestStartDate(api, accountId)).toEqual({
-      date: '2022-03-15', description: 'Date of the oldest transaction in this account',
+      date: '2022-03-15',
+      description: 'Date of the oldest transaction in this account',
     });
     expect(api.getTransactions).toHaveBeenCalledWith(accountId, '2021-01-01');
   });
@@ -176,7 +228,12 @@ describe('syncHooks', () => {
   });
 
   it('suggests nothing when a lookup fails', async () => {
-    expect(await syncHooks.suggestStartDate({ getEarliestAvailableDate: vi.fn().mockRejectedValue(new Error('x')) }, accountId)).toBeNull();
+    expect(
+      await syncHooks.suggestStartDate(
+        { getEarliestAvailableDate: vi.fn().mockRejectedValue(new Error('x')) },
+        accountId,
+      ),
+    ).toBeNull();
     const failing = {
       getEarliestAvailableDate: vi.fn().mockResolvedValue('2021-01-01'),
       getTransactions: vi.fn().mockRejectedValue(new Error('Not signed in')),
@@ -186,7 +243,13 @@ describe('syncHooks', () => {
 
   it('stores the account entry without any identifier beyond the contract and contribution type', () => {
     const entry = syncHooks.buildAccountEntry({
-      accountId, displayName: 'iA Group RRSP – Regular', no: contract.no, type: contract.type, contractLabel: 'RRSP', subKey: 'regular', subLabel: 'Regular',
+      accountId,
+      displayName: 'iA Group RRSP – Regular',
+      no: contract.no,
+      type: contract.type,
+      contractLabel: 'RRSP',
+      subKey: 'regular',
+      subLabel: 'Regular',
     });
     expect(entry).toEqual({
       id: accountId,
@@ -225,7 +288,10 @@ describe('syncHooks', () => {
       ]);
     });
 
-    const flows = [{ date: '2025-01-02', amount: 100 }, { date: '2025-01-04', amount: 50 }];
+    const flows = [
+      { date: '2025-01-02', amount: 100 },
+      { date: '2025-01-04', amount: 50 },
+    ];
 
     it('builds the first-sync history from zero and ends with the real balance', () => {
       const history = syncHooks.buildBalanceHistory({
@@ -288,10 +354,14 @@ describe('syncHooks', () => {
     });
 
     it('returns null when the balance is unknown', () => {
-      expect(syncHooks.buildBalanceHistory({
-        currentBalance: null, metadata: {}, fromDate: '2025-01-01', invertBalance: true,
-      })).toBeNull();
+      expect(
+        syncHooks.buildBalanceHistory({
+          currentBalance: null,
+          metadata: {},
+          fromDate: '2025-01-01',
+          invertBalance: true,
+        }),
+      ).toBeNull();
     });
   });
 });
-

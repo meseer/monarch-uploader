@@ -20,7 +20,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
           type: 'DIVIDEND',
           subType: null,
           assetSymbol: 'VFV',
-          amount: 10.50,
+          amount: 10.5,
           currency: 'CAD',
         };
 
@@ -96,7 +96,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
           type: 'DIVIDEND',
           subType: 'DIY_DIVIDEND',
           assetSymbol: 'AAPL',
-          amount: 25.00,
+          amount: 25.0,
           currency: 'USD',
         };
 
@@ -119,7 +119,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
           type: 'DIVIDEND',
           subType: 'MANUFACTURED_DIVIDEND',
           assetSymbol: 'TSLA',
-          amount: 12.50,
+          amount: 12.5,
           currency: 'USD',
         };
 
@@ -139,7 +139,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
           type: 'DIVIDEND',
           subType: 'MANUFACTURED_DIVIDEND',
           assetSymbol: 'GME',
-          amount: 5.00,
+          amount: 5.0,
           currency: 'USD',
         };
 
@@ -147,7 +147,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
           type: 'DIVIDEND',
           subType: 'DIY_DIVIDEND',
           assetSymbol: 'GME',
-          amount: 5.00,
+          amount: 5.0,
           currency: 'USD',
         };
 
@@ -168,7 +168,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
           type: 'DIVIDEND',
           subType: null,
           assetSymbol: null,
-          amount: 10.00,
+          amount: 10.0,
           currency: 'CAD',
         };
 
@@ -187,7 +187,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
           type: 'DIVIDEND',
           subType: 'DIY_DIVIDEND',
           assetSymbol: '',
-          amount: 5.00,
+          amount: 5.0,
           currency: 'USD',
         };
 
@@ -206,7 +206,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
           type: 'DIVIDEND',
           subType: null,
           assetSymbol: 'VFV',
-          amount: 20.00,
+          amount: 20.0,
           currency: null,
         };
 
@@ -223,7 +223,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
           type: 'DIVIDEND',
           subType: 'DIY_DIVIDEND',
           assetSymbol: 'XAW',
-          amount: 15.00,
+          amount: 15.0,
         };
 
         const rule = INVESTMENT_DIVIDEND_TRANSACTION_RULES.find((r) => r.id === 'dividend');
@@ -533,10 +533,34 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
       it('should produce "Upcoming dividend on {symbol}" for any null amount regardless of subType', () => {
         const rule = INVESTMENT_DIVIDEND_TRANSACTION_RULES.find((r) => r.id === 'dividend');
 
-        const nullSubType = rule.process({ type: 'DIVIDEND', subType: null, assetSymbol: 'VFV', amount: null, currency: 'CAD' });
-        const diySubType = rule.process({ type: 'DIVIDEND', subType: 'DIY_DIVIDEND', assetSymbol: 'AAPL', amount: null, currency: 'USD' });
-        const manufacturedSubType = rule.process({ type: 'DIVIDEND', subType: 'MANUFACTURED_DIVIDEND', assetSymbol: 'GME', amount: null, currency: 'CAD' });
-        const cashSubType = rule.process({ type: 'DIVIDEND', subType: 'CASH_DIVIDEND', assetSymbol: 'ZHY', amount: null, currency: 'CAD' });
+        const nullSubType = rule.process({
+          type: 'DIVIDEND',
+          subType: null,
+          assetSymbol: 'VFV',
+          amount: null,
+          currency: 'CAD',
+        });
+        const diySubType = rule.process({
+          type: 'DIVIDEND',
+          subType: 'DIY_DIVIDEND',
+          assetSymbol: 'AAPL',
+          amount: null,
+          currency: 'USD',
+        });
+        const manufacturedSubType = rule.process({
+          type: 'DIVIDEND',
+          subType: 'MANUFACTURED_DIVIDEND',
+          assetSymbol: 'GME',
+          amount: null,
+          currency: 'CAD',
+        });
+        const cashSubType = rule.process({
+          type: 'DIVIDEND',
+          subType: 'CASH_DIVIDEND',
+          assetSymbol: 'ZHY',
+          amount: null,
+          currency: 'CAD',
+        });
 
         expect(nullSubType.notes.split('\n')[0]).toBe('Upcoming dividend on VFV');
         expect(diySubType.notes.split('\n')[0]).toBe('Upcoming dividend on AAPL');
@@ -546,7 +570,13 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
 
       it('should NOT produce "Upcoming dividend" when amount is 0 (settled with zero payout)', () => {
         const rule = INVESTMENT_DIVIDEND_TRANSACTION_RULES.find((r) => r.id === 'dividend');
-        const result = rule.process({ type: 'DIVIDEND', subType: null, assetSymbol: 'VFV', amount: 0, currency: 'CAD' });
+        const result = rule.process({
+          type: 'DIVIDEND',
+          subType: null,
+          assetSymbol: 'VFV',
+          amount: 0,
+          currency: 'CAD',
+        });
 
         // amount:0 is a settled transaction (different from null/undefined)
         expect(result.notes.split('\n')[0]).toBe('Dividend on VFV: CAD$0');
@@ -573,7 +603,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
           type: 'DIVIDEND',
           subType: 'DIY_DIVIDEND',
           assetSymbol: 'VFV',
-          amount: 10.00,
+          amount: 10.0,
           currency: 'CAD',
         };
 
@@ -587,9 +617,27 @@ describe('Wealthsimple Transaction Rules Engine - Investment Dividends & Deposit
       it('should have empty technicalDetails for all subTypes', () => {
         const rule = INVESTMENT_DIVIDEND_TRANSACTION_RULES.find((r) => r.id === 'dividend');
 
-        const nullResult = rule.process({ type: 'DIVIDEND', subType: null, assetSymbol: 'VFV', amount: 10, currency: 'CAD' });
-        const diyResult = rule.process({ type: 'DIVIDEND', subType: 'DIY_DIVIDEND', assetSymbol: 'VFV', amount: 10, currency: 'CAD' });
-        const manufacturedResult = rule.process({ type: 'DIVIDEND', subType: 'MANUFACTURED_DIVIDEND', assetSymbol: 'VFV', amount: 10, currency: 'CAD' });
+        const nullResult = rule.process({
+          type: 'DIVIDEND',
+          subType: null,
+          assetSymbol: 'VFV',
+          amount: 10,
+          currency: 'CAD',
+        });
+        const diyResult = rule.process({
+          type: 'DIVIDEND',
+          subType: 'DIY_DIVIDEND',
+          assetSymbol: 'VFV',
+          amount: 10,
+          currency: 'CAD',
+        });
+        const manufacturedResult = rule.process({
+          type: 'DIVIDEND',
+          subType: 'MANUFACTURED_DIVIDEND',
+          assetSymbol: 'VFV',
+          amount: 10,
+          currency: 'CAD',
+        });
 
         expect(nullResult.technicalDetails).toBe('');
         expect(diyResult.technicalDetails).toBe('');

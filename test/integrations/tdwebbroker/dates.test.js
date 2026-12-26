@@ -1,5 +1,9 @@
 import {
-  addDays, earliestActivityDate, easternOffset, tdDate, toTdTimestamp,
+  addDays,
+  earliestActivityDate,
+  easternOffset,
+  tdDate,
+  toTdTimestamp,
 } from '../../../src/integrations/tdwebbroker/source/dates';
 
 describe('tdwebbroker dates', () => {

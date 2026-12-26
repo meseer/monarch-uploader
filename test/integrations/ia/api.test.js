@@ -9,12 +9,18 @@ const NO = '7654321';
 const html = (body, status = 200) => ({ status, responseText: body, responseHeaders: '', response: null });
 
 const entryPage = `<a href="/RCMWPV18/Participant/${PID}/${NO}/PART/10110/Solde">Balance</a>`;
-const overlay = (...contracts) => `<select id="ddlContratrecus">${contracts
-  .map(([no, label]) => `<option value="recuspopup-ajax-${no}-PART">${label}</option>`).join('')}</select>`;
+const overlay = (...contracts) =>
+  `<select id="ddlContratrecus">${contracts
+    .map(([no, label]) => `<option value="recuspopup-ajax-${no}-PART">${label}</option>`)
+    .join('')}</select>`;
 
 function balancePage(total, split) {
-  const splitTable = split.length === 0 ? '' : `<table class="tableBlock"><thead><tr><th>T</th><th>B</th></tr></thead><tbody>${
-    split.map(([label, amount]) => `<tr><td>${label}</td><td>${amount}</td></tr>`).join('')}</tbody></table>`;
+  const splitTable =
+    split.length === 0
+      ? ''
+      : `<table class="tableBlock"><thead><tr><th>T</th><th>B</th></tr></thead><tbody>${split
+          .map(([label, amount]) => `<tr><td>${label}</td><td>${amount}</td></tr>`)
+          .join('')}</tbody></table>`;
   return `<div class="reerContainer"><div class="right"><table><tr class="lastLine"><td>Balance</td><td class="last-child">${total}</td></tr></table></div></div>${splitTable}`;
 }
 
@@ -33,7 +39,12 @@ function routedClient(routes) {
 const standardRoutes = (extra = {}) => ({
   '/participant/acces': html(entryPage),
   [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'RRSP'])),
-  [`/${NO}/PART/10110/Solde`]: html(balancePage('$300.00', [['Regular', '$100.00'], ['Employer', '$200.00']])),
+  [`/${NO}/PART/10110/Solde`]: html(
+    balancePage('$300.00', [
+      ['Regular', '$100.00'],
+      ['Employer', '$200.00'],
+    ]),
+  ),
   ...extra,
 });
 
@@ -44,7 +55,9 @@ describe('parseAccountId', () => {
   });
 
   it('rejects malformed ids', () => {
-    ['', 'abc', '7654321-PART', null, undefined].forEach((id) => expect(() => parseAccountId(id)).toThrow(/Invalid iA account id/));
+    ['', 'abc', '7654321-PART', null, undefined].forEach((id) =>
+      expect(() => parseAccountId(id)).toThrow(/Invalid iA account id/),
+    );
   });
 });
 
@@ -54,19 +67,38 @@ describe('iA API — account discovery', () => {
     const accounts = await createApi(client).getAccountsSummary();
     expect(accounts).toEqual([
       {
-        accountId: `${NO}-PART-regular`, displayName: 'iA Group RRSP – Regular', no: NO, type: 'PART', contractLabel: 'RRSP', subKey: 'regular', subLabel: 'Regular',
+        accountId: `${NO}-PART-regular`,
+        displayName: 'iA Group RRSP – Regular',
+        no: NO,
+        type: 'PART',
+        contractLabel: 'RRSP',
+        subKey: 'regular',
+        subLabel: 'Regular',
       },
       {
-        accountId: `${NO}-PART-employer`, displayName: 'iA Group RRSP – Employer', no: NO, type: 'PART', contractLabel: 'RRSP', subKey: 'employer', subLabel: 'Employer',
+        accountId: `${NO}-PART-employer`,
+        displayName: 'iA Group RRSP – Employer',
+        no: NO,
+        type: 'PART',
+        contractLabel: 'RRSP',
+        subKey: 'employer',
+        subLabel: 'Employer',
       },
     ]);
   });
 
   it('names French accounts the same way', async () => {
-    const client = routedClient(standardRoutes({
-      [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'REER'])),
-      [`/${NO}/PART/10110/Solde`]: html(balancePage('300,00 $', [['Régulières', '100,00 $'], ['Employeur', '200,00 $']])),
-    }));
+    const client = routedClient(
+      standardRoutes({
+        [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'REER'])),
+        [`/${NO}/PART/10110/Solde`]: html(
+          balancePage('300,00 $', [
+            ['Régulières', '100,00 $'],
+            ['Employeur', '200,00 $'],
+          ]),
+        ),
+      }),
+    );
     const accounts = await createApi(client).getAccountsSummary();
     expect(accounts.map((a) => a.displayName)).toEqual(['iA Group RRSP – Regular', 'iA Group RRSP – Employer']);
   });
@@ -91,28 +123,34 @@ describe('iA API — account discovery', () => {
   });
 
   it('discovers several contracts', async () => {
-    const client = routedClient(standardRoutes({
-      [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'RRSP'], ['1111111', 'TFSA'])),
-      '/1111111/PART/10110/Solde': html(balancePage('$50.00', [])),
-    }));
+    const client = routedClient(
+      standardRoutes({
+        [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'RRSP'], ['1111111', 'TFSA'])),
+        '/1111111/PART/10110/Solde': html(balancePage('$50.00', [])),
+      }),
+    );
     const accounts = await createApi(client).getAccountsSummary();
     expect(accounts.map((a) => a.accountId)).toEqual([`${NO}-PART-regular`, `${NO}-PART-employer`, '1111111-PART-all']);
   });
 
   it('falls back to sidebar links when the contract overlay is unavailable', async () => {
-    const client = routedClient(standardRoutes({
-      [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html('', 500),
-    }));
+    const client = routedClient(
+      standardRoutes({
+        [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html('', 500),
+      }),
+    );
     const accounts = await createApi(client).getAccountsSummary();
     expect(accounts).toHaveLength(2);
     expect(accounts[0].contractLabel).toBe('PART');
   });
 
   it('skips a contract whose balance page fails but keeps the others', async () => {
-    const client = routedClient(standardRoutes({
-      [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'RRSP'], ['1111111', 'TFSA'])),
-      '/1111111/PART/10110/Solde': html('<html>broken</html>'),
-    }));
+    const client = routedClient(
+      standardRoutes({
+        [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'RRSP'], ['1111111', 'TFSA'])),
+        '/1111111/PART/10110/Solde': html('<html>broken</html>'),
+      }),
+    );
     expect(await createApi(client).getAccountsSummary()).toHaveLength(2);
   });
 
@@ -127,10 +165,18 @@ describe('iA API — account discovery', () => {
   });
 
   it('maps HTTP failures to friendly errors', async () => {
-    await expect(createApi(routedClient({ '/participant/acces': html('', 401) })).getAccountsSummary()).rejects.toThrow(/Not signed in/);
-    await expect(createApi(routedClient({ '/participant/acces': html('', 404) })).getAccountsSummary()).rejects.toThrow(/not found/);
-    await expect(createApi(routedClient({ '/participant/acces': html('', 503) })).getAccountsSummary()).rejects.toThrow(/having problems/);
-    await expect(createApi(routedClient({ '/participant/acces': html('', 418) })).getAccountsSummary()).rejects.toThrow(/HTTP 418/);
+    await expect(createApi(routedClient({ '/participant/acces': html('', 401) })).getAccountsSummary()).rejects.toThrow(
+      /Not signed in/,
+    );
+    await expect(createApi(routedClient({ '/participant/acces': html('', 404) })).getAccountsSummary()).rejects.toThrow(
+      /not found/,
+    );
+    await expect(createApi(routedClient({ '/participant/acces': html('', 503) })).getAccountsSummary()).rejects.toThrow(
+      /having problems/,
+    );
+    await expect(createApi(routedClient({ '/participant/acces': html('', 418) })).getAccountsSummary()).rejects.toThrow(
+      /HTTP 418/,
+    );
   });
 
   it('throws when no contracts are found at all', async () => {
@@ -157,13 +203,25 @@ describe('iA API — connection check', () => {
 
   it('loads the balance pages of several contracts in parallel and keeps their order', async () => {
     let release;
-    const gate = new Promise((resolve) => { release = resolve; });
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
     const started = [];
-    const client = routedClient(standardRoutes({
-      [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'RRSP'], ['1111111', 'TFSA'])),
-      [`/${NO}/PART/10110/Solde`]: async () => { started.push(NO); await gate; return html(balancePage('$300.00', [['Regular', '$100.00']])); },
-      '/1111111/PART/10110/Solde': async () => { started.push('1111111'); release(); return html(balancePage('$50.00', [])); },
-    }));
+    const client = routedClient(
+      standardRoutes({
+        [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'RRSP'], ['1111111', 'TFSA'])),
+        [`/${NO}/PART/10110/Solde`]: async () => {
+          started.push(NO);
+          await gate;
+          return html(balancePage('$300.00', [['Regular', '$100.00']]));
+        },
+        '/1111111/PART/10110/Solde': async () => {
+          started.push('1111111');
+          release();
+          return html(balancePage('$50.00', []));
+        },
+      }),
+    );
     const accounts = await createApi(client).getAccountsSummary();
     expect(started).toEqual([NO, '1111111']);
     expect(accounts.map((a) => a.accountId)).toEqual([`${NO}-PART-regular`, '1111111-PART-all']);
@@ -188,9 +246,11 @@ describe('iA API — repeated pages', () => {
   it('reads a balance page again after a minute', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     let total = '$100.00';
-    const client = routedClient(standardRoutes({
-      [`/${NO}/PART/10110/Solde`]: () => html(balancePage(total, [['Regular', total]])),
-    }));
+    const client = routedClient(
+      standardRoutes({
+        [`/${NO}/PART/10110/Solde`]: () => html(balancePage(total, [['Regular', total]])),
+      }),
+    );
     const api = createApi(client);
     await api.getAccountsSummary();
     total = '$150.00';
@@ -213,7 +273,8 @@ describe('iA API — repeated pages', () => {
     let pid = PID;
     const client = routedClient({
       '/participant/acces': () => html(entryPage.replace(PID, pid)),
-      [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: () => html(pid === PID ? overlay([NO, 'RRSP']) : 'Sign in'),
+      [`/Participant/${PID}/0/TableauBord/OverlayRecuImpot`]: () =>
+        html(pid === PID ? overlay([NO, 'RRSP']) : 'Sign in'),
       [`/Participant/${other}/0/TableauBord/OverlayRecuImpot`]: html(overlay([NO, 'RRSP'])),
       '/Solde': html(balancePage('$300.00', [])),
     });
@@ -235,9 +296,12 @@ describe('iA API — repeated pages', () => {
 
   it('starts over at the entry page after a failed load', async () => {
     let fails = true;
-    const client = routedClient(standardRoutes({
-      [`/${NO}/PART/10110/Solde`]: () => (fails ? html('error', 500) : html(balancePage('$300.00', [['Regular', '$100.00']]))),
-    }));
+    const client = routedClient(
+      standardRoutes({
+        [`/${NO}/PART/10110/Solde`]: () =>
+          fails ? html('error', 500) : html(balancePage('$300.00', [['Regular', '$100.00']])),
+      }),
+    );
     const api = createApi(client);
     await expect(api.getBalance(id)).rejects.toThrow(/having problems/);
     fails = false;
@@ -254,7 +318,9 @@ describe('iA API — balance', () => {
   });
 
   it('returns the contract total when there is no split', async () => {
-    const api = createApi(routedClient(standardRoutes({ [`/${NO}/PART/10110/Solde`]: html(balancePage('$300.00', [])) })));
+    const api = createApi(
+      routedClient(standardRoutes({ [`/${NO}/PART/10110/Solde`]: html(balancePage('$300.00', [])) })),
+    );
     expect((await api.getBalance(`${NO}-PART-all`)).currentBalance).toBe(300);
   });
 
@@ -267,12 +333,17 @@ describe('iA API — balance', () => {
 describe('iA API — transactions', () => {
   const exportRoute = (rows, asArrayBuffer = false) => {
     const buffer = buildWorkbook([EN_HEADER, ...rows]);
-    const body = asArrayBuffer ? buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) : new Uint8Array(buffer);
+    const body = asArrayBuffer
+      ? buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength)
+      : new Uint8Array(buffer);
     return { status: 200, responseText: '', responseHeaders: '', response: body };
   };
 
   it('downloads the xlsx export for the date range and filters by contribution type', async () => {
-    const rows = [...contributionRows('2025-01-15', 'Regular account'), ...contributionRows('2025-01-15', 'Employer account', { cash: 200, funds: [[200, 10, 20]] })];
+    const rows = [
+      ...contributionRows('2025-01-15', 'Regular account'),
+      ...contributionRows('2025-01-15', 'Employer account', { cash: 200, funds: [[200, 10, 20]] }),
+    ];
     const client = routedClient(standardRoutes({ '/Transaction/TelechargerExcel': exportRoute(rows) }));
     const api = createApi(client);
 
@@ -285,16 +356,24 @@ describe('iA API — transactions', () => {
     expect(employer.rows).toHaveLength(2);
 
     const call = client.request.mock.calls.map(([o]) => o).find((o) => o.url.includes('TelechargerExcel'));
-    expect(call.url).toContain(`/Participant/${PID}/${NO}/PART/0/Transaction/TelechargerExcel?dateDebut=2020-01-01&dateFin=`);
+    expect(call.url).toContain(
+      `/Participant/${PID}/${NO}/PART/0/Transaction/TelechargerExcel?dateDebut=2020-01-01&dateFin=`,
+    );
     expect(call.responseType).toBe('arraybuffer');
   });
 
   it('loads the pages of a contract once per sync for all its contribution types', async () => {
-    const rows = [...contributionRows('2025-01-15', 'Regular account'), ...contributionRows('2025-01-15', 'Employer account')];
+    const rows = [
+      ...contributionRows('2025-01-15', 'Regular account'),
+      ...contributionRows('2025-01-15', 'Employer account'),
+    ];
     const client = routedClient(standardRoutes({ '/Transaction/TelechargerExcel': exportRoute(rows) }));
     const api = createApi(client);
     await withReadCache(async () => {
-      for (const [subKey, currentBalance] of [['regular', 100], ['employer', 200]]) {
+      for (const [subKey, currentBalance] of [
+        ['regular', 100],
+        ['employer', 200],
+      ]) {
         const accountId = `${NO}-PART-${subKey}`;
         expect((await api.getTransactions(accountId, '2020-01-01')).rows).toHaveLength(3);
         expect(await api.getBalance(accountId)).toMatchObject({ currentBalance });
@@ -304,45 +383,79 @@ describe('iA API — transactions', () => {
   });
 
   it('accepts an ArrayBuffer response body', async () => {
-    const client = routedClient(standardRoutes({ '/Transaction/TelechargerExcel': exportRoute(contributionRows('2025-01-15', 'Regular account'), true) }));
+    const client = routedClient(
+      standardRoutes({
+        '/Transaction/TelechargerExcel': exportRoute(contributionRows('2025-01-15', 'Regular account'), true),
+      }),
+    );
     expect((await createApi(client).getTransactions(`${NO}-PART-regular`, '2020-01-01')).rows).toHaveLength(3);
   });
 
   it('returns every row for a contract without a split', async () => {
-    const client = routedClient(standardRoutes({
-      '/Transaction/TelechargerExcel': exportRoute([...contributionRows('2025-01-15', 'Regular account'), ...contributionRows('2025-01-15', 'Employer account')]),
-    }));
+    const client = routedClient(
+      standardRoutes({
+        '/Transaction/TelechargerExcel': exportRoute([
+          ...contributionRows('2025-01-15', 'Regular account'),
+          ...contributionRows('2025-01-15', 'Employer account'),
+        ]),
+      }),
+    );
     expect((await createApi(client).getTransactions(`${NO}-PART-all`, '2020-01-01')).rows).toHaveLength(6);
   });
 
   it('returns nothing for an empty export', async () => {
     const client = routedClient(standardRoutes({ '/Transaction/TelechargerExcel': exportRoute([]) }));
-    expect(await createApi(client).getTransactions(`${NO}-PART-regular`, '2020-01-01')).toEqual({ rows: [], invalid: [] });
+    expect(await createApi(client).getTransactions(`${NO}-PART-regular`, '2020-01-01')).toEqual({
+      rows: [],
+      invalid: [],
+    });
   });
 
   it('does not call the portal for a start date in the future', async () => {
     const client = routedClient(standardRoutes());
-    expect(await createApi(client).getTransactions(`${NO}-PART-regular`, '2999-01-01')).toEqual({ rows: [], invalid: [] });
+    expect(await createApi(client).getTransactions(`${NO}-PART-regular`, '2999-01-01')).toEqual({
+      rows: [],
+      invalid: [],
+    });
     expect(client.request).not.toHaveBeenCalled();
   });
 
   it('rejects an invalid start date', async () => {
-    await expect(createApi(routedClient(standardRoutes())).getTransactions(`${NO}-PART-regular`, 'yesterday')).rejects.toThrow(/Invalid start date/);
+    await expect(
+      createApi(routedClient(standardRoutes())).getTransactions(`${NO}-PART-regular`, 'yesterday'),
+    ).rejects.toThrow(/Invalid start date/);
   });
 
   it('treats an HTML response (login page) as a signed-out session', async () => {
-    const client = routedClient(standardRoutes({
-      '/Transaction/TelechargerExcel': { status: 200, responseText: '', responseHeaders: '', response: new TextEncoder().encode('<html>Sign in</html>') },
-    }));
-    await expect(createApi(client).getTransactions(`${NO}-PART-regular`, '2020-01-01')).rejects.toThrow(/Not signed in/);
-    const empty = routedClient(standardRoutes({ '/Transaction/TelechargerExcel': { status: 200, responseText: '', responseHeaders: '', response: null } }));
+    const client = routedClient(
+      standardRoutes({
+        '/Transaction/TelechargerExcel': {
+          status: 200,
+          responseText: '',
+          responseHeaders: '',
+          response: new TextEncoder().encode('<html>Sign in</html>'),
+        },
+      }),
+    );
+    await expect(createApi(client).getTransactions(`${NO}-PART-regular`, '2020-01-01')).rejects.toThrow(
+      /Not signed in/,
+    );
+    const empty = routedClient(
+      standardRoutes({
+        '/Transaction/TelechargerExcel': { status: 200, responseText: '', responseHeaders: '', response: null },
+      }),
+    );
     await expect(createApi(empty).getTransactions(`${NO}-PART-regular`, '2020-01-01')).rejects.toThrow(/Not signed in/);
   });
 
   it('passes invalid rows through', async () => {
-    const client = routedClient(standardRoutes({
-      '/Transaction/TelechargerExcel': exportRoute([['not-a-date', 'Contribution', 100, 'Regular account', 0, 'X', 0]]),
-    }));
+    const client = routedClient(
+      standardRoutes({
+        '/Transaction/TelechargerExcel': exportRoute([
+          ['not-a-date', 'Contribution', 100, 'Regular account', 0, 'X', 0],
+        ]),
+      }),
+    );
     const result = await createApi(client).getTransactions(`${NO}-PART-regular`, '2020-01-01');
     expect(result.rows).toEqual([]);
     expect(result.invalid).toHaveLength(1);
@@ -350,10 +463,13 @@ describe('iA API — transactions', () => {
 });
 
 describe('iA API — earliest available date', () => {
-  const transactionsPage = (years) => `<select id="anneeDebut${NO}_PART">${years.map((y) => `<option value="${y}">${y}</option>`).join('')}</select>`;
+  const transactionsPage = (years) =>
+    `<select id="anneeDebut${NO}_PART">${years.map((y) => `<option value="${y}">${y}</option>`).join('')}</select>`;
 
   it('uses the earliest year offered by the transactions page', async () => {
-    const client = routedClient(standardRoutes({ [`/${NO}/PART/10162/Transaction`]: html(transactionsPage([2026, 2025, 2021, 2024])) }));
+    const client = routedClient(
+      standardRoutes({ [`/${NO}/PART/10162/Transaction`]: html(transactionsPage([2026, 2025, 2021, 2024])) }),
+    );
     expect(await createApi(client).getEarliestAvailableDate(`${NO}-PART-regular`)).toBe('2021-01-01');
   });
 

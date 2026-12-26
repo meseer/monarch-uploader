@@ -1,5 +1,10 @@
 import {
-  describeProblem, isSyncSharingKnown, isSyncSharingOn, markSyncSharingKnown, setSyncSharing, shareSyncOutcome,
+  describeProblem,
+  isSyncSharingKnown,
+  isSyncSharingOn,
+  markSyncSharingKnown,
+  setSyncSharing,
+  shareSyncOutcome,
 } from '../../src/services/syncReport';
 import { sendSyncOutcome } from '../../src/api/fistful';
 
@@ -13,7 +18,9 @@ describe('sync report', () => {
     vi.clearAllMocks();
     store = {};
     global.GM_getValue = vi.fn((key, fallback) => (key in store ? store[key] : fallback));
-    global.GM_setValue = vi.fn((key, value) => { store[key] = value; });
+    global.GM_setValue = vi.fn((key, value) => {
+      store[key] = value;
+    });
     sendSyncOutcome.mockResolvedValue(undefined);
   });
 
@@ -58,8 +65,12 @@ describe('sync report', () => {
   });
 
   it('knows a lost connection, and names the step for everything else', () => {
-    expect(describeProblem(new Error('HTTP request timed out: GET https://example.com/accounts/1234'), 'balance')).toBe('network');
-    expect(describeProblem(new Error('HTTP request failed: GET https://example.com - Network error'), 'balance')).toBe('network');
+    expect(describeProblem(new Error('HTTP request timed out: GET https://example.com/accounts/1234'), 'balance')).toBe(
+      'network',
+    );
+    expect(describeProblem(new Error('HTTP request failed: GET https://example.com - Network error'), 'balance')).toBe(
+      'network',
+    );
     expect(describeProblem(new Error('Account 1234 has 401.10 left'), 'load_transactions')).toBe('load_transactions');
     expect(describeProblem('odd', 'other')).toBe('other');
   });

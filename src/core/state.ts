@@ -153,4 +153,3 @@ export default stateManager;
 export { StateManager };
 
 // Export state interfaces for external use
-;

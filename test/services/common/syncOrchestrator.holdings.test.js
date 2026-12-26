@@ -65,7 +65,17 @@ vi.mock('../../../src/services/common/pendingReconciliation', () => ({
 }));
 vi.mock('../../../src/utils/csv', () => ({
   convertToCSV: vi.fn(() => 'Date,Merchant\n2024-01-14,Store'),
-  MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Category', 'Account', 'Original Statement', 'Notes', 'Amount', 'Tags', 'Owner'],
+  MONARCH_CSV_COLUMNS: [
+    'Date',
+    'Merchant',
+    'Category',
+    'Account',
+    'Original Statement',
+    'Notes',
+    'Amount',
+    'Tags',
+    'Owner',
+  ],
   MONARCH_CSV_COLUMNS_WITHOUT_ID: ['Date', 'Merchant'],
   buildMonarchTags: vi.fn(() => ''),
 }));
@@ -127,12 +137,18 @@ describe('orchestrator holdings step', () => {
 
     expect(result.success).toBe(true);
     expect(stepKeys).toEqual(['balance', 'transactions', 'holdings']);
-    expect(executeHoldingsStep).toHaveBeenCalledWith(expect.objectContaining({
-      integrationId: 'test', accountId: 'acc-1', monarchAccountId: 'monarch-1', hooks,
-      monarchAccount: expect.objectContaining({ id: 'monarch-1' }),
-    }));
-    expect(executeBalanceUploadStep.mock.invocationCallOrder[0])
-      .toBeLessThan(executeHoldingsStep.mock.invocationCallOrder[0]);
+    expect(executeHoldingsStep).toHaveBeenCalledWith(
+      expect.objectContaining({
+        integrationId: 'test',
+        accountId: 'acc-1',
+        monarchAccountId: 'monarch-1',
+        hooks,
+        monarchAccount: expect.objectContaining({ id: 'monarch-1' }),
+      }),
+    );
+    expect(executeBalanceUploadStep.mock.invocationCallOrder[0]).toBeLessThan(
+      executeHoldingsStep.mock.invocationCallOrder[0],
+    );
   });
 
   it('is left out without the capability', async () => {

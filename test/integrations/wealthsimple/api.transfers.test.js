@@ -546,7 +546,9 @@ describe('Wealthsimple API Client - Transfers & Positions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchShortOptionPositionExpiryDetail('oe-c8861ccc2c9905f176b8946b5bedfaae4b0b2cde');
+      const result = await wealthsimpleApi.fetchShortOptionPositionExpiryDetail(
+        'oe-c8861ccc2c9905f176b8946b5bedfaae4b0b2cde',
+      );
 
       expect(result).not.toBeNull();
       expect(result.id).toBe('oe-c8861ccc2c9905f176b8946b5bedfaae4b0b2cde');
@@ -713,9 +715,7 @@ describe('Wealthsimple API Client - Transfers & Positions', () => {
 
     it('should handle GraphQL errors', async () => {
       const errorResponse = {
-        errors: [
-          { message: 'Short option position expiry detail not found' },
-        ],
+        errors: [{ message: 'Short option position expiry detail not found' }],
       };
 
       GM_xmlhttpRequest.mockImplementation(({ onload }) => {
@@ -796,13 +796,11 @@ describe('Wealthsimple API Client - Transfers & Positions', () => {
     });
 
     it('should require accountId parameter', async () => {
-      await expect(
-        wealthsimpleApi.fetchAccountCurrentFinancialPositions(null),
-      ).rejects.toThrow('Account ID is required');
+      await expect(wealthsimpleApi.fetchAccountCurrentFinancialPositions(null)).rejects.toThrow(
+        'Account ID is required',
+      );
 
-      await expect(
-        wealthsimpleApi.fetchAccountCurrentFinancialPositions(''),
-      ).rejects.toThrow('Account ID is required');
+      await expect(wealthsimpleApi.fetchAccountCurrentFinancialPositions('')).rejects.toThrow('Account ID is required');
     });
 
     it('should send the correct operation, id, and position filter', async () => {
@@ -943,9 +941,9 @@ describe('Wealthsimple API Client - Transfers & Positions', () => {
         });
       });
 
-      await expect(
-        wealthsimpleApi.fetchAccountCurrentFinancialPositions('resp-gjp2y-3a'),
-      ).rejects.toThrow('UNPROCESSABLE_ENTITY');
+      await expect(wealthsimpleApi.fetchAccountCurrentFinancialPositions('resp-gjp2y-3a')).rejects.toThrow(
+        'UNPROCESSABLE_ENTITY',
+      );
     });
   });
 
@@ -1161,7 +1159,7 @@ describe('Wealthsimple API Client - Transfers & Positions', () => {
           estimatedCompletionDate: null,
           actorIdentityId: 'identity-123',
           activityFrequency: 'one_time',
-          annotation: 'For mom\'s medical screening',
+          annotation: "For mom's medical screening",
           isCancellable: false,
           sourceFundingPoint: {
             fundingPointId: 'ca-cash-msb-iusfagkx',
@@ -1188,11 +1186,13 @@ describe('Wealthsimple API Client - Transfers & Positions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchFundingIntentStatusSummary('funding_intent-XlVAMs38eHXAMyBguEFOdMArAKZ');
+      const result = await wealthsimpleApi.fetchFundingIntentStatusSummary(
+        'funding_intent-XlVAMs38eHXAMyBguEFOdMArAKZ',
+      );
 
       expect(result).not.toBeNull();
       expect(result.id).toBe('funding_intent-XlVAMs38eHXAMyBguEFOdMArAKZ');
-      expect(result.annotation).toBe('For mom\'s medical screening');
+      expect(result.annotation).toBe("For mom's medical screening");
       expect(result.activityFrequency).toBe('one_time');
       expect(result.isCancellable).toBe(false);
     });
@@ -1277,9 +1277,7 @@ describe('Wealthsimple API Client - Transfers & Positions', () => {
 
     it('should handle GraphQL errors gracefully', async () => {
       const errorResponse = {
-        errors: [
-          { message: 'Funding intent not found' },
-        ],
+        errors: [{ message: 'Funding intent not found' }],
       };
 
       GM_xmlhttpRequest.mockImplementation(({ onload }) => {

@@ -46,12 +46,14 @@ export function buildResponseContext() {
  */
 export function wrapAuraSuccess(nested, id = '141;a') {
   return {
-    actions: [{
-      id,
-      state: 'SUCCESS',
-      returnValue: { returnValue: nested, cacheable: false },
-      error: [],
-    }],
+    actions: [
+      {
+        id,
+        state: 'SUCCESS',
+        returnValue: { returnValue: nested, cacheable: false },
+        error: [],
+      },
+    ],
     context: buildResponseContext(),
   };
 }
@@ -65,29 +67,29 @@ export function wrapAuraSuccess(nested, id = '141;a') {
  * @param {boolean} options.includeCoose - Append a COOSE warning action
  * @returns {Object} Full Aura response body with a failed action
  */
-export function wrapAuraError({
-  exceptionType,
-  message,
-  id = '113;a',
-  includeCoose = false,
-} = {}) {
-  const actions = [{
-    id,
-    state: 'ERROR',
-    returnValue: { cacheable: false },
-    error: [{
-      exceptionType,
-      isUserDefinedException: false,
-      message,
-    }],
-  }];
+export function wrapAuraError({ exceptionType, message, id = '113;a', includeCoose = false } = {}) {
+  const actions = [
+    {
+      id,
+      state: 'ERROR',
+      returnValue: { cacheable: false },
+      error: [
+        {
+          exceptionType,
+          isUserDefinedException: false,
+          message,
+        },
+      ],
+    },
+  ];
 
   if (includeCoose) {
     actions.push({
       id: 'COOSE',
       state: 'warning',
-      coos: 'This page has changes since the last refresh. To get the latest updates, '
-        + 'save your work and finish your conversations before refreshing the page.',
+      coos:
+        'This page has changes since the last refresh. To get the latest updates, ' +
+        'save your work and finish your conversations before refreshing the page.',
     });
   }
 
@@ -102,8 +104,9 @@ export function wrapAuraError({
 export function buildLicenseExceptionResponse() {
   return wrapAuraError({
     exceptionType: 'System.LicenseException',
-    message: 'The Apex Class BusinessProcessDisplayController is part of the AppExchange Package '
-      + 'Vlocity Insurance, and requires a license to use',
+    message:
+      'The Apex Class BusinessProcessDisplayController is part of the AppExchange Package ' +
+      'Vlocity Insurance, and requires a license to use',
     includeCoose: true,
   });
 }
@@ -114,22 +117,25 @@ export function buildLicenseExceptionResponse() {
  * @returns {Object} Aura response body
  */
 export function buildSponsorInfoResponse(adminSystemId = ADMIN_SYSTEM_ID) {
-  return wrapAuraSuccess({
-    getSponsorInfo: {
-      Id: 'example-sponsor-record',
-      SponsorId__c: 'ENC_EXAMPLE_SPONSOR',
-      Order_Id__c: 1,
-      User_Sponsor_Name__c: 'EXAMPLE COMPANY',
-      isMultiSponsor__c: false,
-      isDefault__c: false,
-      GRS_ParticId__c: adminSystemId,
-      GLH_PartyKey__c: 'ENC_EXAMPLE_PARTY',
-      Name: 'USS-000000000',
-      GRSPlan__c: '10000',
+  return wrapAuraSuccess(
+    {
+      getSponsorInfo: {
+        Id: 'example-sponsor-record',
+        SponsorId__c: 'ENC_EXAMPLE_SPONSOR',
+        Order_Id__c: 1,
+        User_Sponsor_Name__c: 'EXAMPLE COMPANY',
+        isMultiSponsor__c: false,
+        isDefault__c: false,
+        GRS_ParticId__c: adminSystemId,
+        GLH_PartyKey__c: 'ENC_EXAMPLE_PARTY',
+        Name: 'USS-000000000',
+        GRSPlan__c: '10000',
+      },
+      pshcpLeftNavInfoHide: false,
+      isPSHCP: false,
     },
-    pshcpLeftNavInfoHide: false,
-    isPSHCP: false,
-  }, '99;a');
+    '99;a',
+  );
 }
 
 /**
@@ -138,25 +144,28 @@ export function buildSponsorInfoResponse(adminSystemId = ADMIN_SYSTEM_ID) {
  * Valid logged-in user, `isMultiSponsor__c: true`, no `GRS_ParticId__c`.
  */
 export function buildNoSavingsSponsorInfoResponse() {
-  return wrapAuraSuccess({
-    getSponsorInfo: {
-      Id: 'example-sponsor-record',
-      SponsorId__c: 'ENC_EXAMPLE_SPONSOR',
-      Order_Id__c: 1,
-      User_Sponsor_Name__c: 'EXAMPLE COMPANY',
-      isMultiSponsor__c: true,
-      isDefault__c: false,
-      GLH_PartyKey__c: 'ENC_EXAMPLE_PARTY',
-      Name: 'USS-000000000',
-      User__c: 'example-user',
-      User__r: {
-        Data_Contact_EID__c: 'example-contact',
-        Id: 'example-user',
+  return wrapAuraSuccess(
+    {
+      getSponsorInfo: {
+        Id: 'example-sponsor-record',
+        SponsorId__c: 'ENC_EXAMPLE_SPONSOR',
+        Order_Id__c: 1,
+        User_Sponsor_Name__c: 'EXAMPLE COMPANY',
+        isMultiSponsor__c: true,
+        isDefault__c: false,
+        GLH_PartyKey__c: 'ENC_EXAMPLE_PARTY',
+        Name: 'USS-000000000',
+        User__c: 'example-user',
+        User__r: {
+          Data_Contact_EID__c: 'example-contact',
+          Id: 'example-user',
+        },
       },
+      pshcpLeftNavInfoHide: false,
+      isPSHCP: false,
     },
-    pshcpLeftNavInfoHide: false,
-    isPSHCP: false,
-  }, '99;a');
+    '99;a',
+  );
 }
 
 /**
@@ -165,22 +174,25 @@ export function buildNoSavingsSponsorInfoResponse() {
  * @returns {Object} Aura response body
  */
 export function buildNextStepSponsorInfoResponse(adminSystemId = ADMIN_SYSTEM_ID) {
-  return wrapAuraSuccess({
-    getSponsorInfo: {
-      Id: 'example-sponsor-record',
-      SponsorId__c: 'ENC_EXAMPLE_SPONSOR',
-      Order_Id__c: 2,
-      User_Sponsor_Name__c: 'NEXTSTEP',
-      isMultiSponsor__c: true,
-      isDefault__c: false,
-      GRS_ParticId__c: adminSystemId,
-      Name: 'USS-000000000',
-      GRSPlan__c: '10000',
-      User__c: 'example-user',
+  return wrapAuraSuccess(
+    {
+      getSponsorInfo: {
+        Id: 'example-sponsor-record',
+        SponsorId__c: 'ENC_EXAMPLE_SPONSOR',
+        Order_Id__c: 2,
+        User_Sponsor_Name__c: 'NEXTSTEP',
+        isMultiSponsor__c: true,
+        isDefault__c: false,
+        GRS_ParticId__c: adminSystemId,
+        Name: 'USS-000000000',
+        GRSPlan__c: '10000',
+        User__c: 'example-user',
+      },
+      pshcpLeftNavInfoHide: false,
+      isPSHCP: false,
     },
-    pshcpLeftNavInfoHide: false,
-    isPSHCP: false,
-  }, '132;a');
+    '132;a',
+  );
 }
 
 /**
@@ -188,31 +200,34 @@ export function buildNextStepSponsorInfoResponse(adminSystemId = ADMIN_SYSTEM_ID
  * only the newly transferred RRSP2 account.
  */
 export function buildNextStepPlanSelectionResponse() {
-  return wrapAuraSuccess({
-    defaultPlanCode: 'RRSP2',
-    planOptionsList: [
-      {
-        agreementId: 'ENC_EXAMPLE_RRSP2',
-        label: 'REG\'D RETIREMENT SAVINGS PLAN 2 (RRSP2)',
-        languageAgnosticLabel: 'RRSP2',
-        value: 'RRSP2',
-        isSelected: true,
-      },
-    ],
-    plansList: [
-      {
-        PlanCode: '28',
-        StatusCode: 'A',
-        IsRegistered: true,
-        EnglishShortName: 'RRSP2',
-        EnrollmentDate: '2026-11-02T00:00:00',
-        Model: 'RSP',
-        LongNameEnglish: 'REG\'D RETIREMENT SAVINGS PLAN 2',
-        agreementId: 'ENC_EXAMPLE_RRSP2',
-      },
-    ],
-    isSuccess: true,
-  }, '144;a');
+  return wrapAuraSuccess(
+    {
+      defaultPlanCode: 'RRSP2',
+      planOptionsList: [
+        {
+          agreementId: 'ENC_EXAMPLE_RRSP2',
+          label: "REG'D RETIREMENT SAVINGS PLAN 2 (RRSP2)",
+          languageAgnosticLabel: 'RRSP2',
+          value: 'RRSP2',
+          isSelected: true,
+        },
+      ],
+      plansList: [
+        {
+          PlanCode: '28',
+          StatusCode: 'A',
+          IsRegistered: true,
+          EnglishShortName: 'RRSP2',
+          EnrollmentDate: '2026-11-02T00:00:00',
+          Model: 'RSP',
+          LongNameEnglish: "REG'D RETIREMENT SAVINGS PLAN 2",
+          agreementId: 'ENC_EXAMPLE_RRSP2',
+        },
+      ],
+      isSuccess: true,
+    },
+    '144;a',
+  );
 }
 
 /**
@@ -256,14 +271,16 @@ export function buildPlanSelectionResponse() {
         Model: 'DPSP',
         LongNameEnglish: 'DEFERRED PROFIT SHARING PLAN',
         agreementId: DPSP_AGREEMENT_ID,
-        AccountFundBalances: [{
-          MemberDefinedAccount: true,
-          AccountCode: 'EMPR',
-          InvestmentVehicleBalances: [
-            { InvestmentVehicleShortName: 'LUSET', AssetClassName: 'Foreign Equity Funds', Balance: 6000 },
-            { InvestmentVehicleShortName: 'LIEIT', AssetClassName: 'Foreign Equity Funds', Balance: 4000 },
-          ],
-        }],
+        AccountFundBalances: [
+          {
+            MemberDefinedAccount: true,
+            AccountCode: 'EMPR',
+            InvestmentVehicleBalances: [
+              { InvestmentVehicleShortName: 'LUSET', AssetClassName: 'Foreign Equity Funds', Balance: 6000 },
+              { InvestmentVehicleShortName: 'LIEIT', AssetClassName: 'Foreign Equity Funds', Balance: 4000 },
+            ],
+          },
+        ],
       },
       {
         SpousalPlan: { IsRelatedSpousalPlan: false },
@@ -278,13 +295,15 @@ export function buildPlanSelectionResponse() {
         Model: 'RSP',
         LongNameEnglish: 'REGISTERED RETIREMENT SAVINGS PLAN',
         agreementId: RRSP_AGREEMENT_ID,
-        AccountFundBalances: [{
-          MemberDefinedAccount: true,
-          AccountCode: 'MEM',
-          InvestmentVehicleBalances: [
-            { InvestmentVehicleShortName: 'S120', AssetClassName: 'Canadian Equity Funds', Balance: 5000 },
-          ],
-        }],
+        AccountFundBalances: [
+          {
+            MemberDefinedAccount: true,
+            AccountCode: 'MEM',
+            InvestmentVehicleBalances: [
+              { InvestmentVehicleShortName: 'S120', AssetClassName: 'Canadian Equity Funds', Balance: 5000 },
+            ],
+          },
+        ],
       },
     ],
     isSuccess: true,
@@ -354,16 +373,20 @@ export function buildActivityReportResponse({
       Total: { Description: `Value of this plan on ${endDate}`, Value: closingBalance },
     },
     Breakdown: {
-      AssetClasses: [{
-        Name: 'Foreign Equity Funds',
-        InvestmentVehicles: [{
-          InvestmentVehicleLongName: 'U.S. Equity Index (TDAM)',
-          Units: 12,
-          CurrentPrice: 500,
-          CurrentValue: 6000,
-          IsStockFund: false,
-        }],
-      }],
+      AssetClasses: [
+        {
+          Name: 'Foreign Equity Funds',
+          InvestmentVehicles: [
+            {
+              InvestmentVehicleLongName: 'U.S. Equity Index (TDAM)',
+              Units: 12,
+              CurrentPrice: 500,
+              CurrentValue: 6000,
+              IsStockFund: false,
+            },
+          ],
+        },
+      ],
       Total: closingBalance,
     },
   };
@@ -372,10 +395,13 @@ export function buildActivityReportResponse({
     data.Activities = activities;
   }
 
-  return wrapAuraSuccess({
-    activityReportMap: { success: true, data },
-    isSuccess: true,
-  }, '180;a');
+  return wrapAuraSuccess(
+    {
+      activityReportMap: { success: true, data },
+      isSuccess: true,
+    },
+    '180;a',
+  );
 }
 
 /**
@@ -387,13 +413,14 @@ export function buildActivityReportResponse({
  * @param {string} message - Failure reason from the server
  * @returns {Object} Aura response body
  */
-export function buildActivityReportFailureResponse(
-  message = 'Make sure your date range is not more than a year.',
-) {
-  return wrapAuraSuccess({
-    activityReportMap: { success: false, message },
-    isSuccess: false,
-  }, '180;a');
+export function buildActivityReportFailureResponse(message = 'Make sure your date range is not more than a year.') {
+  return wrapAuraSuccess(
+    {
+      activityReportMap: { success: false, message },
+      isSuccess: false,
+    },
+    '180;a',
+  );
 }
 
 /**

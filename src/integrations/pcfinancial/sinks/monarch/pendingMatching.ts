@@ -131,20 +131,22 @@ export async function resolveMatchDates<T extends Record<string, unknown>>(
   uploadedIds: Set<string>,
 ): Promise<T[]> {
   const prefix = manifest.txIdPrefix as string;
-  return Promise.all(transactions.map(async (tx) => {
-    const ownDate = getMatchDate({ ...tx, matchDate: undefined });
-    if (!ownDate || !getAuthorizationCode(tx)) return tx;
+  return Promise.all(
+    transactions.map(async (tx) => {
+      const ownDate = getMatchDate({ ...tx, matchDate: undefined });
+      if (!ownDate || !getAuthorizationCode(tx)) return tx;
 
-    for (const offset of CANDIDATE_DAY_OFFSETS) {
-      const candidate = shiftDate(ownDate, offset);
-      const id = await generatePendingTransactionId(prefix, buildIdFields(tx, candidate));
-      if (uploadedIds.has(id)) {
-        if (offset !== 0) {
-          debugLog(`[PC Financial] Matched authorization to uploaded ${id} using ${candidate} instead of ${ownDate}`);
+      for (const offset of CANDIDATE_DAY_OFFSETS) {
+        const candidate = shiftDate(ownDate, offset);
+        const id = await generatePendingTransactionId(prefix, buildIdFields(tx, candidate));
+        if (uploadedIds.has(id)) {
+          if (offset !== 0) {
+            debugLog(`[PC Financial] Matched authorization to uploaded ${id} using ${candidate} instead of ${ownDate}`);
+          }
+          return { ...tx, matchDate: candidate, pendingIdUploaded: true };
         }
-        return { ...tx, matchDate: candidate, pendingIdUploaded: true };
       }
-    }
-    return { ...tx, matchDate: ownDate };
-  }));
+      return { ...tx, matchDate: ownDate };
+    }),
+  );
 }

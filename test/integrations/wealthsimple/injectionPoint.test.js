@@ -5,7 +5,9 @@
  * nesting (hashed class names left out, since the selectors ignore them).
  */
 
-import injectionPoint, { selectAccountPageAccounts } from '../../../src/integrations/wealthsimple/source/injectionPoint';
+import injectionPoint, {
+  selectAccountPageAccounts,
+} from '../../../src/integrations/wealthsimple/source/injectionPoint';
 import { findTarget, insertElement } from '../../../src/ui/generic/injection';
 
 const HOLDINGS_CARD = `
@@ -54,7 +56,10 @@ describe('Wealthsimple card placement', () => {
     expect(find().element).toBe(byId('holdings-card'));
   });
 
-  test.each([['with deposits', false], ['without deposits', true]])('goes above the quick actions of an account %s', (_label, removeAdd) => {
+  test.each([
+    ['with deposits', false],
+    ['without deposits', true],
+  ])('goes above the quick actions of an account %s', (_label, removeAdd) => {
     render(ACCOUNT_ACTIONS);
     if (removeAdd) document.querySelector('[aria-label="Add money"]').remove();
 
@@ -66,7 +71,10 @@ describe('Wealthsimple card placement', () => {
   });
 
   test.each([
-    ['', '<button id="wallet"><div><div><img src="https://assets.example.com/images/credit-card-wallet-back.png"></div><span>View card details</span></div></button>'],
+    [
+      '',
+      '<button id="wallet"><div><div><img src="https://assets.example.com/images/credit-card-wallet-back.png"></div><span>View card details</span></div></button>',
+    ],
     [' in older layouts', '<button id="wallet" aria-label="View card details"></button>'],
   ])('goes above the picture of a credit card%s', (_label, wallet) => {
     render(`<button>Make a payment</button>${wallet}`);
@@ -100,7 +108,9 @@ describe('Wealthsimple account pages', () => {
   const [accountMode, homeMode] = injectionPoint.pageModes;
 
   test('sync only the account they show', () => {
-    expect(selectAccountPageAccounts(accounts, 'https://my.wealthsimple.com/app/account-details/acct-b?tab=1')).toEqual([accounts[1]]);
+    expect(selectAccountPageAccounts(accounts, 'https://my.wealthsimple.com/app/account-details/acct-b?tab=1')).toEqual(
+      [accounts[1]],
+    );
     expect(selectAccountPageAccounts(accounts, 'https://my.wealthsimple.com/app/account-details/other')).toEqual([]);
   });
 

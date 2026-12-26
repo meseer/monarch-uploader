@@ -2,7 +2,10 @@
  * Tests for the generic account mapping resolver
  */
 
-import { createMonarchAccountsLoader, resolveAccountMapping } from '../../../src/services/common/accountMappingResolver';
+import {
+  createMonarchAccountsLoader,
+  resolveAccountMapping,
+} from '../../../src/services/common/accountMappingResolver';
 
 // ── Mocks ───────────────────────────────────────────────────
 
@@ -141,13 +144,15 @@ describe('resolveAccountMapping', () => {
       accountDefaultsForAccount: () => ({ settings: { invertBalance: true } }),
     };
 
-    await expect(resolveAccountMapping({
-      integrationId: 'neo',
-      manifest,
-      account: SAMPLE_ACCOUNT,
-      accountDisplayName: 'Neo Savings',
-      buildAccountEntry,
-    })).rejects.toThrow('Failed to update balance direction for neo account acc-123');
+    await expect(
+      resolveAccountMapping({
+        integrationId: 'neo',
+        manifest,
+        account: SAMPLE_ACCOUNT,
+        accountDisplayName: 'Neo Savings',
+        buildAccountEntry,
+      }),
+    ).rejects.toThrow('Failed to update balance direction for neo account acc-123');
   });
 
   it('should return skipped when account was previously skipped', async () => {
@@ -313,7 +318,11 @@ describe('resolveAccountMapping', () => {
     });
 
     await resolveAccountMapping({
-      integrationId: 'test', manifest: SAMPLE_MANIFEST, account: SAMPLE_ACCOUNT, accountDisplayName: 'Test Card (4201)', buildAccountEntry,
+      integrationId: 'test',
+      manifest: SAMPLE_MANIFEST,
+      account: SAMPLE_ACCOUNT,
+      accountDisplayName: 'Test Card (4201)',
+      buildAccountEntry,
     });
 
     expect(duringLogo).toBe('Saving "New Card"...');
@@ -323,14 +332,22 @@ describe('resolveAccountMapping', () => {
   it('should remove the busy overlay when saving the mapping throws', async () => {
     accountService.getMonarchAccountMapping.mockReturnValue(null);
     accountService.getAccountData.mockReturnValue(null);
-    accountService.upsertAccount.mockImplementationOnce(() => { throw new Error('storage failed'); });
+    accountService.upsertAccount.mockImplementationOnce(() => {
+      throw new Error('storage failed');
+    });
     showMonarchAccountSelectorWithCreate.mockImplementation((_accts, callback) => {
       callback({ id: 'monarch-new', displayName: 'New Card' });
     });
 
-    await expect(resolveAccountMapping({
-      integrationId: 'test', manifest: SAMPLE_MANIFEST, account: SAMPLE_ACCOUNT, accountDisplayName: 'Test Card (4201)', buildAccountEntry,
-    })).rejects.toThrow('storage failed');
+    await expect(
+      resolveAccountMapping({
+        integrationId: 'test',
+        manifest: SAMPLE_MANIFEST,
+        account: SAMPLE_ACCOUNT,
+        accountDisplayName: 'Test Card (4201)',
+        buildAccountEntry,
+      }),
+    ).rejects.toThrow('storage failed');
     expect(document.getElementById('busy-overlay')).toBeNull();
   });
 
@@ -490,10 +507,13 @@ describe('resolveAccountMapping', () => {
       buildAccountEntry,
     });
 
-    expect(accountService.upsertAccount).toHaveBeenCalledWith('test', expect.objectContaining({
-      invertBalance: true,
-      monarchAccount: { id: 'monarch-deposit', displayName: 'Neo Everyday' },
-    }));
+    expect(accountService.upsertAccount).toHaveBeenCalledWith(
+      'test',
+      expect.objectContaining({
+        invertBalance: true,
+        monarchAccount: { id: 'monarch-deposit', displayName: 'Neo Everyday' },
+      }),
+    );
   });
 
   it('should use buildAccountEntry hook for storage shape', async () => {
@@ -518,9 +538,12 @@ describe('resolveAccountMapping', () => {
     });
 
     expect(customBuildEntry).toHaveBeenCalledWith(SAMPLE_ACCOUNT);
-    expect(accountService.upsertAccount).toHaveBeenCalledWith('test', expect.objectContaining({
-      testAccount: { id: 'acc-123', custom: 'field' },
-    }));
+    expect(accountService.upsertAccount).toHaveBeenCalledWith(
+      'test',
+      expect.objectContaining({
+        testAccount: { id: 'acc-123', custom: 'field' },
+      }),
+    );
   });
 
   it('should persist isManual and manualInvestmentsTrackingMethod on the saved mapping', async () => {
@@ -544,29 +567,34 @@ describe('resolveAccountMapping', () => {
       buildAccountEntry,
     });
 
-    expect(accountService.upsertAccount).toHaveBeenCalledWith('tdwebbroker', expect.objectContaining({
-      monarchAccount: {
-        id: 'monarch-rrsp',
-        displayName: 'TD RRSP',
-        isManual: true,
-        manualInvestmentsTrackingMethod: null,
-      },
-    }));
+    expect(accountService.upsertAccount).toHaveBeenCalledWith(
+      'tdwebbroker',
+      expect.objectContaining({
+        monarchAccount: {
+          id: 'monarch-rrsp',
+          displayName: 'TD RRSP',
+          isManual: true,
+          manualInvestmentsTrackingMethod: null,
+        },
+      }),
+    );
   });
 });
 
 describe('accountMapping options', () => {
   const STORED = { id: 'm-1', displayName: 'Old name' };
-  const resolve = (accountMapping, api, loadMonarchAccounts) => resolveAccountMapping({
-    loadMonarchAccounts,
-    integrationId: 'test-integration',
-    manifest: { ...SAMPLE_MANIFEST, accountMapping },
-    api,
-    account: SAMPLE_ACCOUNT,
-    accountDisplayName: 'Test Card (4201)',
-    buildAccountEntry,
-  });
-  const select = (account) => showMonarchAccountSelectorWithCreate.mockImplementation((_accounts, callback) => callback(account));
+  const resolve = (accountMapping, api, loadMonarchAccounts) =>
+    resolveAccountMapping({
+      loadMonarchAccounts,
+      integrationId: 'test-integration',
+      manifest: { ...SAMPLE_MANIFEST, accountMapping },
+      api,
+      account: SAMPLE_ACCOUNT,
+      accountDisplayName: 'Test Card (4201)',
+      buildAccountEntry,
+    });
+  const select = (account) =>
+    showMonarchAccountSelectorWithCreate.mockImplementation((_accounts, callback) => callback(account));
 
   beforeEach(() => {
     accountService.getMonarchAccountMapping.mockReturnValue(STORED);
@@ -579,11 +607,14 @@ describe('accountMapping options', () => {
   });
 
   it('updates the stored details of both accounts', async () => {
-    monarchApi.getFilteredAccounts.mockResolvedValue([{ id: 'm-1', displayName: 'New name', isManual: true, other: 1 }]);
+    monarchApi.getFilteredAccounts.mockResolvedValue([
+      { id: 'm-1', displayName: 'New name', isManual: true, other: 1 },
+    ]);
     const monarchAccount = { id: 'm-1', displayName: 'New name', isManual: true };
     expect(await resolve({ refresh: true })).toEqual({ monarchAccount });
     expect(accountService.updateAccountInList).toHaveBeenCalledWith('test-integration', 'acc-123', {
-      monarchAccount, testAccount: buildAccountEntry(SAMPLE_ACCOUNT),
+      monarchAccount,
+      testAccount: buildAccountEntry(SAMPLE_ACCOUNT),
     });
   });
 
@@ -591,10 +622,16 @@ describe('accountMapping options', () => {
     monarchApi.getFilteredAccounts.mockResolvedValue([{ id: 'm-9', displayName: 'Other' }]);
     select({ id: 'm-9', displayName: 'Other' });
     expect((await resolve({ refresh: true })).monarchAccount.id).toBe('m-9');
-    expect(showMonarchAccountSelectorWithCreate.mock.calls[0][4].warningMessage).toContain('"Old name" was not found in Monarch');
-    expect(accountService.upsertAccount).toHaveBeenCalledWith('test-integration', expect.objectContaining({
-      monarchAccount: { id: 'm-9', displayName: 'Other' }, lastSyncDate: '2026-01-05',
-    }));
+    expect(showMonarchAccountSelectorWithCreate.mock.calls[0][4].warningMessage).toContain(
+      '"Old name" was not found in Monarch',
+    );
+    expect(accountService.upsertAccount).toHaveBeenCalledWith(
+      'test-integration',
+      expect.objectContaining({
+        monarchAccount: { id: 'm-9', displayName: 'Other' },
+        lastSyncDate: '2026-01-05',
+      }),
+    );
   });
 
   it('asks Monarch once for all accounts of a sync, and says so meanwhile', async () => {
@@ -618,8 +655,18 @@ describe('accountMapping options', () => {
   });
 
   it.each([
-    ['shows the balance', async () => ({ currentBalance: 100, currency: 'CAD' }), { defaultBalance: 100, currentBalance: { amount: 100, currency: 'CAD' } }],
-    ['goes on without a balance', async () => { throw new Error('down'); }, {}],
+    [
+      'shows the balance',
+      async () => ({ currentBalance: 100, currency: 'CAD' }),
+      { defaultBalance: 100, currentBalance: { amount: 100, currency: 'CAD' } },
+    ],
+    [
+      'goes on without a balance',
+      async () => {
+        throw new Error('down');
+      },
+      {},
+    ],
     ['ignores a missing balance', async () => ({ currentBalance: null }), {}],
   ])('%s while the user picks an account', async (_name, getBalance, expected) => {
     accountService.getMonarchAccountMapping.mockReturnValue(null);
@@ -627,7 +674,11 @@ describe('accountMapping options', () => {
     select({ id: 'm-9', displayName: 'Other' });
     await resolve({ showBalance: true }, { getBalance });
     const defaults = showMonarchAccountSelectorWithCreate.mock.calls[0][4];
-    expect({ defaultBalance: defaults.defaultBalance, currentBalance: defaults.currentBalance }).toEqual({ defaultBalance: undefined, currentBalance: undefined, ...expected });
+    expect({ defaultBalance: defaults.defaultBalance, currentBalance: defaults.currentBalance }).toEqual({
+      defaultBalance: undefined,
+      currentBalance: undefined,
+      ...expected,
+    });
     expect(document.getElementById('busy-overlay')).toBeNull();
   });
 });

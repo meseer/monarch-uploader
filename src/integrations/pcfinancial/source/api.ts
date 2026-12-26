@@ -15,7 +15,10 @@ import { debugLog, formatDate } from '../../../core/utils';
 import type { InvalidSourceTransaction } from '../../types';
 import { readSessionCredentials } from './auth';
 import {
-  extractPostedDate, isAwaitingSettlement, validatePendingTransaction, validateTransaction,
+  extractPostedDate,
+  isAwaitingSettlement,
+  validatePendingTransaction,
+  validateTransaction,
 } from './transactionValidation';
 
 const BASE_URL = 'https://app.pcfinancial.ca/inet/banking/v2.0/accounts';
@@ -198,9 +201,12 @@ function buildRequestHeaders(): Record<string, string> {
  */
 export function parseTransactionPage(value: unknown): TransactionPage {
   const page = value as Partial<TransactionPage>;
-  if (!page || !Array.isArray(page.transactions)
-      || !Number.isInteger(page.pagination?.totalCount)
-      || (page.pagination?.totalCount ?? -1) < 0) {
+  if (
+    !page ||
+    !Array.isArray(page.transactions) ||
+    !Number.isInteger(page.pagination?.totalCount) ||
+    (page.pagination?.totalCount ?? -1) < 0
+  ) {
     throw new Error('Unexpected PC Financial transaction response: transactions or pagination missing');
   }
   return page as TransactionPage;
@@ -289,10 +295,7 @@ function extractLedgerAccountNumber(details: PcFinancialAccountDetails): string 
  * @param card - Optional card summary entry
  * @returns Display name such as `PC Mastercard (5570)` or `PC Money (a53a)`
  */
-function buildAccountDisplayName(
-  details: PcFinancialAccountDetails,
-  card?: PcFinancialCardSummary,
-): string {
+function buildAccountDisplayName(details: PcFinancialAccountDetails, card?: PcFinancialCardSummary): string {
   const isCredit = details.productType === 'CREDIT-CARD';
   const fallbackId = extractLedgerAccountNumber(details) || details.accountId;
   const suffix = details.maskedCardNumber || card?.maskedCardNumber || fallbackId.slice(-4);
@@ -328,14 +331,15 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
         headers: buildRequestHeaders(),
       });
 
-      const isTransientVerifierError = response.status === 400
-        && response.responseText.includes('invalid_verifier');
+      const isTransientVerifierError = response.status === 400 && response.responseText.includes('invalid_verifier');
       if (!isTransientVerifierError || attempt === MAX_VERIFIER_ATTEMPTS) {
         break;
       }
 
       debugLog(`[PC Financial] Retrying ${label} after invalid_verifier (attempt ${attempt}/${MAX_VERIFIER_ATTEMPTS})`);
-      await new Promise((resolve) => { setTimeout(resolve, VERIFIER_RETRY_DELAY_MS); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, VERIFIER_RETRY_DELAY_MS);
+      });
     }
 
     if (!response) {
@@ -358,15 +362,21 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
       'AccountDetails',
     );
 
-    if (!data || data.accountId !== accountId
-        || typeof data.productType !== 'string'
-        || typeof data.balance !== 'number'
-        || !Number.isFinite(data.balance)) {
+    if (
+      !data ||
+      data.accountId !== accountId ||
+      typeof data.productType !== 'string' ||
+      typeof data.balance !== 'number' ||
+      !Number.isFinite(data.balance)
+    ) {
       throw new Error('Unexpected PC Financial account details response');
     }
 
     const details = data as PcFinancialAccountDetails;
-    openedDates.set(accountId, details.dateOpened && /^\d{4}-\d{2}-\d{2}$/.test(details.dateOpened) ? details.dateOpened : null);
+    openedDates.set(
+      accountId,
+      details.dateOpened && /^\d{4}-\d{2}-\d{2}$/.test(details.dateOpened) ? details.dateOpened : null,
+    );
     return details;
   }
 
@@ -429,7 +439,9 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
       const ledgerAccountNumber = extractLedgerAccountNumber(details);
       const stableAccountId = ledgerAccountNumber || sessionAccountId;
       if (!ledgerAccountNumber) {
-        debugLog(`[PC Financial] Account ${sessionAccountId} missing ledgerAccountNumber; falling back to session accountId`);
+        debugLog(
+          `[PC Financial] Account ${sessionAccountId} missing ledgerAccountNumber; falling back to session accountId`,
+        );
       }
       sessionAccountIds.set(stableAccountId, sessionAccountId);
 
@@ -497,7 +509,9 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
         }
 
         // An unreadable date never stops pagination early.
-        const oldestDate = extractPostedDate((page.transactions.at(-1) as Record<string, unknown> | undefined)?.postedDate);
+        const oldestDate = extractPostedDate(
+          (page.transactions.at(-1) as Record<string, unknown> | undefined)?.postedDate,
+        );
         if (oldestDate && oldestDate < cutoffDate) {
           break;
         }

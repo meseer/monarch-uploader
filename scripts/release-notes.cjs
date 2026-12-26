@@ -46,7 +46,8 @@ function groupCommits(subjects) {
 /** First column of the Supported Institutions table. */
 function parseInstitutions(readme) {
   const section = readme.split(/^## Supported Institutions\s*$/m)[1]?.split(/^## /m)[0] ?? '';
-  const names = section.split('\n')
+  const names = section
+    .split('\n')
     .filter((line) => line.startsWith('|'))
     .slice(2)
     .map((line) => line.split('|')[1].trim());
@@ -58,14 +59,23 @@ function formatNotes({ tag, previousTag, subjects, institutions }) {
   const { sections, dependencyUpdates } = groupCommits(subjects);
   const lines = ["## What's Changed", ''];
   sections.forEach(({ title, subjects: items }) => {
-    lines.push(`### ${title}`, '', ...items.map((subject) => `- ${subject.replace(/^(feat|fix|perf)(\([^)]*\))?!?:\s*/i, '')}`), '');
+    lines.push(
+      `### ${title}`,
+      '',
+      ...items.map((subject) => `- ${subject.replace(/^(feat|fix|perf)(\([^)]*\))?!?:\s*/i, '')}`),
+      '',
+    );
   });
   if (dependencyUpdates > 0) lines.push(`Also includes ${dependencyUpdates} dependency update(s).`, '');
   lines.push(
-    '## Installation', '',
-    `Install \`monarch-uploader-stable.user.js\` below with Violentmonkey or Tampermonkey. See the [README](${REPO_URL}#installation) for details.`, '',
-    '## Supported Financial Institutions', '',
-    ...institutions.map((name) => `- ${name}`), '',
+    '## Installation',
+    '',
+    `Install \`monarch-uploader-stable.user.js\` below with Violentmonkey or Tampermonkey. See the [README](${REPO_URL}#installation) for details.`,
+    '',
+    '## Supported Financial Institutions',
+    '',
+    ...institutions.map((name) => `- ${name}`),
+    '',
     `**Full Changelog**: ${REPO_URL}/${previousTag ? `compare/${previousTag}...${tag}` : `commits/${tag}`}`,
   );
   return `${lines.join('\n')}\n`;
@@ -86,7 +96,9 @@ function findPreviousTag(tag) {
 function main([tag, mode]) {
   if (!tag) throw new Error('Usage: node scripts/release-notes.cjs <tag> [--condensed]');
   const previousTag = findPreviousTag(tag);
-  const subjects = git('log', '--format=%s', previousTag ? `${previousTag}..${tag}` : tag).split('\n').filter(Boolean);
+  const subjects = git('log', '--format=%s', previousTag ? `${previousTag}..${tag}` : tag)
+    .split('\n')
+    .filter(Boolean);
   if (mode === '--condensed') {
     process.stdout.write(`${subjects.slice(0, CONDENSED_COUNT).join(' | ')}\n`);
     return;

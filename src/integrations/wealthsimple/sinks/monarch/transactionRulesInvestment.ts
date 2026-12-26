@@ -154,7 +154,12 @@ export function formatDividendNotes(tx: WealthsimpleTransaction): string {
   if (tx.amount === null || tx.amount === undefined) {
     noteLines.push(`Upcoming dividend on ${symbol}`);
     // Calculate expected dividend amount from holdings and rate
-    if (tx.assetQuantity !== null && tx.assetQuantity !== undefined && tx.grossDividendRate !== null && tx.grossDividendRate !== undefined) {
+    if (
+      tx.assetQuantity !== null &&
+      tx.assetQuantity !== undefined &&
+      tx.grossDividendRate !== null &&
+      tx.grossDividendRate !== undefined
+    ) {
       const qty = parseFloat(String(tx.assetQuantity));
       const rate = parseFloat(String(tx.grossDividendRate));
       if (!isNaN(qty) && !isNaN(rate) && qty > 0 && rate > 0) {
@@ -599,9 +604,7 @@ export function formatCryptoSwapNotes(
   }
 
   const sourceQuantity = formatAmount((cryptoOrder.executedValue as number) ?? 0);
-  const destQuantity = formatAmount(
-    (activity.assetQuantity as number) ?? (cryptoOrder.quantity as number) ?? 0,
-  );
+  const destQuantity = formatAmount((activity.assetQuantity as number) ?? (cryptoOrder.quantity as number) ?? 0);
   const currency = (cryptoOrder.currency as string) || activity.currency || 'CAD';
   const noteLines: string[] = [];
 

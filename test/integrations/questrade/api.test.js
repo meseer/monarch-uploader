@@ -15,14 +15,20 @@ function setup(respond) {
 
 describe('Questrade API', () => {
   beforeEach(() => addSession('all', { scope: ALL_SCOPES }));
-  afterEach(() => { vi.useRealTimers(); });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('lists accounts with their UUID and display name', async () => {
-    const { api, http } = setup(() => ok([
-      { key: 'a', nickname: 'Mine', name: 'Margin' }, { key: 'b', name: 'TFSA' }, { key: 'c' },
-    ]));
+    const { api, http } = setup(() =>
+      ok([{ key: 'a', nickname: 'Mine', name: 'Margin' }, { key: 'b', name: 'TFSA' }, { key: 'c' }]),
+    );
     const accounts = await api.getAccountsSummary();
-    expect(accounts.map((account) => [account.accountId, account.displayName])).toEqual([['a', 'Mine'], ['b', 'TFSA'], ['c', 'c']]);
+    expect(accounts.map((account) => [account.accountId, account.displayName])).toEqual([
+      ['a', 'Mine'],
+      ['b', 'TFSA'],
+      ['c', 'c'],
+    ]);
     expect(http.requests[0].headers).toEqual({ Authorization: 'Bearer token-all' });
   });
 
@@ -55,11 +61,20 @@ describe('Questrade API', () => {
 
   it.each([404, 410])('tells an unknown account (%i) from a failed request', async (status) => {
     await expect(setup(() => ({ status, responseText: '' })).api.getBalance('a')).rejects.toThrow(SourceNoDataError);
-    await expect(setup(() => ({ status: 500, responseText: '' })).api.getBalance('a')).rejects.not.toThrow(SourceNoDataError);
+    await expect(setup(() => ({ status: 500, responseText: '' })).api.getBalance('a')).rejects.not.toThrow(
+      SourceNoDataError,
+    );
   });
 
   it('reads the combined CAD balance, zero included', async () => {
-    const balances = (amount) => ({ totalEquity: { combined: [{ currencyCode: 'USD', amount: 1 }, { currencyCode: 'CAD', amount }] } });
+    const balances = (amount) => ({
+      totalEquity: {
+        combined: [
+          { currencyCode: 'USD', amount: 1 },
+          { currencyCode: 'CAD', amount },
+        ],
+      },
+    });
     await expect(setup(() => ok(balances(100))).api.getBalance('a')).resolves.toEqual({ currentBalance: 100 });
     await expect(setup(() => ok(balances(0))).api.getBalance('a')).resolves.toEqual({ currentBalance: 0 });
     await expect(setup(() => ok(balances(null))).api.getBalance('a')).rejects.toThrow('no CAD balance');
@@ -87,9 +102,11 @@ describe('Questrade API', () => {
   });
 
   describe('getActivity', () => {
-    const page = (dates, nextLink) => ok({
-      data: dates.map((date) => activity({ transactionUuid: `tx-${date}`, transactionDate: date })), metadata: { nextLink },
-    });
+    const page = (dates, nextLink) =>
+      ok({
+        data: dates.map((date) => activity({ transactionUuid: `tx-${date}`, transactionDate: date })),
+        metadata: { nextLink },
+      });
     const dates = (rows) => rows.map((row) => row.transactionDate);
 
     it('reads pages until one reaches past the start date', async () => {
@@ -102,7 +119,9 @@ describe('Questrade API', () => {
     });
 
     it('reads to the end when a page is not newest first', async () => {
-      const { api, http } = setup((path) => (path === '/p2' ? page(['2026-03-06']) : page(['2026-02-01', '2026-03-05'], '/p2')));
+      const { api, http } = setup((path) =>
+        path === '/p2' ? page(['2026-03-06']) : page(['2026-02-01', '2026-03-05'], '/p2'),
+      );
       expect(dates(await api.getActivity('a', '2026-03-01'))).toEqual(['2026-03-05', '2026-03-06']);
       expect(http.requests).toHaveLength(2);
     });

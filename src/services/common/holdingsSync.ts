@@ -153,7 +153,9 @@ function findMappingEntryForHolding(
     return matches[0];
   }
 
-  debugLog(`[holdingsSync] Holding ${holdingId} is referenced by ${matches.length} mapping keys: ${matches.map(([key]) => key).join(', ')}`);
+  debugLog(
+    `[holdingsSync] Holding ${holdingId} is referenced by ${matches.length} mapping keys: ${matches.map(([key]) => key).join(', ')}`,
+  );
 
   const liveMatch = matches.find(([key]) => currentPositionKeys.has(key));
   if (liveMatch) {
@@ -199,19 +201,25 @@ export async function resolveOrCreateHolding(
 
   // Step 1: Check stored mapping
   const existingMapping = accountService.getHoldingMapping(
-    integrationId, accountId, positionKey as string,
+    integrationId,
+    accountId,
+    positionKey as string,
   ) as HoldingMapping | null;
 
   if (existingMapping?.holdingId) {
     // Step 2: Validate stored holdingId against current Monarch holdings
     const validatedHolding = findHoldingById(existingMapping.holdingId, holdings);
     if (validatedHolding) {
-      debugLog(`[holdingsSync] Found stored holding ID for ${symbol}: ${existingMapping.holdingId} (validated in Monarch)`);
+      debugLog(
+        `[holdingsSync] Found stored holding ID for ${symbol}: ${existingMapping.holdingId} (validated in Monarch)`,
+      );
       return existingMapping.holdingId;
     }
 
     // Stored holdingId is stale — holding no longer exists in Monarch
-    debugLog(`[holdingsSync] Stored holding ID ${existingMapping.holdingId} for ${symbol} is stale (not found in Monarch), will re-create`);
+    debugLog(
+      `[holdingsSync] Stored holding ID ${existingMapping.holdingId} for ${symbol} is stale (not found in Monarch), will re-create`,
+    );
     accountService.saveHoldingMapping(integrationId, accountId, positionKey as string, {
       securityId: existingMapping.securityId,
       holdingId: null,
@@ -234,9 +242,13 @@ export async function resolveOrCreateHolding(
 
   // Step 4: Create new holding
   const quantity = hooks.getQuantity(position);
-  debugLog(`[holdingsSync] Creating new holding for ${symbol} in Monarch account ${monarchAccountId}, quantity: ${quantity}`);
+  debugLog(
+    `[holdingsSync] Creating new holding for ${symbol} in Monarch account ${monarchAccountId}, quantity: ${quantity}`,
+  );
 
-  const newHolding = (await monarchApi.createManualHolding(monarchAccountId, monarchSecurityId, quantity)) as { id: string };
+  const newHolding = (await monarchApi.createManualHolding(monarchAccountId, monarchSecurityId, quantity)) as {
+    id: string;
+  };
 
   // Step 5: Save mapping
   accountService.saveHoldingMapping(integrationId, accountId, positionKey as string, {
@@ -271,7 +283,10 @@ export async function syncPositionToHolding(
 }
 
 /** Monarch and the integrations spell types differently, such as `mutual_fund` and `mutualFund` */
-const normalizeType = (type: unknown) => String(type ?? '').replace(/[^a-z]/gi, '').toLowerCase();
+const normalizeType = (type: unknown) =>
+  String(type ?? '')
+    .replace(/[^a-z]/gi, '')
+    .toLowerCase();
 
 /** Monarch keeps the cost to three decimals, so a smaller difference is only its rounding */
 const COST_PRECISION = 0.001;
@@ -316,7 +331,9 @@ async function updateHoldings(
     counts.processed += positions.length;
     return false;
   });
-  debugLog(`[holdingsSync] ${positionsByHolding.size - changed.length} of ${positionsByHolding.size} holdings are up to date`);
+  debugLog(
+    `[holdingsSync] ${positionsByHolding.size - changed.length} of ${positionsByHolding.size} holdings are up to date`,
+  );
 
   await mapInParallel(changed, async ([holdingId, positions], index) => {
     progress?.updateStatus('processing', `Updating holdings (${index + 1}/${changed.length})...`);
@@ -367,7 +384,8 @@ export async function detectAndRemoveDeletedHoldings(
   try {
     debugLog(`[holdingsSync] Detecting deleted holdings for ${integrationId}/${accountId}`);
 
-    const portfolio = loadedHoldings ?? (await monarchApi.getHoldings([monarchAccountId])) as MonarchHoldingsData | null;
+    const portfolio =
+      loadedHoldings ?? ((await monarchApi.getHoldings([monarchAccountId])) as MonarchHoldingsData | null);
 
     if (!portfolio?.aggregateHoldings?.edges) {
       debugLog('[holdingsSync] No holdings found in Monarch');
@@ -375,7 +393,10 @@ export async function detectAndRemoveDeletedHoldings(
     }
 
     // Load stored mappings
-    const mappings = (accountService.getHoldingsMappings(integrationId, accountId) || {}) as Record<string, HoldingMapping>;
+    const mappings = (accountService.getHoldingsMappings(integrationId, accountId) || {}) as Record<
+      string,
+      HoldingMapping
+    >;
 
     // Build set of current position keys (source of truth)
     const currentPositionKeys = new Set<string>();
@@ -392,7 +413,9 @@ export async function detectAndRemoveDeletedHoldings(
       if (ticker) positionsByTicker.set(ticker, position);
     }
 
-    debugLog(`[holdingsSync] Found ${portfolio.aggregateHoldings.edges.length} aggregate holdings in Monarch, ${currentPositionKeys.size} source positions`);
+    debugLog(
+      `[holdingsSync] Found ${portfolio.aggregateHoldings.edges.length} aggregate holdings in Monarch, ${currentPositionKeys.size} source positions`,
+    );
 
     // Process each Monarch holding
     for (const edge of portfolio.aggregateHoldings.edges) {
@@ -422,7 +445,9 @@ export async function detectAndRemoveDeletedHoldings(
 
           // Case 2: Mapped position no longer exists → delete holding, clear holdingId
           try {
-            debugLog(`[holdingsSync] Deleting holding for sold position: ${ticker} (${holdingId}) - position no longer exists`);
+            debugLog(
+              `[holdingsSync] Deleting holding for sold position: ${ticker} (${holdingId}) - position no longer exists`,
+            );
             await monarchApi.deleteHolding(holdingId);
             debugLog(`[holdingsSync] Successfully deleted holding ${ticker}`);
             deletedCount += 1;
@@ -433,7 +458,9 @@ export async function detectAndRemoveDeletedHoldings(
               holdingId: null,
               symbol: mappingData.symbol,
             });
-            debugLog(`[holdingsSync] Cleared holdingId from mapping for ${ticker}, preserved securityId ${mappingData.securityId}`);
+            debugLog(
+              `[holdingsSync] Cleared holdingId from mapping for ${ticker}, preserved securityId ${mappingData.securityId}`,
+            );
           } catch (error: unknown) {
             debugLog(`[holdingsSync] Failed to delete holding ${ticker} (${holdingId}):`, error);
           }
@@ -450,7 +477,9 @@ export async function detectAndRemoveDeletedHoldings(
           const monarchSecurityId = aggregateHolding.security?.id;
 
           if (sourceId && monarchSecurityId) {
-            debugLog(`[holdingsSync] Auto-repairing mapping for ${ticker}: sourceId=${sourceId}, holdingId=${holdingId}`);
+            debugLog(
+              `[holdingsSync] Auto-repairing mapping for ${ticker}: sourceId=${sourceId}, holdingId=${holdingId}`,
+            );
 
             accountService.saveHoldingMapping(integrationId, accountId, sourceId, {
               securityId: monarchSecurityId,
@@ -463,7 +492,9 @@ export async function detectAndRemoveDeletedHoldings(
         } else {
           // Case 4: No mapping AND no matching position → delete orphaned holding
           try {
-            debugLog(`[holdingsSync] Deleting orphaned holding: ${ticker} (${holdingId}) - no matching source position`);
+            debugLog(
+              `[holdingsSync] Deleting orphaned holding: ${ticker} (${holdingId}) - no matching source position`,
+            );
             await monarchApi.deleteHolding(holdingId);
             debugLog(`[holdingsSync] Successfully deleted holding ${ticker}`);
             deletedCount += 1;
@@ -554,8 +585,13 @@ export async function processAccountPositions(
 
         // Resolve or create holding (generic algorithm)
         const holdingId = await resolveOrCreateHolding(
-          integrationId, accountId, monarchAccountId, monarchSecurityId,
-          position, holdings, hooks,
+          integrationId,
+          accountId,
+          monarchAccountId,
+          monarchSecurityId,
+          position,
+          holdings,
+          hooks,
         );
         positionsByHolding.set(holdingId, [...(positionsByHolding.get(holdingId) ?? []), position]);
       } catch (error: unknown) {
@@ -573,7 +609,12 @@ export async function processAccountPositions(
       if (progress) progress.updateStatus('processing', 'Checking for deleted positions...');
 
       const deletionResult = await detectAndRemoveDeletedHoldings(
-        integrationId, accountId, monarchAccountId, positions, hooks, holdings,
+        integrationId,
+        accountId,
+        monarchAccountId,
+        positions,
+        hooks,
+        holdings,
       );
       result.holdingsRemoved = deletionResult.deleted;
       result.mappingsAutoRepaired = deletionResult.autoRepaired;
@@ -587,7 +628,9 @@ export async function processAccountPositions(
 
     if (progress) progress.updateStatus('success', statusMsg);
 
-    debugLog(`[holdingsSync] Completed for ${integrationId}/${accountId}: ${result.positionsProcessed} processed, ${result.positionsSkipped} skipped, ${result.mappingsAutoRepaired} repaired, ${result.holdingsRemoved} deleted`);
+    debugLog(
+      `[holdingsSync] Completed for ${integrationId}/${accountId}: ${result.positionsProcessed} processed, ${result.positionsSkipped} skipped, ${result.mappingsAutoRepaired} repaired, ${result.holdingsRemoved} deleted`,
+    );
   } catch (error: unknown) {
     debugLog(`[holdingsSync] Error processing positions for ${integrationId}/${accountId}:`, error);
     result.error = (error as Error).message;
@@ -596,4 +639,3 @@ export async function processAccountPositions(
 
   return result;
 }
-

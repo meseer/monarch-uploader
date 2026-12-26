@@ -7,7 +7,15 @@
 
 import { createAuth } from '../../../src/integrations/rogersbank/source/auth';
 import { clearRogersBankCredentials } from '../../../src/integrations/rogersbank/source/credentialCapture';
-import { ACCOUNT_DETAIL_URL, PROFILE_URL, PAGE_HEADERS, CAPTURED, installFakeXhr, sendPageXhr, useInMemoryGmStorage } from '../../helpers/rogersBankPage';
+import {
+  ACCOUNT_DETAIL_URL,
+  PROFILE_URL,
+  PAGE_HEADERS,
+  CAPTURED,
+  installFakeXhr,
+  sendPageXhr,
+  useInMemoryGmStorage,
+} from '../../helpers/rogersBankPage';
 
 vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),

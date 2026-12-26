@@ -8,14 +8,27 @@ vi.mock('../../../src/integrations/wealthsimple/source/api');
 vi.mock('../../../src/api/monarch');
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 vi.mock('../../../src/ui/components/categorySelector', () => ({
-  showMonarchCategorySelector: vi.fn(), showManualTransactionCategorization: vi.fn(),
+  showMonarchCategorySelector: vi.fn(),
+  showManualTransactionCategorization: vi.fn(),
 }));
 
 const row = (id, type, extra = {}) => ({
-  externalCanonicalId: id, canonicalId: id, accountId: 'account', type, occurredAt: '2026-01-15T18:00:00.000000+00:00',
-  status: 'completed', unifiedStatus: 'COMPLETED', amount: 100, amountSign: 'negative', assetSymbol: 'AAA', ...extra,
+  externalCanonicalId: id,
+  canonicalId: id,
+  accountId: 'account',
+  type,
+  occurredAt: '2026-01-15T18:00:00.000000+00:00',
+  status: 'completed',
+  unifiedStatus: 'COMPLETED',
+  amount: 100,
+  amountSign: 'negative',
+  assetSymbol: 'AAA',
+  ...extra,
 });
-const account = (type) => ({ skipCategorization: true, wealthsimpleAccount: { id: 'account', nickname: 'Example', type } });
+const account = (type) => ({
+  skipCategorization: true,
+  wealthsimpleAccount: { id: 'account', nickname: 'Example', type },
+});
 
 const INVESTMENT_ROWS = [
   row('funding_intent-transfer', 'INTERNAL_TRANSFER', { subType: 'SOURCE' }),
@@ -30,13 +43,20 @@ const CASH_ROWS = [
   row('funding_intent-etransfer', 'WITHDRAWAL', { subType: 'E_TRANSFER', eTransferName: 'Example Person' }),
 ];
 const DETAIL_REQUESTS = [
-  'fetchFundingIntentStatusSummary', 'fetchInternalTransfer', 'fetchFundsTransfer', 'fetchActivityByOrdersServiceOrderId',
-  'fetchExtendedOrder', 'fetchCryptoOrder', 'fetchCorporateActionChildActivities', 'fetchShortOptionPositionExpiryDetail',
+  'fetchFundingIntentStatusSummary',
+  'fetchInternalTransfer',
+  'fetchFundsTransfer',
+  'fetchActivityByOrdersServiceOrderId',
+  'fetchExtendedOrder',
+  'fetchCryptoOrder',
+  'fetchCorporateActionChildActivities',
+  'fetchShortOptionPositionExpiryDetail',
 ];
 
 const onProgress = vi.fn();
 const amounts = (transactions) => Object.fromEntries(transactions.map(({ id, amount }) => [id, amount]));
-const run = (process, type, rows) => process(account(type), '2026-01-01', '2026-01-31', { rawTransactions: rows, onProgress });
+const run = (process, type, rows) =>
+  process(account(type), '2026-01-01', '2026-01-31', { rawTransactions: rows, onProgress });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -52,26 +72,33 @@ it('keeps every investment transaction when its details are missing', async () =
   expect(wealthsimpleApi.fetchExtendedOrder).toHaveBeenCalledWith('diy');
   expect(wealthsimpleApi.fetchCryptoOrder).toHaveBeenCalledWith('order-crypto');
   expect(onProgress.mock.calls.flat().filter((message) => message.startsWith('Order'))).toEqual([
-    'Order details (1/3)', 'Order details (2/3)', 'Order details (3/3)',
+    'Order details (1/3)',
+    'Order details (2/3)',
+    'Order details (3/3)',
   ]);
 });
 
 it('keeps every cash transaction when its details are missing', async () => {
   const result = await run(fetchAndProcessCashTransactions, 'CASH', CASH_ROWS);
   expect(amounts(result)).toEqual({
-    'funding_intent-bill-1': -100, 'funding_intent-bill-2': -100, 'funding_intent-etransfer': -100,
+    'funding_intent-bill-1': -100,
+    'funding_intent-bill-2': -100,
+    'funding_intent-etransfer': -100,
   });
 });
 
 it('gives each bill payment its own note, whichever answer comes first', async () => {
   const answers = {};
-  wealthsimpleApi.fetchFundingIntentStatusSummary.mockImplementation((id) => new Promise((resolve) => {
-    answers[id] = () => resolve({ annotation: `note of ${id}` });
-    if (answers['funding_intent-bill-2']) {
-      answers['funding_intent-bill-2']();
-      answers['funding_intent-bill-1']();
-    }
-  }));
+  wealthsimpleApi.fetchFundingIntentStatusSummary.mockImplementation(
+    (id) =>
+      new Promise((resolve) => {
+        answers[id] = () => resolve({ annotation: `note of ${id}` });
+        if (answers['funding_intent-bill-2']) {
+          answers['funding_intent-bill-2']();
+          answers['funding_intent-bill-1']();
+        }
+      }),
+  );
   const result = await run(fetchAndProcessCashTransactions, 'CASH', CASH_ROWS.slice(0, 2));
   for (const { id, notes } of result) expect(notes).toContain(`note of ${id}`);
   expect(result).toHaveLength(2);

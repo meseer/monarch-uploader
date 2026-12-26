@@ -85,9 +85,7 @@ export function convertMbnaTransactionsToMonarchCSV(
     const notes = notesParts.join('\n');
 
     // Use resolved category, auto-category, or default to Uncategorized
-    const category = transaction.resolvedMonarchCategory
-      ?? transaction.autoCategory
-      ?? 'Uncategorized';
+    const category = transaction.resolvedMonarchCategory ?? transaction.autoCategory ?? 'Uncategorized';
 
     return {
       Date: transaction.date || '',

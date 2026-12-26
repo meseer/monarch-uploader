@@ -23,7 +23,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           externalCanonicalId: 'fpl-interest-123',
           type: 'INTEREST',
           subType: 'FPL_INTEREST',
-          amount: 2.50,
+          amount: 2.5,
           currency: 'CAD',
         };
 
@@ -91,7 +91,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           externalCanonicalId: 'fpl-interest-no-currency',
           type: 'INTEREST',
           subType: 'FPL_INTEREST',
-          amount: 2.00,
+          amount: 2.0,
           currency: null,
         };
 
@@ -108,7 +108,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           externalCanonicalId: 'fpl-interest-undef-currency',
           type: 'INTEREST',
           subType: 'FPL_INTEREST',
-          amount: 1.50,
+          amount: 1.5,
         };
 
         const rule = INVESTMENT_INTEREST_TRANSACTION_RULES.find((r) => r.id === 'fpl-interest');
@@ -182,7 +182,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           externalCanonicalId: 'interest-savings-123',
           type: 'INTEREST',
           subType: 'SAVINGS_INTEREST',
-          amount: 10.00,
+          amount: 10.0,
           currency: 'CAD',
         };
 
@@ -202,7 +202,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           externalCanonicalId: 'interest-promo-123',
           type: 'INTEREST',
           subType: 'PROMO_INTEREST',
-          amount: 25.00,
+          amount: 25.0,
           currency: 'CAD',
         };
 
@@ -220,7 +220,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           externalCanonicalId: 'interest-null-subtype',
           type: 'INTEREST',
           subType: null,
-          amount: 5.00,
+          amount: 5.0,
           currency: 'CAD',
         };
 
@@ -237,7 +237,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
         const transaction = {
           externalCanonicalId: 'interest-undef-subtype',
           type: 'INTEREST',
-          amount: 3.00,
+          amount: 3.0,
           currency: 'CAD',
         };
 
@@ -255,7 +255,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           externalCanonicalId: 'interest-empty-subtype',
           type: 'INTEREST',
           subType: '',
-          amount: 4.00,
+          amount: 4.0,
           currency: 'CAD',
         };
 
@@ -273,7 +273,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           externalCanonicalId: 'interest-usd',
           type: 'INTEREST',
           subType: 'SAVINGS_INTEREST',
-          amount: 15.00,
+          amount: 15.0,
           currency: 'USD',
         };
 
@@ -290,7 +290,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           externalCanonicalId: 'interest-no-currency',
           type: 'INTEREST',
           subType: 'PROMO_INTEREST',
-          amount: 8.00,
+          amount: 8.0,
           currency: null,
         };
 
@@ -307,7 +307,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           externalCanonicalId: 'interest-undef-currency',
           type: 'INTEREST',
           subType: 'SAVINGS_INTEREST',
-          amount: 6.00,
+          amount: 6.0,
         };
 
         const rule = INVESTMENT_INTEREST_TRANSACTION_RULES.find((r) => r.id === 'interest');
@@ -473,12 +473,14 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
         averageFilledPrice: 2.45,
         filledTotalFee: 4.95,
         timeInForce: 'GTC',
-        limitPrice: 2.50,
+        limitPrice: 2.5,
       };
 
       const result = formatOptionsOrderNotes(activity, extendedOrder, false);
 
-      expect(result).toBe('Limit Buy 5 AAPL 200 CALL contracts (100 share lots at CAD$2.5 per share) with expiry date 2026-01-16 (Gtc order)\nFilled 5 contracts at CAD$2.45, fees: CAD$4.95\nTotal CAD$1250');
+      expect(result).toBe(
+        'Limit Buy 5 AAPL 200 CALL contracts (100 share lots at CAD$2.5 per share) with expiry date 2026-01-16 (Gtc order)\nFilled 5 contracts at CAD$2.45, fees: CAD$4.95\nTotal CAD$1250',
+      );
     });
 
     it('should format OPTIONS_SELL LIMIT_ORDER notes correctly', () => {
@@ -495,7 +497,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
       const extendedOrder = {
         optionMultiplier: 100,
         filledQuantity: 10,
-        averageFilledPrice: 2.50,
+        averageFilledPrice: 2.5,
         filledTotalFee: 9.95,
         timeInForce: 'DAY',
         limitPrice: 2.55,
@@ -503,7 +505,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
 
       const result = formatOptionsOrderNotes(activity, extendedOrder, true);
 
-      expect(result).toBe('Limit Sell 10 AAPL 150 PUT contracts (100 share lots at CAD$2.55 per share) with expiry date 2026-02-20 (Day order)\nFilled 10 contracts at CAD$2.5, fees: CAD$9.95\nTotal CAD$2500');
+      expect(result).toBe(
+        'Limit Sell 10 AAPL 150 PUT contracts (100 share lots at CAD$2.55 per share) with expiry date 2026-02-20 (Day order)\nFilled 10 contracts at CAD$2.5, fees: CAD$9.95\nTotal CAD$2500',
+      );
     });
 
     it('should format OPTIONS_BUY MARKET_ORDER notes correctly', () => {
@@ -520,14 +524,16 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
       const extendedOrder = {
         optionMultiplier: 100,
         filledQuantity: 2,
-        averageFilledPrice: 2.50,
+        averageFilledPrice: 2.5,
         filledTotalFee: 1.95,
         timeInForce: 'GTC',
       };
 
       const result = formatOptionsOrderNotes(activity, extendedOrder, false);
 
-      expect(result).toBe('Market order: Buy 2 MSFT 400 CALL contracts (100 share lots) with expiry date 2026-03-21 (Gtc order)\nFilled 2 contracts at USD$2.5, fees: USD$1.95\nTotal USD$500');
+      expect(result).toBe(
+        'Market order: Buy 2 MSFT 400 CALL contracts (100 share lots) with expiry date 2026-03-21 (Gtc order)\nFilled 2 contracts at USD$2.5, fees: USD$1.95\nTotal USD$500',
+      );
     });
 
     it('should format OPTIONS_SELL MARKET_ORDER notes correctly', () => {
@@ -544,14 +550,16 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
       const extendedOrder = {
         optionMultiplier: 100,
         filledQuantity: 1,
-        averageFilledPrice: 1.50,
+        averageFilledPrice: 1.5,
         filledTotalFee: 0.95,
         timeInForce: 'DAY',
       };
 
       const result = formatOptionsOrderNotes(activity, extendedOrder, true);
 
-      expect(result).toBe('Market order: Sell 1 TSLA 250 PUT contracts (100 share lots) with expiry date 2026-04-17 (Day order)\nFilled 1 contracts at USD$1.5, fees: USD$0.95\nTotal USD$150');
+      expect(result).toBe(
+        'Market order: Sell 1 TSLA 250 PUT contracts (100 share lots) with expiry date 2026-04-17 (Day order)\nFilled 1 contracts at USD$1.5, fees: USD$0.95\nTotal USD$150',
+      );
     });
 
     it('should return minimal notes when extendedOrder is null', () => {
@@ -636,7 +644,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
           averageFilledPrice: 2.45,
           filledTotalFee: 4.95,
           timeInForce: 'GTC',
-          limitPrice: 2.50,
+          limitPrice: 2.5,
         });
 
         const rule = INVESTMENT_BUY_SELL_TRANSACTION_RULES.find((r) => r.id === 'options-buy');
@@ -732,7 +740,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
         extendedOrderMap.set('order-sell-123', {
           optionMultiplier: 100,
           filledQuantity: 10,
-          averageFilledPrice: 2.50,
+          averageFilledPrice: 2.5,
           filledTotalFee: 9.95,
           timeInForce: 'DAY',
           limitPrice: 2.55,
@@ -811,9 +819,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Interest & Options'
       deliverables: [{ quantity: '100', securityId: 'sec-s-555ffa9de9ad47d2925dda6a2032c225' }],
     };
 
-    const baseSecurityCache = new Map([
-      ['sec-s-555ffa9de9ad47d2925dda6a2032c225', { stock: { symbol: 'PSNY' } }],
-    ]);
+    const baseSecurityCache = new Map([['sec-s-555ffa9de9ad47d2925dda6a2032c225', { stock: { symbol: 'PSNY' } }]]);
 
     it('should format complete AUTO_ASSIGN call assignment notes', () => {
       const result = formatOptionsAssignNotes(baseTx, baseExpiryDetail, baseSecurityCache);

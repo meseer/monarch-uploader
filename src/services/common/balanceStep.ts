@@ -8,7 +8,11 @@
 import { getTodayLocal } from '../../core/utils';
 import accountService from './accountService';
 import { applyBalanceSign, executeBalanceUploadStep } from './balanceUpload';
-import { readStoredBalanceBaseline, summaryTypeForMonarchType, type BalanceSummaryType } from '../../utils/balanceChange';
+import {
+  readStoredBalanceBaseline,
+  summaryTypeForMonarchType,
+  type BalanceSummaryType,
+} from '../../utils/balanceChange';
 import type { IntegrationManifest } from '../../integrations/types';
 
 /**
@@ -34,8 +38,8 @@ function resolveSummaryAccountType(
   manifest: Pick<IntegrationManifest, 'accountCreateDefaults' | 'accountDefaultsForAccount'>,
   account: Record<string, unknown>,
 ): BalanceSummaryType {
-  const defaults = manifest.accountDefaultsForAccount?.(account)?.accountCreateDefaults
-    ?? manifest.accountCreateDefaults;
+  const defaults =
+    manifest.accountDefaultsForAccount?.(account)?.accountCreateDefaults ?? manifest.accountCreateDefaults;
   return summaryTypeForMonarchType(defaults?.accountType);
 }
 
@@ -49,8 +53,20 @@ function resolveSummaryAccountType(
  * @returns The upload result; throws when the source balance cannot be loaded
  */
 export async function executeBalanceStep({
-  integrationId, manifest, hooks, api, account, accountDisplayName, monarchAccountId,
-  fromDate, firstSync, reconstructBalance, fetchData, finalSync = false, progressDialog, abortController,
+  integrationId,
+  manifest,
+  hooks,
+  api,
+  account,
+  accountDisplayName,
+  monarchAccountId,
+  fromDate,
+  firstSync,
+  reconstructBalance,
+  fetchData,
+  finalSync = false,
+  progressDialog,
+  abortController,
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
   const { accountId } = account;
@@ -84,8 +100,11 @@ export async function executeBalanceStep({
   // On first sync: only if user opted in (reconstructBalance flag from date picker).
   // On subsequent syncs: always reconstruct when the hook and metadata are available,
   // so Monarch gets multi-day balance coverage instead of just today's snapshot.
-  const shouldReconstruct = !!(hooks.buildBalanceHistory && fetchData?.metadata
-    && (firstSync ? reconstructBalance : true));
+  const shouldReconstruct = !!(
+    hooks.buildBalanceHistory &&
+    fetchData?.metadata &&
+    (firstSync ? reconstructBalance : true)
+  );
 
   if (shouldReconstruct) {
     progressDialog.updateStepStatus(accountId, 'balance', 'processing', 'Reconstructing...');
@@ -119,7 +138,9 @@ export async function executeBalanceStep({
   });
   if (result.success) {
     hooks.onBalanceUploaded?.({
-      accountId, firstSync, balances: sourceHistory ?? [{ date: getTodayLocal(), amount: currentBalance }],
+      accountId,
+      firstSync,
+      balances: sourceHistory ?? [{ date: getTodayLocal(), amount: currentBalance }],
     });
   }
   return result;

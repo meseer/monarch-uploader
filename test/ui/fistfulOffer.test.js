@@ -15,10 +15,14 @@ vi.mock('../../src/services/fistful', () => ({
 }));
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 
-const settle = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+const settle = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
 const byId = (id) => document.getElementById(id);
 const status = () => byId('fistful-status').textContent;
-const isMenuOpen = () => !byId('fistful-account-menu').hidden && byId('fistful-account-button').getAttribute('aria-expanded') === 'true';
+const isMenuOpen = () =>
+  !byId('fistful-account-menu').hidden && byId('fistful-account-button').getAttribute('aria-expanded') === 'true';
 
 describe('Fistful offer during a sync', () => {
   let dialog;
@@ -110,7 +114,9 @@ describe('Fistful offer during a sync', () => {
     });
 
     it('does without the picture when the page refuses it', async () => {
-      global.GM_addElement = vi.fn(() => { throw new Error('refused'); });
+      global.GM_addElement = vi.fn(() => {
+        throw new Error('refused');
+      });
       await show({ personName: 'Sam Maple', pictureUrl: PICTURE });
       expect(byId('fistful-avatar').textContent).toBe('S');
     });
@@ -181,11 +187,14 @@ describe('Fistful offer during a sync', () => {
     beforeEach(async () => {
       popup = { close: vi.fn() };
       vi.spyOn(window, 'open').mockImplementation(() => popup);
-      fistful.waitForFistfulConnection.mockImplementation((signal) => new Promise((resolve, reject) => {
-        finish = resolve;
-        fail = reject;
-        signal.addEventListener('abort', () => resolve(null));
-      }));
+      fistful.waitForFistfulConnection.mockImplementation(
+        (signal) =>
+          new Promise((resolve, reject) => {
+            finish = resolve;
+            fail = reject;
+            signal.addEventListener('abort', () => resolve(null));
+          }),
+      );
       await offer();
       byId('fistful-offer-sign-in').click();
     });
@@ -239,14 +248,19 @@ describe('Fistful offer before the first sync', () => {
     vi.spyOn(window, 'open').mockImplementation(() => popup);
     fistful.isFistfulEnabled.mockReturnValue(false);
     fistful.isFirstFistfulOfferDone.mockReturnValue(false);
-    fistful.waitForFistfulConnection.mockImplementation((signal) => new Promise((resolve, reject) => {
-      signals.push(signal);
-      finish = resolve;
-      fail = reject;
-      signal.addEventListener('abort', () => resolve(null));
-    }));
+    fistful.waitForFistfulConnection.mockImplementation(
+      (signal) =>
+        new Promise((resolve, reject) => {
+          signals.push(signal);
+          finish = resolve;
+          fail = reject;
+          signal.addEventListener('abort', () => resolve(null));
+        }),
+    );
   });
-  afterEach(() => { vi.useRealTimers(); });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   const ask = async () => {
     offerFistfulBeforeFirstSync().then(answered);
@@ -261,7 +275,9 @@ describe('Fistful offer before the first sync', () => {
     await ask();
     expect(byId('fistful-first-offer-overlay')).not.toBeNull();
     expect(byId('fistful-first-offer-overlay').querySelector('a').href).toBe('https://fistful.app/privacy');
-    expect(byId('fistful-first-offer-overlay').textContent).toContain('Once a day, this device sends Fistful a random number');
+    expect(byId('fistful-first-offer-overlay').textContent).toContain(
+      'Once a day, this device sends Fistful a random number',
+    );
     expect(answered).not.toHaveBeenCalled();
     expect(fistful.finishFirstFistfulOffer).not.toHaveBeenCalled();
     await press('fistful-first-offer-skip');
@@ -272,7 +288,9 @@ describe('Fistful offer before the first sync', () => {
 
   it('takes Escape for Skip', async () => {
     await ask();
-    byId('fistful-first-offer-overlay').firstChild.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    byId('fistful-first-offer-overlay').firstChild.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
     await settle();
     expect(answered).toHaveBeenCalledWith(true);
   });

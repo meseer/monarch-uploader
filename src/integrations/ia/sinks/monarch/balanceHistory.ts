@@ -71,7 +71,11 @@ export function cashFlowsFromRows(rows: IaSettledRow[]): CashFlow[] {
  * @returns Daily `{date, amount}` entries in raw (unsigned-by-convention) terms
  */
 export function buildBalanceSeries({
-  currentBalance, flows, baseline, fromDate, today,
+  currentBalance,
+  flows,
+  baseline,
+  fromDate,
+  today,
 }: BuildSeriesParams): Array<{ date: string; amount: number }> {
   const todayEntry = { date: today, amount: round2(currentBalance) };
 

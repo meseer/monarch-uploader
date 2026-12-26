@@ -1,6 +1,11 @@
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import {
-  buildBalancesFromCheckpoint, buildDailyBalances, getFirstSyncDate, getOpeningDate, loadBalanceHistory, pickCheckpoint,
+  buildBalancesFromCheckpoint,
+  buildDailyBalances,
+  getFirstSyncDate,
+  getOpeningDate,
+  loadBalanceHistory,
+  pickCheckpoint,
 } from '../../../src/integrations/wealthsimple/sinks/monarch/balance';
 
 vi.mock('../../../src/integrations/wealthsimple/source/api', () => ({ default: { fetchBalanceHistory: vi.fn() } }));
@@ -24,9 +29,13 @@ describe('first sync date', () => {
 
 describe('buildDailyBalances', () => {
   it('has every day, with same-day transactions added up and cents rounded', () => {
-    expect(buildDailyBalances([point('2026-03-03', 0.2), point('2026-03-01', 0.1), point('2026-03-03', -5)], '2026-03-01', '2026-03-03')).toEqual([
-      point('2026-03-01', 0.1), point('2026-03-02', 0.1), point('2026-03-03', -4.7),
-    ]);
+    expect(
+      buildDailyBalances(
+        [point('2026-03-03', 0.2), point('2026-03-01', 0.1), point('2026-03-03', -5)],
+        '2026-03-01',
+        '2026-03-03',
+      ),
+    ).toEqual([point('2026-03-01', 0.1), point('2026-03-02', 0.1), point('2026-03-03', -4.7)]);
   });
 
   it('has each day once when the clocks change', () => {
@@ -39,12 +48,18 @@ describe('buildBalancesFromCheckpoint', () => {
   it('does not count the transactions of the checkpoint day twice', () => {
     const transactions = [point('2026-03-07', -10), point('2026-03-09', -20), point(TODAY, -5)];
     expect(buildBalancesFromCheckpoint(transactions, point('2026-03-07', -30), TODAY, -55)).toEqual([
-      point('2026-03-07', -30), point('2026-03-08', -30), point('2026-03-09', -50), point(TODAY, -55),
+      point('2026-03-07', -30),
+      point('2026-03-08', -30),
+      point('2026-03-09', -50),
+      point(TODAY, -55),
     ]);
   });
 
   it('is the checkpoint and today when they are a day apart', () => {
-    expect(buildBalancesFromCheckpoint([point(TODAY, -5)], point('2026-03-09', -30), TODAY, -35)).toEqual([point('2026-03-09', -30), point(TODAY, -35)]);
+    expect(buildBalancesFromCheckpoint([point(TODAY, -5)], point('2026-03-09', -30), TODAY, -35)).toEqual([
+      point('2026-03-09', -30),
+      point(TODAY, -35),
+    ]);
   });
 
   it('is only today when the checkpoint is from today', () => {
@@ -79,8 +94,15 @@ describe('loadBalanceHistory', () => {
     wealthsimpleApi.fetchBalanceHistory
       .mockResolvedValueOnce([point('2021-01-01', 1), point('2025-03-10', 2)])
       .mockResolvedValueOnce([point('2025-03-10', 3)]);
-    expect(await loadBalanceHistory(account, '2020-01-01', 7)).toEqual([point('2021-01-01', 1), point('2025-03-10', 3), point(TODAY, 7)]);
-    expect(wealthsimpleApi.fetchBalanceHistory.mock.calls.map((call) => call.slice(2))).toEqual([['2020-06-01', '2025-03-10'], ['2025-03-10', TODAY]]);
+    expect(await loadBalanceHistory(account, '2020-01-01', 7)).toEqual([
+      point('2021-01-01', 1),
+      point('2025-03-10', 3),
+      point(TODAY, 7),
+    ]);
+    expect(wealthsimpleApi.fetchBalanceHistory.mock.calls.map((call) => call.slice(2))).toEqual([
+      ['2020-06-01', '2025-03-10'],
+      ['2025-03-10', TODAY],
+    ]);
   });
 
   it('leaves out negative balances of cash accounts only', async () => {

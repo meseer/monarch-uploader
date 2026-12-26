@@ -8,7 +8,10 @@ import { showDatePickerPromise } from '../../../src/ui/components/datePicker';
 
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 vi.mock('../../../src/services/common/multiAccountSync', () => ({ syncAccountsTogether: vi.fn() }));
-vi.mock('../../../src/services/common/accountClosure', () => ({ planClosures: vi.fn(), areAllAccountsClosed: vi.fn(() => false) }));
+vi.mock('../../../src/services/common/accountClosure', () => ({
+  planClosures: vi.fn(),
+  areAllAccountsClosed: vi.fn(() => false),
+}));
 vi.mock('../../../src/ui/components/datePicker', () => ({ showDatePickerPromise: vi.fn() }));
 vi.mock('../../../src/ui/components/settingsModal', () => ({ showSettingsModal: vi.fn() }));
 vi.mock('../../../src/services/auth', () => ({
@@ -70,14 +73,21 @@ describe('account closure', () => {
     expect(syncAccountsTogether.mock.calls[0][0].closures).toBe(plan);
     const params = planClosures.mock.calls[0][0];
     expect(params).toMatchObject({
-      integrationId: id, displayName: 'Test Bank', accountKeyName: 'testAccount', policy: accountClosure, listed: ACCOUNTS,
+      integrationId: id,
+      displayName: 'Test Bank',
+      accountKeyName: 'testAccount',
+      policy: accountClosure,
+      listed: ACCOUNTS,
     });
     await params.describe();
     expect(describeMissingAccounts).toHaveBeenCalledWith(api, ACCOUNTS);
   });
 
   it('treats accounts listed as closed like unlisted ones', async () => {
-    await upload({ accounts: [...ACCOUNTS, { accountId: 'c', state: 'CLOSED' }], syncHooks: { isAccountClosed: (account) => account.state === 'CLOSED' } });
+    await upload({
+      accounts: [...ACCOUNTS, { accountId: 'c', state: 'CLOSED' }],
+      syncHooks: { isAccountClosed: (account) => account.state === 'CLOSED' },
+    });
     expect(planClosures.mock.calls[0][0]).toMatchObject({ listed: ACCOUNTS, describe: undefined });
     expect(syncAccountsTogether.mock.calls[0][0].accounts.map(({ account }) => account.accountId)).toEqual(['a']);
   });
@@ -118,7 +128,9 @@ describe('upload from a date', () => {
     showDatePickerPromise.mockResolvedValue('2026-08-01');
     await show({ uiExtensions: { uploadFromDate: true } });
     fromDateButton().click();
-    await vi.waitFor(() => expect(syncAccountsTogether).toHaveBeenCalledWith(expect.objectContaining({ startDate: '2026-08-01' })));
+    await vi.waitFor(() =>
+      expect(syncAccountsTogether).toHaveBeenCalledWith(expect.objectContaining({ startDate: '2026-08-01' })),
+    );
   });
 
   it('does nothing when the date picker is cancelled', async () => {
@@ -132,7 +144,11 @@ describe('upload from a date', () => {
 
   it('is disabled while an upload runs', async () => {
     let finish;
-    syncAccountsTogether.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    syncAccountsTogether.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
     await show({ uiExtensions: { uploadFromDate: true } });
     button().click();
     await vi.waitFor(() => expect(syncAccountsTogether).toHaveBeenCalled());

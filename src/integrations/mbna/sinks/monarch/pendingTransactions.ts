@@ -322,13 +322,13 @@ export async function reconcileMbnaPendingTransactions(
 
     // Step 4: Build hash ID maps for current MBNA transactions
     const settledIdMap = new Map<string, MbnaRawTransaction>();
-    for (const tx of (allSettled || [])) {
+    for (const tx of allSettled || []) {
       const hashId = await generatePendingTransactionId(tx);
       settledIdMap.set(hashId, tx);
     }
 
     const pendingIdMap = new Map<string, MbnaRawTransaction>();
-    for (const tx of (allPending || [])) {
+    for (const tx of allPending || []) {
       const hashId = await generatePendingTransactionId(tx);
       pendingIdMap.set(hashId, tx);
     }
@@ -380,10 +380,7 @@ export async function reconcileMbnaPendingTransactions(
           }
 
           // Remove Pending tag, preserving any tags the user applied while pending
-          await monarchApi.setTransactionTags(
-            monarchTxId,
-            computeSettledTagIds(monarchTx.tags, pendingTag.id),
-          );
+          await monarchApi.setTransactionTags(monarchTxId, computeSettledTagIds(monarchTx.tags, pendingTag.id));
 
           result.settled += 1;
           continue;

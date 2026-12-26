@@ -6,6 +6,9 @@ describe('tdwebbroker auth', () => {
     expect(auth.checkStatus()).toEqual({ authenticated: true });
     expect(auth.getCredentials()).toEqual({ autoManaged: true });
     expect(auth.pollingInterval).toBeNull();
-    expect(() => { auth.setupMonitoring(); auth.clearCredentials(); }).not.toThrow();
+    expect(() => {
+      auth.setupMonitoring();
+      auth.clearCredentials();
+    }).not.toThrow();
   });
 });

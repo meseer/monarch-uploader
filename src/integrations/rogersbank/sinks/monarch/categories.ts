@@ -18,7 +18,11 @@ import { INTEGRATIONS } from '../../../../core/integrationCapabilities';
 import monarchApi from '../../../../api/monarch';
 import accountService from '../../../../services/common/accountService';
 import { handleCategorySelection, resolveFromSession } from '../../../../services/common/categorySelection';
-import { applyCategoryMapping, saveUserCategorySelection, calculateAllCategorySimilarities } from '../../../../mappers/category';
+import {
+  applyCategoryMapping,
+  saveUserCategorySelection,
+  calculateAllCategorySimilarities,
+} from '../../../../mappers/category';
 import { showMonarchCategorySelector } from '../../../../ui/components/categorySelector';
 import toast from '../../../../ui/toast';
 import type { ProcessedRogersTransaction } from './transactions';

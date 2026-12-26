@@ -10,7 +10,8 @@ function createMenuItem(group: AccountGroup, onPick: () => void): HTMLButtonElem
   item.type = 'button';
   item.id = `generic-account-group-item-${group.id}`;
   item.setAttribute('role', 'menuitem');
-  item.style.cssText = 'display: block; width: 100%; text-align: left; background: none; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-family: inherit; color: var(--mu-text-primary, #32302f);';
+  item.style.cssText =
+    'display: block; width: 100%; text-align: left; background: none; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-family: inherit; color: var(--mu-text-primary, #32302f);';
 
   const label = document.createElement('div');
   label.id = `generic-account-group-label-${group.id}`;
@@ -23,8 +24,12 @@ function createMenuItem(group: AccountGroup, onPick: () => void): HTMLButtonElem
   description.style.cssText = 'font-size: 12px; color: var(--mu-text-secondary, #666); margin-top: 2px;';
 
   item.append(label, description);
-  item.addEventListener('mouseover', () => { item.style.backgroundColor = 'var(--mu-hover-bg, #f0f0f0)'; });
-  item.addEventListener('mouseout', () => { item.style.backgroundColor = 'transparent'; });
+  item.addEventListener('mouseover', () => {
+    item.style.backgroundColor = 'var(--mu-hover-bg, #f0f0f0)';
+  });
+  item.addEventListener('mouseout', () => {
+    item.style.backgroundColor = 'transparent';
+  });
   item.addEventListener('click', onPick);
   return item;
 }
@@ -81,7 +86,10 @@ function positionMenu(menu: HTMLDivElement, anchor: Element): void {
  *
  * @returns The toggle, to sit right of the upload button
  */
-export function createAccountGroupMenu(groups: AccountGroup[], onSelect: (group: AccountGroup) => void): HTMLButtonElement {
+export function createAccountGroupMenu(
+  groups: AccountGroup[],
+  onSelect: (group: AccountGroup) => void,
+): HTMLButtonElement {
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.id = 'generic-account-group-toggle';
@@ -95,7 +103,8 @@ export function createAccountGroupMenu(groups: AccountGroup[], onSelect: (group:
   const menu = document.createElement('div');
   menu.id = 'generic-account-group-menu';
   menu.setAttribute('role', 'menu');
-  menu.style.cssText = 'position: fixed; z-index: 2147483000; min-width: 260px; padding: 4px; background-color: var(--mu-bg-primary, white); border: 1px solid var(--mu-border, #e0e0e0); border-radius: 12px; box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 24px; box-sizing: border-box;';
+  menu.style.cssText =
+    'position: fixed; z-index: 2147483000; min-width: 260px; padding: 4px; background-color: var(--mu-bg-primary, white); border: 1px solid var(--mu-border, #e0e0e0); border-radius: 12px; box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 24px; box-sizing: border-box;';
 
   const isOpen = (): boolean => menu.isConnected;
   const onOutsideClick = (event: MouseEvent): void => {
@@ -109,7 +118,9 @@ export function createAccountGroupMenu(groups: AccountGroup[], onSelect: (group:
   const onViewportChange = (): void => close();
 
   function open(): void {
-    menu.style.fontFamily = getComputedStyle(toggle.closest<HTMLElement>('[id^="monarch-uploader-"]') ?? toggle).fontFamily;
+    menu.style.fontFamily = getComputedStyle(
+      toggle.closest<HTMLElement>('[id^="monarch-uploader-"]') ?? toggle,
+    ).fontFamily;
     document.body.appendChild(menu);
     positionMenu(menu, toggle.parentElement ?? toggle);
     toggle.setAttribute('aria-expanded', 'true');
@@ -131,14 +142,17 @@ export function createAccountGroupMenu(groups: AccountGroup[], onSelect: (group:
   }
 
   groups.forEach((group) => {
-    menu.appendChild(createMenuItem(group, () => {
-      close();
-      onSelect(group);
-    }));
+    menu.appendChild(
+      createMenuItem(group, () => {
+        close();
+        onSelect(group);
+      }),
+    );
   });
 
   toggle.addEventListener('click', () => {
-    if (isOpen()) close(); else open();
+    if (isOpen()) close();
+    else open();
   });
   return toggle;
 }

@@ -43,10 +43,7 @@ const ALL: Record<string, IntegrationModule> = {
  * When __ENABLED_INTEGRATIONS__ is defined at build time (e.g. via Vite `define`),
  * only the specified integrations are bundled. Otherwise, all are included.
  */
-const enabled: string[] | 'all' = typeof __ENABLED_INTEGRATIONS__ !== 'undefined'
-  ? __ENABLED_INTEGRATIONS__
-  : 'all';
+const enabled: string[] | 'all' = typeof __ENABLED_INTEGRATIONS__ !== 'undefined' ? __ENABLED_INTEGRATIONS__ : 'all';
 
-export const AVAILABLE_INTEGRATIONS: IntegrationModule[] = enabled === 'all'
-  ? Object.values(ALL)
-  : (enabled as string[]).map((id) => ALL[id]).filter(Boolean);
+export const AVAILABLE_INTEGRATIONS: IntegrationModule[] =
+  enabled === 'all' ? Object.values(ALL) : (enabled as string[]).map((id) => ALL[id]).filter(Boolean);

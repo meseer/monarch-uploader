@@ -11,12 +11,7 @@ import type { WebullApiClient } from '../../source/api';
 import { extractPdfPages } from '../../source/pdfExtractor';
 import { consolidateMonthlyCheckpoints, parseStatementPages } from '../../source/statementParser';
 import type { WebullAccount, WebullParsedStatement } from '../../source/types';
-import {
-  buildBalanceSeries,
-  cashFlowsFromRows,
-  type BalanceBaseline,
-  type CashFlow,
-} from './balanceHistory';
+import { buildBalanceSeries, cashFlowsFromRows, type BalanceBaseline, type CashFlow } from './balanceHistory';
 import { fetchWebullPositions, holdingsHooks } from './holdings';
 import {
   buildFundingRows,
@@ -110,10 +105,12 @@ async function safeFetchStatementData(
     debugLog('[Webull] Monthly statements unavailable:', message);
     return {
       rows: [],
-      invalid: [{
-        description: 'Webull monthly PDF statements',
-        reasons: [`Could not fetch Webull monthly statements (${message}).`],
-      }],
+      invalid: [
+        {
+          description: 'Webull monthly PDF statements',
+          reasons: [`Could not fetch Webull monthly statements (${message}).`],
+        },
+      ],
       checkpoints: [],
     };
   }
@@ -128,9 +125,7 @@ function deduplicateStatementTransfers(
   statementRows: WebullSettledRow[],
 ): WebullSettledRow[] {
   if (fundingRows.length === 0) return statementRows;
-  const fundingKeys = new Set(
-    fundingRows.map((r) => `${r.date}|${r.currency}|${r.amount.toFixed(2)}`),
-  );
+  const fundingKeys = new Set(fundingRows.map((r) => `${r.date}|${r.currency}|${r.amount.toFixed(2)}`));
   return statementRows.filter((row) => {
     if (row.kind !== 'transfer') return true;
     const key = `${row.date}|${row.currency}|${row.amount.toFixed(2)}`;
@@ -154,7 +149,10 @@ const syncHooks: SyncHooks = {
     const invalid = [...orderInvalid, ...stmtData.invalid];
 
     if (invalid.length > 0) {
-      debugLog(`[Webull] ${invalid.length} transaction(s) skipped:`, invalid.map((i) => i.reasons.join(' ')));
+      debugLog(
+        `[Webull] ${invalid.length} transaction(s) skipped:`,
+        invalid.map((i) => i.reasons.join(' ')),
+      );
     }
 
     const settled = [...orderRows, ...fundingRows, ...stmtRows].sort(
@@ -203,13 +201,23 @@ const syncHooks: SyncHooks = {
   },
 
   buildBalanceHistory({
-    currentBalance, metadata, fromDate, invertBalance, previousBalance = null, today = getTodayLocal(),
+    currentBalance,
+    metadata,
+    fromDate,
+    invertBalance,
+    previousBalance = null,
+    today = getTodayLocal(),
   }) {
     if (currentBalance === null || currentBalance === undefined) return null;
     const flows = (metadata?.cashFlows as CashFlow[] | undefined) ?? [];
     const checkpoints = (metadata?.checkpoints as BalanceBaseline[] | undefined) ?? [];
     const series = buildBalanceSeries({
-      currentBalance, flows, baseline: previousBalance, checkpoints, fromDate, today,
+      currentBalance,
+      flows,
+      baseline: previousBalance,
+      checkpoints,
+      fromDate,
+      today,
     });
     return series.map(({ date, amount }) => ({
       date,

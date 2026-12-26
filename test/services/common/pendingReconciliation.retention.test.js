@@ -43,7 +43,7 @@ const UNRELATED_TX = { id: 'src-2', date: '2026-09-02', amount: 7.25 };
 const getPendingIdFields = (tx) => [tx.date, String(tx.amount)];
 
 /** Run phase 2 with a single Monarch pending row */
-const reconcile = async (monarchTx, { settled = [SOURCE_TX], pending = [] } = {}) => (
+const reconcile = async (monarchTx, { settled = [SOURCE_TX], pending = [] } = {}) =>
   reconcileFetchedPendingTransactions({
     txIdPrefix: TX_PREFIX,
     pendingTag: PENDING_TAG,
@@ -53,8 +53,7 @@ const reconcile = async (monarchTx, { settled = [SOURCE_TX], pending = [] } = {}
     getPendingIdFields,
     getSettledAmount: (tx) => -tx.amount,
     getSettledRefId: (tx) => tx.id,
-  })
-);
+  });
 
 /**
  * Compute the hash the service will generate for the fixture, so the Monarch
@@ -64,7 +63,9 @@ async function fixtureHash() {
   const encoder = new TextEncoder();
   const data = encoder.encode([SOURCE_TX.date, String(SOURCE_TX.amount)].join('|'));
   const buf = await crypto.subtle.digest('SHA-256', data);
-  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const hex = Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
   return `${TX_PREFIX}:${hex.substring(0, 16)}`;
 }
 
@@ -94,9 +95,12 @@ describe('settlement with no other marker present', () => {
   it('strips the id from the notes', async () => {
     await reconcile(monarchRow([PENDING_TAG]));
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-1', expect.objectContaining({
-      notes: '',
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-1',
+      expect.objectContaining({
+        notes: '',
+      }),
+    );
   });
 
   it('removes the Pending tag', async () => {
@@ -110,9 +114,12 @@ describe('settlement with no other marker present', () => {
     // so it must not keep the id alive
     await reconcile(monarchRow([PENDING_TAG, CURRENCY_TAG]));
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-1', expect.objectContaining({
-      notes: '',
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-1',
+      expect.objectContaining({
+        notes: '',
+      }),
+    );
     expect(monarchApi.setTransactionTags).toHaveBeenCalledWith('monarch-1', [CURRENCY_TAG.id]);
   });
 
@@ -128,9 +135,12 @@ describe('settlement with an outstanding owner update', () => {
     // The owner sync pass still needs this id to identify the transaction
     await reconcile(monarchRow([PENDING_TAG, OWNER_TAG]));
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-1', expect.objectContaining({
-      notes: HASH,
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-1',
+      expect.objectContaining({
+        notes: HASH,
+      }),
+    );
   });
 
   it('still removes the Pending tag', async () => {
@@ -142,10 +152,7 @@ describe('settlement with an outstanding owner update', () => {
   it('preserves user tags alongside the retained marker', async () => {
     await reconcile(monarchRow([PENDING_TAG, OWNER_TAG, CURRENCY_TAG]));
 
-    expect(monarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'monarch-1',
-      [OWNER_TAG.id, CURRENCY_TAG.id],
-    );
+    expect(monarchApi.setTransactionTags).toHaveBeenCalledWith('monarch-1', [OWNER_TAG.id, CURRENCY_TAG.id]);
   });
 
   it('still records the settlement normally', async () => {
@@ -160,9 +167,12 @@ describe('settlement with an outstanding owner update', () => {
 
     await reconcile(row);
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-1', expect.objectContaining({
-      notes: `Groceries\n${HASH}`,
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-1',
+      expect.objectContaining({
+        notes: `Groceries\n${HASH}`,
+      }),
+    );
   });
 });
 
@@ -172,17 +182,23 @@ describe('existing owner is never disturbed', () => {
 
     await reconcile(row);
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-1', expect.objectContaining({
-      ownerUserId: 'user-9',
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-1',
+      expect.objectContaining({
+        ownerUserId: 'user-9',
+      }),
+    );
   });
 
   it('passes null when no owner is set', async () => {
     await reconcile(monarchRow([PENDING_TAG]));
 
-    expect(monarchApi.updateTransaction).toHaveBeenCalledWith('monarch-1', expect.objectContaining({
-      ownerUserId: null,
-    }));
+    expect(monarchApi.updateTransaction).toHaveBeenCalledWith(
+      'monarch-1',
+      expect.objectContaining({
+        ownerUserId: null,
+      }),
+    );
   });
 });
 

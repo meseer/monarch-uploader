@@ -23,7 +23,7 @@ Verified against the `Protect main` ruleset and repo settings:
 | `required_approving_review_count: 0` | No reviewer needed — you can self-merge once CI is green |
 | `delete_branch_on_merge` is **off** | Must pass `--delete-branch` explicitly |
 
-CI runs `npm audit`, lint, typecheck, `knip`, `npm run test:coverage`, the patch
+CI runs `npm audit`, lint, format check, typecheck, `knip`, `npm run test:coverage`, the patch
 coverage check (`npm run coverage:patch`, PRs only) and a dev build. `npm run build:full`
 runs all of these except `npm audit`, so a green local validation almost always means
 green CI. The patch check compares against `origin/main`: run `git fetch origin` first
@@ -77,7 +77,7 @@ example edits confined to `.agents/`, `.claude/`, `.github/`, or `docs/`.
 npm run build:full
 ```
 
-This is clean → lint → typecheck → test → production Vite build. It must pass
+This is clean → lint → format check → typecheck → test → production Vite build. It must pass
 with zero errors. Fix the root cause and re-run; do not push a red build hoping
 CI disagrees.
 

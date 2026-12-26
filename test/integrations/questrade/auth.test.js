@@ -1,10 +1,17 @@
-import { createAuth, readAuthorization, waitForAuthorization, SCOPES } from '../../../src/integrations/questrade/source/auth';
+import {
+  createAuth,
+  readAuthorization,
+  waitForAuthorization,
+  SCOPES,
+} from '../../../src/integrations/questrade/source/auth';
 import { addSession } from './helpers';
 
 vi.mock('../../../src/core/utils', () => ({ debugLog: vi.fn() }));
 
 describe('Questrade auth', () => {
-  afterEach(() => { vi.useRealTimers(); });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('reads the longest-lived valid token that has the scope', () => {
     addSession('short', { expiresIn: 60 });

@@ -71,7 +71,10 @@ describe('Monarch API - Core', () => {
       authenticated: true,
       credentials: { csrfToken: 'test-csrf-token-123', sessionExpiresAt: '2099-12-31T23:59:59Z' },
     });
-    authService.getMonarchCredentials.mockReturnValue({ csrfToken: 'test-csrf-token-123', sessionExpiresAt: '2099-12-31T23:59:59Z' });
+    authService.getMonarchCredentials.mockReturnValue({
+      csrfToken: 'test-csrf-token-123',
+      sessionExpiresAt: '2099-12-31T23:59:59Z',
+    });
     stateManager.getState.mockReturnValue({
       currentAccount: { nickname: 'Test Account', name: 'Test Name' },
     });
@@ -142,9 +145,9 @@ describe('Monarch API - Core', () => {
         setTimeout(() => options.onload(mockResponse), 0);
       });
 
-      await expect(callMonarchGraphQL('TestOperation', 'query test', {}))
-        .rejects
-        .toThrow('Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.');
+      await expect(callMonarchGraphQL('TestOperation', 'query test', {})).rejects.toThrow(
+        'Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.',
+      );
 
       expect(authService.clearMonarchCredentials).toHaveBeenCalled();
     });
@@ -156,9 +159,7 @@ describe('Monarch API - Core', () => {
         setTimeout(() => options.onload(mockResponse), 0);
       });
 
-      await expect(callMonarchGraphQL('TestOperation', 'query test', {}))
-        .rejects
-        .toThrow('Monarch API Error: 500');
+      await expect(callMonarchGraphQL('TestOperation', 'query test', {})).rejects.toThrow('Monarch API Error: 500');
     });
 
     describe('error response bodies', () => {
@@ -174,43 +175,53 @@ describe('Monarch API - Core', () => {
         // alone cannot distinguish "this field is not accepted" from "the server
         // is having a bad day". Discarding the body made every non-200
         // undiagnosable.
-        respondWith(400, JSON.stringify({
-          errors: [{
-            message: 'Something went wrong while processing: None on request_id: None.',
-            locations: [{ line: 1, column: 49 }],
-          }],
-        }));
+        respondWith(
+          400,
+          JSON.stringify({
+            errors: [
+              {
+                message: 'Something went wrong while processing: None on request_id: None.',
+                locations: [{ line: 1, column: 49 }],
+              },
+            ],
+          }),
+        );
 
-        await expect(callMonarchGraphQL('TestOperation', 'query test', {}))
-          .rejects
-          .toThrow(/Monarch API Error: 400 — .*Something went wrong while processing/);
+        await expect(callMonarchGraphQL('TestOperation', 'query test', {})).rejects.toThrow(
+          /Monarch API Error: 400 — .*Something went wrong while processing/,
+        );
       });
 
       test('keeps `locations`, which is often the only clue to the cause', async () => {
         // The message itself can be entirely generic; `locations` is what points
         // at the offending part of the query.
-        respondWith(400, JSON.stringify({
-          errors: [{ message: 'generic', locations: [{ line: 1, column: 49 }] }],
-        }));
+        respondWith(
+          400,
+          JSON.stringify({
+            errors: [{ message: 'generic', locations: [{ line: 1, column: 49 }] }],
+          }),
+        );
 
-        await expect(callMonarchGraphQL('TestOperation', 'query test', {}))
-          .rejects
-          .toThrow(/"locations":\[\{"line":1,"column":49\}\]/);
+        await expect(callMonarchGraphQL('TestOperation', 'query test', {})).rejects.toThrow(
+          /"locations":\[\{"line":1,"column":49\}\]/,
+        );
       });
 
       test('falls back to the raw body when it is not JSON', async () => {
         respondWith(502, '<html><body>Bad Gateway</body></html>');
 
-        await expect(callMonarchGraphQL('TestOperation', 'query test', {}))
-          .rejects
-          .toThrow(/Monarch API Error: 502 — <html>/);
+        await expect(callMonarchGraphQL('TestOperation', 'query test', {})).rejects.toThrow(
+          /Monarch API Error: 502 — <html>/,
+        );
       });
 
       test('truncates a long body so an error page cannot flood the log', async () => {
         respondWith(500, 'x'.repeat(5000));
 
-        const error = await callMonarchGraphQL('TestOperation', 'query test', {})
-          .then(() => null, (e) => e);
+        const error = await callMonarchGraphQL('TestOperation', 'query test', {}).then(
+          () => null,
+          (e) => e,
+        );
 
         // 500-char body cap, plus the short "Monarch API Error: 500 — " prefix
         expect(error).toBeInstanceOf(Error);
@@ -221,9 +232,7 @@ describe('Monarch API - Core', () => {
       test('omits the separator entirely when there is no body', async () => {
         respondWith(503, undefined);
 
-        await expect(callMonarchGraphQL('TestOperation', 'query test', {}))
-          .rejects
-          .toThrow('Monarch API Error: 503');
+        await expect(callMonarchGraphQL('TestOperation', 'query test', {})).rejects.toThrow('Monarch API Error: 503');
       });
 
       test('still short-circuits 401 before reading the body', async () => {
@@ -231,9 +240,9 @@ describe('Monarch API - Core', () => {
         // dedicated message is thrown, regardless of what the body says.
         respondWith(401, JSON.stringify({ errors: [{ message: 'nope' }] }));
 
-        await expect(callMonarchGraphQL('TestOperation', 'query test', {}))
-          .rejects
-          .toThrow('Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.');
+        await expect(callMonarchGraphQL('TestOperation', 'query test', {})).rejects.toThrow(
+          'Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.',
+        );
 
         expect(authService.clearMonarchCredentials).toHaveBeenCalled();
       });
@@ -249,9 +258,9 @@ describe('Monarch API - Core', () => {
         setTimeout(() => options.onload(mockResponse), 0);
       });
 
-      await expect(callMonarchGraphQL('TestOperation', 'query test', {}))
-        .rejects
-        .toThrow('[{"message":"GraphQL error"}]');
+      await expect(callMonarchGraphQL('TestOperation', 'query test', {})).rejects.toThrow(
+        '[{"message":"GraphQL error"}]',
+      );
     });
 
     test('handles network errors', async () => {
@@ -261,9 +270,7 @@ describe('Monarch API - Core', () => {
         setTimeout(() => options.onerror(mockError), 0);
       });
 
-      await expect(callMonarchGraphQL('TestOperation', 'query test', {}))
-        .rejects
-        .toThrow('Network error');
+      await expect(callMonarchGraphQL('TestOperation', 'query test', {})).rejects.toThrow('Network error');
     });
 
     test('rejects when not authenticated', async () => {
@@ -271,9 +278,7 @@ describe('Monarch API - Core', () => {
         authenticated: false,
       });
 
-      await expect(callMonarchGraphQL('TestOperation', 'query test', {}))
-        .rejects
-        .toThrow('Monarch session not found.');
+      await expect(callMonarchGraphQL('TestOperation', 'query test', {})).rejects.toThrow('Monarch session not found.');
 
       expect(stateManager.setMonarchAuth).toHaveBeenCalledWith(null);
     });
@@ -319,10 +324,14 @@ describe('Monarch API - Core', () => {
 
     test('lists brokerage accounts by default', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: mockAccountsResponse }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: mockAccountsResponse }),
+            }),
+          0,
+        );
       });
 
       const result = await listMonarchAccounts();
@@ -334,10 +343,14 @@ describe('Monarch API - Core', () => {
 
     test('filters accounts by specified type', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: mockAccountsResponse }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: mockAccountsResponse }),
+            }),
+          0,
+        );
       });
 
       const result = await listMonarchAccounts('credit');
@@ -349,10 +362,14 @@ describe('Monarch API - Core', () => {
 
     test('excludes hidden accounts', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: mockAccountsResponse }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: mockAccountsResponse }),
+            }),
+          0,
+        );
       });
 
       const result = await listMonarchAccounts('brokerage');
@@ -362,7 +379,6 @@ describe('Monarch API - Core', () => {
       expect(result[0].displayName).toBe('Brokerage Account');
     });
   });
-
 
   describe('uploadBalanceToMonarch', () => {
     const mockUploadResponse = {
@@ -384,28 +400,40 @@ describe('Monarch API - Core', () => {
       // Mock upload response
       mockGMXmlHttpRequest
         .mockImplementationOnce((options) => {
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify(mockUploadResponse),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify(mockUploadResponse),
+              }),
+            0,
+          );
         })
         // Mock GraphQL calls for parsing and status checks
         .mockImplementation((options) => {
           const data = JSON.parse(options.data);
           if (data.operationName === 'Web_ParseUploadBalanceHistorySession') {
-            setTimeout(() => options.onload({
-              status: 200,
-              responseText: JSON.stringify({ data: {} }),
-            }), 0);
+            setTimeout(
+              () =>
+                options.onload({
+                  status: 200,
+                  responseText: JSON.stringify({ data: {} }),
+                }),
+              0,
+            );
           } else if (data.operationName === 'Web_GetUploadBalanceHistorySession') {
-            setTimeout(() => options.onload({
-              status: 200,
-              responseText: JSON.stringify({
-                data: {
-                  uploadBalanceHistorySession: { status: 'completed' },
-                },
-              }),
-            }), 0);
+            setTimeout(
+              () =>
+                options.onload({
+                  status: 200,
+                  responseText: JSON.stringify({
+                    data: {
+                      uploadBalanceHistorySession: { status: 'completed' },
+                    },
+                  }),
+                }),
+              0,
+            );
           }
         });
 
@@ -422,18 +450,19 @@ describe('Monarch API - Core', () => {
 
     test('handles upload failure', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 500,
-          statusText: 'Server Error',
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 500,
+              statusText: 'Server Error',
+            }),
+          0,
+        );
       });
 
-      await expect(uploadBalanceToMonarch(
-        'monarch123',
-        'date,balance\n2024-01-01,1000',
-        '2024-01-01',
-        '2024-01-31',
-      )).rejects.toThrow('Monarch upload failed: 500 Server Error');
+      await expect(
+        uploadBalanceToMonarch('monarch123', 'date,balance\n2024-01-01,1000', '2024-01-01', '2024-01-31'),
+      ).rejects.toThrow('Monarch upload failed: 500 Server Error');
     });
 
     test('throws error when not authenticated', async () => {
@@ -441,21 +470,15 @@ describe('Monarch API - Core', () => {
         authenticated: false,
       });
 
-      await expect(uploadBalanceToMonarch(
-        'monarch123',
-        'csv-data',
-        '2024-01-01',
-        '2024-01-31',
-      )).rejects.toThrow('Monarch authentication required for uploading balance history');
+      await expect(uploadBalanceToMonarch('monarch123', 'csv-data', '2024-01-01', '2024-01-31')).rejects.toThrow(
+        'Monarch authentication required for uploading balance history',
+      );
     });
 
     test('throws error when no account ID provided', async () => {
-      await expect(uploadBalanceToMonarch(
-        null,
-        'csv-data',
-        '2024-01-01',
-        '2024-01-31',
-      )).rejects.toThrow('Monarch account ID is required for balance upload');
+      await expect(uploadBalanceToMonarch(null, 'csv-data', '2024-01-01', '2024-01-31')).rejects.toThrow(
+        'Monarch account ID is required for balance upload',
+      );
     });
   });
 
@@ -478,38 +501,47 @@ describe('Monarch API - Core', () => {
       // Mock upload response
       mockGMXmlHttpRequest
         .mockImplementationOnce((options) => {
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify(mockUploadResponse),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify(mockUploadResponse),
+              }),
+            0,
+          );
         })
         // Mock GraphQL calls
         .mockImplementation((options) => {
           const data = JSON.parse(options.data);
           if (data.operationName === 'Web_ParseUploadStatementSession') {
-            setTimeout(() => options.onload({
-              status: 200,
-              responseText: JSON.stringify({ data: {} }),
-            }), 0);
+            setTimeout(
+              () =>
+                options.onload({
+                  status: 200,
+                  responseText: JSON.stringify({ data: {} }),
+                }),
+              0,
+            );
           } else if (data.operationName === 'Web_GetUploadStatementSession') {
-            setTimeout(() => options.onload({
-              status: 200,
-              responseText: JSON.stringify({
-                data: {
-                  uploadStatementSession: {
-                    status: 'completed',
-                    uploadedStatement: { transactionCount: 5 },
-                  },
-                },
-              }),
-            }), 0);
+            setTimeout(
+              () =>
+                options.onload({
+                  status: 200,
+                  responseText: JSON.stringify({
+                    data: {
+                      uploadStatementSession: {
+                        status: 'completed',
+                        uploadedStatement: { transactionCount: 5 },
+                      },
+                    },
+                  }),
+                }),
+              0,
+            );
           }
         });
 
-      const result = await uploadTransactionsToMonarch(
-        'monarch123',
-        'date,description,amount\n2024-01-01,Test,100',
-      );
+      const result = await uploadTransactionsToMonarch('monarch123', 'date,description,amount\n2024-01-01,Test,100');
 
       expect(result).toBe(true);
       expect(debugLog).toHaveBeenCalledWith('Starting Monarch transactions upload process');
@@ -518,38 +550,47 @@ describe('Monarch API - Core', () => {
     test('includes importPriority all_transactions in parse request', async () => {
       mockGMXmlHttpRequest
         .mockImplementationOnce((options) => {
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify(mockUploadResponse),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify(mockUploadResponse),
+              }),
+            0,
+          );
         })
         .mockImplementation((options) => {
           const data = JSON.parse(options.data);
           if (data.operationName === 'Web_ParseUploadStatementSession') {
             expect(data.variables.input.importPriority).toBe('all_transactions');
-            setTimeout(() => options.onload({
-              status: 200,
-              responseText: JSON.stringify({ data: {} }),
-            }), 0);
+            setTimeout(
+              () =>
+                options.onload({
+                  status: 200,
+                  responseText: JSON.stringify({ data: {} }),
+                }),
+              0,
+            );
           } else if (data.operationName === 'Web_GetUploadStatementSession') {
-            setTimeout(() => options.onload({
-              status: 200,
-              responseText: JSON.stringify({
-                data: {
-                  uploadStatementSession: {
-                    status: 'completed',
-                    uploadedStatement: { transactionCount: 2 },
-                  },
-                },
-              }),
-            }), 0);
+            setTimeout(
+              () =>
+                options.onload({
+                  status: 200,
+                  responseText: JSON.stringify({
+                    data: {
+                      uploadStatementSession: {
+                        status: 'completed',
+                        uploadedStatement: { transactionCount: 2 },
+                      },
+                    },
+                  }),
+                }),
+              0,
+            );
           }
         });
 
-      const result = await uploadTransactionsToMonarch(
-        'monarch123',
-        'date,description,amount\n2024-01-01,Test,100',
-      );
+      const result = await uploadTransactionsToMonarch('monarch123', 'date,description,amount\n2024-01-01,Test,100');
 
       expect(result).toBe(true);
     });
@@ -558,10 +599,14 @@ describe('Monarch API - Core', () => {
       // Mock successful responses
       mockGMXmlHttpRequest
         .mockImplementationOnce((options) => {
-          setTimeout(() => options.onload({
-            status: 200,
-            responseText: JSON.stringify(mockUploadResponse),
-          }), 0);
+          setTimeout(
+            () =>
+              options.onload({
+                status: 200,
+                responseText: JSON.stringify(mockUploadResponse),
+              }),
+            0,
+          );
         })
         .mockImplementation((options) => {
           const data = JSON.parse(options.data);
@@ -570,22 +615,30 @@ describe('Monarch API - Core', () => {
             expect(data.variables.input.skipCheckForDuplicates).toBe(true);
             expect(data.variables.input.shouldUpdateBalance).toBe(true);
             expect(data.variables.input.importPriority).toBe('all_transactions');
-            setTimeout(() => options.onload({
-              status: 200,
-              responseText: JSON.stringify({ data: {} }),
-            }), 0);
+            setTimeout(
+              () =>
+                options.onload({
+                  status: 200,
+                  responseText: JSON.stringify({ data: {} }),
+                }),
+              0,
+            );
           } else if (data.operationName === 'Web_GetUploadStatementSession') {
-            setTimeout(() => options.onload({
-              status: 200,
-              responseText: JSON.stringify({
-                data: {
-                  uploadStatementSession: {
-                    status: 'completed',
-                    uploadedStatement: { transactionCount: 3 },
-                  },
-                },
-              }),
-            }), 0);
+            setTimeout(
+              () =>
+                options.onload({
+                  status: 200,
+                  responseText: JSON.stringify({
+                    data: {
+                      uploadStatementSession: {
+                        status: 'completed',
+                        uploadedStatement: { transactionCount: 3 },
+                      },
+                    },
+                  }),
+                }),
+              0,
+            );
           }
         });
 
@@ -629,13 +682,11 @@ describe('Monarch API - Core', () => {
           });
         });
 
-      await expect(uploadTransactionsToMonarch(
-        'monarch123',
-        'csv-data',
-      )).rejects.toThrow('Monarch transaction upload processing failed: Processing failed');
+      await expect(uploadTransactionsToMonarch('monarch123', 'csv-data')).rejects.toThrow(
+        'Monarch transaction upload processing failed: Processing failed',
+      );
     });
   });
-
 
   describe('getMonarchCategoriesAndGroups', () => {
     test('reuses the list of the same sync only when asked to', async () => {
@@ -662,10 +713,14 @@ describe('Monarch API - Core', () => {
       };
 
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({ data: mockData }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({ data: mockData }),
+            }),
+          0,
+        );
       });
 
       const result = await getMonarchCategoriesAndGroups();
@@ -708,18 +763,19 @@ describe('Monarch API - Core', () => {
   describe('Error Handling', () => {
     test('handles missing session key in upload response', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({}), // No session_key
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({}), // No session_key
+            }),
+          0,
+        );
       });
 
-      await expect(uploadBalanceToMonarch(
-        'monarch123',
-        'csv-data',
-        '2024-01-01',
-        '2024-01-31',
-      )).rejects.toThrow('Upload failed: Monarch did not return a session key.');
+      await expect(uploadBalanceToMonarch('monarch123', 'csv-data', '2024-01-01', '2024-01-31')).rejects.toThrow(
+        'Upload failed: Monarch did not return a session key.',
+      );
     });
   });
 
@@ -731,17 +787,21 @@ describe('Monarch API - Core', () => {
           name: 'Test Company',
           type: 'equity',
           ticker: 'TEST',
-          currentPrice: 100.50,
+          currentPrice: 100.5,
         },
       ];
 
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: { securities: mockSecurities },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: { securities: mockSecurities },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await searchSecurities('TEST');
@@ -765,12 +825,16 @@ describe('Monarch API - Core', () => {
         const data = JSON.parse(options.data);
         expect(data.variables.limit).toBe(10);
         expect(data.variables.orderByPopularity).toBe(false);
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: { securities: mockSecurities },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: { securities: mockSecurities },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await searchSecurities('AMZN', {
@@ -783,12 +847,16 @@ describe('Monarch API - Core', () => {
 
     test('returns empty array when no securities found', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: { securities: [] },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: { securities: [] },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await searchSecurities('NONEXISTENT');
@@ -801,9 +869,7 @@ describe('Monarch API - Core', () => {
         authenticated: false,
       });
 
-      await expect(searchSecurities('TEST'))
-        .rejects
-        .toThrow('Monarch session not found.');
+      await expect(searchSecurities('TEST')).rejects.toThrow('Monarch session not found.');
     });
   });
 
@@ -815,17 +881,21 @@ describe('Monarch API - Core', () => {
       };
 
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              createManualHolding: {
-                holding: mockHolding,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  createManualHolding: {
+                    holding: mockHolding,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await createManualHolding('account123', 'security456', 100);
@@ -841,25 +911,27 @@ describe('Monarch API - Core', () => {
 
     test('throws error when creation fails with errors', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              createManualHolding: {
-                holding: null,
-                errors: {
-                  message: 'Invalid security ID',
-                  code: 'INVALID_SECURITY',
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  createManualHolding: {
+                    holding: null,
+                    errors: {
+                      message: 'Invalid security ID',
+                      code: 'INVALID_SECURITY',
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(createManualHolding('account123', 'invalid', 100))
-        .rejects
-        .toThrow('Invalid security ID');
+      await expect(createManualHolding('account123', 'invalid', 100)).rejects.toThrow('Invalid security ID');
     });
 
     test('handles network errors', async () => {
@@ -869,9 +941,7 @@ describe('Monarch API - Core', () => {
         setTimeout(() => options.onerror(mockError), 0);
       });
 
-      await expect(createManualHolding('account123', 'security456', 100))
-        .rejects
-        .toThrow('Network error');
+      await expect(createManualHolding('account123', 'security456', 100)).rejects.toThrow('Network error');
     });
 
     test('handles authentication errors', async () => {
@@ -879,9 +949,7 @@ describe('Monarch API - Core', () => {
         authenticated: false,
       });
 
-      await expect(createManualHolding('account123', 'security456', 100))
-        .rejects
-        .toThrow('Monarch session not found.');
+      await expect(createManualHolding('account123', 'security456', 100)).rejects.toThrow('Monarch session not found.');
     });
   });
 
@@ -892,26 +960,30 @@ describe('Monarch API - Core', () => {
         expect(data.variables.input).toEqual({
           id: 'holding123',
           quantity: 150,
-          costBasis: 200.50,
+          costBasis: 200.5,
           securityType: 'equity',
         });
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateHolding: {
-                holding: { id: 'holding123' },
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateHolding: {
+                    holding: { id: 'holding123' },
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await updateHolding('holding123', {
         quantity: 150,
-        costBasis: 200.50,
+        costBasis: 200.5,
         securityType: 'equity',
       });
 
@@ -926,17 +998,21 @@ describe('Monarch API - Core', () => {
           quantity: 150,
         });
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateHolding: {
-                holding: { id: 'holding123' },
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateHolding: {
+                    holding: { id: 'holding123' },
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await updateHolding('holding123', { quantity: 150 });
@@ -946,25 +1022,27 @@ describe('Monarch API - Core', () => {
 
     test('throws error when update fails with errors', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              updateHolding: {
-                holding: null,
-                errors: {
-                  message: 'Invalid quantity',
-                  code: 'INVALID_QUANTITY',
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  updateHolding: {
+                    holding: null,
+                    errors: {
+                      message: 'Invalid quantity',
+                      code: 'INVALID_QUANTITY',
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(updateHolding('holding123', { quantity: -10 }))
-        .rejects
-        .toThrow('Invalid quantity');
+      await expect(updateHolding('holding123', { quantity: -10 })).rejects.toThrow('Invalid quantity');
     });
 
     test('handles authentication errors', async () => {
@@ -972,9 +1050,7 @@ describe('Monarch API - Core', () => {
         authenticated: false,
       });
 
-      await expect(updateHolding('holding123', { quantity: 150 }))
-        .rejects
-        .toThrow('Monarch session not found.');
+      await expect(updateHolding('holding123', { quantity: 150 })).rejects.toThrow('Monarch session not found.');
     });
   });
 
@@ -993,17 +1069,21 @@ describe('Monarch API - Core', () => {
         expect(data.variables.input.accountId).toBe('account123');
         expect(data.variables.input.cloudinaryPublicId).toBe('production/account_logos/test-logo');
 
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              setAccountLogo: {
-                account: mockResponse,
-                errors: null,
-              },
-            },
-          }),
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  setAccountLogo: {
+                    account: mockResponse,
+                    errors: null,
+                  },
+                },
+              }),
+            }),
+          0,
+        );
       });
 
       const result = await setAccountLogo('account123', 'production/account_logos/test-logo');
@@ -1013,72 +1093,70 @@ describe('Monarch API - Core', () => {
         accountId: 'account123',
         cloudinaryPublicId: 'production/account_logos/test-logo',
       });
-      expect(debugLog).toHaveBeenCalledWith(
-        'Successfully set logo for account Test Account (ID: account123)',
-      );
+      expect(debugLog).toHaveBeenCalledWith('Successfully set logo for account Test Account (ID: account123)');
     });
 
     test('throws error when accountId is missing', async () => {
-      await expect(setAccountLogo(null, 'production/account_logos/test-logo'))
-        .rejects
-        .toThrow('Account ID is required');
+      await expect(setAccountLogo(null, 'production/account_logos/test-logo')).rejects.toThrow(
+        'Account ID is required',
+      );
     });
 
     test('throws error when cloudinaryPublicId is missing', async () => {
-      await expect(setAccountLogo('account123', null))
-        .rejects
-        .toThrow('Cloudinary public ID is required');
+      await expect(setAccountLogo('account123', null)).rejects.toThrow('Cloudinary public ID is required');
     });
 
     test('throws error when cloudinaryPublicId is empty string', async () => {
-      await expect(setAccountLogo('account123', ''))
-        .rejects
-        .toThrow('Cloudinary public ID is required');
+      await expect(setAccountLogo('account123', '')).rejects.toThrow('Cloudinary public ID is required');
     });
 
     test('throws error when API returns errors', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              setAccountLogo: {
-                account: null,
-                errors: {
-                  message: 'Invalid cloudinary public ID',
-                  code: 'INVALID_CLOUDINARY_ID',
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  setAccountLogo: {
+                    account: null,
+                    errors: {
+                      message: 'Invalid cloudinary public ID',
+                      code: 'INVALID_CLOUDINARY_ID',
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(setAccountLogo('account123', 'invalid-logo-id'))
-        .rejects
-        .toThrow('Invalid cloudinary public ID');
+      await expect(setAccountLogo('account123', 'invalid-logo-id')).rejects.toThrow('Invalid cloudinary public ID');
     });
 
     test('throws default error message when API errors have no message', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 200,
-          responseText: JSON.stringify({
-            data: {
-              setAccountLogo: {
-                account: null,
-                errors: {
-                  code: 'UNKNOWN_ERROR',
+        setTimeout(
+          () =>
+            options.onload({
+              status: 200,
+              responseText: JSON.stringify({
+                data: {
+                  setAccountLogo: {
+                    account: null,
+                    errors: {
+                      code: 'UNKNOWN_ERROR',
+                    },
+                  },
                 },
-              },
-            },
-          }),
-        }), 0);
+              }),
+            }),
+          0,
+        );
       });
 
-      await expect(setAccountLogo('account123', 'some-logo-id'))
-        .rejects
-        .toThrow('Failed to set account logo');
+      await expect(setAccountLogo('account123', 'some-logo-id')).rejects.toThrow('Failed to set account logo');
     });
 
     test('handles network errors', async () => {
@@ -1088,9 +1166,7 @@ describe('Monarch API - Core', () => {
         setTimeout(() => options.onerror(mockError), 0);
       });
 
-      await expect(setAccountLogo('account123', 'production/account_logos/test-logo'))
-        .rejects
-        .toThrow('Network error');
+      await expect(setAccountLogo('account123', 'production/account_logos/test-logo')).rejects.toThrow('Network error');
     });
 
     test('handles authentication errors', async () => {
@@ -1098,24 +1174,27 @@ describe('Monarch API - Core', () => {
         authenticated: false,
       });
 
-      await expect(setAccountLogo('account123', 'production/account_logos/test-logo'))
-        .rejects
-        .toThrow('Monarch session not found.');
+      await expect(setAccountLogo('account123', 'production/account_logos/test-logo')).rejects.toThrow(
+        'Monarch session not found.',
+      );
     });
 
     test('handles 401 authentication error', async () => {
       mockGMXmlHttpRequest.mockImplementation((options) => {
-        setTimeout(() => options.onload({
-          status: 401,
-        }), 0);
+        setTimeout(
+          () =>
+            options.onload({
+              status: 401,
+            }),
+          0,
+        );
       });
 
-      await expect(setAccountLogo('account123', 'production/account_logos/test-logo'))
-        .rejects
-        .toThrow('Monarch Auth Error: Session was invalid or expired.');
+      await expect(setAccountLogo('account123', 'production/account_logos/test-logo')).rejects.toThrow(
+        'Monarch Auth Error: Session was invalid or expired.',
+      );
 
       expect(authService.clearMonarchCredentials).toHaveBeenCalled();
     });
   });
-
 });

@@ -240,12 +240,8 @@ describe('integrationRegistry', () => {
     });
 
     it('should return manifests for all registered integrations', () => {
-      registerIntegration(
-        createMockIntegration({ id: 'a', displayName: 'Alpha' }),
-      );
-      registerIntegration(
-        createMockIntegration({ id: 'b', displayName: 'Beta' }),
-      );
+      registerIntegration(createMockIntegration({ id: 'a', displayName: 'Alpha' }));
+      registerIntegration(createMockIntegration({ id: 'b', displayName: 'Beta' }));
 
       const manifests = getAllManifests();
       expect(manifests).toHaveLength(2);
@@ -270,9 +266,7 @@ describe('integrationRegistry', () => {
     });
 
     it('should return manifest for registered integration', () => {
-      registerIntegration(
-        createMockIntegration({ id: 'ws', displayName: 'Wealthsimple' }),
-      );
+      registerIntegration(createMockIntegration({ id: 'ws', displayName: 'Wealthsimple' }));
 
       const manifest = getManifest('ws');
       expect(manifest).not.toBeNull();

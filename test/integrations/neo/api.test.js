@@ -101,11 +101,13 @@ describe('Neo API client', () => {
       },
     ]);
 
-    expect(httpClient.request).toHaveBeenCalledWith(expect.objectContaining({
-      method: 'POST',
-      url: 'https://api.production.neofinancial.com/graphql',
-      headers: expect.objectContaining({ 'x-client-locale': 'en-CA' }),
-    }));
+    expect(httpClient.request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'POST',
+        url: 'https://api.production.neofinancial.com/graphql',
+        headers: expect.objectContaining({ 'x-client-locale': 'en-CA' }),
+      }),
+    );
     expect(JSON.parse(httpClient.request.mock.calls[0][0].data)).toHaveLength(1);
     expect(operationFromRequest(httpClient.request.mock.calls[0][0]).operationName).toBe('NeoAccounts');
   });
@@ -115,39 +117,48 @@ describe('Neo API client', () => {
       user: {
         creditAccounts: [],
         savingsAccountsList: {
-          results: [{
-            id: 'savings-without-card',
-            category: 'HISA',
-            status: 'OPEN',
-            program: { productName: 'SAVINGS' },
-            card: null,
-          }],
+          results: [
+            {
+              id: 'savings-without-card',
+              category: 'HISA',
+              status: 'OPEN',
+              program: { productName: 'SAVINGS' },
+              card: null,
+            },
+          ],
         },
       },
     };
     const httpClient = { request: vi.fn().mockResolvedValue(graphqlResponse(data)) };
     const api = createApi(httpClient, {});
 
-    await expect(api.getAccountsSummary()).resolves.toEqual([{
-      accountId: 'savings-without-card',
-      accountType: 'depository',
-      accountSubtype: 'savings',
-      category: 'HISA',
-      productName: 'SAVINGS',
-      displayName: 'Neo Savings',
-    }]);
+    await expect(api.getAccountsSummary()).resolves.toEqual([
+      {
+        accountId: 'savings-without-card',
+        accountType: 'depository',
+        accountSubtype: 'savings',
+        category: 'HISA',
+        productName: 'SAVINGS',
+        displayName: 'Neo Savings',
+      },
+    ]);
   });
 
   it('converts current balances and credit limits from cents', async () => {
     const httpClient = {
-      request: vi.fn()
+      request: vi
+        .fn()
         .mockResolvedValueOnce(graphqlResponse(accountsResponse))
-        .mockResolvedValueOnce(graphqlResponse({
-          user: { creditAccount: { balances: { totalCreditBalanceCents: 12345 } } },
-        }))
-        .mockResolvedValueOnce(graphqlResponse({
-          user: { savingsAccount: { balances: { currentBalanceCents: 54321 } } },
-        }))
+        .mockResolvedValueOnce(
+          graphqlResponse({
+            user: { creditAccount: { balances: { totalCreditBalanceCents: 12345 } } },
+          }),
+        )
+        .mockResolvedValueOnce(
+          graphqlResponse({
+            user: { savingsAccount: { balances: { currentBalanceCents: 54321 } } },
+          }),
+        )
         .mockResolvedValueOnce(graphqlResponse({ user: { creditAccount: { creditLimitCents: 800000 } } })),
     };
     const api = createApi(httpClient, {});
@@ -207,15 +218,14 @@ describe('Neo API client', () => {
           creditAccountTransactions: {
             primaryCursor: { cursor: null },
             hasNextPage: false,
-            results: [
-              { id: 'account-opening', authorizationProcessedAt: '2025-01-01T12:00:00Z' },
-            ],
+            results: [{ id: 'account-opening', authorizationProcessedAt: '2025-01-01T12:00:00Z' }],
           },
         },
       },
     };
     const httpClient = {
-      request: vi.fn()
+      request: vi
+        .fn()
         .mockResolvedValueOnce(graphqlResponse(accountsResponse))
         .mockResolvedValueOnce(graphqlResponse(firstPage))
         .mockResolvedValueOnce(graphqlResponse(secondPage))
@@ -254,18 +264,35 @@ describe('Neo API client', () => {
       { id: 'old-deposit-tx', authorizationProcessedAt: '2025-01-10T00:00:00Z' },
     ];
     const httpClient = {
-      request: vi.fn()
+      request: vi
+        .fn()
         .mockResolvedValueOnce(graphqlResponse(accountsResponse))
-        .mockResolvedValueOnce(graphqlResponse({
-          user: { savingsAccount: { savingsAccountTransactions: {
-            primaryCursor: { cursor: 'older-savings-page' }, hasNextPage: true, results: [transactions[0]],
-          } } },
-        }))
-        .mockResolvedValueOnce(graphqlResponse({
-          user: { savingsAccount: { savingsAccountTransactions: {
-            primaryCursor: { cursor: null }, hasNextPage: false, results: [transactions[1]],
-          } } },
-        })),
+        .mockResolvedValueOnce(
+          graphqlResponse({
+            user: {
+              savingsAccount: {
+                savingsAccountTransactions: {
+                  primaryCursor: { cursor: 'older-savings-page' },
+                  hasNextPage: true,
+                  results: [transactions[0]],
+                },
+              },
+            },
+          }),
+        )
+        .mockResolvedValueOnce(
+          graphqlResponse({
+            user: {
+              savingsAccount: {
+                savingsAccountTransactions: {
+                  primaryCursor: { cursor: null },
+                  hasNextPage: false,
+                  results: [transactions[1]],
+                },
+              },
+            },
+          }),
+        ),
     };
     const api = createApi(httpClient, {});
     await api.getAccounts();
@@ -282,27 +309,36 @@ describe('Neo API client', () => {
 
   it('stops incremental paging below the requested start date', async () => {
     const firstPage = {
-      user: { creditAccount: { creditAccountTransactions: {
-        primaryCursor: { cursor: 'next-page' },
-        hasNextPage: true,
-        results: [
-          { id: 'newest', authorizationProcessedAt: '2026-01-20T00:00:00Z' },
-          { id: 'in-range', authorizationProcessedAt: '2026-01-10T00:00:00Z' },
-        ],
-      } } },
+      user: {
+        creditAccount: {
+          creditAccountTransactions: {
+            primaryCursor: { cursor: 'next-page' },
+            hasNextPage: true,
+            results: [
+              { id: 'newest', authorizationProcessedAt: '2026-01-20T00:00:00Z' },
+              { id: 'in-range', authorizationProcessedAt: '2026-01-10T00:00:00Z' },
+            ],
+          },
+        },
+      },
     };
     const secondPage = {
-      user: { creditAccount: { creditAccountTransactions: {
-        primaryCursor: { cursor: 'older-page' },
-        hasNextPage: true,
-        results: [
-          { id: 'before-start', authorizationProcessedAt: '2026-01-04T00:00:00Z' },
-          { id: 'oldest', authorizationProcessedAt: '2025-12-31T00:00:00Z' },
-        ],
-      } } },
+      user: {
+        creditAccount: {
+          creditAccountTransactions: {
+            primaryCursor: { cursor: 'older-page' },
+            hasNextPage: true,
+            results: [
+              { id: 'before-start', authorizationProcessedAt: '2026-01-04T00:00:00Z' },
+              { id: 'oldest', authorizationProcessedAt: '2025-12-31T00:00:00Z' },
+            ],
+          },
+        },
+      },
     };
     const httpClient = {
-      request: vi.fn()
+      request: vi
+        .fn()
         .mockResolvedValueOnce(graphqlResponse(accountsResponse))
         .mockResolvedValueOnce(graphqlResponse(firstPage))
         .mockResolvedValueOnce(graphqlResponse(secondPage)),
@@ -360,20 +396,25 @@ describe('Neo API client', () => {
     const httpClient = { request: vi.fn().mockResolvedValue(graphqlResponse(data)) };
     const api = createApi(httpClient, {});
 
-    await expect(api.getAccountsSummary()).resolves.toEqual([{
-      accountId: 'everyday-1',
-      accountType: 'depository',
-      accountSubtype: 'checking',
-      category: 'EVERYDAY',
-      productName: 'EVERYDAY',
-      displayName: 'Neo Everyday',
-    }]);
+    await expect(api.getAccountsSummary()).resolves.toEqual([
+      {
+        accountId: 'everyday-1',
+        accountType: 'depository',
+        accountSubtype: 'checking',
+        category: 'EVERYDAY',
+        productName: 'EVERYDAY',
+        displayName: 'Neo Everyday',
+      },
+    ]);
   });
 
   it('reports invalid JSON instead of a raw SyntaxError', async () => {
     const httpClient = {
       request: vi.fn().mockResolvedValue({
-        status: 200, responseText: '<html>Maintenance</html>', responseHeaders: '', response: null,
+        status: 200,
+        responseText: '<html>Maintenance</html>',
+        responseHeaders: '',
+        response: null,
       }),
     };
     const api = createApi(httpClient, {});
@@ -384,7 +425,10 @@ describe('Neo API client', () => {
   it('rejects an empty batch response', async () => {
     const httpClient = {
       request: vi.fn().mockResolvedValue({
-        status: 200, responseText: '[]', responseHeaders: '', response: null,
+        status: 200,
+        responseText: '[]',
+        responseHeaders: '',
+        response: null,
       }),
     };
     const api = createApi(httpClient, {});
@@ -395,7 +439,10 @@ describe('Neo API client', () => {
   it('rejects a non-array batch response', async () => {
     const httpClient = {
       request: vi.fn().mockResolvedValue({
-        status: 200, responseText: JSON.stringify({ data: null }), responseHeaders: '', response: null,
+        status: 200,
+        responseText: JSON.stringify({ data: null }),
+        responseHeaders: '',
+        response: null,
       }),
     };
     const api = createApi(httpClient, {});
@@ -420,7 +467,10 @@ describe('Neo API client', () => {
   it('includes a body excerpt on non-2xx errors', async () => {
     const httpClient = {
       request: vi.fn().mockResolvedValue({
-        status: 500, responseText: '<html>Bad Gateway</html>', responseHeaders: '', response: null,
+        status: 500,
+        responseText: '<html>Bad Gateway</html>',
+        responseHeaders: '',
+        response: null,
       }),
     };
     const api = createApi(httpClient, {});

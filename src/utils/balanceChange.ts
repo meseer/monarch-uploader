@@ -60,7 +60,10 @@ export function readStoredBalanceBaseline(
  * @returns Data for progressDialog.updateBalanceChange()
  */
 export function buildBalanceChange({
-  previous, newBalance, accountType, transactionCount,
+  previous,
+  newBalance,
+  accountType,
+  transactionCount,
 }: {
   previous: BalanceBaseline | null;
   newBalance: number;
@@ -74,9 +77,7 @@ export function buildBalanceChange({
 
   data.oldBalance = previous.amount;
   data.lastUploadDate = previous.date;
-  data.changePercent = previous.amount !== 0
-    ? ((newBalance - previous.amount) / Math.abs(previous.amount)) * 100
-    : 0;
+  data.changePercent = previous.amount !== 0 ? ((newBalance - previous.amount) / Math.abs(previous.amount)) * 100 : 0;
   return data;
 }
 

@@ -115,7 +115,7 @@ export async function showMonarchAccountSelectorWithCreate(
   try {
     // Fetch accounts grouped by type using new API
     debugLog('Fetching accounts by type for account selector');
-    const accountsData = await monarchApi.getAccountsByType() as AccountsData;
+    const accountsData = (await monarchApi.getAccountsByType()) as AccountsData;
 
     // Get current domain for matching
     const currentDomain = extractDomain(window.location.href);
@@ -123,9 +123,7 @@ export async function showMonarchAccountSelectorWithCreate(
     // Filter accounts by requested type if specified
     let accountsToProcess: AccountEntry[] = [];
     if (effectiveAccountType) {
-      const typeSummary = accountsData.accountTypeSummaries.find(
-        (s) => s.type.name === effectiveAccountType,
-      );
+      const typeSummary = accountsData.accountTypeSummaries.find((s) => s.type.name === effectiveAccountType);
       accountsToProcess = typeSummary?.accounts || [];
     } else {
       // No type filter - include all accounts from all summaries
@@ -289,7 +287,8 @@ function showInstitutionSelectorWithCreate(
 
   const accountNameDiv = document.createElement('div');
   accountNameDiv.id = 'institution-selector-account-name';
-  accountNameDiv.style.cssText = 'font-size: 1.1em; font-weight: bold; color: var(--mu-status-processing-text, #1565c0);';
+  accountNameDiv.style.cssText =
+    'font-size: 1.1em; font-weight: bold; color: var(--mu-status-processing-text, #1565c0);';
   accountNameDiv.textContent = `Mapping: ${currentAccountName}`;
   accountBanner.appendChild(accountNameDiv);
 
@@ -309,7 +308,8 @@ function showInstitutionSelectorWithCreate(
     accountTypeDiv.style.cssText = 'font-size: 0.85em; color: var(--mu-text-secondary, #666); margin-top: 4px;';
     accountTypeDiv.textContent = 'Account Type: ';
     const typeCode = document.createElement('code');
-    typeCode.style.cssText = 'background-color: #f0f0f0; padding: 2px 4px; border-radius: 3px; font-family: monospace; font-size: 0.95em;';
+    typeCode.style.cssText =
+      'background-color: #f0f0f0; padding: 2px 4px; border-radius: 3px; font-family: monospace; font-size: 0.95em;';
     typeCode.textContent = createDefaults.accountType;
     accountTypeDiv.appendChild(typeCode);
     accountBanner.appendChild(accountTypeDiv);
@@ -517,7 +517,8 @@ function showInstitutionSelectorWithCreate(
   // No institutions message
   if (!institutions.length) {
     const noInst = document.createElement('div');
-    const accountTypeDisplay = accountType === 'credit' ? 'credit card' : accountType === 'brokerage' ? 'investment' : accountType;
+    const accountTypeDisplay =
+      accountType === 'credit' ? 'credit card' : accountType === 'brokerage' ? 'investment' : accountType;
     noInst.textContent = `No institutions found with ${accountTypeDisplay} accounts.`;
     noInst.style.cssText = 'color: var(--mu-text-secondary, #666); padding: 20px 0;';
     modal.appendChild(noInst);
@@ -700,7 +701,8 @@ function showAccountSelectorWithCreate(
 
   const accountNameDiv = document.createElement('div');
   accountNameDiv.id = 'account-selector-account-name';
-  accountNameDiv.style.cssText = 'font-size: 1.1em; font-weight: bold; color: var(--mu-status-processing-text, #1565c0);';
+  accountNameDiv.style.cssText =
+    'font-size: 1.1em; font-weight: bold; color: var(--mu-status-processing-text, #1565c0);';
   accountNameDiv.textContent = `Mapping: ${currentAccountName}`;
   accountBanner.appendChild(accountNameDiv);
 
@@ -720,7 +722,8 @@ function showAccountSelectorWithCreate(
     accountTypeDiv.style.cssText = 'font-size: 0.85em; color: var(--mu-text-secondary, #666); margin-top: 4px;';
     accountTypeDiv.textContent = 'Account Type: ';
     const typeCode = document.createElement('code');
-    typeCode.style.cssText = 'background-color: var(--mu-bg-tertiary, #f0f0f0); padding: 2px 4px; border-radius: 3px; font-family: monospace; font-size: 0.95em; color: var(--mu-text-primary, #333);';
+    typeCode.style.cssText =
+      'background-color: var(--mu-bg-tertiary, #f0f0f0); padding: 2px 4px; border-radius: 3px; font-family: monospace; font-size: 0.95em; color: var(--mu-text-primary, #333);';
     typeCode.textContent = createDefaults.accountType;
     accountTypeDiv.appendChild(typeCode);
     accountBanner.appendChild(accountTypeDiv);
@@ -936,7 +939,8 @@ function showFlatAccountSelectorWithCreate(
 
   const accountNameDiv = document.createElement('div');
   accountNameDiv.id = 'flat-account-selector-account-name';
-  accountNameDiv.style.cssText = 'font-size: 1.1em; font-weight: bold; color: var(--mu-status-processing-text, #1565c0);';
+  accountNameDiv.style.cssText =
+    'font-size: 1.1em; font-weight: bold; color: var(--mu-status-processing-text, #1565c0);';
   accountNameDiv.textContent = `Mapping: ${currentAccountName}`;
   accountBanner.appendChild(accountNameDiv);
 
@@ -956,7 +960,8 @@ function showFlatAccountSelectorWithCreate(
     accountTypeDiv.style.cssText = 'font-size: 0.85em; color: var(--mu-text-secondary, #666); margin-top: 4px;';
     accountTypeDiv.textContent = 'Account Type: ';
     const typeCode = document.createElement('code');
-    typeCode.style.cssText = 'background-color: var(--mu-bg-tertiary, #f0f0f0); padding: 2px 4px; border-radius: 3px; font-family: monospace; font-size: 0.95em; color: var(--mu-text-primary, #333);';
+    typeCode.style.cssText =
+      'background-color: var(--mu-bg-tertiary, #f0f0f0); padding: 2px 4px; border-radius: 3px; font-family: monospace; font-size: 0.95em; color: var(--mu-text-primary, #333);';
     typeCode.textContent = createDefaults.accountType;
     accountTypeDiv.appendChild(typeCode);
     accountBanner.appendChild(accountTypeDiv);
@@ -1124,9 +1129,10 @@ function addInstitutionLogo(
   // Priority 1: Institution logo (base64 or URL)
   if (cred.institution?.logo && !logoHandled) {
     try {
-      const isUrl = typeof cred.institution.logo === 'string'
-                   && (cred.institution.logo.trim().toLowerCase().startsWith('http')
-                    || cred.institution.logo.trim().toLowerCase().startsWith('//'));
+      const isUrl =
+        typeof cred.institution.logo === 'string' &&
+        (cred.institution.logo.trim().toLowerCase().startsWith('http') ||
+          cred.institution.logo.trim().toLowerCase().startsWith('//'));
 
       if (isUrl) {
         // It's a URL - use GM_addElement to avoid CSP issues
@@ -1176,11 +1182,7 @@ function addInstitutionLogo(
 /**
  * Add account logo to container with fallback chain: account.logoUrl → institution logo → letter
  */
-function addAccountLogo(
-  container: HTMLElement,
-  account: AccountEntry,
-  cred: CredentialInfo,
-): boolean {
+function addAccountLogo(container: HTMLElement, account: AccountEntry, cred: CredentialInfo): boolean {
   let logoHandled = false;
   const accountLogoUrl = account.details?.logoUrl || account.logoUrl;
 
@@ -1200,9 +1202,10 @@ function addAccountLogo(
   // Priority 2: Institution logo from credential (base64 or URL)
   if (!logoHandled && cred.institution?.logo) {
     try {
-      const isUrl = typeof cred.institution.logo === 'string'
-                   && (cred.institution.logo.trim().toLowerCase().startsWith('http')
-                    || cred.institution.logo.trim().toLowerCase().startsWith('//'));
+      const isUrl =
+        typeof cred.institution.logo === 'string' &&
+        (cred.institution.logo.trim().toLowerCase().startsWith('http') ||
+          cred.institution.logo.trim().toLowerCase().startsWith('//'));
 
       if (isUrl) {
         GM_addElement(container, 'img', {
@@ -1318,11 +1321,7 @@ function createInstitutionItem(inst: InstitutionEntry): HTMLDivElement {
 /**
  * Create account item element
  */
-function createAccountItem(
-  account: AccountEntry,
-  cred: CredentialInfo,
-  index: number,
-): HTMLDivElement {
+function createAccountItem(account: AccountEntry, cred: CredentialInfo, index: number): HTMLDivElement {
   const item = document.createElement('div');
   item.style.cssText = `
     display: flex;

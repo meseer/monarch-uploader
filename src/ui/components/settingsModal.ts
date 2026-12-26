@@ -8,9 +8,7 @@ import { API } from '../../core/config';
 import authService, { checkMonarchAuth } from '../../services/auth';
 import toast from '../toast';
 import { createMonarchLoginLink } from './monarchLoginLink';
-import {
-  getCapabilities,
-} from '../../core/integrationCapabilities';
+import { getCapabilities } from '../../core/integrationCapabilities';
 import { getAllManifests } from '../../core/integrationRegistry';
 import accountService from '../../services/common/accountService';
 import { createVersionLink } from './versionBadge';
@@ -22,9 +20,7 @@ import {
   showConfirmDialog,
   renderCategoryMappingsSectionIfEnabled,
 } from './settingsModalHelpers';
-import {
-  createGenericAccountCards,
-} from './settingsModalAccountCards';
+import { createGenericAccountCards } from './settingsModalAccountCards';
 import { renderFistfulSection } from './settingsModalFistful';
 import { browserStorage } from '../../core/storageAdapter';
 
@@ -153,13 +149,12 @@ export function createSettingsModal(): HTMLElement {
   `;
 
   // Integration tabs, generated from the manifests in the registry
-  const modularTabs: TabDefinition[] = getAllManifests()
-    .map((manifest) => ({
-      id: manifest.id,
-      label: manifest.displayName,
-      faviconDomain: manifest.faviconDomain,
-      logoUrl: manifest.logoUrl,
-    }));
+  const modularTabs: TabDefinition[] = getAllManifests().map((manifest) => ({
+    id: manifest.id,
+    label: manifest.displayName,
+    faviconDomain: manifest.faviconDomain,
+    logoUrl: manifest.logoUrl,
+  }));
 
   // Assemble full tab list: General → integrations → Monarch
   const tabs: TabDefinition[] = [
@@ -320,16 +315,16 @@ function renderTabContent(container: HTMLElement, tabId: string): void {
   container.innerHTML = '';
 
   switch (tabId) {
-  case 'general':
-    renderGeneralTab(container);
-    break;
-  case 'monarch':
-    renderMonarchTab(container);
-    break;
-  default:
-    // Dynamic tab for modular integrations — driven by capabilities
-    renderModularIntegrationTab(container, tabId);
-    break;
+    case 'general':
+      renderGeneralTab(container);
+      break;
+    case 'monarch':
+      renderMonarchTab(container);
+      break;
+    default:
+      // Dynamic tab for modular integrations — driven by capabilities
+      renderModularIntegrationTab(container, tabId);
+      break;
   }
 }
 
@@ -407,10 +402,11 @@ function renderMonarchTab(container: HTMLElement): void {
     margin-bottom: 15px;
     padding: 12px;
     border-radius: 6px;
-    ${authStatus.authenticated
-    ? 'background-color: var(--mu-status-success-bg, #d4edda); border: 1px solid var(--mu-status-success-border, #c3e6cb); color: var(--mu-status-success-text, #155724);'
-    : 'background-color: var(--mu-status-error-bg, #f8d7da); border: 1px solid var(--mu-status-error-border, #f5c6cb); color: var(--mu-status-error-text, #721c24);'
-}
+    ${
+      authStatus.authenticated
+        ? 'background-color: var(--mu-status-success-bg, #d4edda); border: 1px solid var(--mu-status-success-border, #c3e6cb); color: var(--mu-status-success-text, #155724);'
+        : 'background-color: var(--mu-status-error-bg, #f8d7da); border: 1px solid var(--mu-status-error-border, #f5c6cb); color: var(--mu-status-error-text, #721c24);'
+    }
   `;
 
   // Status icon
@@ -443,7 +439,8 @@ function renderMonarchTab(container: HTMLElement): void {
 
   // Status details
   const statusDetails = document.createElement('div');
-  statusDetails.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); margin-bottom: 15px; line-height: 1.4;';
+  statusDetails.style.cssText =
+    'font-size: 13px; color: var(--mu-text-secondary, #666); margin-bottom: 15px; line-height: 1.4;';
 
   if (authStatus.authenticated) {
     statusDetails.innerHTML = `
@@ -471,7 +468,8 @@ function renderMonarchTab(container: HTMLElement): void {
     // Token info
     const tokenInfo = document.createElement('div');
     tokenInfo.style.cssText = 'margin-bottom: 15px; font-size: 14px; color: var(--mu-text-secondary, #666);';
-    tokenInfo.textContent = 'Your session credentials are securely stored locally and are used to access Monarch Money\'s API.';
+    tokenInfo.textContent =
+      "Your session credentials are securely stored locally and are used to access Monarch Money's API.";
     tokenContainer.appendChild(tokenInfo);
 
     // Remove credentials button
@@ -583,4 +581,3 @@ export function showSettingsModal(): void {
   const modal = createSettingsModal();
   document.body.appendChild(modal);
 }
-

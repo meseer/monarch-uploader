@@ -11,12 +11,24 @@
 
 import { getForeignCurrencyTag } from '../../../../core/currency';
 import type { QuestradeActivity, QuestradeOrder } from '../../source/types';
-import { applyTransactionRule, cleanString, getTransactionAmount, getTransactionDate, getTransactionId } from './transactionRules';
+import {
+  applyTransactionRule,
+  cleanString,
+  getTransactionAmount,
+  getTransactionDate,
+  getTransactionId,
+} from './transactionRules';
 
 /** One transaction to upload, from either source. */
 export type QuestradeSourceTransaction =
   | { kind: 'order'; referenceNumber: string; date: string; order: QuestradeOrder }
-  | { kind: 'activity'; referenceNumber: string; date: string; activity: QuestradeActivity; details: QuestradeActivity };
+  | {
+      kind: 'activity';
+      referenceNumber: string;
+      date: string;
+      activity: QuestradeActivity;
+      details: QuestradeActivity;
+    };
 
 /** A transaction in the shape the sync orchestrator uploads. */
 export interface ProcessedQuestradeTransaction extends Record<string, unknown> {
@@ -58,10 +70,12 @@ export function toOrderTransactions(orders: QuestradeOrder[]): QuestradeSourceTr
  * arrives after its order was uploaded.
  */
 export function withoutOrderedTrades(activity: QuestradeActivity[], orders: QuestradeOrder[]): QuestradeActivity[] {
-  const ordered = new Set(orders
-    .filter((order) => order.status === 'Executed')
-    .map((order) => tradeSignature(order.security?.symbol, orderDate(order), order.action))
-    .filter(Boolean));
+  const ordered = new Set(
+    orders
+      .filter((order) => order.status === 'Executed')
+      .map((order) => tradeSignature(order.security?.symbol, orderDate(order), order.action))
+      .filter(Boolean),
+  );
   return activity.filter((row) => {
     if (row.transactionType !== 'Trades') return true;
     const signature = tradeSignature(row.symbol, getTransactionDate(row), row.action);
@@ -83,8 +97,11 @@ export function toActivityTransaction(
   };
 }
 
-function processOrder(order: QuestradeOrder): Pick<
-  ProcessedQuestradeTransaction, 'merchant' | 'originalStatement' | 'amount' | 'autoCategory' | 'orderAction' | 'notes' | 'tags'
+function processOrder(
+  order: QuestradeOrder,
+): Pick<
+  ProcessedQuestradeTransaction,
+  'merchant' | 'originalStatement' | 'amount' | 'autoCategory' | 'orderAction' | 'notes' | 'tags'
 > {
   const quantity = order.filledQuantity || 0;
   const price = order.averageFilledPrice || 0;
@@ -98,20 +115,23 @@ function processOrder(order: QuestradeOrder): Pick<
     amount: order.action === 'Sell' ? -Math.abs(total) : Math.abs(total),
     autoCategory: null,
     orderAction: order.action || 'Unknown',
-    notes: `${order.orderStatement || ''} \nFilled ${quantity} @ ${price}, fees: ${order.totalFees || 0} ${currency}\nTotal: ${total} ${currency}`.trim(),
+    notes:
+      `${order.orderStatement || ''} \nFilled ${quantity} @ ${price}, fees: ${order.totalFees || 0} ${currency}\nTotal: ${total} ${currency}`.trim(),
     tags: currencyTag ? [currencyTag] : [],
   };
 }
 
 function processActivity(activity: QuestradeActivity, details: QuestradeActivity): ReturnType<typeof processOrder> {
   const rule = applyTransactionRule(activity, details) as {
-    merchant?: string; category?: string; originalStatement?: string; notes?: string;
-    amountOverride?: number | string; currencyOverride?: string;
+    merchant?: string;
+    category?: string;
+    originalStatement?: string;
+    notes?: string;
+    amountOverride?: number | string;
+    currencyOverride?: string;
   };
   // A currency conversion uses its CAD side as the amount
-  const amount = rule.amountOverride === undefined
-    ? getTransactionAmount(details)
-    : Number(rule.amountOverride) || 0;
+  const amount = rule.amountOverride === undefined ? getTransactionAmount(details) : Number(rule.amountOverride) || 0;
   const currencyTag = rule.currencyOverride || getForeignCurrencyTag(details.net?.currencyCode);
   return {
     merchant: rule.merchant || 'Unknown',

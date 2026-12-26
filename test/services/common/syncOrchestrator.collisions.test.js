@@ -41,9 +41,11 @@ vi.mock('../../../src/core/state', () => ({
 }));
 
 vi.mock('../../../src/services/common/accountMappingResolver', () => ({
-  resolveAccountMapping: vi.fn(() => Promise.resolve({
-    monarchAccount: { id: 'monarch-1', displayName: 'Test Monarch Account' },
-  })),
+  resolveAccountMapping: vi.fn(() =>
+    Promise.resolve({
+      monarchAccount: { id: 'monarch-1', displayName: 'Test Monarch Account' },
+    }),
+  ),
 }));
 
 vi.mock('../../../src/ui/components/progressDialog', () => ({
@@ -131,7 +133,11 @@ import { convertToCSV } from '../../../src/utils/csv';
 
 /** Two identical coffees on the same card on the same day — a certain collision. */
 const coffeeA = {
-  transactionDate: '2024-03-04', description: 'TIM HORTONS', amount: 2.35, endingIn: '4321', referenceNumber: 'REF-AAA',
+  transactionDate: '2024-03-04',
+  description: 'TIM HORTONS',
+  amount: 2.35,
+  endingIn: '4321',
+  referenceNumber: 'REF-AAA',
 };
 const coffeeB = { ...coffeeA, referenceNumber: 'REF-BBB' };
 
@@ -150,11 +156,13 @@ function createMockProgressDialog() {
 /** Hooks shaped like MBNA's: the id fields carry no unique discriminator. */
 function createMockHooks(rawSettled) {
   return {
-    fetchTransactions: vi.fn(() => Promise.resolve({
-      settled: rawSettled,
-      pending: [],
-      metadata: { statements: [], currentCycle: { settled: [] } },
-    })),
+    fetchTransactions: vi.fn(() =>
+      Promise.resolve({
+        settled: rawSettled,
+        pending: [],
+        metadata: { statements: [], currentCycle: { settled: [] } },
+      }),
+    ),
     processTransactions: vi.fn((settled) => ({
       settled: settled.map((tx) => ({
         date: tx.transactionDate,
@@ -255,7 +263,11 @@ describe('syncAccount with real separation — hash-colliding settled transactio
 
   it('keeps settled count equal to the fetched count at the separation boundary', async () => {
     const lunch = {
-      transactionDate: '2024-03-04', description: 'SUBWAY', amount: 14.99, endingIn: '4321', referenceNumber: 'REF-LUNCH',
+      transactionDate: '2024-03-04',
+      description: 'SUBWAY',
+      amount: 14.99,
+      endingIn: '4321',
+      referenceNumber: 'REF-LUNCH',
     };
     const rawSettled = [coffeeA, lunch, coffeeB];
 
@@ -264,9 +276,7 @@ describe('syncAccount with real separation — hash-colliding settled transactio
     const [settledPassedToProcess] = hooks.processTransactions.mock.calls[0];
     expect(settledPassedToProcess).toHaveLength(rawSettled.length);
     // Oldest-first input order survives, which the dedup-ref reversal relies on.
-    expect(settledPassedToProcess.map((tx) => tx.referenceNumber)).toEqual([
-      'REF-AAA', 'REF-LUNCH', 'REF-BBB',
-    ]);
+    expect(settledPassedToProcess.map((tx) => tx.referenceNumber)).toEqual(['REF-AAA', 'REF-LUNCH', 'REF-BBB']);
   });
 });
 

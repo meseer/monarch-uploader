@@ -90,7 +90,7 @@ const makeMonarchPendingRow = (id, notes) => ({
 });
 
 /** Phase 2 call with only the trust-relevant knobs varying */
-const runPhase2 = (monarchPending, { rawSettled = [], rawPending = [], ...rest } = {}) => (
+const runPhase2 = (monarchPending, { rawSettled = [], rawPending = [], ...rest } = {}) =>
   reconcileFetchedPendingTransactions({
     txIdPrefix: TX_ID_PREFIX,
     pendingTag,
@@ -100,8 +100,7 @@ const runPhase2 = (monarchPending, { rawSettled = [], rawPending = [], ...rest }
     getPendingIdFields,
     getSettledAmount,
     ...rest,
-  })
-);
+  });
 
 // ── Tests ───────────────────────────────────────────────────
 
@@ -124,10 +123,7 @@ describe('reconcileFetchedPendingTransactions — empty source feed', () => {
     // The catastrophic shape: a whole account's pending rows wiped in one sync.
     const firstId = await generatePendingTransactionId(TX_ID_PREFIX, getPendingIdFields(AGED_HOLD_TX));
     const secondId = await generatePendingTransactionId(TX_ID_PREFIX, getPendingIdFields(UNRELATED_TX));
-    const monarchPending = [
-      makeMonarchPendingRow('mtx-1', firstId),
-      makeMonarchPendingRow('mtx-2', secondId),
-    ];
+    const monarchPending = [makeMonarchPendingRow('mtx-1', firstId), makeMonarchPendingRow('mtx-2', secondId)];
 
     const result = await runPhase2(monarchPending, { rawSettled: [], rawPending: [] });
 

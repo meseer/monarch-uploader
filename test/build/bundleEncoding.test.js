@@ -36,9 +36,7 @@ const BUNDLE_NAME = 'monarch-uploader.user.js';
 
 /** Load the production Vite config */
 function loadProductionConfig() {
-  return typeof viteConfigFn === 'function'
-    ? viteConfigFn({ mode: 'production', command: 'build' })
-    : viteConfigFn;
+  return typeof viteConfigFn === 'function' ? viteConfigFn({ mode: 'production', command: 'build' }) : viteConfigFn;
 }
 
 /**
@@ -59,11 +57,11 @@ function buildBundle(mode = 'production') {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), `mu-bundle-${mode}-`));
   const viteCli = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
   try {
-    execFileSync(
-      process.execPath,
-      [viteCli, 'build', '--mode', mode, '--outDir', outDir],
-      { cwd: ROOT, stdio: 'pipe', encoding: 'utf8' },
-    );
+    execFileSync(process.execPath, [viteCli, 'build', '--mode', mode, '--outDir', outDir], {
+      cwd: ROOT,
+      stdio: 'pipe',
+      encoding: 'utf8',
+    });
     return fs.readFileSync(path.join(outDir, BUNDLE_NAME));
   } catch (err) {
     const detail = [err.stdout, err.stderr, err.message].filter(Boolean).join('\n');
@@ -203,8 +201,14 @@ describe('built userscript encoding', () => {
 
     it('lists every GM_ grant the script relies on', () => {
       for (const grant of [
-        'GM_addElement', 'GM_deleteValue', 'GM_download', 'GM_getValue',
-        'GM_listValues', 'GM_log', 'GM_registerMenuCommand', 'GM_setValue',
+        'GM_addElement',
+        'GM_deleteValue',
+        'GM_download',
+        'GM_getValue',
+        'GM_listValues',
+        'GM_log',
+        'GM_registerMenuCommand',
+        'GM_setValue',
         'GM_xmlhttpRequest',
       ]) {
         expect(text).toContain(`@grant        ${grant}`);
@@ -224,11 +228,19 @@ describe('built userscript encoding', () => {
 
     it.each([
       ['Monarch', 'https://app.monarch.com/accounts', 'Running on Monarch site'],
-      ['Questrade', 'https://myportal.questrade.com/investing/summary', 'Running on modular integration site: Questrade'],
+      [
+        'Questrade',
+        'https://myportal.questrade.com/investing/summary',
+        'Running on modular integration site: Questrade',
+      ],
       ['Canada Life', 'https://my.canadalife.com/accounts', 'Running on modular integration site: Canada Life'],
       ['Wealthsimple', 'https://my.wealthsimple.com/app/home', 'Running on modular integration site: Wealthsimple'],
       ['MBNA', 'https://service.mbna.ca/waw/mbna/account', 'Running on modular integration site: MBNA'],
-      ['Neo Financial', 'https://member.neofinancial.com/accounts', 'Running on modular integration site: Neo Financial'],
+      [
+        'Neo Financial',
+        'https://member.neofinancial.com/accounts',
+        'Running on modular integration site: Neo Financial',
+      ],
       ['Rogers Bank', 'https://selfserve.rogersbank.com/home', 'Running on modular integration site: Rogers Bank'],
       ['Unrelated site', 'https://example.com/', 'Running on unsupported site: example.com'],
     ])('boots cleanly through DOMContentLoaded and initApp on %s (%s)', async (_label, url, expectedInitLog) => {
@@ -308,7 +320,7 @@ describe('built userscript encoding', () => {
         const MAX_TIMER_STEPS = 100;
         let steps = 0;
         while (steps < MAX_TIMER_STEPS && timeouts.length > 0) {
-          timeouts.sort((a, b) => (a.dueAt - b.dueAt) || (a.id - b.id));
+          timeouts.sort((a, b) => a.dueAt - b.dueAt || a.id - b.id);
           if (timeouts[0].dueAt > 1000) break;
           const next = timeouts.shift();
           currentTime = next.dueAt;
@@ -380,10 +392,7 @@ describe('source file encoding', () => {
 
   it('decodes every src/ and test/ file as strict UTF-8', () => {
     const decoder = new TextDecoder('utf-8', { fatal: true });
-    const files = [
-      ...collect(path.join(ROOT, 'src')),
-      ...collect(path.join(ROOT, 'test')),
-    ];
+    const files = [...collect(path.join(ROOT, 'src')), ...collect(path.join(ROOT, 'test'))];
     expect(files.length).toBeGreaterThan(100);
 
     const undecodable = [];

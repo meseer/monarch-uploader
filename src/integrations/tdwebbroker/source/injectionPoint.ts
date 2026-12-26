@@ -13,10 +13,7 @@ const ACCOUNT_PAGE = /^#\/page\/account\/[^?]*\?(?:[^#]*&)?accountId=([^&#]+)/;
  * @param url - `location.hash`
  * @returns The page's account, or an empty list when the id is not found
  */
-export function selectAccountPageAccounts(
-  accounts: Record<string, unknown>[],
-  url: string,
-): Record<string, unknown>[] {
+export function selectAccountPageAccounts(accounts: Record<string, unknown>[], url: string): Record<string, unknown>[] {
   const apiId = ACCOUNT_PAGE.exec(url)?.[1];
   if (!apiId) return [];
   const shown = accounts.find((account) => account.apiId === decodeURIComponent(apiId));
@@ -63,9 +60,7 @@ const injectionPoint: IntegrationInjectionPoint = {
       urlPattern: ACCOUNT_PAGE,
       uiType: 'single-account',
       selectAccounts: selectAccountPageAccounts,
-      selectors: [
-        { selector: '[aria-labelledby="td-wb-aria-accounts-totals-header-label"]', insertMethod: 'append' },
-      ],
+      selectors: [{ selector: '[aria-labelledby="td-wb-aria-accounts-totals-header-label"]', insertMethod: 'append' }],
       layout: 'compact',
       containerStyle: {
         border: 'none',

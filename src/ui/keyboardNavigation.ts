@@ -98,76 +98,76 @@ export function makeItemsKeyboardNavigable(
     }
 
     switch (event.key) {
-    case 'ArrowDown':
-    case 'ArrowRight': {
-      event.preventDefault();
-      if (currentIndex < items.length - 1) {
-        items[currentIndex]?.setAttribute('tabindex', '-1');
-        currentIndex += 1;
-        items[currentIndex]?.setAttribute('tabindex', '0');
-        items[currentIndex]?.focus();
-      }
-      break;
-    }
-    case 'ArrowUp':
-    case 'ArrowLeft': {
-      event.preventDefault();
-      if (currentIndex > 0) {
-        items[currentIndex]?.setAttribute('tabindex', '-1');
-        currentIndex -= 1;
-        items[currentIndex]?.setAttribute('tabindex', '0');
-        items[currentIndex]?.focus();
-      }
-      break;
-    }
-    case 'Home': {
-      event.preventDefault();
-      items[currentIndex]?.setAttribute('tabindex', '-1');
-      currentIndex = 0;
-      items[currentIndex]?.setAttribute('tabindex', '0');
-      items[currentIndex]?.focus();
-      break;
-    }
-    case 'End': {
-      event.preventDefault();
-      const lastIndex = items.length - 1;
-      items[currentIndex]?.setAttribute('tabindex', '-1');
-      currentIndex = lastIndex;
-      items[currentIndex]?.setAttribute('tabindex', '0');
-      items[currentIndex]?.focus();
-      break;
-    }
-    case 'Enter':
-    case ' ': {
-      event.preventDefault();
-      event.stopPropagation();
-      const currentItem = items[currentIndex];
-      if (currentItem) {
-        onSelect(currentItem, currentIndex);
-      }
-      break;
-    }
-    case 'Tab': {
-      event.preventDefault();
-      if (event.shiftKey) {
-        if (currentIndex > 0) {
-          items[currentIndex]?.setAttribute('tabindex', '-1');
-          currentIndex -= 1;
-          items[currentIndex]?.setAttribute('tabindex', '0');
-          items[currentIndex]?.focus();
-        }
-      } else {
+      case 'ArrowDown':
+      case 'ArrowRight': {
+        event.preventDefault();
         if (currentIndex < items.length - 1) {
           items[currentIndex]?.setAttribute('tabindex', '-1');
           currentIndex += 1;
           items[currentIndex]?.setAttribute('tabindex', '0');
           items[currentIndex]?.focus();
         }
+        break;
       }
-      break;
-    }
-    default:
-      break;
+      case 'ArrowUp':
+      case 'ArrowLeft': {
+        event.preventDefault();
+        if (currentIndex > 0) {
+          items[currentIndex]?.setAttribute('tabindex', '-1');
+          currentIndex -= 1;
+          items[currentIndex]?.setAttribute('tabindex', '0');
+          items[currentIndex]?.focus();
+        }
+        break;
+      }
+      case 'Home': {
+        event.preventDefault();
+        items[currentIndex]?.setAttribute('tabindex', '-1');
+        currentIndex = 0;
+        items[currentIndex]?.setAttribute('tabindex', '0');
+        items[currentIndex]?.focus();
+        break;
+      }
+      case 'End': {
+        event.preventDefault();
+        const lastIndex = items.length - 1;
+        items[currentIndex]?.setAttribute('tabindex', '-1');
+        currentIndex = lastIndex;
+        items[currentIndex]?.setAttribute('tabindex', '0');
+        items[currentIndex]?.focus();
+        break;
+      }
+      case 'Enter':
+      case ' ': {
+        event.preventDefault();
+        event.stopPropagation();
+        const currentItem = items[currentIndex];
+        if (currentItem) {
+          onSelect(currentItem, currentIndex);
+        }
+        break;
+      }
+      case 'Tab': {
+        event.preventDefault();
+        if (event.shiftKey) {
+          if (currentIndex > 0) {
+            items[currentIndex]?.setAttribute('tabindex', '-1');
+            currentIndex -= 1;
+            items[currentIndex]?.setAttribute('tabindex', '0');
+            items[currentIndex]?.focus();
+          }
+        } else {
+          if (currentIndex < items.length - 1) {
+            items[currentIndex]?.setAttribute('tabindex', '-1');
+            currentIndex += 1;
+            items[currentIndex]?.setAttribute('tabindex', '0');
+            items[currentIndex]?.focus();
+          }
+        }
+        break;
+      }
+      default:
+        break;
     }
   };
 
@@ -267,9 +267,7 @@ export function trapFocus(container: HTMLElement): () => void {
   ].join(', ');
 
   const getFocusableElements = (): HTMLElement[] =>
-    Array.from(container.querySelectorAll<HTMLElement>(focusableSelectors)).filter(
-      (el) => !el.closest('[hidden]'),
-    );
+    Array.from(container.querySelectorAll<HTMLElement>(focusableSelectors)).filter((el) => !el.closest('[hidden]'));
 
   const handleKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Tab') return;
@@ -308,4 +306,3 @@ export function trapFocus(container: HTMLElement): () => void {
     container.removeEventListener('keydown', handleKeyDown);
   };
 }
-

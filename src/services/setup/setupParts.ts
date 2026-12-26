@@ -26,10 +26,15 @@ export interface Part {
 
 /** What changes with every sync. Earlier copies of these are no use to anybody. */
 const PROGRESS_FIELDS = new Set([
-  'lastSyncDate', 'lastSyncBalance', 'lastSyncBalanceDate', 'lastSyncedCreditLimit', 'successfulSyncCount',
+  'lastSyncDate',
+  'lastSyncBalance',
+  'lastSyncBalanceDate',
+  'lastSyncedCreditLimit',
+  'successfulSyncCount',
 ]);
 
-const isRecord = (value: unknown): value is Contents => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Contents =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function readJson(key: string): unknown {
   try {
@@ -79,7 +84,9 @@ export function readParts(): Part[] {
     add(`others-${manifest.id}`, true, others);
     for (const account of readAccounts(manifest)) {
       const id = accountIdOf(manifest, account);
-      UPLOAD_RECORD_FIELDS.forEach((field) => { delete account[field]; });
+      UPLOAD_RECORD_FIELDS.forEach((field) => {
+        delete account[field];
+      });
       if (id !== null) add(`account-${manifest.id}-${id}`, true, account);
     }
   }
@@ -88,7 +95,10 @@ export function readParts(): Part[] {
 }
 
 /** Where the setup is stored, but for the settings that belong to no institution */
-export const getSetupKeys = (): string[] => getAllManifests().flatMap(({ storageKeys }) => [storageKeys?.config, storageKeys?.accountsList]).filter((key) => typeof key === 'string');
+export const getSetupKeys = (): string[] =>
+  getAllManifests()
+    .flatMap(({ storageKeys }) => [storageKeys?.config, storageKeys?.accountsList])
+    .filter((key) => typeof key === 'string');
 
 export interface AccountRecord {
   institution: string;
@@ -103,20 +113,24 @@ export interface AccountRecord {
  * such as the one before the user made a new key, is not in it.
  */
 export function listRecords(whose: SetupOwner | null): AccountRecord[] {
-  return getAllManifests().flatMap((manifest) => readAccounts(manifest).flatMap((account) => {
-    const accountId = accountIdOf(manifest, account);
-    if (accountId === null) return [];
-    const uploads = Array.isArray(account.uploadedTransactions) ? account.uploadedTransactions as unknown[] : [];
-    const state = account.uploadRecord as RecordState | undefined;
-    const isSameRecord = state !== undefined && state.owner === whose?.owner && state.generation === whose.generation;
-    const isUntold = isSameRecord
-      ? uploads.some((upload) => !isRecord(upload) || !upload.isShared) || state.toSettle.length + state.toForget.length > 0
-      : uploads.length > 0;
-    return [{ institution: manifest.id, accountId, isUntold }];
-  }));
+  return getAllManifests().flatMap((manifest) =>
+    readAccounts(manifest).flatMap((account) => {
+      const accountId = accountIdOf(manifest, account);
+      if (accountId === null) return [];
+      const uploads = Array.isArray(account.uploadedTransactions) ? (account.uploadedTransactions as unknown[]) : [];
+      const state = account.uploadRecord as RecordState | undefined;
+      const isSameRecord = state !== undefined && state.owner === whose?.owner && state.generation === whose.generation;
+      const isUntold = isSameRecord
+        ? uploads.some((upload) => !isRecord(upload) || !upload.isShared) ||
+          state.toSettle.length + state.toForget.length > 0
+        : uploads.length > 0;
+      return [{ institution: manifest.id, accountId, isUntold }];
+    }),
+  );
 }
 
-export const hasUntoldRecords = (whose: SetupOwner | null): boolean => listRecords(whose).some(({ isUntold }) => isUntold);
+export const hasUntoldRecords = (whose: SetupOwner | null): boolean =>
+  listRecords(whose).some(({ isUntold }) => isUntold);
 
 /** What is stored about every account in this browser */
 export const readAccountContents = (): Contents[] => getAllManifests().flatMap(readAccounts);
@@ -151,12 +165,15 @@ function writeConfig(manifest: IntegrationManifest, kind: string, contents: Cont
   const key = manifest.storageKeys?.config;
   if (!key) return;
   const { settings, categoryMappings, auth, ...others } = readConfig(manifest);
-  setupStorage.set(key, JSON.stringify({
-    settings: kind === 'settings' ? contents ?? {} : settings,
-    categoryMappings: kind === 'categories' ? contents ?? {} : categoryMappings,
-    auth,
-    ...(kind === 'others' ? contents : others),
-  }));
+  setupStorage.set(
+    key,
+    JSON.stringify({
+      settings: kind === 'settings' ? (contents ?? {}) : settings,
+      categoryMappings: kind === 'categories' ? (contents ?? {}) : categoryMappings,
+      auth,
+      ...(kind === 'others' ? contents : others),
+    }),
+  );
 }
 
 function writeAccount(manifest: IntegrationManifest, accountId: string, contents: Contents | null): void {
@@ -170,7 +187,10 @@ function writeAccount(manifest: IntegrationManifest, accountId: string, contents
     accounts.push(contents);
   } else {
     // The record of what was uploaded stays with the account
-    const kept = UPLOAD_RECORD_FIELDS.filter((field) => field in accounts[index]).map((field) => [field, accounts[index][field]]);
+    const kept = UPLOAD_RECORD_FIELDS.filter((field) => field in accounts[index]).map((field) => [
+      field,
+      accounts[index][field],
+    ]);
     accounts[index] = { ...contents, ...Object.fromEntries(kept) };
   }
   setupStorage.set(key, JSON.stringify(accounts));
@@ -189,12 +209,17 @@ export function writePart(name: string, contents: Contents | null): void {
 }
 
 /** Which institution and which of its accounts a part is about, in words for the user */
-export function describePart(name: string, contents: Contents): { institution: string; kind: string; account: string | null } | null {
+export function describePart(
+  name: string,
+  contents: Contents,
+): { institution: string; kind: string; account: string | null } | null {
   const owner = ownerOf(name);
   if (!owner) return null;
   const { displayName, accountKeyName } = owner.manifest;
   const source = contents[accountKeyName];
-  const account = isRecord(source) ? source.nickname ?? source.displayName ?? source.name ?? owner.accountId : owner.accountId;
+  const account = isRecord(source)
+    ? (source.nickname ?? source.displayName ?? source.name ?? owner.accountId)
+    : owner.accountId;
   return { institution: displayName, kind: owner.kind, account: owner.kind === 'account' ? String(account) : null };
 }
 
@@ -202,7 +227,11 @@ export function describePart(name: string, contents: Contents): { institution: s
 export function toStableText(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(toStableText).join(',')}]`;
   if (!isRecord(value)) return JSON.stringify(value ?? null);
-  return `{${Object.keys(value).filter((key) => value[key] !== undefined).sort().map((key) => `${JSON.stringify(key)}:${toStableText(value[key])}`).join(',')}}`;
+  return `{${Object.keys(value)
+    .filter((key) => value[key] !== undefined)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${toStableText(value[key])}`)
+    .join(',')}}`;
 }
 
 export const isSame = (a: unknown, b: unknown): boolean => toStableText(a) === toStableText(b);
@@ -210,9 +239,11 @@ export const isSame = (a: unknown, b: unknown): boolean => toStableText(a) === t
 /** Whether only the progress of syncs differs */
 export function isOnlyProgress(before: Contents, after: Contents): boolean {
   // The Monarch account is stored with its balance
-  const value = (contents: Contents, key: string): unknown => (key === 'monarchAccount' && isRecord(contents[key]) ? contents[key].id : contents[key]);
-  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
-    .every((key) => PROGRESS_FIELDS.has(key) || isSame(value(before, key), value(after, key)));
+  const value = (contents: Contents, key: string): unknown =>
+    key === 'monarchAccount' && isRecord(contents[key]) ? contents[key].id : contents[key];
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].every(
+    (key) => PROGRESS_FIELDS.has(key) || isSame(value(before, key), value(after, key)),
+  );
 }
 
 /**

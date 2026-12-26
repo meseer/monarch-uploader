@@ -4,8 +4,12 @@ const MINUTE = 60000;
 const inMs = (ms) => ({ expiresAt: new Date(Date.now() + ms).toISOString() });
 
 describe('createExpiryLabel', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   test.each([
     [(2 * 24 * 60 + 3 * 60) * MINUTE, 'Connected (expires in 2d 3h)', '#28a745'],

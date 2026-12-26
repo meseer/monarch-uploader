@@ -8,7 +8,11 @@ import rogersbank from '../../src/integrations/rogersbank/manifest';
 import { setSetting } from '../../src/services/common/configStore';
 import { getSharedSetup, loadSetupForSync, turnOffSetupCopy, watchSetup } from '../../src/services/setup/setupSession';
 import {
-  createSetupCopySetting, offerSetupCopyBeforeSync, openSetupBeforeSync, openSetupForSync, saveSetupAfterSync,
+  createSetupCopySetting,
+  offerSetupCopyBeforeSync,
+  openSetupBeforeSync,
+  openSetupForSync,
+  saveSetupAfterSync,
 } from '../../src/ui/components/setupCopy';
 import toast from '../../src/ui/toast';
 import { createFakeFistful } from '../helpers/fakeFistful';
@@ -18,7 +22,11 @@ vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 
 const byId = (id) => document.getElementById(id);
 const press = (id) => byId(id).click();
-const CONNECTION = { person: { id: 'sam', name: 'Sam Maple' }, browser: { id: 'browser', label: 'Firefox', expiresAt: '2099-01-01T00:00:00.000Z' }, setup: true };
+const CONNECTION = {
+  person: { id: 'sam', name: 'Sam Maple' },
+  browser: { id: 'browser', label: 'Firefox', expiresAt: '2099-01-01T00:00:00.000Z' },
+  setup: true,
+};
 
 describe('setup copy', () => {
   let fistful;
@@ -34,7 +42,9 @@ describe('setup copy', () => {
     getFilteredAccounts.mockReset().mockResolvedValue([{ id: 'm1' }, { id: 'm2' }]);
     document.body.innerHTML = '';
     clearRegistry();
-    [questrade, rogersbank].forEach((manifest) => registerIntegration({ manifest, api: {}, auth: {}, injectionPoint: {} }));
+    [questrade, rogersbank].forEach((manifest) =>
+      registerIntegration({ manifest, api: {}, auth: {}, injectionPoint: {} }),
+    );
     fistful = createFakeFistful();
     fistful.state.connection = structuredClone(CONNECTION);
     browser = {
@@ -46,12 +56,21 @@ describe('setup copy', () => {
     turnOffSetupCopy();
     addresses = [];
     keyWindow = { close: vi.fn() };
-    window.open = vi.fn((address) => { addresses.push(address); return keyWindow; });
+    window.open = vi.fn((address) => {
+      addresses.push(address);
+      return keyWindow;
+    });
   });
 
   const finishInWindow = () => fistful.finishInWindow(addresses.at(-1));
   const isSaved = () => fistful.parts.size === 2;
-  const wait = (check) => vi.waitFor(() => { if (!check()) throw new Error('not yet'); }, { timeout: 5000 });
+  const wait = (check) =>
+    vi.waitFor(
+      () => {
+        if (!check()) throw new Error('not yet');
+      },
+      { timeout: 5000 },
+    );
   /** Until the made-up window has handed over the key */
   async function turnOnInSettings() {
     document.body.appendChild(createSetupCopySetting());
@@ -75,10 +94,30 @@ describe('setup copy', () => {
     });
 
     it.each([
-      ['nobody is signed in', () => { browser[STORAGE.FISTFUL_ENABLED] = false; }],
-      ['Fistful does not keep setups for this person', () => { delete fistful.state.connection.setup; }],
-      ['Fistful is out of reach', () => { fistful.state.isDown = true; }],
-      ['the user has answered before', () => { browser[STORAGE.FISTFUL_SETUP_OFFER_DONE] = true; }],
+      [
+        'nobody is signed in',
+        () => {
+          browser[STORAGE.FISTFUL_ENABLED] = false;
+        },
+      ],
+      [
+        'Fistful does not keep setups for this person',
+        () => {
+          delete fistful.state.connection.setup;
+        },
+      ],
+      [
+        'Fistful is out of reach',
+        () => {
+          fistful.state.isDown = true;
+        },
+      ],
+      [
+        'the user has answered before',
+        () => {
+          browser[STORAGE.FISTFUL_SETUP_OFFER_DONE] = true;
+        },
+      ],
     ])('does not ask when %s', async (_when, arrange) => {
       arrange();
       await offerSetupCopyBeforeSync();
@@ -86,7 +125,11 @@ describe('setup copy', () => {
     });
 
     it('does not offer to save an empty setup to a user who has answered before', async () => {
-      Object.keys(browser).filter((key) => key.endsWith('accounts_list')).forEach((key) => { delete browser[key]; });
+      Object.keys(browser)
+        .filter((key) => key.endsWith('accounts_list'))
+        .forEach((key) => {
+          delete browser[key];
+        });
       browser[STORAGE.FISTFUL_SETUP_OFFER_DONE] = true;
       await offerSetupCopyBeforeSync();
       expect(byId('setup-copy-offer-overlay')).toBeNull();
@@ -107,7 +150,9 @@ describe('setup copy', () => {
       await wait(() => byId('setup-copy-offer-continue'));
       press('setup-copy-offer-continue');
       finishInWindow();
-      fistful.state.before = (what) => { if (what === 'GET setup') throw new Error('broken'); };
+      fistful.state.before = (what) => {
+        if (what === 'GET setup') throw new Error('broken');
+      };
       await wait(() => byId('fistful-status')?.textContent.includes('could not be saved'));
       press('setup-copy-offer-skip');
       await sync;
@@ -141,7 +186,9 @@ describe('setup copy', () => {
       press('setup-copy-turn-on');
       // Nothing comes, whatever Fistful answers meanwhile
       fistful.state.isDown = true;
-      await new Promise((resolve) => { setTimeout(resolve, 1100); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1100);
+      });
       press('setup-copy-cancel');
       await wait(() => byId('setup-copy-turn-on'));
       expect(fistful.parts.size).toBe(0);
@@ -149,10 +196,28 @@ describe('setup copy', () => {
   });
 
   describe('with a setup from another browser', () => {
-    const settings = (days) => JSON.stringify({ settings: { lookbackDays: days }, categoryMappings: { Food: `Food ${days}` }, cardholders: { a: days } });
-    const accounts = (to, more = {}) => JSON.stringify([{ questradeAccount: { id: '1', nickname: 'TFSA' }, monarchAccount: { id: to, displayName: `Account ${to}` }, syncEnabled: true, ...more }]);
+    const settings = (days) =>
+      JSON.stringify({
+        settings: { lookbackDays: days },
+        categoryMappings: { Food: `Food ${days}` },
+        cardholders: { a: days },
+      });
+    const accounts = (to, more = {}) =>
+      JSON.stringify([
+        {
+          questradeAccount: { id: '1', nickname: 'TFSA' },
+          monarchAccount: { id: to, displayName: `Account ${to}` },
+          syncEnabled: true,
+          ...more,
+        },
+      ]);
     const mine = { [STORAGE.FISTFUL_ENABLED]: true };
-    const open = (stored) => { document.body.innerHTML = ''; browser = { ...mine, ...stored }; fistful.use(browser); turnOffSetupCopy(); };
+    const open = (stored) => {
+      document.body.innerHTML = '';
+      browser = { ...mine, ...stored };
+      fistful.use(browser);
+      turnOffSetupCopy();
+    };
     const lines = () => [...byId('setup-differences-list').children].map(({ textContent }) => textContent);
     const goesTo = () => JSON.parse(browser.questrade_accounts_list)[0].monarchAccount.id;
     /** What a sync does first, until it may start */
@@ -192,14 +257,17 @@ describe('setup copy', () => {
       const sync = join();
       await wait(() => byId('setup-differences-keep'));
       expect(lines()).toEqual([
-        'Questrade: settings', 'Questrade: category choices', 'Questrade: other mappings', 'Questrade, TFSA: goes to Account m1 now, here it went to Account m2',
+        'Questrade: settings',
+        'Questrade: category choices',
+        'Questrade: other mappings',
+        'Questrade, TFSA: goes to Account m1 now, here it went to Account m2',
       ]);
       press('setup-differences-keep');
       await sync;
       expect([goesTo(), JSON.parse(browser.questrade_config)]).toEqual(['m1', JSON.parse(settings(3))]);
     });
 
-    it('uses this browser\'s choices everywhere when the user says so', async () => {
+    it("uses this browser's choices everywhere when the user says so", async () => {
       open({ questrade_config: settings(9), questrade_accounts_list: accounts('m2') });
       const sync = join();
       await wait(() => byId('setup-differences-use-mine'));
@@ -213,22 +281,31 @@ describe('setup copy', () => {
     });
 
     it.each([
-      ['the save fails', async (sync) => {
-        await wait(() => byId('fistful-status')?.textContent.includes('could not be saved'));
-        fistful.state.before = null;
-        press('setup-copy-offer-continue');
-        finishInWindow();
-        return sync;
-      }],
-      ['the page is closed before the answer', async () => {
-        await wait(() => byId('setup-differences-keep'));
-        document.body.innerHTML = '';
-        fistful.use(browser);
-        return openSetupBeforeSync();
-      }],
+      [
+        'the save fails',
+        async (sync) => {
+          await wait(() => byId('fistful-status')?.textContent.includes('could not be saved'));
+          fistful.state.before = null;
+          press('setup-copy-offer-continue');
+          finishInWindow();
+          return sync;
+        },
+      ],
+      [
+        'the page is closed before the answer',
+        async () => {
+          await wait(() => byId('setup-differences-keep'));
+          document.body.innerHTML = '';
+          fistful.use(browser);
+          return openSetupBeforeSync();
+        },
+      ],
     ])('asks again whose choices to use when %s', async (what, goOn) => {
       open({ questrade_accounts_list: accounts('m2') });
-      if (what === 'the save fails') fistful.state.before = (call) => { if (call === 'PUT setup') throw new Error('lost'); };
+      if (what === 'the save fails')
+        fistful.state.before = (call) => {
+          if (call === 'PUT setup') throw new Error('lost');
+        };
       // Something that only this browser has, so that there is something to save
       browser.rogersbank_config = '{"settings":{"lookbackDays":2}}';
       const started = goOn(join());
@@ -266,7 +343,11 @@ describe('setup copy', () => {
       it('takes nothing in before a sync unless the user says so', async () => {
         const sync = join();
         await wait(() => byId('setup-copy-offer-anyway'));
-        expect([browser.questrade_config, browser.questrade_accounts_list, browser[STORAGE.FISTFUL_SETUP_COPY]]).toEqual([settings(9), undefined, undefined]);
+        expect([
+          browser.questrade_config,
+          browser.questrade_accounts_list,
+          browser[STORAGE.FISTFUL_SETUP_COPY],
+        ]).toEqual([settings(9), undefined, undefined]);
         press('setup-copy-offer-anyway');
         await wait(() => byId('setup-differences-keep'));
         press('setup-differences-keep');
@@ -275,7 +356,11 @@ describe('setup copy', () => {
       });
 
       it('can be left off or used from the settings', async () => {
-        const start = async () => { press('setup-copy-turn-on'); finishInWindow(); await wait(() => byId('setup-copy-anyway')); };
+        const start = async () => {
+          press('setup-copy-turn-on');
+          finishInWindow();
+          await wait(() => byId('setup-copy-anyway'));
+        };
         document.body.appendChild(createSetupCopySetting());
         await start();
         press('setup-copy-cancel');
@@ -287,11 +372,11 @@ describe('setup copy', () => {
       });
     });
 
-    it('says so when Monarch can\'t be reached to find that out', async () => {
+    it("says so when Monarch can't be reached to find that out", async () => {
       getFilteredAccounts.mockRejectedValue(new Error('signed out'));
       open({});
       join();
-      await wait(() => byId('fistful-status')?.textContent.includes('Monarch can\'t be reached'));
+      await wait(() => byId('fistful-status')?.textContent.includes("Monarch can't be reached"));
       expect(browser.questrade_accounts_list).toBeUndefined();
       press('setup-copy-offer-skip');
     });
@@ -307,14 +392,17 @@ describe('setup copy', () => {
       expect(window.open).toHaveBeenCalledTimes(1);
       const count = fistful.requests.length;
       setupStorage.set('questrade_config', browser.questrade_config);
-      await new Promise((resolve) => { setTimeout(resolve, 2200); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 2200);
+      });
       expect(fistful.requests).toHaveLength(count);
     });
 
     it('needs no window for the next sync on this page', async () => {
       openSetupForSync();
       expect(window.open).toHaveBeenCalledTimes(1);
-      browser.questrade_accounts_list = '[{"questradeAccount":{"id":"1"},"syncEnabled":true,"lastSyncDate":"2026-01-02"}]';
+      browser.questrade_accounts_list =
+        '[{"questradeAccount":{"id":"1"},"syncEnabled":true,"lastSyncDate":"2026-01-02"}]';
       const before = fistful.state.revision;
       await saveSetupAfterSync();
       expect(fistful.state.revision).toBe(before + 1);
@@ -322,9 +410,17 @@ describe('setup copy', () => {
 
     it.each([
       ['before', () => fistful.changeKey()],
-      ['in the middle of the save', () => {
-        fistful.state.before = (what) => { if (what === 'PUT setup') { fistful.state.before = null; fistful.changeKey(); } };
-      }],
+      [
+        'in the middle of the save',
+        () => {
+          fistful.state.before = (what) => {
+            if (what === 'PUT setup') {
+              fistful.state.before = null;
+              fistful.changeKey();
+            }
+          };
+        },
+      ],
     ])('asks for the new key at the next sync when the user made one %s', async (_when, makeKey) => {
       makeKey();
       browser.questrade_config = '{"settings":{"lookbackDays":4}}';
@@ -350,12 +446,20 @@ describe('setup copy', () => {
     });
 
     describe('a sync', () => {
-      const lockAgain = () => { fistful.state.connection = null; return loadSetupForSync().then(() => { fistful.state.connection = structuredClone(CONNECTION); }); };
+      const lockAgain = () => {
+        fistful.state.connection = null;
+        return loadSetupForSync().then(() => {
+          fistful.state.connection = structuredClone(CONNECTION);
+        });
+      };
 
       it('starts with the newest setup, and shares its record of uploads', async () => {
         fistful.state.revision += 1;
         fistful.parts.set('settings-questrade', {
-          id: 'settings-questrade', version: fistful.state.revision, format: 1, open: '{"lookbackDays":7}',
+          id: 'settings-questrade',
+          version: fistful.state.revision,
+          format: 1,
+          open: '{"lookbackDays":7}',
         });
         openSetupForSync();
         expect(await openSetupBeforeSync()).toBe(true);
@@ -398,7 +502,8 @@ describe('setup copy', () => {
       });
 
       it('asks first when Monarch knows none of the accounts, and uploads nothing until then', async () => {
-        browser.questrade_accounts_list = '[{"questradeAccount":{"id":"1"},"monarchAccount":{"id":"m9"},"syncEnabled":true}]';
+        browser.questrade_accounts_list =
+          '[{"questradeAccount":{"id":"1"},"monarchAccount":{"id":"m9"},"syncEnabled":true}]';
         const cancelled = openSetupBeforeSync();
         await wait(() => byId('setup-sync-anyway'));
         expect(getSharedSetup()).toBeNull();
@@ -411,9 +516,10 @@ describe('setup copy', () => {
         expect(getSharedSetup().owner).toBe('sam');
       });
 
-      it('leaves it to the sync to say when Monarch can\'t be reached', async () => {
+      it("leaves it to the sync to say when Monarch can't be reached", async () => {
         getFilteredAccounts.mockRejectedValue(new Error('signed out'));
-        browser.questrade_accounts_list = '[{"questradeAccount":{"id":"1"},"monarchAccount":{"id":"m9"},"syncEnabled":true}]';
+        browser.questrade_accounts_list =
+          '[{"questradeAccount":{"id":"1"},"monarchAccount":{"id":"m9"},"syncEnabled":true}]';
         expect(await openSetupBeforeSync()).toBe(true);
       });
 

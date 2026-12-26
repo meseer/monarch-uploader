@@ -1,10 +1,24 @@
 import { classifyRow, isFundRow } from '../../../src/integrations/ia/sinks/monarch/rowClassifier';
 
 const cash = (typeLabel, amount = 100) => ({
-  date: '2025-01-15', typeLabel, amount, accountLabel: 'Regular account', subKey: 'regular', unitValue: 0, option: 'Transitory Account', units: 0,
+  date: '2025-01-15',
+  typeLabel,
+  amount,
+  accountLabel: 'Regular account',
+  subKey: 'regular',
+  unitValue: 0,
+  option: 'Transitory Account',
+  units: 0,
 });
 const fund = (typeLabel, amount = 60, units = 3) => ({
-  date: '2025-01-15', typeLabel, amount, accountLabel: 'Regular account', subKey: 'regular', unitValue: 20, option: 'Fund 1', units,
+  date: '2025-01-15',
+  typeLabel,
+  amount,
+  accountLabel: 'Regular account',
+  subKey: 'regular',
+  unitValue: 20,
+  option: 'Fund 1',
+  units,
 });
 
 describe('classifyRow — observed shapes', () => {

@@ -165,16 +165,16 @@ function defaultSleep(ms: number): Promise<void> {
  *
  * @returns The tag, or null if it could not be resolved this sync
  */
-async function resolveMarkerTag(
-  sleep: (ms: number) => Promise<void>,
-): Promise<{ id: string; name: string } | null> {
+async function resolveMarkerTag(sleep: (ms: number) => Promise<void>): Promise<{ id: string; name: string } | null> {
   for (let attempt = 1; attempt <= MARKER_TAG_LOOKUP_ATTEMPTS; attempt += 1) {
     const tag = await monarchApi.getTagByName(MARKER_TAGS.PENDING_OWNER_UPDATE);
     if (tag) return tag;
 
     if (attempt < MARKER_TAG_LOOKUP_ATTEMPTS) {
-      debugLog(`[ownerSync] "${MARKER_TAGS.PENDING_OWNER_UPDATE}" tag not visible yet `
-        + `(attempt ${attempt}/${MARKER_TAG_LOOKUP_ATTEMPTS}), retrying...`);
+      debugLog(
+        `[ownerSync] "${MARKER_TAGS.PENDING_OWNER_UPDATE}" tag not visible yet ` +
+          `(attempt ${attempt}/${MARKER_TAG_LOOKUP_ATTEMPTS}), retrying...`,
+      );
       await sleep(MARKER_TAG_LOOKUP_DELAY_MS);
     }
   }
@@ -266,7 +266,10 @@ async function fetchOwnerUpdateQueue(
  * needs it — see `core/markerTags`.
  */
 async function applyOwnerToRow({
-  row, txIdPrefix, markerTagId, ownerUserId,
+  row,
+  txIdPrefix,
+  markerTagId,
+  ownerUserId,
 }: {
   row: MonarchTransactionRow;
   txIdPrefix: string;
@@ -348,8 +351,10 @@ export async function syncTransactionOwners({
         // which looks unowned but carries ownershipOverriddenAt. Also what makes
         // the pass idempotent.
         if (hasExplicitOwnership(row)) {
-          debugLog(`[ownerSync] ${row.id} ownership already set explicitly `
-            + `(owner=${row.ownedByUser?.id ?? 'Shared'}, overriddenAt=${row.ownershipOverriddenAt ?? 'n/a'}), leaving as-is`);
+          debugLog(
+            `[ownerSync] ${row.id} ownership already set explicitly ` +
+              `(owner=${row.ownedByUser?.id ?? 'Shared'}, overriddenAt=${row.ownershipOverriddenAt ?? 'n/a'}), leaving as-is`,
+          );
           result.alreadyOwned += 1;
           continue;
         }
@@ -360,7 +365,9 @@ export async function syncTransactionOwners({
         if (!ownerUserId) {
           // Keep the marker so a later sync — with a wider window or a
           // completed mapping — can finish the job.
-          debugLog(`[ownerSync] Could not resolve an owner for ${row.id} (id in notes: ${txHashId || 'none'}), retrying next sync`);
+          debugLog(
+            `[ownerSync] Could not resolve an owner for ${row.id} (id in notes: ${txHashId || 'none'}), retrying next sync`,
+          );
           result.unmatched += 1;
           continue;
         }
@@ -375,7 +382,10 @@ export async function syncTransactionOwners({
     await mapInParallel(updates, async ({ row, ownerUserId }) => {
       try {
         await applyOwnerToRow({
-          row, txIdPrefix, markerTagId: markerTag.id, ownerUserId,
+          row,
+          txIdPrefix,
+          markerTagId: markerTag.id,
+          ownerUserId,
         });
         result.updated += 1;
       } catch (rowError) {

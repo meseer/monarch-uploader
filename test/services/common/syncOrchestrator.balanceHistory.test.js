@@ -28,8 +28,15 @@ vi.mock('../../../src/services/common/accountService', () => ({
   },
 }));
 
-const manifest = { id: 'test', displayName: 'Test', capabilities: { hasTransactions: true, hasBalanceReconstruction: true } };
-const HISTORY = [{ date: '2026-09-01', amount: 100 }, { date: '2026-09-02', amount: 110 }];
+const manifest = {
+  id: 'test',
+  displayName: 'Test',
+  capabilities: { hasTransactions: true, hasBalanceReconstruction: true },
+};
+const HISTORY = [
+  { date: '2026-09-01', amount: 100 },
+  { date: '2026-09-02', amount: 110 },
+];
 
 const buildDialog = () => ({
   initSteps: vi.fn(),
@@ -60,18 +67,19 @@ beforeEach(() => {
 describe('fetchBalanceHistory hook', () => {
   const api = { getBalance: vi.fn() };
   let dialog;
-  const run = (hooks, overrides = {}) => syncAccount({
-    integrationId: 'test',
-    manifest,
-    hooks,
-    api,
-    account: { accountId: 'a' },
-    accountDisplayName: 'A',
-    monarchAccount: { id: 'm-1' },
-    fromDate: '2026-09-01',
-    progressDialog: dialog,
-    ...overrides,
-  });
+  const run = (hooks, overrides = {}) =>
+    syncAccount({
+      integrationId: 'test',
+      manifest,
+      hooks,
+      api,
+      account: { accountId: 'a' },
+      accountDisplayName: 'A',
+      monarchAccount: { id: 'm-1' },
+      fromDate: '2026-09-01',
+      progressDialog: dialog,
+      ...overrides,
+    });
 
   beforeEach(() => {
     dialog = buildDialog();
@@ -79,14 +87,26 @@ describe('fetchBalanceHistory hook', () => {
   });
 
   it('uploads the history and takes the last day as the current balance', async () => {
-    const hook = vi.fn(async (_api, _id, _from, { onProgress }) => { onProgress('1 of 2'); return HISTORY; });
+    const hook = vi.fn(async (_api, _id, _from, { onProgress }) => {
+      onProgress('1 of 2');
+      return HISTORY;
+    });
     expect((await run(buildHooks(hook))).success).toBe(true);
-    expect(hook).toHaveBeenCalledWith(api, 'a', '2026-09-01', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(hook).toHaveBeenCalledWith(
+      api,
+      'a',
+      '2026-09-01',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(api.getBalance).not.toHaveBeenCalled();
     expect(dialog.updateStepStatus).toHaveBeenCalledWith('a', 'balance', 'processing', '1 of 2');
-    expect(executeBalanceUploadStep).toHaveBeenCalledWith(expect.objectContaining({
-      currentBalance: 110, balanceHistory: HISTORY, reconstructBalance: true,
-    }));
+    expect(executeBalanceUploadStep).toHaveBeenCalledWith(
+      expect.objectContaining({
+        currentBalance: 110,
+        balanceHistory: HISTORY,
+        reconstructBalance: true,
+      }),
+    );
   });
 
   it('gives the history the sign Monarch expects', async () => {
@@ -99,7 +119,9 @@ describe('fetchBalanceHistory hook', () => {
     const hook = vi.fn().mockResolvedValue(HISTORY);
     await run(buildHooks(hook), { firstSync: true, reconstructBalance: false });
     expect(hook).not.toHaveBeenCalled();
-    expect(executeBalanceUploadStep).toHaveBeenCalledWith(expect.objectContaining({ currentBalance: 5, balanceHistory: null }));
+    expect(executeBalanceUploadStep).toHaveBeenCalledWith(
+      expect.objectContaining({ currentBalance: 5, balanceHistory: null }),
+    );
 
     await run(buildHooks(hook), { firstSync: true, reconstructBalance: true });
     expect(hook).toHaveBeenCalledTimes(1);
@@ -115,16 +137,28 @@ describe('fetchBalanceHistory hook', () => {
   });
 
   it('uploads nothing when the sync is cancelled while the history loads', async () => {
-    const hook = vi.fn(async () => { dialog.onCancel.mock.calls[0][0](); return HISTORY; });
+    const hook = vi.fn(async () => {
+      dialog.onCancel.mock.calls[0][0]();
+      return HISTORY;
+    });
     expect((await run(buildHooks(hook))).success).toBe(false);
     expect(executeBalanceUploadStep).not.toHaveBeenCalled();
   });
 });
 
 describe('prepareAccountForSync with a start date', () => {
-  const prepare = async (startDate, capabilities = manifest.capabilities) => (await prepareAccountForSync({
-    integrationId: 'test', manifest: { ...manifest, capabilities }, hooks: {}, api: {}, account: { accountId: 'a' }, accountDisplayName: 'A', startDate,
-  })).prepared;
+  const prepare = async (startDate, capabilities = manifest.capabilities) =>
+    (
+      await prepareAccountForSync({
+        integrationId: 'test',
+        manifest: { ...manifest, capabilities },
+        hooks: {},
+        api: {},
+        account: { accountId: 'a' },
+        accountDisplayName: 'A',
+        startDate,
+      })
+    ).prepared;
 
   it('starts earlier than the last sync, never later', async () => {
     utils.getLastUpdateDate.mockReturnValue('2026-09-02');
@@ -135,7 +169,11 @@ describe('prepareAccountForSync with a start date', () => {
 
   it('is used for a first sync without asking again, with history where supported', async () => {
     utils.getLastUpdateDate.mockReturnValue(null);
-    expect(await prepare('2026-08-01')).toMatchObject({ fromDate: '2026-08-01', firstSync: true, reconstructBalance: true });
+    expect(await prepare('2026-08-01')).toMatchObject({
+      fromDate: '2026-08-01',
+      firstSync: true,
+      reconstructBalance: true,
+    });
     expect(await prepare('2026-08-01', {})).toMatchObject({ reconstructBalance: false });
     expect(showDatePickerWithOptionsPromise).not.toHaveBeenCalled();
   });

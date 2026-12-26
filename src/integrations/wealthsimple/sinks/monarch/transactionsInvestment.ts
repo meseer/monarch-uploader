@@ -117,7 +117,17 @@ export const INVESTMENT_TRANSACTION_RULES = [
  * Check if a transaction is a buy/sell order that uses unifiedStatus
  */
 function isInvestmentBuySellTransaction(transaction: WealthsimpleTransaction): boolean {
-  const buySellTypes = ['MANAGED_BUY', 'DIY_BUY', 'MANAGED_SELL', 'DIY_SELL', 'OPTIONS_BUY', 'OPTIONS_SELL', 'OPTIONS_ASSIGN', 'CRYPTO_BUY', 'CRYPTO_SELL'];
+  const buySellTypes = [
+    'MANAGED_BUY',
+    'DIY_BUY',
+    'MANAGED_SELL',
+    'DIY_SELL',
+    'OPTIONS_BUY',
+    'OPTIONS_SELL',
+    'OPTIONS_ASSIGN',
+    'CRYPTO_BUY',
+    'CRYPTO_SELL',
+  ];
   return buySellTypes.includes(transaction.type ?? '');
 }
 
@@ -133,9 +143,20 @@ function isInvestmentBuySellTransaction(transaction: WealthsimpleTransaction): b
  */
 function usesUnifiedStatus(transaction: WealthsimpleTransaction): boolean {
   const unifiedStatusTypes = [
-    'MANAGED_BUY', 'DIY_BUY', 'MANAGED_SELL', 'DIY_SELL', 'OPTIONS_BUY', 'OPTIONS_SELL', 'OPTIONS_ASSIGN', 'OPTIONS_SHORT_EXPIRY',
-    'CRYPTO_BUY', 'CRYPTO_SELL',
-    'DEPOSIT', 'DIVIDEND', 'INTEREST', 'INSTITUTIONAL_TRANSFER_INTENT',
+    'MANAGED_BUY',
+    'DIY_BUY',
+    'MANAGED_SELL',
+    'DIY_SELL',
+    'OPTIONS_BUY',
+    'OPTIONS_SELL',
+    'OPTIONS_ASSIGN',
+    'OPTIONS_SHORT_EXPIRY',
+    'CRYPTO_BUY',
+    'CRYPTO_SELL',
+    'DEPOSIT',
+    'DIVIDEND',
+    'INTEREST',
+    'INSTITUTIONAL_TRANSFER_INTENT',
   ];
   // Known types that use unifiedStatus, OR any transaction with null status field
   return unifiedStatusTypes.includes(transaction.type ?? '') || transaction.status === null;
@@ -347,9 +368,10 @@ function processInvestmentTransaction(
 
       // For dividends, use payableDate (when money appears in account) if available
       // payableDate is already YYYY-MM-DD format, so use directly (no timezone conversion needed)
-      const transactionDate = transaction.type === 'DIVIDEND' && transaction.payableDate
-        ? transaction.payableDate
-        : convertToLocalDate(transaction.occurredAt);
+      const transactionDate =
+        transaction.type === 'DIVIDEND' && transaction.payableDate
+          ? transaction.payableDate
+          : convertToLocalDate(transaction.occurredAt);
 
       return {
         id: getTransactionId(transaction),
@@ -416,7 +438,10 @@ export async function fetchAndProcessInvestmentTransactions(
       rawTransactions = providedTransactions;
       debugLog(`Using ${rawTransactions.length} pre-fetched transactions`);
     } else {
-      rawTransactions = (await wealthsimpleApi.fetchTransactions(accountId, fromDate)) as unknown as WealthsimpleTransaction[];
+      rawTransactions = (await wealthsimpleApi.fetchTransactions(
+        accountId,
+        fromDate,
+      )) as unknown as WealthsimpleTransaction[];
       debugLog(`Fetched ${rawTransactions.length} total transactions from API`);
     }
 
@@ -439,7 +464,9 @@ export async function fetchAndProcessInvestmentTransactions(
     // Step 2: Filter for syncable transactions using investment-specific filter
     // This handles both status field (for internal transfers) and unifiedStatus (for buy/sell)
     const syncableTransactions = filterInvestmentSyncableTransactions(rawTransactions, includePendingTransactions);
-    debugLog(`Filtered to ${syncableTransactions.length} syncable transactions (includePending: ${includePendingTransactions})`);
+    debugLog(
+      `Filtered to ${syncableTransactions.length} syncable transactions (includePending: ${includePendingTransactions})`,
+    );
 
     if (syncableTransactions.length === 0) {
       return [];
@@ -479,7 +506,9 @@ export async function fetchAndProcessInvestmentTransactions(
       }
     });
 
-    debugLog(`Investment transactions: ${transactionsWithRules.length} with rules, ${transactionsWithoutRules.length} need manual categorization`);
+    debugLog(
+      `Investment transactions: ${transactionsWithRules.length} with rules, ${transactionsWithoutRules.length} need manual categorization`,
+    );
 
     if (transactionsWithRules.length === 0 && transactionsWithoutRules.length === 0) {
       debugLog('No transactions to process');
@@ -524,7 +553,9 @@ export async function fetchAndProcessInvestmentTransactions(
     const totalOrderCount = managedOrders.length + diyOrderIds.length + cryptoOrderIds.length;
 
     if (totalOrderCount > 0) {
-      debugLog(`Fetching ${totalOrderCount} order(s) (${managedOrders.length} managed, ${diyOrderIds.length} DIY, ${cryptoOrderIds.length} crypto)...`);
+      debugLog(
+        `Fetching ${totalOrderCount} order(s) (${managedOrders.length} managed, ${diyOrderIds.length} DIY, ${cryptoOrderIds.length} crypto)...`,
+      );
       // Each kind of order has its own request, and the rules tell them apart by the marker
       const loadOrders = [
         ...managedOrders.map(({ id, accountId: orderAccountId }) => async () => {
@@ -542,7 +573,9 @@ export async function fetchAndProcessInvestmentTransactions(
       ];
       await loadEach(loadOrders, 'Order details', onProgress, (load) => load());
 
-      debugLog(`Fetched ${totalOrderCount} order(s) (${managedOrders.length} managed, ${diyOrderIds.length} DIY, ${cryptoOrderIds.length} crypto)`);
+      debugLog(
+        `Fetched ${totalOrderCount} order(s) (${managedOrders.length} managed, ${diyOrderIds.length} DIY, ${cryptoOrderIds.length} crypto)`,
+      );
     }
 
     // Fetch corporate action child activities (individual calls with progress)
@@ -594,7 +627,9 @@ export async function fetchAndProcessInvestmentTransactions(
       const processed = processInvestmentTransaction(transaction, enrichmentMap);
       if (processed) {
         processedTransactions.push(processed);
-        debugLog(`Auto-categorized investment transaction: ${processed.merchant} -> ${processed.resolvedMonarchCategory}`);
+        debugLog(
+          `Auto-categorized investment transaction: ${processed.merchant} -> ${processed.resolvedMonarchCategory}`,
+        );
       }
     }
 
@@ -608,7 +643,9 @@ export async function fetchAndProcessInvestmentTransactions(
     if (transactionsWithoutRules.length > 0) {
       if (skipCategorization) {
         // Skip manual categorization - assign Uncategorized for Monarch
-        debugLog(`Skip categorization enabled - auto-assigning ${transactionsWithoutRules.length} investment transactions without rules`);
+        debugLog(
+          `Skip categorization enabled - auto-assigning ${transactionsWithoutRules.length} investment transactions without rules`,
+        );
         for (const rawTransaction of transactionsWithoutRules) {
           const isNegative = rawTransaction.amountSign === 'negative';
           const finalAmount = isNegative ? -Math.abs(rawTransaction.amount ?? 0) : Math.abs(rawTransaction.amount ?? 0);
@@ -627,8 +664,16 @@ export async function fetchAndProcessInvestmentTransactions(
           const skippedTransaction: ProcessedTransaction = {
             id: transactionId,
             date: convertToLocalDate(rawTransaction.occurredAt),
-            merchant: formatOriginalStatement(rawTransaction.type, rawTransaction.subType, rawTransaction.assetSymbol || 'Unknown'),
-            originalMerchant: formatOriginalStatement(rawTransaction.type, rawTransaction.subType, rawTransaction.assetSymbol || 'Unknown'),
+            merchant: formatOriginalStatement(
+              rawTransaction.type,
+              rawTransaction.subType,
+              rawTransaction.assetSymbol || 'Unknown',
+            ),
+            originalMerchant: formatOriginalStatement(
+              rawTransaction.type,
+              rawTransaction.subType,
+              rawTransaction.assetSymbol || 'Unknown',
+            ),
             amount: finalAmount,
             type: rawTransaction.type,
             subType: rawTransaction.subType,
@@ -649,7 +694,10 @@ export async function fetchAndProcessInvestmentTransactions(
         }
       } else {
         debugLog(`Processing ${transactionsWithoutRules.length} transactions that need manual categorization`);
-        toast.show(`${transactionsWithoutRules.length} investment transaction(s) need manual categorization...`, 'info');
+        toast.show(
+          `${transactionsWithoutRules.length} investment transaction(s) need manual categorization...`,
+          'info',
+        );
 
         for (let i = 0; i < transactionsWithoutRules.length; i++) {
           const rawTransaction = transactionsWithoutRules[i];
@@ -670,7 +718,9 @@ export async function fetchAndProcessInvestmentTransactions(
 
           if (!manualResult) {
             // User cancelled - abort the upload
-            throw new Error(`Manual categorization cancelled for transaction ${rawTransaction.externalCanonicalId}. Upload aborted.`);
+            throw new Error(
+              `Manual categorization cancelled for transaction ${rawTransaction.externalCanonicalId}. Upload aborted.`,
+            );
           }
 
           // Determine amount sign
@@ -696,7 +746,11 @@ export async function fetchAndProcessInvestmentTransactions(
             id: transactionId,
             date: convertToLocalDate(rawTransaction.occurredAt),
             merchant: manualResult.merchant,
-            originalMerchant: formatOriginalStatement(rawTransaction.type, rawTransaction.subType, manualResult.merchant),
+            originalMerchant: formatOriginalStatement(
+              rawTransaction.type,
+              rawTransaction.subType,
+              manualResult.merchant,
+            ),
             amount: finalAmount,
             type: rawTransaction.type,
             subType: rawTransaction.subType,
@@ -722,7 +776,9 @@ export async function fetchAndProcessInvestmentTransactions(
       }
     }
 
-    debugLog(`Processed ${processedTransactions.length} total investment transactions (${uploadedSkipCount} already uploaded)`);
+    debugLog(
+      `Processed ${processedTransactions.length} total investment transactions (${uploadedSkipCount} already uploaded)`,
+    );
     return processedTransactions;
   } catch (error: unknown) {
     debugLog('Error fetching and processing investment transactions:', error);

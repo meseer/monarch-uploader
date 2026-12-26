@@ -155,17 +155,17 @@ export function formatDaysBeforeDate(baseDate: string | Date, days: number): str
  */
 export function getDefaultLookbackDays(institutionType: string): number {
   switch (institutionType) {
-  case 'rogersbank':
-    return 7; // Current 7 day lookback behavior
-  default: {
-    // Check registry for modular integrations (e.g. 'mbna').
-    const entry = getIntegration(institutionType);
-    if (entry?.manifest?.defaultLookbackDays !== undefined) {
-      return entry.manifest.defaultLookbackDays;
+    case 'rogersbank':
+      return 7; // Current 7 day lookback behavior
+    default: {
+      // Check registry for modular integrations (e.g. 'mbna').
+      const entry = getIntegration(institutionType);
+      if (entry?.manifest?.defaultLookbackDays !== undefined) {
+        return entry.manifest.defaultLookbackDays;
+      }
+      debugLog(`Unknown institution type: ${institutionType}, using 0 days`);
+      return 0;
     }
-    debugLog(`Unknown institution type: ${institutionType}, using 0 days`);
-    return 0;
-  }
   }
 }
 
@@ -174,15 +174,15 @@ export function getDefaultLookbackDays(institutionType: string): number {
  */
 function getIntegrationIdFromType(institutionType: string): string | null {
   switch (institutionType) {
-  case 'rogersbank':
-    return 'rogersbank';
-  default: {
-    // Check registry for modular integrations (e.g. 'mbna').
-    if (isRegistered(institutionType)) {
-      return institutionType;
+    case 'rogersbank':
+      return 'rogersbank';
+    default: {
+      // Check registry for modular integrations (e.g. 'mbna').
+      if (isRegistered(institutionType)) {
+        return institutionType;
+      }
+      return null;
     }
-    return null;
-  }
   }
 }
 
@@ -197,7 +197,9 @@ export function getLastUpdateDate(accountId: string, institutionType: string): s
   if (integrationId) {
     const accountData = accountService.getAccountData(integrationId, accountId);
     if (accountData?.lastSyncDate) {
-      debugLog(`getLastUpdateDate: Found lastSyncDate in consolidated storage for ${institutionType}/${accountId}: ${accountData.lastSyncDate}`);
+      debugLog(
+        `getLastUpdateDate: Found lastSyncDate in consolidated storage for ${institutionType}/${accountId}: ${accountData.lastSyncDate}`,
+      );
       return accountData.lastSyncDate as string;
     }
   }
@@ -223,7 +225,9 @@ export function calculateFromDateWithLookback(institutionType: string, accountId
   // Get configurable lookback period from configStore (with legacy migrate-on-read)
   const lookbackDays = getLookbackForInstitution(institutionType);
 
-  debugLog(`Calculating from date for ${institutionType} account ${accountId}: lastUploadDate=${lastUploadDate}, lookback=${lookbackDays} days`);
+  debugLog(
+    `Calculating from date for ${institutionType} account ${accountId}: lastUploadDate=${lastUploadDate}, lookback=${lookbackDays} days`,
+  );
 
   // Calculate: lastUploadDate - lookbackDays
   const fromDate = formatDaysBeforeDate(lastUploadDate, lookbackDays);
@@ -244,9 +248,13 @@ export function saveLastUploadDate(accountId: string, uploadDate: string, instit
       lastSyncDate: uploadDate,
     });
     if (success) {
-      debugLog(`saveLastUploadDate: Saved lastSyncDate to consolidated storage for ${institutionType}/${accountId}: ${uploadDate}`);
+      debugLog(
+        `saveLastUploadDate: Saved lastSyncDate to consolidated storage for ${institutionType}/${accountId}: ${uploadDate}`,
+      );
     } else {
-      debugLog(`saveLastUploadDate: Account ${accountId} not found in consolidated storage for ${institutionType}, will create on next sync`);
+      debugLog(
+        `saveLastUploadDate: Account ${accountId} not found in consolidated storage for ${institutionType}, will create on next sync`,
+      );
     }
   }
 }
@@ -276,7 +284,7 @@ const HTML_ESCAPE_MAP: Record<string, string> = {
   '<': '&lt;',
   '>': '&gt;',
   '"': '&quot;',
-  '\'': '&#39;',
+  "'": '&#39;',
   '`': '&#96;',
 };
 
@@ -322,8 +330,27 @@ const SEMANTIC_KEYWORDS: Record<string, string[]> = {
  * Common stop words to remove during tokenization
  */
 const STOP_WORDS = new Set([
-  'and', 'or', 'the', 'a', 'an', 'in', 'on', 'at', 'to', 'for', 'of', 'with',
-  'by', 'from', 'up', 'about', 'into', 'through', 'during', '&', 'plus',
+  'and',
+  'or',
+  'the',
+  'a',
+  'an',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'of',
+  'with',
+  'by',
+  'from',
+  'up',
+  'about',
+  'into',
+  'through',
+  'during',
+  '&',
+  'plus',
 ]);
 
 /**
@@ -353,14 +380,16 @@ const ABBREVIATIONS: Record<string, string> = {
 function normalizeString(str: string): string {
   if (!str) return '';
 
-  return str
-    .toLowerCase()
-    .trim()
-    // Remove special characters and punctuation, keep spaces and alphanumeric
-    .replace(/[^\w\s]/g, ' ')
-    // Normalize whitespace
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    str
+      .toLowerCase()
+      .trim()
+      // Remove special characters and punctuation, keep spaces and alphanumeric
+      .replace(/[^\w\s]/g, ' ')
+      // Normalize whitespace
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }
 
 /**
@@ -468,7 +497,7 @@ export function stringSimilarity(str1: string, str2: string): number {
 
     // Apply significant boost for exact matches
     const matchRatio = exactWordMatches / Math.min(baseSet1.size, baseSet2.size);
-    finalSimilarity = Math.min(1, finalSimilarity + (matchRatio * 0.3));
+    finalSimilarity = Math.min(1, finalSimilarity + matchRatio * 0.3);
   } else {
     // No exact matches, rely primarily on semantic expansion
     finalSimilarity = expandedSimilarity;
@@ -555,25 +584,25 @@ export async function clearCategoryMappings(location: Location = window.location
     let institutionName = '';
 
     switch (institution) {
-    case 'rogersbank': {
-      // Clear from both configStore and legacy key
-      const { saveCategoryMappings: saveRBMappings } = await import('../services/common/configStore');
-      saveRBMappings(INTEGRATIONS.ROGERSBANK, {});
-      await setupStorage.delete(STORAGE.ROGERSBANK_CATEGORY_MAPPINGS);
-      institutionName = 'Rogers Bank';
-      break;
-    }
-    case 'wealthsimple': {
-      // Clear from configStore only  legacy migration completed
-      const { saveCategoryMappings } = await import('../services/common/configStore');
-      saveCategoryMappings(INTEGRATIONS.WEALTHSIMPLE, {});
-      institutionName = 'Wealthsimple';
-      break;
-    }
-    default:
-      debugLog('No category mappings to clear for this institution');
-      toast.show('No category mappings to clear', 'debug');
-      return;
+      case 'rogersbank': {
+        // Clear from both configStore and legacy key
+        const { saveCategoryMappings: saveRBMappings } = await import('../services/common/configStore');
+        saveRBMappings(INTEGRATIONS.ROGERSBANK, {});
+        await setupStorage.delete(STORAGE.ROGERSBANK_CATEGORY_MAPPINGS);
+        institutionName = 'Rogers Bank';
+        break;
+      }
+      case 'wealthsimple': {
+        // Clear from configStore only  legacy migration completed
+        const { saveCategoryMappings } = await import('../services/common/configStore');
+        saveCategoryMappings(INTEGRATIONS.WEALTHSIMPLE, {});
+        institutionName = 'Wealthsimple';
+        break;
+      }
+      default:
+        debugLog('No category mappings to clear for this institution');
+        toast.show('No category mappings to clear', 'debug');
+        return;
     }
 
     debugLog(`Cleared ${institutionName} category mappings`);
@@ -595,14 +624,14 @@ export async function clearAccountMapping(location: Location = window.location):
     let institutionName = '';
 
     switch (institution) {
-    case 'rogersbank':
-      prefix = STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX;
-      institutionName = 'Rogers Bank';
-      break;
-    default:
-      debugLog('Not on a supported financial institution site or no legacy account mapping keys');
-      toast.show('No legacy account mappings to clear', 'info');
-      return;
+      case 'rogersbank':
+        prefix = STORAGE.ROGERSBANK_ACCOUNT_MAPPING_PREFIX;
+        institutionName = 'Rogers Bank';
+        break;
+      default:
+        debugLog('Not on a supported financial institution site or no legacy account mapping keys');
+        toast.show('No legacy account mappings to clear', 'info');
+        return;
     }
 
     const keysToDelete = keys.filter((key) => key.startsWith(prefix));
@@ -627,14 +656,14 @@ export async function clearLastUploadedDate(location: Location = window.location
     let institutionName = '';
 
     switch (institution) {
-    case 'rogersbank':
-      institutionName = 'Rogers Bank';
-      keysToDelete.push(...keys.filter((key) => key.startsWith(STORAGE.ROGERSBANK_LAST_UPLOAD_DATE_PREFIX)));
-      break;
-    default:
-      debugLog('Not on a supported financial institution site or no legacy upload date keys');
-      toast.show('No legacy upload dates to clear', 'info');
-      return;
+      case 'rogersbank':
+        institutionName = 'Rogers Bank';
+        keysToDelete.push(...keys.filter((key) => key.startsWith(STORAGE.ROGERSBANK_LAST_UPLOAD_DATE_PREFIX)));
+        break;
+      default:
+        debugLog('Not on a supported financial institution site or no legacy upload date keys');
+        toast.show('No legacy upload dates to clear', 'info');
+        return;
     }
 
     await Promise.all(keysToDelete.map((key) => setupStorage.delete(key)));
@@ -745,7 +774,10 @@ export function computeExtendedFromDate(
  * The lookback period must be smaller than retention to avoid losing transaction IDs
  * that were recently uploaded but haven't been evicted yet.
  */
-export function validateLookbackVsRetention(lookbackDays: number, retentionDays: number): { valid: boolean; error?: string } {
+export function validateLookbackVsRetention(
+  lookbackDays: number,
+  retentionDays: number,
+): { valid: boolean; error?: string } {
   // If retention is 0 (unlimited), any lookback value is valid
   if (retentionDays === 0) {
     return { valid: true };
@@ -755,7 +787,8 @@ export function validateLookbackVsRetention(lookbackDays: number, retentionDays:
   if (lookbackDays >= retentionDays) {
     return {
       valid: false,
-      error: `Lookback period (${lookbackDays} days) must be less than retention period (${retentionDays} days). ` +
+      error:
+        `Lookback period (${lookbackDays} days) must be less than retention period (${retentionDays} days). ` +
         'This ensures transaction IDs are retained long enough to detect duplicates during the lookback window.',
     };
   }

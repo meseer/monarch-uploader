@@ -50,8 +50,11 @@ import { initGenericUI } from './ui/generic/uiManager';
    * The modular integration whose site this page is on, if any
    */
   function findSiteIntegration(hostname: string): IntegrationModule | null {
-    return AVAILABLE_INTEGRATIONS.find((integration) => integration.manifest.matchDomains
-      .some((domain) => isHostnameMatch(hostname, domain))) ?? null;
+    return (
+      AVAILABLE_INTEGRATIONS.find((integration) =>
+        integration.manifest.matchDomains.some((domain) => isHostnameMatch(hostname, domain)),
+      ) ?? null
+    );
   }
 
   /**
@@ -79,9 +82,13 @@ import { initGenericUI } from './ui/generic/uiManager';
       callback();
       return;
     }
-    document.addEventListener('DOMContentLoaded', () => {
-      setTimeout(callback, 0);
-    }, { once: true });
+    document.addEventListener(
+      'DOMContentLoaded',
+      () => {
+        setTimeout(callback, 0);
+      },
+      { once: true },
+    );
   }
 
   /**
@@ -94,7 +101,9 @@ import { initGenericUI } from './ui/generic/uiManager';
     // Register Tampermonkey menu commands
     GM_registerMenuCommand('Clear All Cached Data', clearAllGmStorage);
     // They change the setup, so it has to be there first
-    const withSetup = (clear: () => unknown) => async () => { if (await openSetupForSettings()) await clear(); };
+    const withSetup = (clear: () => unknown) => async () => {
+      if (await openSetupForSettings()) await clear();
+    };
     GM_registerMenuCommand('Clear Transaction Upload History', withSetup(clearTransactionUploadHistory));
     GM_registerMenuCommand('Clear Account Mapping', withSetup(clearAccountMapping));
     GM_registerMenuCommand('Clear Last Uploaded Date', withSetup(clearLastUploadedDate));
@@ -224,4 +233,4 @@ import { initGenericUI } from './ui/generic/uiManager';
       debugLog('Error initializing Monarch credential monitoring:', error);
     }
   }
-}());
+})();

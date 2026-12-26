@@ -57,18 +57,14 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'SOURCE',
           status: 'completed',
-          amount: 5000.00,
+          amount: 5000.0,
           amountSign: 'negative',
         },
       ];
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(
-        mockLocAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       // Should NOT call manual categorization (rule matched)
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -79,7 +75,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         date: '2026-01-15',
         merchant: 'Borrow from Portfolio Line of Credit',
         originalMerchant: 'INTERNAL_TRANSFER:SOURCE:Borrow from Portfolio Line of Credit',
-        amount: -5000.00,
+        amount: -5000.0,
         resolvedMonarchCategory: 'Transfer',
         ruleId: 'loc-borrow',
         isPending: false,
@@ -94,18 +90,14 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'DESTINATION',
           status: 'completed',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'positive',
         },
       ];
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(
-        mockLocAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       // Should NOT call manual categorization (rule matched)
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -115,7 +107,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         id: 'loc-repay-1',
         merchant: 'Repayment to Portfolio Line of Credit',
         originalMerchant: 'INTERNAL_TRANSFER:DESTINATION:Repayment to Portfolio Line of Credit',
-        amount: 1000.00,
+        amount: 1000.0,
         resolvedMonarchCategory: 'Loan Repayment',
         ruleId: 'loc-repay',
       });
@@ -129,7 +121,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTEREST',
           subType: 'MARGIN_INTEREST',
           status: 'completed',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
@@ -144,11 +136,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         });
       });
 
-      const result = await fetchAndProcessLineOfCreditTransactions(
-        mockLocAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       // Should have called manual categorization for unknown type
       expect(showManualTransactionCategorization).toHaveBeenCalledTimes(1);
@@ -177,7 +165,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'SOURCE',
           status: 'completed', // Should be included
-          amount: 5000.00,
+          amount: 5000.0,
           amountSign: 'negative',
         },
         {
@@ -186,7 +174,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'DESTINATION',
           status: 'settled', // Should be included
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'positive',
         },
         {
@@ -195,7 +183,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'SOURCE',
           status: 'authorized', // Should be included (pending)
-          amount: 2000.00,
+          amount: 2000.0,
           amountSign: 'negative',
         },
         {
@@ -204,7 +192,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'SOURCE',
           status: 'pending', // Should be excluded
-          amount: 3000.00,
+          amount: 3000.0,
           amountSign: 'negative',
         },
       ];
@@ -235,7 +223,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'SOURCE',
           status: 'completed',
-          amount: 5000.00,
+          amount: 5000.0,
           amountSign: 'negative',
         },
         {
@@ -244,7 +232,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'DESTINATION',
           status: 'authorized',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'positive',
         },
       ];
@@ -270,21 +258,17 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'SOURCE',
           status: 'completed',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'negative', // Borrowing shows as negative (money leaving LOC)
         },
       ];
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(
-        mockLocAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
-      expect(result[0].amount).toBe(-1000.00); // Negative for borrow
+      expect(result[0].amount).toBe(-1000.0); // Negative for borrow
     });
 
     it('should throw error when user cancels manual categorization', async () => {
@@ -295,7 +279,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'FEE',
           subType: 'ADMIN_FEE',
           status: 'completed',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'negative',
         },
       ];
@@ -307,23 +291,15 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         callback(null);
       });
 
-      await expect(
-        fetchAndProcessLineOfCreditTransactions(
-          mockLocAccount,
-          '2026-01-01',
-          '2026-01-31',
-        ),
-      ).rejects.toThrow('Manual categorization cancelled');
+      await expect(fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31')).rejects.toThrow(
+        'Manual categorization cancelled',
+      );
     });
 
     it('should return empty array when no transactions found', async () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(
-        mockLocAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toEqual([]);
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -337,7 +313,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'SOURCE',
           status: 'completed',
-          amount: 5000.00,
+          amount: 5000.0,
           amountSign: 'negative',
         },
         {
@@ -346,7 +322,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'DESTINATION',
           status: 'completed',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'positive',
         },
       ];
@@ -356,12 +332,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
       // Pass already-uploaded IDs
       const uploadedIds = new Set(['loc-already-uploaded']);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(
-        mockLocAccount,
-        '2026-01-01',
-        '2026-01-31',
-        { uploadedTransactionIds: uploadedIds },
-      );
+      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31', {
+        uploadedTransactionIds: uploadedIds,
+      });
 
       // Should only process the new transaction
       expect(result).toHaveLength(1);
@@ -371,13 +344,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
     it('should handle API errors gracefully', async () => {
       wealthsimpleApi.fetchTransactions.mockRejectedValue(new Error('API Error'));
 
-      await expect(
-        fetchAndProcessLineOfCreditTransactions(
-          mockLocAccount,
-          '2026-01-01',
-          '2026-01-31',
-        ),
-      ).rejects.toThrow('API Error');
+      await expect(fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31')).rejects.toThrow(
+        'API Error',
+      );
     });
 
     it('should use provided raw transactions if passed in options', async () => {
@@ -388,17 +357,14 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'SOURCE',
           status: 'completed',
-          amount: 3000.00,
+          amount: 3000.0,
           amountSign: 'negative',
         },
       ];
 
-      const result = await fetchAndProcessLineOfCreditTransactions(
-        mockLocAccount,
-        '2026-01-01',
-        '2026-01-31',
-        { rawTransactions: providedTransactions },
-      );
+      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31', {
+        rawTransactions: providedTransactions,
+      });
 
       // Should NOT call API since transactions were provided
       expect(wealthsimpleApi.fetchTransactions).not.toHaveBeenCalled();
@@ -416,7 +382,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'SOURCE',
           status: 'completed',
-          amount: 5000.00,
+          amount: 5000.0,
           amountSign: 'negative',
         },
         {
@@ -425,7 +391,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTEREST',
           subType: 'MARGIN_INTEREST',
           status: 'completed',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'negative',
         },
         {
@@ -434,7 +400,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'INTERNAL_TRANSFER',
           subType: 'DESTINATION',
           status: 'completed',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'positive',
         },
       ];
@@ -449,11 +415,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         });
       });
 
-      const result = await fetchAndProcessLineOfCreditTransactions(
-        mockLocAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(3);
 
@@ -498,22 +460,24 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
     beforeEach(() => {
       vi.clearAllMocks();
       // Mock GM_getValue for account name lookup in internal transfer rule
-      global.GM_getValue = vi.fn().mockReturnValue(JSON.stringify([
-        {
-          wealthsimpleAccount: {
-            id: 'investment-account-id',
-            nickname: 'My TFSA',
-            type: 'MANAGED_TFSA',
+      global.GM_getValue = vi.fn().mockReturnValue(
+        JSON.stringify([
+          {
+            wealthsimpleAccount: {
+              id: 'investment-account-id',
+              nickname: 'My TFSA',
+              type: 'MANAGED_TFSA',
+            },
           },
-        },
-        {
-          wealthsimpleAccount: {
-            id: 'cash-account-id',
-            nickname: 'Cash Account',
-            type: 'CASH',
+          {
+            wealthsimpleAccount: {
+              id: 'cash-account-id',
+              nickname: 'Cash Account',
+              type: 'CASH',
+            },
           },
-        },
-      ]));
+        ]),
+      );
     });
 
     it('should auto-categorize INTERNAL_TRANSFER/SOURCE as transfer out', async () => {
@@ -526,7 +490,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'completed',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'negative',
         },
       ];
@@ -534,11 +498,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       // Should NOT call manual categorization (rule matched)
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -549,7 +509,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         date: '2026-01-15',
         merchant: 'Transfer Out: My TFSA → Cash Account',
         originalMerchant: 'INTERNAL_TRANSFER:SOURCE:Transfer Out: My TFSA → Cash Account',
-        amount: -500.00,
+        amount: -500.0,
         resolvedMonarchCategory: 'Transfer',
         ruleId: 'internal-transfer',
         isPending: false,
@@ -566,7 +526,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'completed',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'positive',
         },
       ];
@@ -574,11 +534,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       // Should NOT call manual categorization (rule matched)
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -588,7 +544,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         id: 'funding_intent-transfer-in-1',
         merchant: 'Transfer In: My TFSA ← Cash Account',
         originalMerchant: 'INTERNAL_TRANSFER:DESTINATION:Transfer In: My TFSA ← Cash Account',
-        amount: 1000.00,
+        amount: 1000.0,
         resolvedMonarchCategory: 'Transfer',
         ruleId: 'internal-transfer',
       });
@@ -604,7 +560,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'completed',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'positive',
         },
       ];
@@ -614,11 +570,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         annotation: 'Monthly contribution',
       });
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       // Notes contain only the annotation (no transfer amount prefix per transactionRules.js implementation)
@@ -633,7 +585,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'UNKNOWN_TYPE',
           subType: 'UNKNOWN_SUBTYPE', // Truly unknown type - no rule exists for this
           status: 'completed',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'negative',
         },
       ];
@@ -648,11 +600,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         });
       });
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       // Should have called manual categorization
       expect(showManualTransactionCategorization).toHaveBeenCalledTimes(1);
@@ -683,7 +631,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'completed',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 1000.00,
+          amount: 1000.0,
           amountSign: 'positive',
         },
         {
@@ -692,7 +640,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'UNKNOWN_TYPE',
           subType: 'UNKNOWN_SUBTYPE', // Truly unknown type - no rule exists
           status: 'completed',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'negative',
         },
         {
@@ -703,7 +651,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'completed',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'negative',
         },
       ];
@@ -719,11 +667,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         });
       });
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(3);
 
@@ -763,7 +707,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'UNKNOWN_TYPE',
           subType: 'UNKNOWN_SUBTYPE', // Truly unknown type - no rule exists
           status: 'completed',
-          amount: 10.00,
+          amount: 10.0,
           amountSign: 'negative',
         },
       ];
@@ -776,22 +720,14 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
       });
 
       await expect(
-        fetchAndProcessInvestmentTransactions(
-          mockInvestmentAccount,
-          '2026-01-01',
-          '2026-01-31',
-        ),
+        fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31'),
       ).rejects.toThrow('Manual categorization cancelled');
     });
 
     it('should return empty array when no transactions found', async () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toEqual([]);
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -807,7 +743,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'completed',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'positive',
         },
         {
@@ -818,7 +754,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'completed',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 200.00,
+          amount: 200.0,
           amountSign: 'negative',
         },
       ];
@@ -829,12 +765,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
       // Pass already-uploaded IDs
       const uploadedIds = new Set(['funding_intent-already-uploaded']);
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-01-01',
-        '2026-01-31',
-        { uploadedTransactionIds: uploadedIds },
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31', {
+        uploadedTransactionIds: uploadedIds,
+      });
 
       // Should only process the new transaction
       expect(result).toHaveLength(1);
@@ -845,11 +778,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
       wealthsimpleApi.fetchTransactions.mockRejectedValue(new Error('API Error'));
 
       await expect(
-        fetchAndProcessInvestmentTransactions(
-          mockInvestmentAccount,
-          '2026-01-01',
-          '2026-01-31',
-        ),
+        fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31'),
       ).rejects.toThrow('API Error');
     });
 
@@ -863,19 +792,16 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'completed',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 750.00,
+          amount: 750.0,
           amountSign: 'positive',
         },
       ];
 
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-01-01',
-        '2026-01-31',
-        { rawTransactions: providedTransactions },
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31', {
+        rawTransactions: providedTransactions,
+      });
 
       // Should NOT call API since transactions were provided
       expect(wealthsimpleApi.fetchTransactions).not.toHaveBeenCalled();
@@ -896,7 +822,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'completed',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'positive',
         },
         {
@@ -907,7 +833,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'settled',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 200.00,
+          amount: 200.0,
           amountSign: 'negative',
         },
         {
@@ -918,7 +844,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'pending', // Should be excluded
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'positive',
         },
       ];
@@ -947,7 +873,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           subType: 'DIY_DIVIDEND',
           unifiedStatus: 'COMPLETED',
           status: null,
-          amount: 12.50,
+          amount: 12.5,
           amountSign: 'positive',
           assetSymbol: 'VFV',
           currency: 'CAD',
@@ -959,11 +885,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-03-01',
-        '2026-03-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-03-01', '2026-03-31');
 
       expect(result).toHaveLength(1);
       // Date should be the payableDate, not occurredAt
@@ -981,7 +903,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           subType: null,
           unifiedStatus: 'COMPLETED',
           status: null,
-          amount: 8.00,
+          amount: 8.0,
           amountSign: 'positive',
           assetSymbol: 'XAW',
           currency: 'CAD',
@@ -991,11 +913,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-03-01',
-        '2026-03-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-03-01', '2026-03-31');
 
       expect(result).toHaveLength(1);
       // Date should fall back to occurredAt
@@ -1026,11 +944,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-03-01',
-        '2026-04-30',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-03-01', '2026-04-30');
 
       expect(result).toHaveLength(1);
       // Date should be the payableDate even for pending dividends
@@ -1049,7 +963,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'completed',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'positive',
           payableDate: '2026-02-01', // This should be ignored for non-DIVIDEND
         },
@@ -1058,11 +972,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
-      const result = await fetchAndProcessInvestmentTransactions(
-        mockInvestmentAccount,
-        '2026-01-01',
-        '2026-01-31',
-      );
+      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       // Date should be occurredAt, NOT payableDate
@@ -1079,7 +989,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           status: 'authorized',
           accountId: 'investment-account-id',
           opposingAccountId: 'cash-account-id',
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'positive',
         },
       ];
@@ -1113,7 +1023,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -100.00,
+            amount: -100.0,
             date: '2026-01-10',
             notes: 'ws-tx:diy-buy-order-123',
             ownedByUser: { id: 'user-123' },
@@ -1130,7 +1040,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'DIY_BUY',
           status: null, // Investment orders often have null status
           unifiedStatus: 'COMPLETED',
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'negative',
         },
       ];
@@ -1155,7 +1065,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -50.00,
+            amount: -50.0,
             date: '2026-01-10',
             notes: 'ws-tx:diy-buy-order-pending',
             ownedByUser: { id: 'user-123' },
@@ -1169,7 +1079,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'DIY_BUY',
           status: null,
           unifiedStatus: 'IN_PROGRESS', // Still pending
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
@@ -1194,7 +1104,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -75.00,
+            amount: -75.0,
             date: '2026-01-10',
             notes: 'ws-tx:managed-buy-order-pending',
             ownedByUser: { id: 'user-123' },
@@ -1208,7 +1118,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'MANAGED_BUY',
           status: null,
           unifiedStatus: 'PENDING',
-          amount: 75.00,
+          amount: 75.0,
           amountSign: 'negative',
         },
       ];
@@ -1231,7 +1141,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -200.00,
+            amount: -200.0,
             date: '2026-01-10',
             notes: 'ws-tx:diy-sell-order-cancelled',
             ownedByUser: null,
@@ -1246,7 +1156,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'DIY_SELL',
           status: null,
           unifiedStatus: 'CANCELLED', // Order was cancelled
-          amount: 200.00,
+          amount: 200.0,
           amountSign: 'positive',
         },
       ];
@@ -1270,7 +1180,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: 500.00,
+            amount: 500.0,
             date: '2026-01-10',
             notes: 'ws-tx:funding_intent-transfer-123',
             ownedByUser: { id: 'user-123' },
@@ -1288,7 +1198,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           subType: 'DESTINATION',
           status: 'settled', // Internal transfers use status field
           unifiedStatus: null,
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'positive',
         },
       ];
@@ -1311,7 +1221,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: 300.00,
+            amount: 300.0,
             date: '2026-01-10',
             notes: 'ws-tx:funding_intent-transfer-pending',
             ownedByUser: { id: 'user-123' },
@@ -1326,7 +1236,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           subType: 'DESTINATION',
           status: 'authorized', // Still pending
           unifiedStatus: null,
-          amount: 300.00,
+          amount: 300.0,
           amountSign: 'positive',
         },
       ];
@@ -1350,7 +1260,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         results: [
           {
             id: 'monarch-tx-1',
-            amount: -150.00,
+            amount: -150.0,
             date: '2026-01-10',
             notes: 'ws-tx:cancelled-order-not-in-ws',
             ownedByUser: null,
@@ -1448,7 +1358,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         results: [
           {
             id: 'monarch-transfer-tx',
-            amount: 500.00,
+            amount: 500.0,
             date: '2026-01-10',
             notes: 'Monthly contribution\nws-tx:funding_intent-transfer-456',
             ownedByUser: { id: 'user-123' },
@@ -1465,7 +1375,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           subType: 'DESTINATION',
           status: 'settled',
           unifiedStatus: null,
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'positive',
         },
       ];
@@ -1495,21 +1405,21 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         results: [
           {
             id: 'monarch-tx-buy',
-            amount: -100.00,
+            amount: -100.0,
             date: '2026-01-10',
             notes: 'ws-tx:diy-buy-completed',
             ownedByUser: { id: 'user-123' },
           },
           {
             id: 'monarch-tx-transfer',
-            amount: 500.00,
+            amount: 500.0,
             date: '2026-01-11',
             notes: 'ws-tx:funding_intent-transfer-settled',
             ownedByUser: { id: 'user-123' },
           },
           {
             id: 'monarch-tx-sell-pending',
-            amount: 200.00,
+            amount: 200.0,
             date: '2026-01-12',
             notes: 'ws-tx:diy-sell-in-progress',
             ownedByUser: null,
@@ -1525,7 +1435,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'DIY_BUY',
           status: null,
           unifiedStatus: 'COMPLETED', // Buy order completed
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'negative',
         },
         {
@@ -1534,7 +1444,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           subType: 'DESTINATION',
           status: 'settled', // Transfer settled (uses status)
           unifiedStatus: null,
-          amount: 500.00,
+          amount: 500.0,
           amountSign: 'positive',
         },
         {
@@ -1542,7 +1452,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
           type: 'DIY_SELL',
           status: null,
           unifiedStatus: 'IN_PROGRESS', // Sell order still pending
-          amount: 200.00,
+          amount: 200.0,
           amountSign: 'positive',
         },
       ];
@@ -1560,5 +1470,4 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
       expect(result.failed).toBe(0);
     });
   });
-
 });

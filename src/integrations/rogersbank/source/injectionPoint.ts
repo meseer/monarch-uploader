@@ -19,9 +19,7 @@ const injectionPoint: IntegrationInjectionPoint = {
       id: 'dashboard',
       urlPattern: /^\/(?:home|dashboard|accounts?\/?)?$|master-card/,
       uiType: 'single-account',
-      selectors: [
-        { selector: 'section[aria-labelledby="master-card-section"]', insertMethod: 'append' },
-      ],
+      selectors: [{ selector: 'section[aria-labelledby="master-card-section"]', insertMethod: 'append' }],
     },
   ],
 

@@ -36,8 +36,7 @@ describe('Progress Dialog XSS escaping', () => {
 
     const container = getErrorContainer();
     expect(container.querySelector('img')).toBeNull();
-    expect(container.querySelector('#error-message').textContent)
-      .toBe(`Upload failed: ${PAYLOAD}`);
+    expect(container.querySelector('#error-message').textContent).toBe(`Upload failed: ${PAYLOAD}`);
   });
 
   it('renders a malicious account id as text, not as elements', () => {
@@ -45,8 +44,7 @@ describe('Progress Dialog XSS escaping', () => {
 
     const container = getErrorContainer();
     expect(container.querySelector('img')).toBeNull();
-    expect(container.querySelector('#error-title').textContent)
-      .toBe(`Error uploading account ${PAYLOAD}:`);
+    expect(container.querySelector('#error-title').textContent).toBe(`Error uploading account ${PAYLOAD}:`);
   });
 
   it('still renders the acknowledgment buttons', () => {
@@ -62,7 +60,6 @@ describe('Progress Dialog XSS escaping', () => {
     dialog.showError('acc1', {});
 
     const container = getErrorContainer();
-    expect(container.querySelector('#error-message').textContent)
-      .toBe('[object Object]');
+    expect(container.querySelector('#error-message').textContent).toBe('[object Object]');
   });
 });

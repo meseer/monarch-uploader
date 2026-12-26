@@ -48,7 +48,10 @@ export function getFirstSyncDate(account: Pick<WealthsimpleAccountBase, 'created
  * @param startingBalance - Balance before the first day
  */
 export function buildDailyBalances(
-  transactions: BalancePoint[], fromDate: string, toDate: string, startingBalance = 0,
+  transactions: BalancePoint[],
+  fromDate: string,
+  toDate: string,
+  startingBalance = 0,
 ): BalancePoint[] {
   const totals = new Map<string, number>();
   transactions.forEach(({ date, amount }) => totals.set(date, (totals.get(date) ?? 0) + (amount ?? 0)));
@@ -68,7 +71,10 @@ export function buildDailyBalances(
  * balance Wealthsimple reports.
  */
 export function buildBalancesFromCheckpoint(
-  transactions: BalancePoint[], checkpoint: BalanceCheckpoint, today: string, currentBalance: number,
+  transactions: BalancePoint[],
+  checkpoint: BalanceCheckpoint,
+  today: string,
+  currentBalance: number,
 ): BalancePoint[] {
   const current = { date: today, amount: currentBalance };
   if (checkpoint.date >= today) return [current];
@@ -85,7 +91,10 @@ export function buildBalancesFromCheckpoint(
  * built again. Null when the history does not reach that day.
  */
 export function pickCheckpoint(
-  balances: BalancePoint[], today: string, lookbackDays: number, openingDate: string | null,
+  balances: BalancePoint[],
+  today: string,
+  lookbackDays: number,
+  openingDate: string | null,
 ): BalanceCheckpoint | null {
   const lookbackStart = addDays(today, -lookbackDays);
   const date = openingDate && openingDate > lookbackStart ? openingDate : lookbackStart;
@@ -93,16 +102,19 @@ export function pickCheckpoint(
 }
 
 /** Wealthsimple gives weekly balances for long ranges, so the last year is requested on its own */
-async function requestHistory(account: WealthsimpleAccountBase, fromDate: string, today: string): Promise<BalancePoint[]> {
-  const request = (from: string, to: string): Promise<BalancePoint[]> => (
-    wealthsimpleApi.fetchBalanceHistory([account.id], account.currency!, from, to)
-  );
+async function requestHistory(
+  account: WealthsimpleAccountBase,
+  fromDate: string,
+  today: string,
+): Promise<BalancePoint[]> {
+  const request = (from: string, to: string): Promise<BalancePoint[]> =>
+    wealthsimpleApi.fetchBalanceHistory([account.id], account.currency!, from, to);
   const yearAgo = oneYearBefore(today);
   const isLong = addDays(fromDate, 365) < today;
   if (!isLong) return request(fromDate, today);
 
   const older = await request(fromDate, yearAgo);
-  return [...older, ...await request(yearAgo, today)];
+  return [...older, ...(await request(yearAgo, today))];
 }
 
 /**
@@ -110,7 +122,9 @@ async function requestHistory(account: WealthsimpleAccountBase, fromDate: string
  * Throws when there is none.
  */
 export async function loadBalanceHistory(
-  account: WealthsimpleAccountBase, fromDate: string, currentBalance: number,
+  account: WealthsimpleAccountBase,
+  fromDate: string,
+  currentBalance: number,
 ): Promise<BalancePoint[]> {
   const today = getTodayLocal();
   const openingDate = getOpeningDate(account);
@@ -121,8 +135,11 @@ export async function loadBalanceHistory(
   // A later entry for the same day wins: the daily one, then today's balance.
   const byDate = new Map(history.map(({ date, amount }) => [date, amount]));
   byDate.set(today, currentBalance);
-  const isPossible = ([date, amount]: [string, number]) => date === today || amount >= 0 || !isCashLikeType(account.type);
+  const isPossible = ([date, amount]: [string, number]) =>
+    date === today || amount >= 0 || !isCashLikeType(account.type);
   const balances = [...byDate].filter(isPossible);
-  if (balances.length < byDate.size) debugLog(`Left out ${byDate.size - balances.length} negative balances of a cash account`);
+  if (balances.length < byDate.size) {
+    debugLog(`Left out ${byDate.size - balances.length} negative balances of a cash account`);
+  }
   return balances.map(([date, amount]) => ({ date, amount })).sort((a, b) => a.date.localeCompare(b.date));
 }

@@ -14,7 +14,14 @@ import { sendSyncOutcome } from '../api/fistful';
 import { browserStorage, setupStorage } from '../core/storageAdapter';
 
 /** Where a sync first failed, or that it was for being signed out or offline */
-export type SyncProblem = 'signed_out' | 'network' | 'load_accounts' | 'load_transactions' | 'upload_transactions' | 'balance' | 'other';
+export type SyncProblem =
+  | 'signed_out'
+  | 'network'
+  | 'load_accounts'
+  | 'load_transactions'
+  | 'upload_transactions'
+  | 'balance'
+  | 'other';
 
 export interface SyncOutcome {
   /** The integration's id, such as `questrade` */
@@ -45,7 +52,8 @@ export function markSyncSharingKnown(): void {
   browserStorage.set(STORAGE.SYNC_SHARING_KNOWN, true);
 }
 
-const SIGNED_OUT = /not (signed|logged) in|not authenticated|authentication required|session (has )?expired|session not found|token (expired|not found)|signed in to a different account|sure you are (signed|logged) in|(status|http|code|error)[ :]*40[13]\b/i;
+const SIGNED_OUT =
+  /not (signed|logged) in|not authenticated|authentication required|session (has )?expired|session not found|token (expired|not found)|signed in to a different account|sure you are (signed|logged) in|(status|http|code|error)[ :]*40[13]\b/i;
 const NETWORK = /HTTP request (failed|timed out)|network error|failed to fetch|^load failed/i;
 
 /** A word for a failure. The message itself can hold an account's name, so it never leaves the browser. */

@@ -71,12 +71,18 @@ describe('Wealthsimple account type mappings', () => {
       expect(getMonarchAccountTypeMapping('MANAGED_TFSA')).toEqual({ type: 'brokerage', subtype: 'tfsa' });
       expect(getMonarchAccountTypeMapping('MANAGED_RRSP')).toEqual({ type: 'brokerage', subtype: 'rrsp' });
       expect(getMonarchAccountTypeMapping('MANAGED_RESP')).toEqual({ type: 'brokerage', subtype: 'resp' });
-      expect(getMonarchAccountTypeMapping('MANAGED_NON_REGISTERED')).toEqual({ type: 'brokerage', subtype: 'brokerage' });
+      expect(getMonarchAccountTypeMapping('MANAGED_NON_REGISTERED')).toEqual({
+        type: 'brokerage',
+        subtype: 'brokerage',
+      });
     });
 
     test('maps self-directed investment accounts to brokerage', () => {
       expect(getMonarchAccountTypeMapping('SELF_DIRECTED_TFSA')).toEqual({ type: 'brokerage', subtype: 'tfsa' });
-      expect(getMonarchAccountTypeMapping('SELF_DIRECTED_CRYPTO')).toEqual({ type: 'brokerage', subtype: 'cryptocurrency' });
+      expect(getMonarchAccountTypeMapping('SELF_DIRECTED_CRYPTO')).toEqual({
+        type: 'brokerage',
+        subtype: 'cryptocurrency',
+      });
     });
 
     test('maps cash accounts to depository checking', () => {
@@ -87,7 +93,10 @@ describe('Wealthsimple account type mappings', () => {
 
     test('maps credit cards and lines of credit', () => {
       expect(getMonarchAccountTypeMapping('CREDIT_CARD')).toEqual({ type: 'credit', subtype: 'credit_card' });
-      expect(getMonarchAccountTypeMapping('PORTFOLIO_LINE_OF_CREDIT')).toEqual({ type: 'loan', subtype: 'line_of_credit' });
+      expect(getMonarchAccountTypeMapping('PORTFOLIO_LINE_OF_CREDIT')).toEqual({
+        type: 'loan',
+        subtype: 'line_of_credit',
+      });
     });
 
     test('returns null for unknown account types', () => {
@@ -103,8 +112,9 @@ describe('Wealthsimple account type mappings', () => {
       });
 
       test('has a display name (regression: fell back to the raw enum)', () => {
-        expect(getAccountTypeDisplayName('SELF_DIRECTED_NON_REGISTERED_MARGIN'))
-          .toBe('Self Directed Non-Registered Margin');
+        expect(getAccountTypeDisplayName('SELF_DIRECTED_NON_REGISTERED_MARGIN')).toBe(
+          'Self Directed Non-Registered Margin',
+        );
       });
     });
 
@@ -180,26 +190,26 @@ describe('Wealthsimple account type capability sets', () => {
     });
   });
 
-  describe.each([
-    ['HISA_PORTFOLIO_NON_REGISTERED'],
-    ['HISA_PORTFOLIO_NON_REGISTERED_USD'],
-  ])('%s registration', (type) => {
-    test('supports transaction upload', () => {
-      expect(supportsTransactions(type)).toBe(true);
-    });
+  describe.each([['HISA_PORTFOLIO_NON_REGISTERED'], ['HISA_PORTFOLIO_NON_REGISTERED_USD']])(
+    '%s registration',
+    (type) => {
+      test('supports transaction upload', () => {
+        expect(supportsTransactions(type)).toBe(true);
+      });
 
-    test('supports pending reconciliation', () => {
-      expect(hasPendingTransactions(type)).toBe(true);
-    });
+      test('supports pending reconciliation', () => {
+        expect(hasPendingTransactions(type)).toBe(true);
+      });
 
-    test('does NOT need balance reconstruction (balance comes from the API)', () => {
-      expect(needsBalanceReconstruction(type)).toBe(false);
-    });
+      test('does NOT need balance reconstruction (balance comes from the API)', () => {
+        expect(needsBalanceReconstruction(type)).toBe(false);
+      });
 
-    test('is NOT an investment account (no holdings or cash sync steps)', () => {
-      expect(isInvestmentType(type)).toBe(false);
-    });
-  });
+      test('is NOT an investment account (no holdings or cash sync steps)', () => {
+        expect(isInvestmentType(type)).toBe(false);
+      });
+    },
+  );
 
   describe('YOUTH_CASH registration', () => {
     test('is treated with cash-account semantics', () => {
@@ -223,37 +233,40 @@ describe('Wealthsimple account type capability sets', () => {
     });
   });
 
-    describe('SELF_DIRECTED_NON_REGISTERED_MARGIN registration', () => {
-      test('supports transaction upload', () => {
-        expect(supportsTransactions('SELF_DIRECTED_NON_REGISTERED_MARGIN')).toBe(true);
-      });
-
-      test('supports pending reconciliation', () => {
-        expect(hasPendingTransactions('SELF_DIRECTED_NON_REGISTERED_MARGIN')).toBe(true);
-      });
-
-      test('is an investment account', () => {
-        expect(isInvestmentType('SELF_DIRECTED_NON_REGISTERED_MARGIN')).toBe(true);
-      });
+  describe('SELF_DIRECTED_NON_REGISTERED_MARGIN registration', () => {
+    test('supports transaction upload', () => {
+      expect(supportsTransactions('SELF_DIRECTED_NON_REGISTERED_MARGIN')).toBe(true);
     });
 
-    describe('Joint Family RESP registration (MANAGED_JOINT_RESP_FAMILY, SELF_DIRECTED_JOINT_RESP_FAMILY)', () => {
-      const jointRespTypes = [
-        { type: 'MANAGED_JOINT_RESP_FAMILY', displayName: 'Managed Family RESP' },
-        { type: 'SELF_DIRECTED_JOINT_RESP_FAMILY', displayName: 'Self Directed Family RESP' },
-      ];
+    test('supports pending reconciliation', () => {
+      expect(hasPendingTransactions('SELF_DIRECTED_NON_REGISTERED_MARGIN')).toBe(true);
+    });
 
-      test.each(jointRespTypes)('$type maps to brokerage resp and has display name', ({ type, displayName }) => {
-        expect(getMonarchAccountTypeMapping(type)).toEqual({ type: 'brokerage', subtype: 'resp' });
-        expect(getAccountTypeDisplayName(type)).toBe(displayName);
-      });
+    test('is an investment account', () => {
+      expect(isInvestmentType('SELF_DIRECTED_NON_REGISTERED_MARGIN')).toBe(true);
+    });
+  });
 
-      test.each(jointRespTypes)('$type supports transactions, pending reconciliation, and investment position sync', ({ type }) => {
+  describe('Joint Family RESP registration (MANAGED_JOINT_RESP_FAMILY, SELF_DIRECTED_JOINT_RESP_FAMILY)', () => {
+    const jointRespTypes = [
+      { type: 'MANAGED_JOINT_RESP_FAMILY', displayName: 'Managed Family RESP' },
+      { type: 'SELF_DIRECTED_JOINT_RESP_FAMILY', displayName: 'Self Directed Family RESP' },
+    ];
+
+    test.each(jointRespTypes)('$type maps to brokerage resp and has display name', ({ type, displayName }) => {
+      expect(getMonarchAccountTypeMapping(type)).toEqual({ type: 'brokerage', subtype: 'resp' });
+      expect(getAccountTypeDisplayName(type)).toBe(displayName);
+    });
+
+    test.each(jointRespTypes)(
+      '$type supports transactions, pending reconciliation, and investment position sync',
+      ({ type }) => {
         expect(supportsTransactions(type)).toBe(true);
         expect(hasPendingTransactions(type)).toBe(true);
         expect(isInvestmentType(type)).toBe(true);
-      });
-    });
+      },
+    );
+  });
 
   describe('Managed Portfolio RESP registration (MANAGED_PORTFOLIO_* RESP types)', () => {
     const managedPortfolioRespTypes = [
@@ -263,16 +276,22 @@ describe('Wealthsimple account type capability sets', () => {
       { type: 'MANAGED_PORTFOLIO_JOINT_RESP_FAMILY', displayName: 'Managed Family RESP' },
     ];
 
-    test.each(managedPortfolioRespTypes)('$type maps to brokerage resp and has display name', ({ type, displayName }) => {
-      expect(getMonarchAccountTypeMapping(type)).toEqual({ type: 'brokerage', subtype: 'resp' });
-      expect(getAccountTypeDisplayName(type)).toBe(displayName);
-    });
+    test.each(managedPortfolioRespTypes)(
+      '$type maps to brokerage resp and has display name',
+      ({ type, displayName }) => {
+        expect(getMonarchAccountTypeMapping(type)).toEqual({ type: 'brokerage', subtype: 'resp' });
+        expect(getAccountTypeDisplayName(type)).toBe(displayName);
+      },
+    );
 
-    test.each(managedPortfolioRespTypes)('$type supports transactions, pending reconciliation, and investment position sync', ({ type }) => {
-      expect(supportsTransactions(type)).toBe(true);
-      expect(hasPendingTransactions(type)).toBe(true);
-      expect(isInvestmentType(type)).toBe(true);
-    });
+    test.each(managedPortfolioRespTypes)(
+      '$type supports transactions, pending reconciliation, and investment position sync',
+      ({ type }) => {
+        expect(supportsTransactions(type)).toBe(true);
+        expect(hasPendingTransactions(type)).toBe(true);
+        expect(isInvestmentType(type)).toBe(true);
+      },
+    );
   });
 
   describe('Individual RESP registration (*_RESP_INDIVIDUAL* types)', () => {
@@ -298,11 +317,14 @@ describe('Wealthsimple account type capability sets', () => {
       expect(groupsOf(type)).toEqual(['investing']);
     });
 
-    test.each(individualRespTypes)('$type supports transactions, pending reconciliation, and investment position sync', ({ type }) => {
-      expect(supportsTransactions(type)).toBe(true);
-      expect(hasPendingTransactions(type)).toBe(true);
-      expect(isInvestmentType(type)).toBe(true);
-    });
+    test.each(individualRespTypes)(
+      '$type supports transactions, pending reconciliation, and investment position sync',
+      ({ type }) => {
+        expect(supportsTransactions(type)).toBe(true);
+        expect(hasPendingTransactions(type)).toBe(true);
+        expect(isInvestmentType(type)).toBe(true);
+      },
+    );
   });
 
   describe('BUSINESS_CHEQUING registration', () => {
@@ -414,5 +436,10 @@ describe('account groups', () => {
 
 test('settings list cards, then cash, then investments, then other debts, then unknown types', () => {
   const types = ['SOMETHING_NEW', 'PORTFOLIO_LINE_OF_CREDIT', 'MANAGED_TFSA', 'CASH', 'CREDIT_CARD'];
-  expect(types.map((type) => ({ type })).sort(compareAccountTypes).map(({ type }) => type)).toEqual([...types].reverse());
+  expect(
+    types
+      .map((type) => ({ type }))
+      .sort(compareAccountTypes)
+      .map(({ type }) => type),
+  ).toEqual([...types].reverse());
 });

@@ -82,7 +82,12 @@ function escapeCSVField(value: string | number | null | undefined): string {
   const stringValue = String(value);
 
   // Check if escaping is needed
-  if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n') || stringValue.includes('\r')) {
+  if (
+    stringValue.includes(',') ||
+    stringValue.includes('"') ||
+    stringValue.includes('\n') ||
+    stringValue.includes('\r')
+  ) {
     // Escape double quotes by doubling them
     const escaped = stringValue.replace(/"/g, '""');
     return `"${escaped}"`;
@@ -107,10 +112,14 @@ export function convertToCSV(data: CSVRow[], columns: string[] | null = null): s
   const headerRow = columnNames.map(escapeCSVField).join(',');
 
   // Create data rows
-  const dataRows = data.map((row) => columnNames.map((col) => {
-    const value = row[col];
-    return escapeCSVField(value);
-  }).join(','));
+  const dataRows = data.map((row) =>
+    columnNames
+      .map((col) => {
+        const value = row[col];
+        return escapeCSVField(value);
+      })
+      .join(','),
+  );
 
   // Combine header and data rows
   const csvContent = [headerRow, ...dataRows].join('\n');
@@ -359,9 +368,7 @@ export function convertMbnaTransactionsToMonarchCSV(
     const notes = notesParts.join('\n');
 
     // Use resolved category, auto-category, or default to Uncategorized
-    const category = transaction.resolvedMonarchCategory
-      ?? transaction.autoCategory
-      ?? 'Uncategorized';
+    const category = transaction.resolvedMonarchCategory ?? transaction.autoCategory ?? 'Uncategorized';
 
     return {
       Date: transaction.date || '',

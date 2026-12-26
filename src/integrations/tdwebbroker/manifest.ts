@@ -7,9 +7,10 @@ function createDefaultsFor(subtype: string): IntegrationAccountCreateDefaults {
 }
 
 /** The TD shield from WebBroker's own sprite (`#logo--td`). */
-const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60.38 54"><path fill="#43b02a" d="M0 0h60.38v54H0z"/>'
-  + '<path fill="#fff" d="M39.64 42.32H25.58V16.98h7.06v20.85h6.79c4.69 0 6.66-3.25 6.66-11.62s-2.24-10.86-7-10.86H23.6'
-  + 'v26.97h-6.99V15.35H6.34v-4.5h34.93c8.43 0 12.43 4.36 12.43 15.29 0 14.41-5.98 16.17-14.06 16.17"/></svg>';
+const LOGO_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60.38 54"><path fill="#43b02a" d="M0 0h60.38v54H0z"/>' +
+  '<path fill="#fff" d="M39.64 42.32H25.58V16.98h7.06v20.85h6.79c4.69 0 6.66-3.25 6.66-11.62s-2.24-10.86-7-10.86H23.6' +
+  'v26.97h-6.99V15.35H6.34v-4.5h34.93c8.43 0 12.43 4.36 12.43 15.29 0 14.41-5.98 16.17-14.06 16.17"/></svg>';
 
 const manifest: IntegrationManifest = {
   id: 'tdwebbroker',

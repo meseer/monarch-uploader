@@ -1,9 +1,15 @@
 import accountService from '../../../src/services/common/accountService';
 import { generatePendingTransactionId } from '../../../src/services/common/pendingReconciliation';
 import {
-  getPendingIdFields, loadUploadedPendingIds, resolveMatchDates, shiftDate,
+  getPendingIdFields,
+  loadUploadedPendingIds,
+  resolveMatchDates,
+  shiftDate,
 } from '../../../src/integrations/pcfinancial/sinks/monarch/pendingMatching';
-import { validatePendingTransaction, validateTransaction } from '../../../src/integrations/pcfinancial/source/transactionValidation';
+import {
+  validatePendingTransaction,
+  validateTransaction,
+} from '../../../src/integrations/pcfinancial/source/transactionValidation';
 
 // All IDs, codes and amounts below are invented.
 const accountId = 's1d-00000000000000000000000000000001';
@@ -18,17 +24,34 @@ const base = {
 };
 
 /** Pending form: real authorization time with an offset */
-const pending = (authorizedTimestamp) => validatePendingTransaction({ ...base, authorizedTimestamp }, accountId).transaction;
+const pending = (authorizedTimestamp) =>
+  validatePendingTransaction({ ...base, authorizedTimestamp }, accountId).transaction;
 
 /** Freshly posted form: midnight-only time, no pcbTransactionNumber */
-const unsettled = (date) => validatePendingTransaction({
-  ...base, authorizedTimestamp: `${date}T00:00:00-05:00`, transactionTimestamp: `${date}T00:00:00-05:00`, postedDate: date,
-}, accountId).transaction;
+const unsettled = (date) =>
+  validatePendingTransaction(
+    {
+      ...base,
+      authorizedTimestamp: `${date}T00:00:00-05:00`,
+      transactionTimestamp: `${date}T00:00:00-05:00`,
+      postedDate: date,
+    },
+    accountId,
+  ).transaction;
 
 /** Settled form: real authorization time in UTC */
-const settled = (authorizedTimestamp) => validateTransaction({
-  ...base, pcbTransactionNumber: 'pcb-1', transactionId: 'x', authorizedTimestamp, transactionTimestamp: authorizedTimestamp, postedDate: '2026-12-03',
-}, accountId).transaction;
+const settled = (authorizedTimestamp) =>
+  validateTransaction(
+    {
+      ...base,
+      pcbTransactionNumber: 'pcb-1',
+      transactionId: 'x',
+      authorizedTimestamp,
+      transactionTimestamp: authorizedTimestamp,
+      postedDate: '2026-12-03',
+    },
+    accountId,
+  ).transaction;
 
 const idOf = (tx) => generatePendingTransactionId('pcf-tx', getPendingIdFields(tx));
 
@@ -45,7 +68,11 @@ describe('loadUploadedPendingIds', () => {
 
   it('returns only pcf-tx IDs from the account dedup store', () => {
     vi.spyOn(accountService, 'getAccountData').mockReturnValue({
-      uploadedTransactions: [{ id: 'pcf-tx:aaaa', date: '2026-12-01' }, { id: 'pcb-1', date: '2026-12-01' }, { id: 'pcf-tx:bbbb', date: '2026-12-02' }],
+      uploadedTransactions: [
+        { id: 'pcf-tx:aaaa', date: '2026-12-01' },
+        { id: 'pcb-1', date: '2026-12-01' },
+        { id: 'pcf-tx:bbbb', date: '2026-12-02' },
+      ],
     });
     expect([...loadUploadedPendingIds(accountId)].sort()).toEqual(['pcf-tx:aaaa', 'pcf-tx:bbbb']);
     expect(accountService.getAccountData).toHaveBeenCalledWith('pcfinancial', accountId);
@@ -104,11 +131,21 @@ describe('resolveMatchDates', () => {
   });
 
   it('keeps its own date when nothing matches, and leaves unauthorized rows alone', async () => {
-    const payment = validateTransaction({
-      accountId, pcbTransactionNumber: 'pcb-9', postedDate: '2026-12-01', debitCredit: 'CREDIT', signedFinalAmount: 100,
-    }, accountId).transaction;
+    const payment = validateTransaction(
+      {
+        accountId,
+        pcbTransactionNumber: 'pcb-9',
+        postedDate: '2026-12-01',
+        debitCredit: 'CREDIT',
+        signedFinalAmount: 100,
+      },
+      accountId,
+    ).transaction;
 
-    const [resolvedPending, resolvedPayment] = await resolveMatchDates([pending('2026-12-01T12:00:00-05:00'), payment], new Set(['pcf-tx:0000000000000000']));
+    const [resolvedPending, resolvedPayment] = await resolveMatchDates(
+      [pending('2026-12-01T12:00:00-05:00'), payment],
+      new Set(['pcf-tx:0000000000000000']),
+    );
 
     expect(resolvedPending.matchDate).toBe('2026-12-01');
     expect(resolvedPayment).toBe(payment);

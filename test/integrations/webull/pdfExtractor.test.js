@@ -67,7 +67,13 @@ describe('webull pdfExtractor', () => {
     ]);
     expect(rows).toEqual([
       { y: 600, items: [{ x: 50, y: 600, text: 'Header' }] },
-      { y: 500, items: [{ x: 50, y: 501, text: 'Left' }, { x: 200, y: 500, text: 'Right' }] },
+      {
+        y: 500,
+        items: [
+          { x: 50, y: 501, text: 'Left' },
+          { x: 200, y: 500, text: 'Right' },
+        ],
+      },
     ]);
   });
 

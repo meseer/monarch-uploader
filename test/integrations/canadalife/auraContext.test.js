@@ -3,7 +3,9 @@
  */
 
 import {
-  getAuraContext, harvestAuraContext, clearHarvestedAuraContext,
+  getAuraContext,
+  harvestAuraContext,
+  clearHarvestedAuraContext,
 } from '../../../src/integrations/canadalife/source/auraContext';
 import { makeAuraApiCall, buildApexActionPayload } from '../../../src/integrations/canadalife/source/auraClient';
 import { debugLog } from '../../../src/core/utils';
@@ -65,10 +67,9 @@ describe('Canada Life API - getAuraContext from $A runtime', () => {
     expect(parsed.fwuid).toBe('manual-fwuid-456');
     expect(parsed.app).toBe('siteforce:communityApp');
     expect(parsed.loaded).toEqual({ 'APPLICATION@markup://siteforce:communityApp': 'test-hash' });
-    expect(debugLog).toHaveBeenCalledWith(
-      'Built aura.context manually from $A.getContext() properties',
-      { fwuid: 'manual-fwuid-456' },
-    );
+    expect(debugLog).toHaveBeenCalledWith('Built aura.context manually from $A.getContext() properties', {
+      fwuid: 'manual-fwuid-456',
+    });
   });
 
   test('falls back to getEncodedFwuid() when fwuid is absent', () => {
@@ -132,10 +133,7 @@ describe('Canada Life API - getAuraContext from $A runtime', () => {
     };
 
     expect(JSON.parse(getAuraContext()).fwuid).toBeTruthy();
-    expect(debugLog).toHaveBeenCalledWith(
-      'Error extracting dynamic aura.context, using fallback:',
-      expect.any(Error),
-    );
+    expect(debugLog).toHaveBeenCalledWith('Error extracting dynamic aura.context, using fallback:', expect.any(Error));
   });
 
   test('falls back when encodeForServer returns null and no fwuid exists', () => {
@@ -167,10 +165,9 @@ describe('Canada Life API - harvesting fwuid from responses', () => {
 
     expect(parsed.fwuid).toBe(SERVER_FWUID);
     expect(parsed.loaded).toEqual({ app: 'hash' });
-    expect(debugLog).toHaveBeenCalledWith(
-      'Using aura.context fwuid harvested from a previous response',
-      { fwuid: SERVER_FWUID },
-    );
+    expect(debugLog).toHaveBeenCalledWith('Using aura.context fwuid harvested from a previous response', {
+      fwuid: SERVER_FWUID,
+    });
   });
 
   test('ignores responses without a usable fwuid', () => {

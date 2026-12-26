@@ -126,9 +126,9 @@ const THEME_VARIABLES: ThemeConfig = {
     // hairline border Wealthsimple draws via background-clip in dark mode.
     '--mu-ws-card-bg': 'rgb(28, 28, 28)',
     '--mu-ws-card-bg-image':
-      'linear-gradient(rgb(28, 28, 28), rgb(28, 28, 28)), '
-      + 'linear-gradient(336.4deg, rgba(62, 63, 64, 0.5) 14.76%, '
-      + 'rgba(62, 63, 64, 0.15) 51.14%, rgba(62, 63, 64, 0.5) 93.14%)',
+      'linear-gradient(rgb(28, 28, 28), rgb(28, 28, 28)), ' +
+      'linear-gradient(336.4deg, rgba(62, 63, 64, 0.5) 14.76%, ' +
+      'rgba(62, 63, 64, 0.15) 51.14%, rgba(62, 63, 64, 0.5) 93.14%)',
     '--mu-ws-card-border-color': 'transparent',
     '--mu-ws-card-shadow': 'rgba(0, 0, 0, 0.05) 0px 8px 24px',
     '--mu-ws-surface-bg': 'rgb(38, 38, 38)',
@@ -189,13 +189,14 @@ const HOST_STYLE_GUARD_SCOPES = [
   '[id^="monarch-uploader-"]',
 ];
 
-const HOST_STYLE_GUARD_SELECTORS = HOST_STYLE_GUARD_SCOPES
-  .flatMap((scope) => [`${scope} label::before`, `${scope} label::after`])
-  .join(',\n');
+const HOST_STYLE_GUARD_SELECTORS = HOST_STYLE_GUARD_SCOPES.flatMap((scope) => [
+  `${scope} label::before`,
+  `${scope} label::after`,
+]).join(',\n');
 
-const HOST_CHECKBOX_GUARD_SELECTORS = HOST_STYLE_GUARD_SCOPES
-  .map((scope) => `${scope} input[type="checkbox"]`)
-  .join(',\n');
+const HOST_CHECKBOX_GUARD_SELECTORS = HOST_STYLE_GUARD_SCOPES.map((scope) => `${scope} input[type="checkbox"]`).join(
+  ',\n',
+);
 
 const HOST_STYLE_GUARD_CSS = [
   `${HOST_STYLE_GUARD_SELECTORS} {\n  content: none !important;\n  display: none !important;\n}`,

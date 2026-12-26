@@ -1,8 +1,11 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 import checker from '../../scripts/check-patch-coverage.cjs';
 
-const {
-  parsePatchTarget, parseChangedLines, parseLcov, computePatchCoverage, formatReport,
-} = checker;
+const { parsePatchTarget, parseChangedLines, parseLcov, computePatchCoverage, diffAgainstFormattedBase, formatReport } =
+  checker;
 
 describe('parsePatchTarget', () => {
   it('reads the patch target and ignores the project target', () => {
@@ -25,14 +28,18 @@ describe('parsePatchTarget', () => {
   });
 
   it('does not read a target from a section after the patch block', () => {
-    const yaml = 'coverage:\n  status:\n    patch:\n      default:\n        informational: true\ncomment:\n  target: 50%\n';
+    const yaml =
+      'coverage:\n  status:\n    patch:\n      default:\n        informational: true\ncomment:\n  target: 50%\n';
     expect(() => parsePatchTarget(yaml)).toThrow('no numeric target');
   });
 
   it('rejects a missing patch section and a non-numeric target', () => {
-    expect(() => parsePatchTarget('coverage:\n  status:\n    project: off\n')).toThrow('no coverage.status.patch section');
-    expect(() => parsePatchTarget('coverage:\n  status:\n    patch:\n      default:\n        target: auto\n'))
-      .toThrow('no numeric target');
+    expect(() => parsePatchTarget('coverage:\n  status:\n    project: off\n')).toThrow(
+      'no coverage.status.patch section',
+    );
+    expect(() => parsePatchTarget('coverage:\n  status:\n    patch:\n      default:\n        target: auto\n')).toThrow(
+      'no numeric target',
+    );
   });
 });
 
@@ -97,12 +104,17 @@ describe('parseLcov', () => {
 
 describe('computePatchCoverage', () => {
   const line = (hits, branchTaken = false, branchMissed = false) => ({ hits, branchTaken, branchMissed });
-  const coverage = new Map([['src/a.ts', new Map([
-    [1, line(1)],
-    [2, line(0)],
-    [3, line(3, true, true)],
-    [4, line(1)],
-  ])]]);
+  const coverage = new Map([
+    [
+      'src/a.ts',
+      new Map([
+        [1, line(1)],
+        [2, line(0)],
+        [3, line(3, true, true)],
+        [4, line(1)],
+      ]),
+    ],
+  ]);
 
   it('scores hits, misses and partials the way Codecov does', () => {
     const changed = new Map([
@@ -125,11 +137,16 @@ describe('computePatchCoverage', () => {
   });
 
   it('judges branch-only lines (inside multi-line statements) by their branches', () => {
-    const branchOnly = new Map([['src/b.ts', new Map([
-      [1, line(null, true, false)],
-      [2, line(null, true, true)],
-      [3, line(null, false, true)],
-    ])]]);
+    const branchOnly = new Map([
+      [
+        'src/b.ts',
+        new Map([
+          [1, line(null, true, false)],
+          [2, line(null, true, true)],
+          [3, line(null, false, true)],
+        ]),
+      ],
+    ]);
 
     const result = computePatchCoverage(new Map([['src/b.ts', new Set([1, 2, 3])]]), branchOnly);
 
@@ -143,20 +160,71 @@ describe('computePatchCoverage', () => {
 
 describe('formatReport', () => {
   it('lists uncovered lines under the summary', () => {
-    const report = formatReport({
-      hits: 2, misses: 1, partials: 1, percent: 50,
-      uncovered: [{ file: 'src/a.ts', line: 2, kind: 'miss' }, { file: 'src/a.ts', line: 3, kind: 'partial' }],
-    }, 90, 'origin/main');
+    const report = formatReport(
+      {
+        hits: 2,
+        misses: 1,
+        partials: 1,
+        percent: 50,
+        uncovered: [
+          { file: 'src/a.ts', line: 2, kind: 'miss' },
+          { file: 'src/a.ts', line: 3, kind: 'partial' },
+        ],
+      },
+      90,
+      'origin/main',
+    );
 
-    expect(report).toBe([
-      'Patch coverage: 50.00% (target 90%) — 2 hit, 1 missed, 1 partial, against origin/main',
-      '  missed  src/a.ts:2',
-      '  partial src/a.ts:3',
-    ].join('\n'));
+    expect(report).toBe(
+      [
+        'Patch coverage: 50.00% (target 90%) — 2 hit, 1 missed, 1 partial, against origin/main',
+        '  missed  src/a.ts:2',
+        '  partial src/a.ts:3',
+      ].join('\n'),
+    );
   });
 
   it('says so when nothing coverable changed', () => {
-    expect(formatReport({ hits: 0, misses: 0, partials: 0, percent: null, uncovered: [] }, 90, 'origin/main'))
-      .toBe('Patch coverage: no coverable source lines changed since origin/main.');
+    expect(formatReport({ hits: 0, misses: 0, partials: 0, percent: null, uncovered: [] }, 90, 'origin/main')).toBe(
+      'Patch coverage: no coverable source lines changed since origin/main.',
+    );
+  });
+});
+
+describe('diffAgainstFormattedBase', () => {
+  let headRoot;
+  const file = 'src/example.ts';
+
+  const writeHead = (text) => {
+    fs.mkdirSync(path.join(headRoot, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(headRoot, file), text);
+  };
+
+  beforeEach(() => {
+    headRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'patch-coverage-head-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(headRoot, { recursive: true, force: true });
+  });
+
+  it('reports no changed lines when the file was only reformatted', () => {
+    writeHead('const a = { b: 1 };\nexport default a;\n');
+
+    const changed = diffAgainstFormattedBase(new Map([[file, 'const a = {b:1}\nexport default a\n']]), headRoot);
+
+    expect(changed.get(file)).toEqual(new Set());
+  });
+
+  it('reports a line whose code changed along with its formatting', () => {
+    writeHead('const a = { b: 2 };\nexport default a;\n');
+
+    const changed = diffAgainstFormattedBase(new Map([[file, 'const a = {b:1}\nexport default a\n']]), headRoot);
+
+    expect(changed.get(file)).toEqual(new Set([1]));
+  });
+
+  it('returns nothing when there are no files to compare', () => {
+    expect(diffAgainstFormattedBase(new Map(), headRoot).size).toBe(0);
   });
 });

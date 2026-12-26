@@ -132,10 +132,7 @@ describe('computeSettledTagIds', () => {
       { id: 'tag-business', name: 'Business' },
     ];
 
-    expect(computeSettledTagIds(tags, 'tag-pending')).toEqual([
-      'tag-reimbursable',
-      'tag-business',
-    ]);
+    expect(computeSettledTagIds(tags, 'tag-pending')).toEqual(['tag-reimbursable', 'tag-business']);
   });
 
   it('appends the additional tag after the preserved tags', () => {
@@ -144,10 +141,7 @@ describe('computeSettledTagIds', () => {
       { id: 'tag-reimbursable', name: 'Reimbursable' },
     ];
 
-    expect(computeSettledTagIds(tags, 'tag-pending', 'tag-eur')).toEqual([
-      'tag-reimbursable',
-      'tag-eur',
-    ]);
+    expect(computeSettledTagIds(tags, 'tag-pending', 'tag-eur')).toEqual(['tag-reimbursable', 'tag-eur']);
   });
 
   it('does not duplicate the additional tag when it is already present', () => {
@@ -201,11 +195,9 @@ describe('separateAndDeduplicateTransactions', () => {
   const getPendingIdFields = (tx) => [tx.date, tx.description, String(tx.amount)];
 
   it('should separate and deduplicate transactions', async () => {
-    const settled = [
-      { date: '2024-01-15', description: 'Amazon', amount: 42.50 },
-    ];
+    const settled = [{ date: '2024-01-15', description: 'Amazon', amount: 42.5 }];
     const pending = [
-      { date: '2024-01-15', description: 'Amazon', amount: 42.50 }, // duplicate
+      { date: '2024-01-15', description: 'Amazon', amount: 42.5 }, // duplicate
       { date: '2024-01-16', description: 'Starbucks', amount: 5.25 },
     ];
 
@@ -224,12 +216,8 @@ describe('separateAndDeduplicateTransactions', () => {
   });
 
   it('should keep all pending when no duplicates', async () => {
-    const settled = [
-      { date: '2024-01-15', description: 'Amazon', amount: 42.50 },
-    ];
-    const pending = [
-      { date: '2024-01-16', description: 'Starbucks', amount: 5.25 },
-    ];
+    const settled = [{ date: '2024-01-15', description: 'Amazon', amount: 42.5 }];
+    const pending = [{ date: '2024-01-16', description: 'Starbucks', amount: 5.25 }];
 
     const result = await separateAndDeduplicateTransactions({
       txIdPrefix: 'test-tx',
@@ -282,18 +270,20 @@ describe('reconcilePendingTransactions', () => {
   });
 
   it('should settle transactions that have settled', async () => {
-    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.50 };
+    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.5 };
     const pendingId = await generatePendingTransactionId('test-tx', getPendingIdFields(settledTx));
 
     mockMonarchApi.getTagByName.mockResolvedValue({ id: 'tag-1', name: 'Pending' });
     mockMonarchApi.getTransactionsList.mockResolvedValue({
-      results: [{
-        id: 'mtx-1',
-        notes: pendingId,
-        amount: -42.50,
-        tags: [{ id: 'tag-1', name: 'Pending' }],
-        ownedByUser: { id: 'user-1' },
-      }],
+      results: [
+        {
+          id: 'mtx-1',
+          notes: pendingId,
+          amount: -42.5,
+          tags: [{ id: 'tag-1', name: 'Pending' }],
+          ownedByUser: { id: 'user-1' },
+        },
+      ],
     });
     mockMonarchApi.updateTransaction.mockResolvedValue({});
     mockMonarchApi.setTransactionTags.mockResolvedValue({});
@@ -314,22 +304,24 @@ describe('reconcilePendingTransactions', () => {
   });
 
   it('should preserve other tags when removing Pending tag on settle', async () => {
-    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.50 };
+    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.5 };
     const pendingId = await generatePendingTransactionId('test-tx', getPendingIdFields(settledTx));
 
     mockMonarchApi.getTagByName.mockResolvedValue({ id: 'tag-pending', name: 'Pending' });
     mockMonarchApi.getTransactionsList.mockResolvedValue({
-      results: [{
-        id: 'mtx-1',
-        notes: pendingId,
-        amount: -42.50,
-        tags: [
-          { id: 'tag-pending', name: 'Pending' },
-          { id: 'tag-groceries', name: 'Groceries' },
-          { id: 'tag-shared', name: 'Shared' },
-        ],
-        ownedByUser: { id: 'user-1' },
-      }],
+      results: [
+        {
+          id: 'mtx-1',
+          notes: pendingId,
+          amount: -42.5,
+          tags: [
+            { id: 'tag-pending', name: 'Pending' },
+            { id: 'tag-groceries', name: 'Groceries' },
+            { id: 'tag-shared', name: 'Shared' },
+          ],
+          ownedByUser: { id: 'user-1' },
+        },
+      ],
     });
     mockMonarchApi.updateTransaction.mockResolvedValue({});
     mockMonarchApi.setTransactionTags.mockResolvedValue({});
@@ -345,25 +337,24 @@ describe('reconcilePendingTransactions', () => {
     });
 
     expect(result.settled).toBe(1);
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-1',
-      ['tag-groceries', 'tag-shared'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-1', ['tag-groceries', 'tag-shared']);
   });
 
   it('should handle transaction with no tags array when settling', async () => {
-    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.50 };
+    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.5 };
     const pendingId = await generatePendingTransactionId('test-tx', getPendingIdFields(settledTx));
 
     mockMonarchApi.getTagByName.mockResolvedValue({ id: 'tag-1', name: 'Pending' });
     mockMonarchApi.getTransactionsList.mockResolvedValue({
-      results: [{
-        id: 'mtx-1',
-        notes: pendingId,
-        amount: -42.50,
-        tags: undefined,
-        ownedByUser: null,
-      }],
+      results: [
+        {
+          id: 'mtx-1',
+          notes: pendingId,
+          amount: -42.5,
+          tags: undefined,
+          ownedByUser: null,
+        },
+      ],
     });
     mockMonarchApi.updateTransaction.mockResolvedValue({});
     mockMonarchApi.setTransactionTags.mockResolvedValue({});
@@ -494,7 +485,7 @@ describe('reconcileFetchedPendingTransactions', () => {
   const pendingTag = { id: 'tag-1', name: 'Pending' };
 
   it('should settle transactions that are now settled', async () => {
-    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.50 };
+    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.5 };
     const pendingId = await generatePendingTransactionId('test-tx', getPendingIdFields(settledTx));
 
     mockMonarchApi.updateTransaction.mockResolvedValue({});
@@ -503,13 +494,15 @@ describe('reconcileFetchedPendingTransactions', () => {
     const result = await reconcileFetchedPendingTransactions({
       txIdPrefix: 'test-tx',
       pendingTag,
-      monarchPendingTransactions: [{
-        id: 'mtx-1',
-        notes: pendingId,
-        amount: -42.50,
-        tags: [{ id: 'tag-1', name: 'Pending' }],
-        ownedByUser: { id: 'user-1' },
-      }],
+      monarchPendingTransactions: [
+        {
+          id: 'mtx-1',
+          notes: pendingId,
+          amount: -42.5,
+          tags: [{ id: 'tag-1', name: 'Pending' }],
+          ownedByUser: { id: 'user-1' },
+        },
+      ],
       rawPending: [],
       rawSettled: [settledTx],
       getPendingIdFields,
@@ -526,11 +519,13 @@ describe('reconcileFetchedPendingTransactions', () => {
     const result = await reconcileFetchedPendingTransactions({
       txIdPrefix: 'test-tx',
       pendingTag,
-      monarchPendingTransactions: [{
-        id: 'mtx-1',
-        notes: 'test-tx:abcdef1234567890',
-        ownedByUser: null,
-      }],
+      monarchPendingTransactions: [
+        {
+          id: 'mtx-1',
+          notes: 'test-tx:abcdef1234567890',
+          ownedByUser: null,
+        },
+      ],
       rawPending: [],
       // Non-empty so the feed is trustworthy — an empty feed is refused
       rawSettled: [{ date: '2024-02-01', desc: 'Unrelated', amt: 9.99 }],
@@ -549,11 +544,13 @@ describe('reconcileFetchedPendingTransactions', () => {
     const result = await reconcileFetchedPendingTransactions({
       txIdPrefix: 'test-tx',
       pendingTag,
-      monarchPendingTransactions: [{
-        id: 'mtx-1',
-        notes: pendingId,
-        ownedByUser: null,
-      }],
+      monarchPendingTransactions: [
+        {
+          id: 'mtx-1',
+          notes: pendingId,
+          ownedByUser: null,
+        },
+      ],
       rawPending: [pendingTx],
       rawSettled: [],
       getPendingIdFields,
@@ -566,7 +563,7 @@ describe('reconcileFetchedPendingTransactions', () => {
   });
 
   it('should collect settledRefIds when getSettledRefId is provided', async () => {
-    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.50, refId: 'ref-abc' };
+    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.5, refId: 'ref-abc' };
     const pendingId = await generatePendingTransactionId('test-tx', getPendingIdFields(settledTx));
 
     mockMonarchApi.updateTransaction.mockResolvedValue({});
@@ -575,13 +572,15 @@ describe('reconcileFetchedPendingTransactions', () => {
     const result = await reconcileFetchedPendingTransactions({
       txIdPrefix: 'test-tx',
       pendingTag,
-      monarchPendingTransactions: [{
-        id: 'mtx-1',
-        notes: pendingId,
-        amount: -42.50,
-        tags: [{ id: 'tag-1', name: 'Pending' }],
-        ownedByUser: { id: 'user-1' },
-      }],
+      monarchPendingTransactions: [
+        {
+          id: 'mtx-1',
+          notes: pendingId,
+          amount: -42.5,
+          tags: [{ id: 'tag-1', name: 'Pending' }],
+          ownedByUser: { id: 'user-1' },
+        },
+      ],
       rawPending: [],
       rawSettled: [settledTx],
       getPendingIdFields,
@@ -594,7 +593,7 @@ describe('reconcileFetchedPendingTransactions', () => {
   });
 
   it('should pass the matched pending ID to getSettledRefId as txHashId', async () => {
-    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.50 };
+    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.5 };
     const pendingId = await generatePendingTransactionId('test-tx', getPendingIdFields(settledTx));
     mockMonarchApi.updateTransaction.mockResolvedValue({});
     mockMonarchApi.setTransactionTags.mockResolvedValue({});
@@ -602,9 +601,15 @@ describe('reconcileFetchedPendingTransactions', () => {
     const result = await reconcileFetchedPendingTransactions({
       txIdPrefix: 'test-tx',
       pendingTag,
-      monarchPendingTransactions: [{
-        id: 'mtx-1', notes: pendingId, amount: -42.50, tags: [pendingTag], ownedByUser: null,
-      }],
+      monarchPendingTransactions: [
+        {
+          id: 'mtx-1',
+          notes: pendingId,
+          amount: -42.5,
+          tags: [pendingTag],
+          ownedByUser: null,
+        },
+      ],
       rawPending: [],
       rawSettled: [settledTx],
       getPendingIdFields,
@@ -617,7 +622,7 @@ describe('reconcileFetchedPendingTransactions', () => {
   });
 
   it('should let the integration rewrite the notes of a settled row', async () => {
-    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.50 };
+    const settledTx = { date: '2024-01-15', desc: 'Amazon', amt: 42.5 };
     const pendingId = await generatePendingTransactionId('test-tx', getPendingIdFields(settledTx));
     mockMonarchApi.updateTransaction.mockResolvedValue({});
     mockMonarchApi.setTransactionTags.mockResolvedValue({});
@@ -626,9 +631,15 @@ describe('reconcileFetchedPendingTransactions', () => {
     await reconcileFetchedPendingTransactions({
       txIdPrefix: 'test-tx',
       pendingTag,
-      monarchPendingTransactions: [{
-        id: 'mtx-1', notes: `my note\n${pendingId}`, amount: -42.50, tags: [pendingTag], ownedByUser: null,
-      }],
+      monarchPendingTransactions: [
+        {
+          id: 'mtx-1',
+          notes: `my note\n${pendingId}`,
+          amount: -42.5,
+          tags: [pendingTag],
+          ownedByUser: null,
+        },
+      ],
       rawPending: [],
       rawSettled: [settledTx],
       getPendingIdFields,
@@ -637,9 +648,12 @@ describe('reconcileFetchedPendingTransactions', () => {
     });
 
     expect(buildSettledNotes).toHaveBeenCalledWith(settledTx, 'my note');
-    expect(mockMonarchApi.updateTransaction).toHaveBeenCalledWith('mtx-1', expect.objectContaining({
-      notes: 'settled details\nmy note',
-    }));
+    expect(mockMonarchApi.updateTransaction).toHaveBeenCalledWith(
+      'mtx-1',
+      expect.objectContaining({
+        notes: 'settled details\nmy note',
+      }),
+    );
   });
 });
 

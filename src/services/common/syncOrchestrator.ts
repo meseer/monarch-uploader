@@ -23,7 +23,14 @@
  */
 
 import { createStepTimer } from '../../core/stepTimer';
-import { debugLog, getTodayLocal, getLastUpdateDate, calculateFromDateWithLookback, formatDaysAgoLocal, computeExtendedFromDate } from '../../core/utils';
+import {
+  debugLog,
+  getTodayLocal,
+  getLastUpdateDate,
+  calculateFromDateWithLookback,
+  formatDaysAgoLocal,
+  computeExtendedFromDate,
+} from '../../core/utils';
 import { ACCOUNT_SETTINGS } from '../../core/integrationCapabilities';
 import { TRANSACTION_RETENTION_DEFAULTS, CARDHOLDER } from '../../core/config';
 import stateManager from '../../core/state';
@@ -37,7 +44,9 @@ import { acquireSyncLock, type SyncLock } from './syncLock';
 import { startAccountTurn, type AccountTurn } from '../setup/accountTurn';
 import { executeHoldingsStep, HOLDINGS_STEP_KEY, isHoldingsStepEnabled } from './holdingsStep';
 import {
-  uploadTransactionsAndSaveRefs, formatTransactionUploadMessage, formatMonarchProcessingMessage,
+  uploadTransactionsAndSaveRefs,
+  formatTransactionUploadMessage,
+  formatMonarchProcessingMessage,
 } from './transactionUpload';
 import { filterDuplicateSettledTransactions, filterDuplicatePendingTransactions } from './deduplication';
 import {
@@ -60,15 +69,11 @@ import { resolveMonarchTransactionId } from '../../core/transactionIds';
 import { showProgressDialog } from '../../ui/components/progressDialog';
 import { showDatePickerWithOptionsPromise } from '../../ui/components/datePicker';
 import { showBusyOverlay } from '../../ui/components/busyOverlay';
-import {
-  syncCardholders, applyCardholderFields, collectOwnerAssignments, getOwnerMode,
-} from './cardholders';
+import { syncCardholders, applyCardholderFields, collectOwnerAssignments, getOwnerMode } from './cardholders';
 import { showCardholderSelector } from '../../ui/components/cardholderSelector';
 import { syncTransactionOwners, buildOwnerResolver, formatOwnerSyncMessage } from './ownerSync';
 import { describeProblem, type SyncProblem } from '../syncReport';
-import {
-  formatInvalidTransactionsMessage, logInvalidTransactions, resolveLastSyncDate,
-} from './invalidTransactions';
+import { formatInvalidTransactionsMessage, logInvalidTransactions, resolveLastSyncDate } from './invalidTransactions';
 import type { IntegrationCapabilities, IntegrationManifest, InvalidSourceTransaction } from '../../integrations/types';
 
 /**
@@ -85,8 +90,13 @@ import type { IntegrationCapabilities, IntegrationManifest, InvalidSourceTransac
  * @returns {Array<{key: string, name: string}>} Step definitions
  */
 function buildSyncSteps({
-  hasCreditLimit = false, includeTransactions = true, includePending = true, includeOwnerSync = false,
-  includeHoldings = false, includeClose = false, transactionsUnavailable = false,
+  hasCreditLimit = false,
+  includeTransactions = true,
+  includePending = true,
+  includeOwnerSync = false,
+  includeHoldings = false,
+  includeClose = false,
+  transactionsUnavailable = false,
 }) {
   const steps = [];
 
@@ -138,7 +148,12 @@ function buildSyncSteps({
  * @returns {Promise<Object>} Owner sync result
  */
 async function executeOwnerSyncStep({
-  accountId, monarchAccountId, txIdPrefix, ownerAssignments, lookbackDays, progressDialog,
+  accountId,
+  monarchAccountId,
+  txIdPrefix,
+  ownerAssignments,
+  lookbackDays,
+  progressDialog,
 }) {
   progressDialog.updateStepStatus(accountId, 'ownerSync', 'processing', 'Applying owners...');
 
@@ -169,7 +184,12 @@ async function executeOwnerSyncStep({
  * @param {boolean} options.storeTransactionDetailsInNotes - User setting
  * @returns {string} CSV string
  */
-function convertTransactionsToMonarchCSV(transactions, accountName, buildTransactionNotes, options: Record<string, unknown> = {}) {
+function convertTransactionsToMonarchCSV(
+  transactions,
+  accountName,
+  buildTransactionNotes,
+  options: Record<string, unknown> = {},
+) {
   if (!transactions || transactions.length === 0) {
     return '';
   }
@@ -272,7 +292,14 @@ function buildTransactionRefs(
  * @param {AbortController} params.abortController - Abort controller
  * @returns {Promise<void>}
  */
-async function executeCreditLimitStep({ integrationId, accountId, monarchAccountId, api, progressDialog, abortController }) {
+async function executeCreditLimitStep({
+  integrationId,
+  accountId,
+  monarchAccountId,
+  api,
+  progressDialog,
+  abortController,
+}) {
   progressDialog.updateStepStatus(accountId, 'creditLimit', 'processing', 'Fetching...');
 
   if (abortController.signal.aborted) throw new Error('Cancelled');
@@ -291,11 +318,7 @@ async function executeCreditLimitStep({ integrationId, accountId, monarchAccount
     progressDialog.updateStepStatus(accountId, 'creditLimit', 'processing', 'Syncing...');
     const result = await syncCreditLimit(integrationId, accountId, monarchAccountId, creditLimit);
 
-    progressDialog.updateStepStatus(
-      accountId, 'creditLimit',
-      result.success ? 'success' : 'error',
-      result.message,
-    );
+    progressDialog.updateStepStatus(accountId, 'creditLimit', result.success ? 'success' : 'error', result.message);
   } else if (!abortController.signal.aborted) {
     progressDialog.updateStepStatus(accountId, 'creditLimit', 'skipped', 'Not available');
   }
@@ -319,8 +342,15 @@ async function executeCreditLimitStep({ integrationId, accountId, monarchAccount
  * @returns {Promise<Object>} Fetched and separated data
  */
 async function fetchAndSeparateTransactions({
-  integrationId, accountId, api, fromDate, txIdPrefix, hooks,
-  abortController, onProgress, finalSync,
+  integrationId,
+  accountId,
+  api,
+  fromDate,
+  txIdPrefix,
+  hooks,
+  abortController,
+  onProgress,
+  finalSync,
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
 
@@ -339,7 +369,9 @@ async function fetchAndSeparateTransactions({
   // absence as "cancelled at source".
   const sourceDataComplete = fetchResult.sourceDataComplete !== false && invalid.length === 0;
 
-  debugLog(`[orchestrator] Fetched ${rawSettled.length} settled, ${rawPending.length} pending, ${invalid.length} invalid transactions`);
+  debugLog(
+    `[orchestrator] Fetched ${rawSettled.length} settled, ${rawPending.length} pending, ${invalid.length} invalid transactions`,
+  );
   if (invalid.length > 0) {
     logInvalidTransactions(integrationId, invalid);
   }
@@ -371,7 +403,9 @@ async function fetchAndSeparateTransactions({
     // these are transactions that merely hash alike. Settled keeps every member,
     // pending collapses — see buildHashMaps in pendingReconciliation.
     if (dedupResult.settledHashCollisions > 0 || dedupResult.pendingHashCollisions > 0) {
-      debugLog(`[orchestrator] Hash collisions: ${dedupResult.settledHashCollisions} settled (all kept), ${dedupResult.pendingHashCollisions} pending (collapsed)`);
+      debugLog(
+        `[orchestrator] Hash collisions: ${dedupResult.settledHashCollisions} settled (all kept), ${dedupResult.pendingHashCollisions} pending (collapsed)`,
+      );
     }
   }
 
@@ -385,16 +419,15 @@ async function fetchAndSeparateTransactions({
  * @param {string} accountId - Source account ID
  * @param {Array} refs - Ref IDs or ref records to add
  */
-function saveRefsToDedupStore(
-  integrationId: string,
-  accountId: string,
-  refs: (string | StoredTransaction)[],
-): void {
+function saveRefsToDedupStore(integrationId: string, accountId: string, refs: (string | StoredTransaction)[]): void {
   const acctData = accountService.getAccountData(integrationId, accountId);
   const existingTransactions = (acctData?.uploadedTransactions || []) as StoredTransaction[];
   const retentionSettings = getRetentionSettingsFromAccount(acctData);
   const updatedTransactions = mergeAndRetainTransactions(
-    existingTransactions, refs, retentionSettings, getTodayLocal(),
+    existingTransactions,
+    refs,
+    retentionSettings,
+    getTodayLocal(),
   );
   accountService.updateAccountInList(integrationId, accountId, {
     uploadedTransactions: updatedTransactions,
@@ -413,7 +446,11 @@ function saveRefsToDedupStore(
  * @returns {Object} newSettled, newPending and totalDuplicates
  */
 function filterAlreadyUploaded({
-  integrationId, accountId, processed, hooks, monarchPendingIds,
+  integrationId,
+  accountId,
+  processed,
+  hooks,
+  monarchPendingIds,
 }: {
   integrationId: string;
   accountId: string;
@@ -422,18 +459,30 @@ function filterAlreadyUploaded({
   monarchPendingIds: Set<string>;
 }) {
   const { newTransactions: newSettled, duplicateCount: settledDups } = filterDuplicateSettledTransactions(
-    integrationId, accountId, processed.settled, hooks.getSettledRefId, hooks.isUploadedId,
+    integrationId,
+    accountId,
+    processed.settled,
+    hooks.getSettledRefId,
+    hooks.isUploadedId,
   );
 
   const { newTransactions: unstoredPending, duplicateCount: storedPendingDups } = filterDuplicatePendingTransactions(
-    integrationId, accountId, processed.pending, hooks.getPendingRefId, hooks.isUploadedId,
+    integrationId,
+    accountId,
+    processed.pending,
+    hooks.getPendingRefId,
+    hooks.isUploadedId,
   );
 
-  const inMonarch = unstoredPending.filter((tx) => monarchPendingIds.has(hooks.getPendingRefId(tx as Record<string, unknown>)));
+  const inMonarch = unstoredPending.filter((tx) =>
+    monarchPendingIds.has(hooks.getPendingRefId(tx as Record<string, unknown>)),
+  );
   const newPending = unstoredPending.filter((tx) => !inMonarch.includes(tx));
 
   if (inMonarch.length > 0) {
-    debugLog(`[orchestrator] ${inMonarch.length} pending transaction(s) already in Monarch but missing from the dedup store — skipped and re-recorded`);
+    debugLog(
+      `[orchestrator] ${inMonarch.length} pending transaction(s) already in Monarch but missing from the dedup store — skipped and re-recorded`,
+    );
     saveRefsToDedupStore(
       integrationId,
       accountId,
@@ -452,7 +501,13 @@ function filterAlreadyUploaded({
 
 /** Run the `enrichTransactions` hook on the new transactions; without one they are ready as they are. */
 async function enrichNewTransactions({
-  api, accountId, hooks, newSettled, newPending, progressDialog, abortController,
+  api,
+  accountId,
+  hooks,
+  newSettled,
+  newPending,
+  progressDialog,
+  abortController,
 }) {
   const transactions = [...newSettled, ...newPending];
   if (!hooks.enrichTransactions || transactions.length === 0) return { newSettled, newPending };
@@ -493,10 +548,23 @@ async function enrichNewTransactions({
  * @returns {Promise<Object>} Transaction step result
  */
 async function executeTransactionStep({
-  integrationId, api, accountId, accountDisplayName, monarchAccountId, fromDate,
-  includePendingTransactions, storeTransactionDetailsInNotes, dedupSettled, dedupPending,
-  cardholderResolution, hooks, invalid = [], monarchPendingIds = new Set<string>(),
-  progressDialog, abortController, turn = null as AccountTurn | null,
+  integrationId,
+  api,
+  accountId,
+  accountDisplayName,
+  monarchAccountId,
+  fromDate,
+  includePendingTransactions,
+  storeTransactionDetailsInNotes,
+  dedupSettled,
+  dedupPending,
+  cardholderResolution,
+  hooks,
+  invalid = [],
+  monarchPendingIds = new Set<string>(),
+  progressDialog,
+  abortController,
+  turn = null as AccountTurn | null,
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
 
@@ -538,10 +606,19 @@ async function executeTransactionStep({
 
   // ── Dedup against already-uploaded ───────────────────────
   const { totalDuplicates, ...notUploaded } = filterAlreadyUploaded({
-    integrationId, accountId, processed, hooks, monarchPendingIds,
+    integrationId,
+    accountId,
+    processed,
+    hooks,
+    monarchPendingIds,
   });
   const { newSettled, newPending } = await enrichNewTransactions({
-    api, accountId, hooks, ...notUploaded, progressDialog, abortController,
+    api,
+    accountId,
+    hooks,
+    ...notUploaded,
+    progressDialog,
+    abortController,
   });
   const allNewTransactions = [...newSettled, ...newPending];
 
@@ -549,12 +626,13 @@ async function executeTransactionStep({
   // Invalid transactions turn the step into an error so they are noticed, even
   // though the valid ones were uploaded and the sync carries on.
   const invalidMessage = formatInvalidTransactionsMessage(invalid);
-  const reportResult = (uploadMessage: string) => progressDialog.updateStepStatus(
-    accountId,
-    'transactions',
-    invalidMessage ? 'error' : 'success',
-    invalidMessage ? `${uploadMessage}\n${invalidMessage}` : uploadMessage,
-  );
+  const reportResult = (uploadMessage: string) =>
+    progressDialog.updateStepStatus(
+      accountId,
+      'transactions',
+      invalidMessage ? 'error' : 'success',
+      invalidMessage ? `${uploadMessage}\n${invalidMessage}` : uploadMessage,
+    );
 
   if (allNewTransactions.length === 0) {
     reportResult(formatTransactionUploadMessage(0, 0, totalDuplicates));
@@ -565,12 +643,9 @@ async function executeTransactionStep({
 
     // ── Convert to CSV ─────────────────────────────────────
     progressDialog.updateStepStatus(accountId, 'transactions', 'processing', 'Converting...');
-    const csvData = convertTransactionsToMonarchCSV(
-      resolvedTx,
-      accountDisplayName,
-      hooks.buildTransactionNotes,
-      { storeTransactionDetailsInNotes },
-    );
+    const csvData = convertTransactionsToMonarchCSV(resolvedTx, accountDisplayName, hooks.buildTransactionNotes, {
+      storeTransactionDetailsInNotes,
+    });
 
     if (!csvData) {
       throw new Error('Failed to convert transactions to CSV');
@@ -599,9 +674,13 @@ async function executeTransactionStep({
       transactionRefs: dedupRefs,
       transactions: allNewTransactions as Array<{ date?: string; [key: string]: unknown }>,
       turn,
-      onProcessingUpdate: (update) => progressDialog.updateStepStatus(
-        accountId, 'transactions', 'processing', formatMonarchProcessingMessage(update),
-      ),
+      onProcessingUpdate: (update) =>
+        progressDialog.updateStepStatus(
+          accountId,
+          'transactions',
+          'processing',
+          formatMonarchProcessingMessage(update),
+        ),
     });
 
     if (uploadSuccess) {
@@ -634,7 +713,11 @@ async function executeTransactionStep({
  * @param {Array} params.invalid - Invalid source transactions skipped by the fetch hook
  */
 function saveLastSyncDate({
-  integrationId, accountId, fromDate, previousLastSyncDate, invalid,
+  integrationId,
+  accountId,
+  fromDate,
+  previousLastSyncDate,
+  invalid,
 }: {
   integrationId: string;
   accountId: string;
@@ -643,7 +726,10 @@ function saveLastSyncDate({
   invalid: InvalidSourceTransaction[];
 }): void {
   const lastSyncDate = resolveLastSyncDate({
-    today: getTodayLocal(), fromDate, previousLastSyncDate, invalid,
+    today: getTodayLocal(),
+    fromDate,
+    previousLastSyncDate,
+    invalid,
   });
   if (invalid.length > 0) {
     debugLog(`[orchestrator] ${invalid.length} invalid transactions skipped; lastSyncDate held at ${lastSyncDate}`);
@@ -674,27 +760,38 @@ function saveLastSyncDate({
  * @returns {Promise<Object>} Reconciliation result (includes settledRefIds)
  */
 async function executePhase2Reconciliation({
-  integrationId, accountId, phase1Result, rawPending, rawSettled, metadata, sourceDataComplete,
-  txIdPrefix, hooks, progressDialog, turn,
+  integrationId,
+  accountId,
+  phase1Result,
+  rawPending,
+  rawSettled,
+  metadata,
+  sourceDataComplete,
+  txIdPrefix,
+  hooks,
+  progressDialog,
+  turn,
 }) {
   try {
-    const result = hooks.reconcilePending ? await hooks.reconcilePending({
-      accountId,
-      pendingTag: phase1Result.pendingTag,
-      monarchPendingTransactions: phase1Result.monarchPendingTransactions,
-      metadata,
-    }) : await reconcileFetchedPendingTransactions({
-      txIdPrefix,
-      pendingTag: phase1Result.pendingTag,
-      monarchPendingTransactions: phase1Result.monarchPendingTransactions,
-      rawPending,
-      rawSettled,
-      getPendingIdFields: hooks.getPendingIdFields,
-      getSettledAmount: hooks.getSettledAmount,
-      getSettledRefId: hooks.getSettledRefId,
-      buildSettledNotes: hooks.buildSettledNotes,
-      sourceDataComplete,
-    });
+    const result = hooks.reconcilePending
+      ? await hooks.reconcilePending({
+          accountId,
+          pendingTag: phase1Result.pendingTag,
+          monarchPendingTransactions: phase1Result.monarchPendingTransactions,
+          metadata,
+        })
+      : await reconcileFetchedPendingTransactions({
+          txIdPrefix,
+          pendingTag: phase1Result.pendingTag,
+          monarchPendingTransactions: phase1Result.monarchPendingTransactions,
+          rawPending,
+          rawSettled,
+          getPendingIdFields: hooks.getPendingIdFields,
+          getSettledAmount: hooks.getSettledAmount,
+          getSettledRefId: hooks.getSettledRefId,
+          buildSettledNotes: hooks.buildSettledNotes,
+          sourceDataComplete,
+        });
 
     // Save settled ref IDs to dedup store so transaction upload skips them
     const settledRefIds = (result.settledRefIds || []) as (string | StoredTransaction)[];
@@ -718,9 +815,16 @@ async function executePhase2Reconciliation({
 
 /** The manifest with the capabilities of one account */
 function manifestForAccount<T extends Pick<IntegrationManifest, 'capabilitiesForAccount'> & { capabilities?: object }>(
-  manifest: T, account: Record<string, unknown>,
+  manifest: T,
+  account: Record<string, unknown>,
 ) {
-  return { ...manifest, capabilities: { ...manifest.capabilities, ...manifest.capabilitiesForAccount?.(account) } as Partial<IntegrationCapabilities> };
+  return {
+    ...manifest,
+    capabilities: {
+      ...manifest.capabilities,
+      ...manifest.capabilitiesForAccount?.(account),
+    } as Partial<IntegrationCapabilities>,
+  };
 }
 
 /**
@@ -782,27 +886,32 @@ export async function syncAccount({
 
   // Owner sync only applies when the account opted into owner mapping. The step
   // needs a txIdPrefix too, since the notes hash is the correlation handle.
-  const ownerSyncEnabled = Boolean(capabilities.hasCardholders)
-    && Boolean(txIdPrefix)
-    && getOwnerMode(integrationId, accountId) === CARDHOLDER.OWNER_MODE.ON;
+  const ownerSyncEnabled =
+    Boolean(capabilities.hasCardholders) &&
+    Boolean(txIdPrefix) &&
+    getOwnerMode(integrationId, accountId) === CARDHOLDER.OWNER_MODE.ON;
 
   // Retention window doubles as the Monarch scan window for follow-up passes
-  const retentionLookbackDays = (accountData?.transactionRetentionDays as number | undefined)
-    ?? TRANSACTION_RETENTION_DEFAULTS.DAYS;
-  const pendingEnabled = capabilities.hasPendingTransactions !== false && Boolean(hooks.reconcilePending
-    || (includePendingTransactions && txIdPrefix && hooks.getPendingIdFields));
+  const retentionLookbackDays =
+    (accountData?.transactionRetentionDays as number | undefined) ?? TRANSACTION_RETENTION_DEFAULTS.DAYS;
+  const pendingEnabled =
+    capabilities.hasPendingTransactions !== false &&
+    Boolean(hooks.reconcilePending || (includePendingTransactions && txIdPrefix && hooks.getPendingIdFields));
   const holdingsEnabled = isHoldingsStepEnabled(capabilities, hooks);
 
   // Initialize progress dialog steps
-  progressDialog.initSteps(accountId, buildSyncSteps({
-    hasCreditLimit: capabilities.hasCreditLimit,
-    includeTransactions: capabilities.hasTransactions,
-    includePending: pendingEnabled,
-    includeOwnerSync: ownerSyncEnabled,
-    includeHoldings: holdingsEnabled,
-    includeClose: finalSync,
-    transactionsUnavailable: Boolean(capabilities.transactionsUnavailable),
-  }));
+  progressDialog.initSteps(
+    accountId,
+    buildSyncSteps({
+      hasCreditLimit: capabilities.hasCreditLimit,
+      includeTransactions: capabilities.hasTransactions,
+      includePending: pendingEnabled,
+      includeOwnerSync: ownerSyncEnabled,
+      includeHoldings: holdingsEnabled,
+      includeClose: finalSync,
+      transactionsUnavailable: Boolean(capabilities.transactionsUnavailable),
+    }),
+  );
   if (capabilities.transactionsUnavailable) {
     progressDialog.updateStepStatus(accountId, 'transactions', 'skipped', capabilities.transactionsUnavailable);
   }
@@ -842,9 +951,16 @@ export async function syncAccount({
 
     // ── STEP 1: Credit Limit Sync ──────────────────────────
     if (capabilities.hasCreditLimit) {
-      await timer.measure('credit limit', () => executeCreditLimitStep({
-        integrationId, accountId, monarchAccountId, api, progressDialog, abortController,
-      }));
+      await timer.measure('credit limit', () =>
+        executeCreditLimitStep({
+          integrationId,
+          accountId,
+          monarchAccountId,
+          api,
+          progressDialog,
+          abortController,
+        }),
+      );
     }
 
     // ── STEP 2: Phase 1 — Fetch Monarch Pending Transactions ─
@@ -854,26 +970,31 @@ export async function syncAccount({
 
     if (pendingEnabled && capabilities.hasTransactions) {
       if (abortController.signal.aborted) throw new Error('Cancelled');
-      progressDialog.updateStepStatus(accountId, 'pending', 'processing', 'Checking Monarch for pending transactions...');
+      progressDialog.updateStepStatus(
+        accountId,
+        'pending',
+        'processing',
+        'Checking Monarch for pending transactions...',
+      );
 
       try {
         // Use account's transactionRetentionDays as the Monarch search window
-        const retentionDays = (accountData?.transactionRetentionDays as number | undefined)
-          ?? TRANSACTION_RETENTION_DEFAULTS.DAYS;
+        const retentionDays =
+          (accountData?.transactionRetentionDays as number | undefined) ?? TRANSACTION_RETENTION_DEFAULTS.DAYS;
         const monarchLookbackDays = retentionDays > 0 ? retentionDays : 365;
 
-        phase1Result = await timer.measure('pending check', () => fetchMonarchPendingTransactions(monarchAccountId, monarchLookbackDays));
+        phase1Result = await timer.measure('pending check', () =>
+          fetchMonarchPendingTransactions(monarchAccountId, monarchLookbackDays),
+        );
 
         if (!phase1Result.noPendingTag && !phase1Result.noPendingTransactions && phase1Result.oldestPendingDate) {
           // Extend source fetch window to cover the oldest pending transaction
-          const extendedDate = computeExtendedFromDate(
-            fromDate,
-            phase1Result.oldestPendingDate,
-            retentionDays,
-          );
+          const extendedDate = computeExtendedFromDate(fromDate, phase1Result.oldestPendingDate, retentionDays);
 
           if (extendedDate !== fromDate) {
-            debugLog(`[orchestrator] Extended fromDate from ${fromDate} to ${extendedDate} to cover pending transactions`);
+            debugLog(
+              `[orchestrator] Extended fromDate from ${fromDate} to ${extendedDate} to cover pending transactions`,
+            );
             effectiveFromDate = extendedDate;
           }
         }
@@ -891,20 +1012,23 @@ export async function syncAccount({
       try {
         // Loading from the institution is often the longest wait, so it shows on
         // its own row rather than as part of the pending check
-        const showLoading = (message: string) => progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message);
+        const showLoading = (message: string) =>
+          progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message);
         if (phase1Result) progressDialog.updateStepStatus(accountId, 'pending', 'pending', 'Waiting for transactions');
         showLoading('Loading transactions...');
-        fetchData = await timer.measure('load transactions', () => fetchAndSeparateTransactions({
-          integrationId,
-          accountId,
-          api,
-          fromDate: effectiveFromDate,
-          txIdPrefix,
-          hooks,
-          abortController,
-          finalSync,
-          onProgress: showLoading,
-        }));
+        fetchData = await timer.measure('load transactions', () =>
+          fetchAndSeparateTransactions({
+            integrationId,
+            accountId,
+            api,
+            fromDate: effectiveFromDate,
+            txIdPrefix,
+            hooks,
+            abortController,
+            finalSync,
+            onProgress: showLoading,
+          }),
+        );
         // The upload waits for the balance step, so the step is not running meanwhile
         progressDialog.updateStepStatus(accountId, 'transactions', 'pending', '');
       } catch (error) {
@@ -922,21 +1046,33 @@ export async function syncAccount({
     if (pendingEnabled && fetchData && phase1Result) {
       if (phase1Result.noPendingTag || phase1Result.noPendingTransactions) {
         const msg = formatReconciliationMessage({
-          success: true, settled: 0, cancelled: 0, failed: 0, error: null, settledRefIds: [],
+          success: true,
+          settled: 0,
+          cancelled: 0,
+          failed: 0,
+          error: null,
+          settledRefIds: [],
           noPendingTag: phase1Result.noPendingTag,
           noPendingTransactions: phase1Result.noPendingTransactions,
         });
         progressDialog.updateStepStatus(accountId, 'pending', 'success', msg);
       } else {
         progressDialog.updateStepStatus(accountId, 'pending', 'processing', 'Reconciling...');
-        await timer.measure('reconcile pending', () => executePhase2Reconciliation({
-          integrationId, accountId, phase1Result,
-          rawPending: fetchData.rawPending,
-          rawSettled: fetchData.rawSettled,
-          metadata: fetchData.metadata,
-          sourceDataComplete: fetchData.sourceDataComplete,
-          txIdPrefix, hooks, progressDialog, turn,
-        }));
+        await timer.measure('reconcile pending', () =>
+          executePhase2Reconciliation({
+            integrationId,
+            accountId,
+            phase1Result,
+            rawPending: fetchData.rawPending,
+            rawSettled: fetchData.rawSettled,
+            metadata: fetchData.metadata,
+            sourceDataComplete: fetchData.sourceDataComplete,
+            txIdPrefix,
+            hooks,
+            progressDialog,
+            turn,
+          }),
+        );
       }
     }
 
@@ -945,10 +1081,24 @@ export async function syncAccount({
     // transaction is uploaded, so the steps run in the order the dialog lists.
     let balanceResult: BalanceUploadResult | null = null;
     try {
-      balanceResult = await timer.measure('balance', () => executeBalanceStep({
-        integrationId, manifest, hooks, api, account, accountDisplayName, monarchAccountId,
-        fromDate, firstSync, reconstructBalance, fetchData, finalSync, progressDialog, abortController,
-      }));
+      balanceResult = await timer.measure('balance', () =>
+        executeBalanceStep({
+          integrationId,
+          manifest,
+          hooks,
+          api,
+          account,
+          accountDisplayName,
+          monarchAccountId,
+          fromDate,
+          firstSync,
+          reconstructBalance,
+          fetchData,
+          finalSync,
+          progressDialog,
+          abortController,
+        }),
+      );
       if (!balanceResult.success) throw new Error(balanceResult.message);
     } catch (error) {
       recordFailure('balance', error, 'balance');
@@ -962,14 +1112,16 @@ export async function syncAccount({
     if (fetchData && capabilities.hasCardholders && hooks.extractCardholder) {
       try {
         progressDialog.updateStepStatus(accountId, 'transactions', 'processing', 'Resolving cardholders...');
-        cardholderResolution = await timer.measure('cardholders', () => syncCardholders({
-          integrationId,
-          accountId,
-          transactions: [...fetchData.rawSettled, ...fetchData.rawPending],
-          extract: hooks.extractCardholder,
-          today: getTodayLocal(),
-          promptForMember: showCardholderSelector,
-        }));
+        cardholderResolution = await timer.measure('cardholders', () =>
+          syncCardholders({
+            integrationId,
+            accountId,
+            transactions: [...fetchData.rawSettled, ...fetchData.rawPending],
+            extract: hooks.extractCardholder,
+            today: getTodayLocal(),
+            promptForMember: showCardholderSelector,
+          }),
+        );
       } catch (error) {
         debugLog('[orchestrator] Cardholder resolution failed, continuing without owner/tag:', error);
       }
@@ -978,16 +1130,29 @@ export async function syncAccount({
     // ── STEP 4: Process, Dedup & Upload Transactions ───────
     if (fetchData) {
       try {
-        txStepResult = await timer.measure('upload transactions', () => executeTransactionStep({
-          integrationId, api, accountId, accountDisplayName, monarchAccountId, fromDate,
-          includePendingTransactions, storeTransactionDetailsInNotes,
-          dedupSettled: fetchData.dedupSettled,
-          dedupPending: fetchData.dedupPending,
-          cardholderResolution,
-          monarchPendingIds: txIdPrefix
-            ? collectMonarchPendingIds(txIdPrefix, phase1Result?.monarchPendingTransactions) : undefined,
-          hooks, invalid: fetchData.invalid, progressDialog, abortController, turn,
-        }));
+        txStepResult = await timer.measure('upload transactions', () =>
+          executeTransactionStep({
+            integrationId,
+            api,
+            accountId,
+            accountDisplayName,
+            monarchAccountId,
+            fromDate,
+            includePendingTransactions,
+            storeTransactionDetailsInNotes,
+            dedupSettled: fetchData.dedupSettled,
+            dedupPending: fetchData.dedupPending,
+            cardholderResolution,
+            monarchPendingIds: txIdPrefix
+              ? collectMonarchPendingIds(txIdPrefix, phase1Result?.monarchPendingTransactions)
+              : undefined,
+            hooks,
+            invalid: fetchData.invalid,
+            progressDialog,
+            abortController,
+            turn,
+          }),
+        );
       } catch (error) {
         recordFailure('transactions', error, 'upload_transactions');
       }
@@ -997,7 +1162,8 @@ export async function syncAccount({
     // when the account's steps are done, so this replaces it before then.
     if (balanceResult?.balanceChange && txStepResult) {
       progressDialog.updateBalanceChange(accountId, {
-        ...balanceResult.balanceChange, transactionCount: txStepResult.uploadedCount,
+        ...balanceResult.balanceChange,
+        transactionCount: txStepResult.uploadedCount,
       });
     }
 
@@ -1008,22 +1174,32 @@ export async function syncAccount({
     if (ownerSyncEnabled && capabilities.hasTransactions && !txStepResult) {
       progressDialog.updateStepStatus(accountId, 'ownerSync', 'skipped', 'Transactions not synced');
     } else if (ownerSyncEnabled && capabilities.hasTransactions) {
-      await timer.measure('owners', () => executeOwnerSyncStep({
-        accountId,
-        monarchAccountId,
-        txIdPrefix,
-        ownerAssignments: txStepResult?.ownerAssignments ?? new Map(),
-        lookbackDays: retentionLookbackDays > 0 ? retentionLookbackDays : 365,
-        progressDialog,
-      }));
+      await timer.measure('owners', () =>
+        executeOwnerSyncStep({
+          accountId,
+          monarchAccountId,
+          txIdPrefix,
+          ownerAssignments: txStepResult?.ownerAssignments ?? new Map(),
+          lookbackDays: retentionLookbackDays > 0 ? retentionLookbackDays : 365,
+          progressDialog,
+        }),
+      );
     }
 
     // ── STEP 4.95: Holdings (opt-in, non-fatal) ────────────
     if (holdingsEnabled) {
       if (abortController.signal.aborted) throw new Error('Cancelled');
-      await timer.measure('holdings', () => executeHoldingsStep({
-        integrationId, accountId, monarchAccountId, api, hooks, progressDialog, monarchAccount,
-      }));
+      await timer.measure('holdings', () =>
+        executeHoldingsStep({
+          integrationId,
+          accountId,
+          monarchAccountId,
+          api,
+          hooks,
+          progressDialog,
+          monarchAccount,
+        }),
+      );
     }
 
     if (failures.length > 0) throw new Error(failures.join('; '));
@@ -1057,7 +1233,9 @@ export async function syncAccount({
     const summaryParts = [];
     if (txStepResult?.success) summaryParts.push('Transactions synced');
     if (invalidTransactions.length > 0) {
-      summaryParts.push(`${invalidTransactions.length} invalid transaction${invalidTransactions.length === 1 ? '' : 's'} skipped`);
+      summaryParts.push(
+        `${invalidTransactions.length} invalid transaction${invalidTransactions.length === 1 ? '' : 's'} skipped`,
+      );
     }
     summaryParts.push('Balance uploaded');
 
@@ -1077,7 +1255,10 @@ export async function syncAccount({
     }
 
     return {
-      success: false, message: error.message, uploadedCount: uploadedCount(), problem: firstProblem ?? describeProblem(error, 'other'),
+      success: false,
+      message: error.message,
+      uploadedCount: uploadedCount(),
+      problem: firstProblem ?? describeProblem(error, 'other'),
     };
   } finally {
     await turn?.finish();
@@ -1097,10 +1278,7 @@ export interface PreparedAccount {
 }
 
 /** Outcome of preparing one account: ready, skipped by the user, or cancelled. */
-export type PrepareResult =
-  | { prepared: PreparedAccount }
-  | { skipped: true }
-  | { cancelled: true; message: string };
+export type PrepareResult = { prepared: PreparedAccount } | { skipped: true } | { cancelled: true; message: string };
 
 /**
  * Prepare one account for syncing: resolve its Monarch mapping (creating the
@@ -1112,7 +1290,13 @@ export type PrepareResult =
  * later than a normal sync would, which would leave a gap.
  */
 export async function prepareAccountForSync({
-  integrationId, manifest: integrationManifest, hooks, api, account, accountDisplayName, startDate = null,
+  integrationId,
+  manifest: integrationManifest,
+  hooks,
+  api,
+  account,
+  accountDisplayName,
+  startDate = null,
   loadMonarchAccounts = undefined,
 }): Promise<PrepareResult> {
   const { accountId } = account;
@@ -1167,7 +1351,12 @@ export async function prepareAccountForSync({
     if (confirmed) {
       return {
         prepared: {
-          account, accountDisplayName, monarchAccount, fromDate: defaultDate, reconstructBalance: true, firstSync,
+          account,
+          accountDisplayName,
+          monarchAccount,
+          fromDate: defaultDate,
+          reconstructBalance: true,
+          firstSync,
         },
       };
     }
@@ -1191,7 +1380,12 @@ export async function prepareAccountForSync({
 
   return {
     prepared: {
-      account, accountDisplayName, monarchAccount, fromDate, reconstructBalance, firstSync,
+      account,
+      accountDisplayName,
+      monarchAccount,
+      fromDate,
+      reconstructBalance,
+      firstSync,
     },
   };
 }
@@ -1210,11 +1404,14 @@ export async function prepareAccountForSync({
  * @param {string} params.accountDisplayName - Display name for the account
  * @returns {Promise<{success: boolean, message: string, skipped?: boolean}>}
  */
-export async function prepareAndSyncAccount({
-  integrationId, manifest, hooks, api, account, accountDisplayName,
-}) {
+export async function prepareAndSyncAccount({ integrationId, manifest, hooks, api, account, accountDisplayName }) {
   const result = await prepareAccountForSync({
-    integrationId, manifest, hooks, api, account, accountDisplayName,
+    integrationId,
+    manifest,
+    hooks,
+    api,
+    account,
+    accountDisplayName,
   });
 
   if ('skipped' in result) return { success: true, message: 'Skipped', skipped: true };

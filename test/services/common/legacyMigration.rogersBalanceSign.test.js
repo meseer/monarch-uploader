@@ -50,7 +50,9 @@ describe('migrateRogersBankBalanceSign', () => {
   });
 
   test('runs only once', () => {
-    const store = useInMemoryGmStorage({ [KEY]: JSON.stringify([{ rogersbankAccount: { id: 'a' }, invertBalance: true }]) });
+    const store = useInMemoryGmStorage({
+      [KEY]: JSON.stringify([{ rogersbankAccount: { id: 'a' }, invertBalance: true }]),
+    });
 
     migrateRogersBankBalanceSign();
     expect(migrateRogersBankBalanceSign()).toBe(0);
@@ -74,7 +76,10 @@ describe('migrateRogersBankBalanceSign', () => {
 
     migrateRogersBankBalanceSign();
 
-    expect(JSON.parse(store.get('rogersbank_config')).settings).toEqual({ lookbackDays: 7, balanceSignConvention: 'standard' });
+    expect(JSON.parse(store.get('rogersbank_config')).settings).toEqual({
+      lookbackDays: 7,
+      balanceSignConvention: 'standard',
+    });
   });
 
   test('skips entries that are not accounts', () => {
@@ -96,7 +101,9 @@ describe('migrateRogersBankBalanceSign', () => {
   });
 
   test('runs at startup', () => {
-    const store = useInMemoryGmStorage({ [KEY]: JSON.stringify([{ rogersbankAccount: { id: 'a' }, invertBalance: false }]) });
+    const store = useInMemoryGmStorage({
+      [KEY]: JSON.stringify([{ rogersbankAccount: { id: 'a' }, invertBalance: false }]),
+    });
 
     migrateAllLegacyStorage();
 

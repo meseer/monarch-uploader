@@ -139,7 +139,4 @@ export interface SinkCategory {
 // ============================================================
 
 /** Factory function for creating a data sink. */
-export type CreateSinkFunction = (
-  httpClient: HttpClient,
-  storage: StorageAdapter,
-) => DataSink;
+export type CreateSinkFunction = (httpClient: HttpClient, storage: StorageAdapter) => DataSink;

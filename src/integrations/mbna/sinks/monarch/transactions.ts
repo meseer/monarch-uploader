@@ -215,10 +215,12 @@ export function processMbnaTransactions(
   const settled = settledTransactions.map((tx) => processTransaction(tx, { isPending: false }));
 
   const pending = includePending
-    ? pendingTransactions.map((tx) => processTransaction(tx, {
-      isPending: true,
-      pendingId: tx.generatedId || null,
-    }))
+    ? pendingTransactions.map((tx) =>
+        processTransaction(tx, {
+          isPending: true,
+          pendingId: tx.generatedId || null,
+        }),
+      )
     : [];
 
   debugLog('Processed MBNA transactions:', {
@@ -299,7 +301,10 @@ export async function resolveMbnaCategories(
 
   // Resolve categories: stored mappings → auto-match → collect for manual prompt
   const resolvedMap = new Map<number, string>(); // tx index → resolvedMonarchCategory
-  const uniqueMerchants = new Map<string, { resolved?: string; needsManual?: boolean; exampleTx?: ProcessedMbnaTransaction }>();
+  const uniqueMerchants = new Map<
+    string,
+    { resolved?: string; needsManual?: boolean; exampleTx?: ProcessedMbnaTransaction }
+  >();
 
   for (let i = 0; i < transactions.length; i += 1) {
     const tx = transactions[i];

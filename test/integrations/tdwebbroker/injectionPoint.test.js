@@ -50,7 +50,9 @@ describe('selectAccountPageAccounts', () => {
   });
 
   it('decodes the id and finds nothing for an unknown or missing one', () => {
-    expect(selectAccountPageAccounts(accounts, '#/page/account/holdings?accountId=api%2Did%2Dcad').map((a) => a.accountId)).toEqual([CAD_NO]);
+    expect(
+      selectAccountPageAccounts(accounts, '#/page/account/holdings?accountId=api%2Did%2Dcad').map((a) => a.accountId),
+    ).toEqual([CAD_NO]);
     expect(selectAccountPageAccounts(accounts, '#/page/account/holdings?accountId=nope')).toEqual([]);
     expect(selectAccountPageAccounts(accounts, '#/page/home/summary')).toEqual([]);
   });

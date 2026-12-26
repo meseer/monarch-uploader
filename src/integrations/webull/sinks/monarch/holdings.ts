@@ -49,15 +49,17 @@ function toNumber(value: unknown): number | null {
 export function normalizePosition(record: WebullRawPosition): WebullPosition | null {
   const item = record.items?.[0];
   const ticker = item?.ticker ?? record.ticker;
-  const symbol = String(ticker?.symbol || item?.symbol || record.symbol || '').trim().toUpperCase();
+  const symbol = String(ticker?.symbol || item?.symbol || record.symbol || '')
+    .trim()
+    .toUpperCase();
   const tickerId = ticker?.tickerId ?? item?.tickerId;
-  const key = tickerId !== undefined && tickerId !== null && String(tickerId).trim()
-    ? String(tickerId).trim()
-    : symbol;
+  const key = tickerId !== undefined && tickerId !== null && String(tickerId).trim() ? String(tickerId).trim() : symbol;
   const quantity = toNumber(record.quantity ?? item?.quantity);
   if (!key || quantity === null) return null;
 
-  const currency = String(record.currency || item?.currency || ticker?.currencyCode || 'CAD').trim().toUpperCase();
+  const currency = String(record.currency || item?.currency || ticker?.currencyCode || 'CAD')
+    .trim()
+    .toUpperCase();
   const description = String(ticker?.name || ticker?.tinyName || symbol).trim();
   const listingMarket = String(ticker?.disExchangeCode || ticker?.exchangeCode || '').trim();
   const averageCost = toNumber(record.costPrice ?? item?.costPrice);
@@ -114,7 +116,9 @@ export async function fetchWebullPositions(api: unknown, accountId: string): Pro
 
   let hasCadCash = false;
   for (const entry of snapshot.currencyCapital as WebullCurrencyCapital[]) {
-    const currency = String(entry.currency || '').trim().toUpperCase();
+    const currency = String(entry.currency || '')
+      .trim()
+      .toUpperCase();
     if (!MONARCH_CASH_SECURITY_IDS[currency]) continue;
     const cash = toNumber(entry.totalCash) ?? 0;
     if (currency === 'CAD') hasCadCash = true;

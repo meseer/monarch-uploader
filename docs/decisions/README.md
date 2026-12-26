@@ -33,6 +33,7 @@ ADRs are **immutable once accepted**. If a decision changes, a new ADR is writte
 | [013](013-fistful-records-what-was-uploaded.md) | Fistful Records What Was Uploaded | Draft | 2026-12-26 |
 | [014](014-setup-kept-on-fistful.md) | The Setup Is Kept on Fistful in Parts, and Locked Where It Is About Accounts | Accepted | 2026-12-26 |
 | [015](015-oxlint-and-typescript-7.md) | Lint with Oxlint so TypeScript Can Move to 7 | Accepted | 2026-12-26 |
+| [016](016-format-with-oxfmt.md) | Format with oxfmt | Accepted | 2026-12-26 |
 
 ## Template
 

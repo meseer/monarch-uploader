@@ -9,7 +9,9 @@ vi.mock('../../../src/core/utils', () => ({ debugLog: vi.fn() }));
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 vi.mock('../../../src/services/common/multiAccountSync', () => ({ syncAccountsTogether: vi.fn() }));
 vi.mock('../../../src/ui/components/settingsModal', () => ({ showSettingsModal: vi.fn() }));
-vi.mock('../../../src/services/auth', () => ({ default: { getMonarchCredentials: vi.fn(() => ({ csrfToken: 'test' })) } }));
+vi.mock('../../../src/services/auth', () => ({
+  default: { getMonarchCredentials: vi.fn(() => ({ csrfToken: 'test' })) },
+}));
 
 /** A page whose content sits two shadow roots deep; returns the inner root */
 function renderPage() {
@@ -30,10 +32,21 @@ function buildEntry({ mode = {}, manifest = {} } = {}) {
       selectors: [],
       isSPA: true,
       shadowDom: true,
-      pageModes: [{ id: 'home', urlPattern: /.*/, uiType: 'all-accounts', selectors: [{ selector: '.sidebar', insertMethod: 'insertBefore' }], ...mode }],
+      pageModes: [
+        {
+          id: 'home',
+          urlPattern: /.*/,
+          uiType: 'all-accounts',
+          selectors: [{ selector: '.sidebar', insertMethod: 'insertBefore' }],
+          ...mode,
+        },
+      ],
       skipPatterns: [],
     },
-    api: { checkConnection: vi.fn(async () => {}), getAccountsSummary: vi.fn(async () => [{ accountId: 'a', displayName: 'A' }]) },
+    api: {
+      checkConnection: vi.fn(async () => {}),
+      getAccountsSummary: vi.fn(async () => [{ accountId: 'a', displayName: 'A' }]),
+    },
     syncHooks: {},
   };
 }
@@ -46,7 +59,10 @@ describe('generic UI inside shadow roots', () => {
     vi.clearAllMocks();
     syncAccountsTogether.mockResolvedValue({ success: 1, failed: 0, skipped: 0, closed: 0, cancelled: false });
   });
-  afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  });
 
   it('finds elements at any shadow depth, outer ones first', () => {
     const inner = renderPage();

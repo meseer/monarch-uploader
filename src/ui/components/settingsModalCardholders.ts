@@ -67,8 +67,9 @@ function createToggleSetting({
 }): HTMLElement {
   const row = document.createElement('div');
   row.id = id;
-  row.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 12px; '
-    + 'padding: 8px 12px; background: var(--mu-bg-primary, white); border-radius: 6px; margin-bottom: 8px;';
+  row.style.cssText =
+    'display: flex; align-items: center; justify-content: space-between; gap: 12px; ' +
+    'padding: 8px 12px; background: var(--mu-bg-primary, white); border-radius: 6px; margin-bottom: 8px;';
 
   const labelDiv = document.createElement('div');
   labelDiv.style.cssText = 'flex-grow: 1; min-width: 0;';
@@ -88,7 +89,8 @@ function createToggleSetting({
   if (disabled && disabledHint) {
     const hintDiv = document.createElement('div');
     hintDiv.id = `${id}-hint`;
-    hintDiv.style.cssText = 'font-size: 11px; color: var(--mu-text-secondary, #666); font-style: italic; margin-top: 2px;';
+    hintDiv.style.cssText =
+      'font-size: 11px; color: var(--mu-text-secondary, #666); font-style: italic; margin-top: 2px;';
     hintDiv.textContent = disabledHint;
     labelDiv.appendChild(hintDiv);
   }
@@ -100,14 +102,16 @@ function createToggleSetting({
   toggleContainer.style.cssText = `flex-shrink: 0;${disabled ? ' opacity: 0.5; pointer-events: none;' : ''}`;
   // Swallow the change when disabled rather than relying on pointer-events
   // alone, so a keyboard or programmatic activation cannot write the setting.
-  toggleContainer.appendChild(createToggleSwitch(
-    isEnabled,
-    (value: boolean) => {
-      if (disabled) return;
-      onChange(value);
-    },
-    false,
-  ));
+  toggleContainer.appendChild(
+    createToggleSwitch(
+      isEnabled,
+      (value: boolean) => {
+        if (disabled) return;
+        onChange(value);
+      },
+      false,
+    ),
+  );
   toggleContainer.addEventListener('click', (e: Event) => e.stopPropagation());
   row.appendChild(toggleContainer);
 
@@ -139,8 +143,9 @@ function createSelectSetting({
 }): HTMLElement {
   const row = document.createElement('div');
   row.id = id;
-  row.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 12px; '
-    + 'padding: 8px 12px; background: var(--mu-bg-primary, white); border-radius: 6px; margin-bottom: 8px;';
+  row.style.cssText =
+    'display: flex; align-items: center; justify-content: space-between; gap: 12px; ' +
+    'padding: 8px 12px; background: var(--mu-bg-primary, white); border-radius: 6px; margin-bottom: 8px;';
 
   const labelDiv = document.createElement('div');
   labelDiv.style.cssText = 'flex-grow: 1; min-width: 0;';
@@ -159,8 +164,9 @@ function createSelectSetting({
 
   const select = document.createElement('select');
   select.id = `${id}-select`;
-  select.style.cssText = 'padding: 4px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; '
-    + 'font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333); flex-shrink: 0;';
+  select.style.cssText =
+    'padding: 4px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; ' +
+    'font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333); flex-shrink: 0;';
 
   options.forEach((option) => {
     const opt = document.createElement('option');
@@ -243,8 +249,9 @@ function createLabelInput(
   input.id = `cardholder-label-input-${entry.cardLast4 || cardholderName.replace(/\s+/g, '-').toLowerCase()}`;
   input.value = entry.label || '';
   input.placeholder = 'Tag label';
-  input.style.cssText = 'width: 140px; padding: 4px 8px; border: 1px solid var(--mu-input-border, #ccc); '
-    + 'border-radius: 4px; font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
+  input.style.cssText =
+    'width: 140px; padding: 4px 8px; border: 1px solid var(--mu-input-border, #ccc); ' +
+    'border-radius: 4px; font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
 
   input.addEventListener('change', () => {
     const newLabel = input.value.trim();
@@ -283,8 +290,9 @@ function createMemberSelect(
 ): HTMLSelectElement {
   const select = document.createElement('select');
   select.id = `cardholder-member-select-${entry.cardLast4 || cardholderName.replace(/\s+/g, '-').toLowerCase()}`;
-  select.style.cssText = 'padding: 4px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; '
-    + 'font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
+  select.style.cssText =
+    'padding: 4px 8px; border: 1px solid var(--mu-input-border, #ccc); border-radius: 4px; ' +
+    'font-size: 13px; background: var(--mu-input-bg, white); color: var(--mu-text-primary, #333);';
 
   const sharedOption = document.createElement('option');
   sharedOption.value = SHARED_VALUE;
@@ -301,19 +309,23 @@ function createMemberSelect(
   });
 
   select.addEventListener('change', () => {
-    const updates: Partial<CardholderEntry> = select.value === SHARED_VALUE
-      ? {
-        monarchUserId: null, monarchUserName: null, isShared: true, matchType: 'manual',
-      }
-      : (() => {
-        const member = members.find((m) => m.id === select.value);
-        return {
-          monarchUserId: member?.id ?? null,
-          monarchUserName: member?.name ?? null,
-          isShared: false,
-          matchType: 'manual' as const,
-        };
-      })();
+    const updates: Partial<CardholderEntry> =
+      select.value === SHARED_VALUE
+        ? {
+            monarchUserId: null,
+            monarchUserName: null,
+            isShared: true,
+            matchType: 'manual',
+          }
+        : (() => {
+            const member = members.find((m) => m.id === select.value);
+            return {
+              monarchUserId: member?.id ?? null,
+              monarchUserName: member?.name ?? null,
+              isShared: false,
+              matchType: 'manual' as const,
+            };
+          })();
 
     if (saveCardholderEntry(integrationId, accountId, cardholderName, updates)) {
       toast.show(
@@ -360,8 +372,9 @@ function createCardholderRow({
 
   const row = document.createElement('div');
   row.id = `cardholder-row-${rowId}`;
-  row.style.cssText = 'display: flex; align-items: center; gap: 10px; padding: 10px; '
-    + `border-bottom: 1px solid var(--mu-border, #f0f0f0); background: ${index % 2 === 0 ? 'var(--mu-bg-primary, #fff)' : 'var(--mu-bg-secondary, #fafafa)'};`;
+  row.style.cssText =
+    'display: flex; align-items: center; gap: 10px; padding: 10px; ' +
+    `border-bottom: 1px solid var(--mu-border, #f0f0f0); background: ${index % 2 === 0 ? 'var(--mu-bg-primary, #fff)' : 'var(--mu-bg-secondary, #fafafa)'};`;
 
   // Identity
   const info = document.createElement('div');
@@ -420,53 +433,59 @@ function createModeSettings(
 ): DocumentFragment {
   const fragment = document.createDocumentFragment();
 
-  fragment.appendChild(createToggleSetting({
-    id: `cardholder-owner-mode-${accountId}`,
-    title: 'Map cardholder to Monarch owner',
-    // Unmapped cardholders assign nothing at all — the account-level owner
-    // governs them. They do NOT get set to "Shared".
-    description: 'Sets the transaction Owner. Requires a matching Monarch household member; '
-      + 'unmapped cardholders are left to the account owner.',
-    isEnabled: ownerMode === CARDHOLDER.OWNER_MODE.ON,
-    // Same rule as the account-creation dialog, from one shared helper
-    disabled: !ownerMappingAvailable,
-    disabledHint: 'Not available for single-member households — the account owner already covers this.',
-    onChange: (isEnabled) => {
-      const value = isEnabled ? CARDHOLDER.OWNER_MODE.ON : CARDHOLDER.OWNER_MODE.OFF;
-      const success = accountService.updateAccountInList(integrationId, accountId, {
-        [ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE]: value,
-      });
-      if (success) {
-        toast.show(`Owner mapping ${isEnabled ? 'enabled' : 'disabled'}`, 'info');
-        if (onRefresh) setTimeout(onRefresh, 300);
-      } else {
-        toast.show('Failed to update setting', 'error');
-      }
-    },
-  }));
+  fragment.appendChild(
+    createToggleSetting({
+      id: `cardholder-owner-mode-${accountId}`,
+      title: 'Map cardholder to Monarch owner',
+      // Unmapped cardholders assign nothing at all — the account-level owner
+      // governs them. They do NOT get set to "Shared".
+      description:
+        'Sets the transaction Owner. Requires a matching Monarch household member; ' +
+        'unmapped cardholders are left to the account owner.',
+      isEnabled: ownerMode === CARDHOLDER.OWNER_MODE.ON,
+      // Same rule as the account-creation dialog, from one shared helper
+      disabled: !ownerMappingAvailable,
+      disabledHint: 'Not available for single-member households — the account owner already covers this.',
+      onChange: (isEnabled) => {
+        const value = isEnabled ? CARDHOLDER.OWNER_MODE.ON : CARDHOLDER.OWNER_MODE.OFF;
+        const success = accountService.updateAccountInList(integrationId, accountId, {
+          [ACCOUNT_SETTINGS.CARDHOLDER_OWNER_MODE]: value,
+        });
+        if (success) {
+          toast.show(`Owner mapping ${isEnabled ? 'enabled' : 'disabled'}`, 'info');
+          if (onRefresh) setTimeout(onRefresh, 300);
+        } else {
+          toast.show('Failed to update setting', 'error');
+        }
+      },
+    }),
+  );
 
-  fragment.appendChild(createSelectSetting({
-    id: `cardholder-tag-mode-${accountId}`,
-    title: 'Tag transactions with cardholder',
-    description: 'Adds the cardholder label as a Monarch tag. '
-      + '"Auto" only tags once two or more cardholders have been detected.',
-    options: [
-      { value: CARDHOLDER.TAG_MODE.OFF, label: 'Off' },
-      { value: CARDHOLDER.TAG_MODE.AUTO, label: 'Auto' },
-      { value: CARDHOLDER.TAG_MODE.ALWAYS, label: 'Always' },
-    ],
-    currentValue: tagMode,
-    onChange: (value) => {
-      const success = accountService.updateAccountInList(integrationId, accountId, {
-        [ACCOUNT_SETTINGS.CARDHOLDER_TAG_MODE]: value,
-      });
-      if (success) {
-        toast.show(`Cardholder tagging set to "${value}"`, 'info');
-      } else {
-        toast.show('Failed to update setting', 'error');
-      }
-    },
-  }));
+  fragment.appendChild(
+    createSelectSetting({
+      id: `cardholder-tag-mode-${accountId}`,
+      title: 'Tag transactions with cardholder',
+      description:
+        'Adds the cardholder label as a Monarch tag. ' +
+        '"Auto" only tags once two or more cardholders have been detected.',
+      options: [
+        { value: CARDHOLDER.TAG_MODE.OFF, label: 'Off' },
+        { value: CARDHOLDER.TAG_MODE.AUTO, label: 'Auto' },
+        { value: CARDHOLDER.TAG_MODE.ALWAYS, label: 'Always' },
+      ],
+      currentValue: tagMode,
+      onChange: (value) => {
+        const success = accountService.updateAccountInList(integrationId, accountId, {
+          [ACCOUNT_SETTINGS.CARDHOLDER_TAG_MODE]: value,
+        });
+        if (success) {
+          toast.show(`Cardholder tagging set to "${value}"`, 'info');
+        } else {
+          toast.show('Failed to update setting', 'error');
+        }
+      },
+    }),
+  );
 
   return fragment;
 }
@@ -515,17 +534,13 @@ export function renderCardholderMappingsSection(
   // which would be the more misleading of the two flickers.
   const modeContainer = document.createElement('div');
   modeContainer.id = `cardholders-modes-${integrationId}-${accountId}`;
-  modeContainer.appendChild(
-    createModeSettings(integrationId, accountId, ownerMode, tagMode, onRefresh, true),
-  );
+  modeContainer.appendChild(createModeSettings(integrationId, accountId, ownerMode, tagMode, onRefresh, true));
   section.appendChild(modeContainer);
 
   /** Re-render the mode rows with the owner toggle disabled and explained */
   const disableOwnerToggle = () => {
     modeContainer.textContent = '';
-    modeContainer.appendChild(
-      createModeSettings(integrationId, accountId, ownerMode, tagMode, onRefresh, false),
-    );
+    modeContainer.appendChild(createModeSettings(integrationId, accountId, ownerMode, tagMode, onRefresh, false));
   };
 
   // ── Discovered cardholders ────────────────────────────────
@@ -541,21 +556,23 @@ export function renderCardholderMappingsSection(
   const listHeader = document.createElement('h5');
   listHeader.id = `cardholders-list-header-${integrationId}-${accountId}`;
   listHeader.textContent = 'Cardholder mapping';
-  listHeader.style.cssText = 'margin: 0 0 4px 0; font-size: 13px; font-weight: 600; color: var(--mu-text-primary, #333);';
+  listHeader.style.cssText =
+    'margin: 0 0 4px 0; font-size: 13px; font-weight: 600; color: var(--mu-text-primary, #333);';
   listContainer.appendChild(listHeader);
 
   const listHeaderDesc = document.createElement('div');
   listHeaderDesc.id = `cardholders-list-header-desc-${integrationId}-${accountId}`;
-  listHeaderDesc.textContent = 'Cardholders detected on this account, their Monarch owner, '
-    + 'and the label used when tagging.';
+  listHeaderDesc.textContent =
+    'Cardholders detected on this account, their Monarch owner, and the label used when tagging.';
   listHeaderDesc.style.cssText = 'font-size: 11px; color: var(--mu-text-secondary, #666); margin-bottom: 8px;';
   listContainer.appendChild(listHeaderDesc);
 
   if (cardholderNames.length === 0) {
     const empty = document.createElement('p');
     empty.id = `cardholders-empty-${integrationId}-${accountId}`;
-    empty.textContent = 'No cardholders detected yet. They are discovered automatically during sync '
-      + 'once owner mapping or cardholder tagging is enabled.';
+    empty.textContent =
+      'No cardholders detected yet. They are discovered automatically during sync ' +
+      'once owner mapping or cardholder tagging is enabled.';
     empty.style.cssText = 'color: var(--mu-text-secondary, #666); font-style: italic; margin: 0; font-size: 12px;';
     listContainer.appendChild(empty);
     section.appendChild(listContainer);
@@ -574,17 +591,19 @@ export function renderCardholderMappingsSection(
   const renderRows = (members: HouseholdMember[], membersAvailable: boolean) => {
     list.textContent = '';
     cardholderNames.forEach((cardholderName, index) => {
-      list.appendChild(createCardholderRow({
-        integrationId,
-        accountId,
-        cardholderName,
-        entry: cardholders[cardholderName],
-        members,
-        membersAvailable,
-        showMemberSelect,
-        index,
-        onRefresh,
-      }));
+      list.appendChild(
+        createCardholderRow({
+          integrationId,
+          accountId,
+          cardholderName,
+          entry: cardholders[cardholderName],
+          members,
+          membersAvailable,
+          showMemberSelect,
+          index,
+          onRefresh,
+        }),
+      );
     });
   };
 

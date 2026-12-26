@@ -2,11 +2,7 @@
  * Tests for Version Badge Component
  */
 
-import {
-  createVersionBadge,
-  createVersionLink,
-  VERSION_LABEL,
-} from '../../src/ui/components/versionBadge';
+import { createVersionBadge, createVersionLink, VERSION_LABEL } from '../../src/ui/components/versionBadge';
 
 vi.mock('../../src/scriptInfo.json', () => {
   const mock = {
@@ -49,11 +45,7 @@ describe('Version Badge Component', () => {
 
       const ids = [wealthsimple.id, rogersbank.id, mbna.id];
       expect(new Set(ids).size).toBe(3);
-      expect(ids).toEqual([
-        'wealthsimple-version-badge',
-        'rogersbank-version-badge',
-        'mbna-version-badge',
-      ]);
+      expect(ids).toEqual(['wealthsimple-version-badge', 'rogersbank-version-badge', 'mbna-version-badge']);
     });
 
     test('should include a descriptive tooltip', () => {
@@ -112,7 +104,9 @@ describe('Version Badge Component', () => {
     test('should point at the gist URL', () => {
       const link = createVersionLink();
 
-      expect(link.href).toBe('https://gist.github.com/meseer/f00fb552c96efeb3eb4e4e1fd520d4e7/raw/monarch-uploader.user.js');
+      expect(link.href).toBe(
+        'https://gist.github.com/meseer/f00fb552c96efeb3eb4e4e1fd520d4e7/raw/monarch-uploader.user.js',
+      );
     });
 
     test('should open in a new tab safely', () => {

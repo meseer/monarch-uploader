@@ -51,7 +51,7 @@ export function monarchSubtypeFor(typeCode: string): string {
 export function typeLabelFor(typeCode: string): string {
   const code = String(typeCode || '').toUpperCase();
   const rule = TYPE_LABELS.find(([pattern]) => pattern.test(code));
-  return rule ? rule[1] : (code || 'Account');
+  return rule ? rule[1] : code || 'Account';
 }
 
 /**
@@ -80,7 +80,9 @@ export function normalizeAccounts(raw: unknown): TdAccount[] {
     throw new Error('TD WebBroker returned an unexpected account list.');
   }
   return (raw as TdRawAccount[])
-    .filter((account) => account && typeof account.id === 'string' && typeof account.number === 'string' && account.number)
+    .filter(
+      (account) => account && typeof account.id === 'string' && typeof account.number === 'string' && account.number,
+    )
     .map((account) => {
       const typeCode = String(account.type?.acctType || account.type?.name || account.description || '');
       const currency = String(account.currency || '').toUpperCase();

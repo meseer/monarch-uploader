@@ -29,11 +29,18 @@ function fromHex(text: string): Bytes {
 
 async function deriveBytes(secret: Bytes, purpose: string): Promise<Bytes> {
   const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
-  return new Uint8Array(await crypto.subtle.deriveBits(
-    {
-      name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: encode(`v${FORMAT} ${purpose}`),
-    }, base, 256,
-  ));
+  return new Uint8Array(
+    await crypto.subtle.deriveBits(
+      {
+        name: 'HKDF',
+        hash: 'SHA-256',
+        salt: new Uint8Array(32),
+        info: encode(`v${FORMAT} ${purpose}`),
+      },
+      base,
+      256,
+    ),
+  );
 }
 
 async function deriveKey(secret: Bytes, purpose: string): Promise<CryptoKey> {
@@ -57,7 +64,11 @@ function unpad(padded: Bytes): Bytes {
 /** @param place - Where the value belongs. Put anywhere else, it does not open. */
 async function lock(key: CryptoKey, contents: unknown, place: string): Promise<string> {
   const iv = random(IV_BYTES);
-  const body = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encode(place) }, key, pad(encode(JSON.stringify(contents))));
+  const body = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: encode(place) },
+    key,
+    pad(encode(JSON.stringify(contents))),
+  );
   return toHex(new Uint8Array([FORMAT, ...iv, ...new Uint8Array(body)]));
 }
 
@@ -65,7 +76,11 @@ async function open(key: CryptoKey, locked: string, place: string): Promise<unkn
   const bytes = fromHex(locked);
   if (bytes[0] !== FORMAT) throw new Error('Locked in a way that this version does not know');
   const iv = bytes.slice(1, 1 + IV_BYTES);
-  const body = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: encode(place) }, key, bytes.slice(1 + IV_BYTES));
+  const body = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv, additionalData: encode(place) },
+    key,
+    bytes.slice(1 + IV_BYTES),
+  );
   return JSON.parse(decode(unpad(new Uint8Array(body))));
 }
 
@@ -83,7 +98,13 @@ export async function createSetupLock(setupKey: string): Promise<SetupLock> {
   const secret = fromHex(setupKey);
   if (secret.length !== 32) throw new Error('Not a setup key');
   const key = await deriveKey(secret, 'setup contents');
-  const names = await crypto.subtle.importKey('raw', await deriveBytes(secret, 'setup names'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const names = await crypto.subtle.importKey(
+    'raw',
+    await deriveBytes(secret, 'setup names'),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
   return {
     nameFor: async (what) => toHex(new Uint8Array(await crypto.subtle.sign('HMAC', names, encode(what))).slice(0, 16)),
     lock: (place, contents) => lock(key, contents, `setup ${place}`),
@@ -106,6 +127,7 @@ export async function createHandover(code: string): Promise<Handover> {
   const key = await deriveKey(secret, 'handover');
   return {
     id,
-    open: async (locked) => createSetupLock((await open(key, locked, `handover|${id}`) as { setupKey: string }).setupKey),
+    open: async (locked) =>
+      createSetupLock(((await open(key, locked, `handover|${id}`)) as { setupKey: string }).setupKey),
   };
 }

@@ -25,7 +25,7 @@ vi.mock('../../../src/core/integrationCapabilities', () => ({
 }));
 
 vi.mock('../../../src/mappers/merchant', () => ({
-  applyMerchantMapping: vi.fn((name) => name ? name.trim() : ''),
+  applyMerchantMapping: vi.fn((name) => (name ? name.trim() : '')),
 }));
 
 vi.mock('../../../src/services/common/configStore', () => ({
@@ -71,12 +71,14 @@ describe('MBNA SyncHooks', () => {
   describe('fetchTransactions', () => {
     it('should call api.getTransactions and return normalized result', async () => {
       const mockApi = {
-        getTransactions: vi.fn(() => Promise.resolve({
-          allSettled: [{ referenceNumber: 'REF1', description: 'Amazon', amount: 42.50 }],
-          allPending: [{ referenceNumber: 'TEMP', description: 'Starbucks', amount: 5.25 }],
-          statements: [{ closingDate: '2024-01-01' }],
-          currentCycle: { settled: [], pending: [] },
-        })),
+        getTransactions: vi.fn(() =>
+          Promise.resolve({
+            allSettled: [{ referenceNumber: 'REF1', description: 'Amazon', amount: 42.5 }],
+            allPending: [{ referenceNumber: 'TEMP', description: 'Starbucks', amount: 5.25 }],
+            statements: [{ closingDate: '2024-01-01' }],
+            currentCycle: { settled: [], pending: [] },
+          }),
+        ),
       };
 
       const result = await mbnaSyncHooks.fetchTransactions(mockApi, 'acc-1', '2024-01-01', {
@@ -93,19 +95,21 @@ describe('MBNA SyncHooks', () => {
       // MBNA assembles current-cycle transactions first, then statements by
       // descending closing date, so its lists arrive newest-first.
       const mockApi = {
-        getTransactions: vi.fn(() => Promise.resolve({
-          allSettled: [
-            { referenceNumber: 'REF_NEW', transactionDate: '2024-01-20' },
-            { referenceNumber: 'REF_MID', transactionDate: '2024-01-15' },
-            { referenceNumber: 'REF_OLD', transactionDate: '2024-01-10' },
-          ],
-          allPending: [
-            { referenceNumber: 'TEMP', transactionDate: '2024-01-22' },
-            { referenceNumber: 'TEMP', transactionDate: '2024-01-21' },
-          ],
-          statements: [],
-          currentCycle: { settled: [], pending: [] },
-        })),
+        getTransactions: vi.fn(() =>
+          Promise.resolve({
+            allSettled: [
+              { referenceNumber: 'REF_NEW', transactionDate: '2024-01-20' },
+              { referenceNumber: 'REF_MID', transactionDate: '2024-01-15' },
+              { referenceNumber: 'REF_OLD', transactionDate: '2024-01-10' },
+            ],
+            allPending: [
+              { referenceNumber: 'TEMP', transactionDate: '2024-01-22' },
+              { referenceNumber: 'TEMP', transactionDate: '2024-01-21' },
+            ],
+            statements: [],
+            currentCycle: { settled: [], pending: [] },
+          }),
+        ),
       };
 
       const result = await mbnaSyncHooks.fetchTransactions(mockApi, 'acc-1', '2024-01-01', {
@@ -122,12 +126,14 @@ describe('MBNA SyncHooks', () => {
         { referenceNumber: 'REF_OLD', transactionDate: '2024-01-10' },
       ];
       const mockApi = {
-        getTransactions: vi.fn(() => Promise.resolve({
-          allSettled,
-          allPending: [],
-          statements: [],
-          currentCycle: { settled: [], pending: [] },
-        })),
+        getTransactions: vi.fn(() =>
+          Promise.resolve({
+            allSettled,
+            allPending: [],
+            statements: [],
+            currentCycle: { settled: [], pending: [] },
+          }),
+        ),
       };
 
       await mbnaSyncHooks.fetchTransactions(mockApi, 'acc-1', '2024-01-01', { onProgress: vi.fn() });
@@ -139,13 +145,15 @@ describe('MBNA SyncHooks', () => {
       // `complete: false` means the statement list could not be read, so the feed
       // is the current cycle only — absence is not evidence of cancellation.
       const mockApi = {
-        getTransactions: vi.fn(() => Promise.resolve({
-          allSettled: [{ referenceNumber: 'REF1' }],
-          allPending: [],
-          statements: [],
-          currentCycle: { settled: [], pending: [] },
-          complete: false,
-        })),
+        getTransactions: vi.fn(() =>
+          Promise.resolve({
+            allSettled: [{ referenceNumber: 'REF1' }],
+            allPending: [],
+            statements: [],
+            currentCycle: { settled: [], pending: [] },
+            complete: false,
+          }),
+        ),
       };
 
       const result = await mbnaSyncHooks.fetchTransactions(mockApi, 'acc-1', '2024-01-01', {
@@ -157,13 +165,15 @@ describe('MBNA SyncHooks', () => {
 
     it('should report a complete MBNA fetch as trustworthy', async () => {
       const mockApi = {
-        getTransactions: vi.fn(() => Promise.resolve({
-          allSettled: [{ referenceNumber: 'REF1' }],
-          allPending: [],
-          statements: [{ closingDate: '2024-01-01' }],
-          currentCycle: { settled: [], pending: [] },
-          complete: true,
-        })),
+        getTransactions: vi.fn(() =>
+          Promise.resolve({
+            allSettled: [{ referenceNumber: 'REF1' }],
+            allPending: [],
+            statements: [{ closingDate: '2024-01-01' }],
+            currentCycle: { settled: [], pending: [] },
+            complete: true,
+          }),
+        ),
       };
 
       const result = await mbnaSyncHooks.fetchTransactions(mockApi, 'acc-1', '2024-01-01', {
@@ -176,20 +186,24 @@ describe('MBNA SyncHooks', () => {
 
   describe('processTransactions', () => {
     it('should process settled and pending transactions', () => {
-      const settled = [{ transactionDate: '2024-01-15', description: 'AMAZON', amount: 42.50, referenceNumber: 'REF1' }];
-      const pending = [{ transactionDate: '2024-01-16', description: 'STARBUCKS', amount: 5.25, generatedId: 'mbna-tx:abc123' }];
+      const settled = [{ transactionDate: '2024-01-15', description: 'AMAZON', amount: 42.5, referenceNumber: 'REF1' }];
+      const pending = [
+        { transactionDate: '2024-01-16', description: 'STARBUCKS', amount: 5.25, generatedId: 'mbna-tx:abc123' },
+      ];
 
       const result = mbnaSyncHooks.processTransactions(settled, pending, { includePending: true });
 
       expect(result.settled).toHaveLength(1);
       expect(result.pending).toHaveLength(1);
       // Amount should be negated (MBNA positive charge → Monarch negative)
-      expect(result.settled[0].amount).toBe(-42.50);
+      expect(result.settled[0].amount).toBe(-42.5);
     });
 
     it('should exclude pending when includePending is false', () => {
-      const settled = [{ transactionDate: '2024-01-15', description: 'AMAZON', amount: 42.50, referenceNumber: 'REF1' }];
-      const pending = [{ transactionDate: '2024-01-16', description: 'STARBUCKS', amount: 5.25, generatedId: 'mbna-tx:abc123' }];
+      const settled = [{ transactionDate: '2024-01-15', description: 'AMAZON', amount: 42.5, referenceNumber: 'REF1' }];
+      const pending = [
+        { transactionDate: '2024-01-16', description: 'STARBUCKS', amount: 5.25, generatedId: 'mbna-tx:abc123' },
+      ];
 
       const result = mbnaSyncHooks.processTransactions(settled, pending, { includePending: false });
 
@@ -223,7 +237,9 @@ describe('MBNA SyncHooks', () => {
 
     it('should include pendingId for pending transactions', () => {
       const tx = { isPending: true, pendingId: 'mbna-tx:abc123def4567890' };
-      expect(mbnaSyncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: false })).toBe('mbna-tx:abc123def4567890');
+      expect(mbnaSyncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: false })).toBe(
+        'mbna-tx:abc123def4567890',
+      );
     });
   });
 
@@ -232,7 +248,7 @@ describe('MBNA SyncHooks', () => {
       const tx = {
         transactionDate: '2024-01-15',
         description: 'Amazon.ca*RA6HH70U3 TORONTO ON',
-        amount: 42.50,
+        amount: 42.5,
         endingIn: '1234',
       };
 
@@ -240,7 +256,7 @@ describe('MBNA SyncHooks', () => {
 
       expect(fields).toEqual([
         '2024-01-15',
-        'Amazon.ca',  // asterisk suffix stripped
+        'Amazon.ca', // asterisk suffix stripped
         '42.5',
         '1234',
       ]);
@@ -306,7 +322,7 @@ describe('MBNA SyncHooks', () => {
 
   describe('getSettledAmount', () => {
     it('should negate the raw amount', () => {
-      expect(mbnaSyncHooks.getSettledAmount({ amount: 42.50 })).toBe(-42.50);
+      expect(mbnaSyncHooks.getSettledAmount({ amount: 42.5 })).toBe(-42.5);
       expect(mbnaSyncHooks.getSettledAmount({ amount: -10 })).toBe(10);
     });
 
@@ -364,9 +380,7 @@ describe('MBNA SyncHooks', () => {
   describe('suggestStartDate', () => {
     it('should return date 30 days before oldest closing date', async () => {
       const mockApi = {
-        getClosingDates: vi.fn(() => Promise.resolve([
-          '2024-03-15', '2024-02-15', '2024-01-15',
-        ])),
+        getClosingDates: vi.fn(() => Promise.resolve(['2024-03-15', '2024-02-15', '2024-01-15'])),
       };
 
       const result = await mbnaSyncHooks.suggestStartDate(mockApi, 'acc-1');

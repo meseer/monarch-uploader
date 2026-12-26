@@ -1,4 +1,8 @@
-import syncHooks, { getLocalTransactionDate, processTransaction, toMonarchAmount } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
+import syncHooks, {
+  getLocalTransactionDate,
+  processTransaction,
+  toMonarchAmount,
+} from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
 
 describe('PC Financial sync hooks', () => {
   it('fetches and processes posted transactions', async () => {
@@ -26,41 +30,62 @@ describe('PC Financial sync hooks', () => {
     expect(onProgress).toHaveBeenCalledWith('Fetching pending transactions...');
     expect(api.getPendingTransactions).toHaveBeenCalledWith('acc-1');
     expect(fetched.invalid).toEqual(invalid);
-    expect(processed.settled).toEqual([{
-      date: '2026-09-23',
-      merchant: 'No Frills',
-      originalStatement: 'NO FRILLS #123',
-      amount: -24.5,
-      referenceNumber: 'tx-1',
-      isPending: false,
-      pendingId: null,
-      autoCategory: null,
-      bankCategoryCode: null,
-      bankCategoryLabel: null,
-    }]);
+    expect(processed.settled).toEqual([
+      {
+        date: '2026-09-23',
+        merchant: 'No Frills',
+        originalStatement: 'NO FRILLS #123',
+        amount: -24.5,
+        referenceNumber: 'tx-1',
+        isPending: false,
+        pendingId: null,
+        autoCategory: null,
+        bankCategoryCode: null,
+        bankCategoryLabel: null,
+      },
+    ]);
     expect(syncHooks.getSettledRefId(processed.settled[0])).toBe('tx-1');
     expect(syncHooks.getPendingRefId({})).toBe('');
   });
 
   it('sanitizes merchant names and carries the category group through', () => {
     const base = {
-      accountId: 'acc-1', postedDate: '2026-11-30', currencyCode: 'CAD', debitCredit: 'DEBIT',
+      accountId: 'acc-1',
+      postedDate: '2026-11-30',
+      currencyCode: 'CAD',
+      debitCredit: 'DEBIT',
       transactionTimestamp: '2026-11-29T19:05:29Z',
     };
-    expect(processTransaction({
-      ...base, transactionId: 'a', signedFinalAmount: 73.32,
-      description: "NOFRILLS DEAN'S #3410    VANCOUVER    BC", merchantName: "NOFRILLS DEAN'S #3410",
-      merchantCategoryCode: '5411', merchantCategoryGroupCode: 'FOOD-GROCERIES', merchantCategoryGroupLabel: 'Food and Groceries',
-    }, 'America/Vancouver')).toMatchObject({
+    expect(
+      processTransaction(
+        {
+          ...base,
+          transactionId: 'a',
+          signedFinalAmount: 73.32,
+          description: "NOFRILLS DEAN'S #3410    VANCOUVER    BC",
+          merchantName: "NOFRILLS DEAN'S #3410",
+          merchantCategoryCode: '5411',
+          merchantCategoryGroupCode: 'FOOD-GROCERIES',
+          merchantCategoryGroupLabel: 'Food and Groceries',
+        },
+        'America/Vancouver',
+      ),
+    ).toMatchObject({
       merchant: "Nofrills Dean's",
       originalStatement: "NOFRILLS DEAN'S #3410    VANCOUVER    BC",
       bankCategoryCode: 'FOOD-GROCERIES',
       bankCategoryLabel: 'Food and Groceries',
     });
-    expect(processTransaction({
-      ...base, transactionId: 'b', signedFinalAmount: 4.29,
-      merchantName: 'SHOPPERS DRUG MART #22', merchantCategoryGroupCode: '  ', merchantCategoryGroupLabel: 5,
-    })).toMatchObject({ merchant: 'Shoppers Drug Mart', bankCategoryCode: null, bankCategoryLabel: null });
+    expect(
+      processTransaction({
+        ...base,
+        transactionId: 'b',
+        signedFinalAmount: 4.29,
+        merchantName: 'SHOPPERS DRUG MART #22',
+        merchantCategoryGroupCode: '  ',
+        merchantCategoryGroupLabel: 5,
+      }),
+    ).toMatchObject({ merchant: 'Shoppers Drug Mart', bankCategoryCode: null, bankCategoryLabel: null });
   });
 
   it('takes the amount direction from debitCredit, not the sign of signedFinalAmount', () => {
@@ -71,40 +96,46 @@ describe('PC Financial sync hooks', () => {
   });
 
   it('uploads a DEBIT purchase with a positive source amount as an expense', () => {
-    expect(processTransaction({
-      accountId: 'acc-1',
-      transactionId: 'tx-4',
-      postedDate: '2026-11-30',
-      debitCredit: 'DEBIT',
-      currencyCode: 'CAD',
-      merchantName: 'SHOPPERS',
-      signedFinalAmount: 73.32,
-    }).amount).toBe(-73.32);
+    expect(
+      processTransaction({
+        accountId: 'acc-1',
+        transactionId: 'tx-4',
+        postedDate: '2026-11-30',
+        debitCredit: 'DEBIT',
+        currencyCode: 'CAD',
+        merchantName: 'SHOPPERS',
+        signedFinalAmount: 73.32,
+      }).amount,
+    ).toBe(-73.32);
   });
 
   it('falls back to description or Unknown merchant when merchantName is absent', () => {
-    expect(processTransaction({
-      accountId: 'acc-1',
-      transactionId: 'tx-2',
-      postedDate: '2026-09-24',
-      debitCredit: 'CREDIT',
-      currencyCode: 'CAD',
-      description: 'PAYMENT THANK YOU',
-      signedFinalAmount: 100,
-    })).toMatchObject({
+    expect(
+      processTransaction({
+        accountId: 'acc-1',
+        transactionId: 'tx-2',
+        postedDate: '2026-09-24',
+        debitCredit: 'CREDIT',
+        currencyCode: 'CAD',
+        description: 'PAYMENT THANK YOU',
+        signedFinalAmount: 100,
+      }),
+    ).toMatchObject({
       merchant: 'Payment Thank You',
       originalStatement: 'PAYMENT THANK YOU',
       amount: 100,
     });
 
-    expect(processTransaction({
-      accountId: 'acc-1',
-      transactionId: 'tx-3',
-      postedDate: '2026-09-25',
-      debitCredit: 'DEBIT',
-      currencyCode: 'CAD',
-      signedFinalAmount: -5,
-    })).toMatchObject({
+    expect(
+      processTransaction({
+        accountId: 'acc-1',
+        transactionId: 'tx-3',
+        postedDate: '2026-09-25',
+        debitCredit: 'DEBIT',
+        currencyCode: 'CAD',
+        signedFinalAmount: -5,
+      }),
+    ).toMatchObject({
       merchant: 'Unknown merchant',
       originalStatement: 'Unknown merchant',
     });
@@ -128,16 +159,18 @@ describe('PC Financial sync hooks', () => {
   });
 
   it('builds consolidated account storage entry from discovered account metadata', () => {
-    expect(syncHooks.buildAccountEntry({
-      accountId: 's1d-1234',
-      accountType: 'credit',
-      accountSubtype: 'credit_card',
-      productType: 'CREDIT-CARD',
-      productCode: 'MX-PCE',
-      maskedCardNumber: '5570',
-      dateOpened: '2026-11-14',
-      displayName: 'PC Mastercard (5570)',
-    })).toEqual({
+    expect(
+      syncHooks.buildAccountEntry({
+        accountId: 's1d-1234',
+        accountType: 'credit',
+        accountSubtype: 'credit_card',
+        productType: 'CREDIT-CARD',
+        productCode: 'MX-PCE',
+        maskedCardNumber: '5570',
+        dateOpened: '2026-11-14',
+        displayName: 'PC Mastercard (5570)',
+      }),
+    ).toEqual({
       id: 's1d-1234',
       accountId: 's1d-1234',
       accountType: 'credit',
@@ -156,13 +189,21 @@ describe('PC Financial sync hooks', () => {
 describe('getLocalTransactionDate', () => {
   it('converts the UTC timestamp to the local date (evening purchase stays on its day)', () => {
     // 2026-11-30T03:05:29Z is 19:05 on Nov 29 in Vancouver (UTC-8)
-    expect(getLocalTransactionDate({ postedDate: '2026-11-30', transactionTimestamp: '2026-11-30T03:05:29Z' }, 'America/Vancouver'))
-      .toBe('2026-11-29');
+    expect(
+      getLocalTransactionDate(
+        { postedDate: '2026-11-30', transactionTimestamp: '2026-11-30T03:05:29Z' },
+        'America/Vancouver',
+      ),
+    ).toBe('2026-11-29');
   });
 
   it('can move the date forward for zones ahead of UTC', () => {
-    expect(getLocalTransactionDate({ postedDate: '2026-11-29', transactionTimestamp: '2026-11-29T23:30:00Z' }, 'Europe/Kyiv'))
-      .toBe('2026-11-30');
+    expect(
+      getLocalTransactionDate(
+        { postedDate: '2026-11-29', transactionTimestamp: '2026-11-29T23:30:00Z' },
+        'Europe/Kyiv',
+      ),
+    ).toBe('2026-11-30');
   });
 
   it('uses the local time zone by default', () => {
@@ -178,10 +219,19 @@ describe('getLocalTransactionDate', () => {
   });
 
   it('is used by processTransaction', () => {
-    const result = processTransaction({
-      accountId: 'a', transactionId: 'x', postedDate: '2026-11-30', transactionTimestamp: '2026-11-30T03:05:29Z',
-      debitCredit: 'DEBIT', currencyCode: 'CAD', merchantName: 'M', signedFinalAmount: 1,
-    }, 'America/Vancouver');
+    const result = processTransaction(
+      {
+        accountId: 'a',
+        transactionId: 'x',
+        postedDate: '2026-11-30',
+        transactionTimestamp: '2026-11-30T03:05:29Z',
+        debitCredit: 'DEBIT',
+        currencyCode: 'CAD',
+        merchantName: 'M',
+        signedFinalAmount: 1,
+      },
+      'America/Vancouver',
+    );
     expect(result.date).toBe('2026-11-29');
   });
 });

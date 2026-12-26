@@ -79,13 +79,16 @@ export function createConnectionStatus(institutionName: string): HTMLElement {
  * @param override - Text and color to show instead of "Connected" or "Not connected"
  */
 export function updateInstitutionStatus(
-  container: HTMLElement, institutionName: string, authenticated: boolean, override?: { text: string; color: string },
+  container: HTMLElement,
+  institutionName: string,
+  authenticated: boolean,
+  override?: { text: string; color: string },
 ): void {
   const indicator = container.querySelector('.institution-status') as HTMLElement | null;
   if (!indicator) return;
 
-  const { text, color } = override
-    ?? (authenticated ? { text: 'Connected', color: '#28a745' } : { text: 'Not connected', color: '#dc3545' });
+  const { text, color } =
+    override ?? (authenticated ? { text: 'Connected', color: '#28a745' } : { text: 'Not connected', color: '#dc3545' });
   indicator.dataset.connected = String(authenticated);
   indicator.textContent = `${institutionName}: ${text}`;
   indicator.style.color = color;
@@ -136,4 +139,3 @@ export function updateMonarchStatus(container: HTMLElement, connected: boolean, 
     }
   }
 }
-

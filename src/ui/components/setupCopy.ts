@@ -12,22 +12,33 @@ import { getSetupCopyState, isSetupCopyOn, isSetupOnFistful } from '../../servic
 import { countProof } from '../../services/setup/setupHome';
 import { readAccountContents } from '../../services/setup/setupParts';
 import {
-  loadSetupForSync, needsSetupKey, saveSetup, turnOffSetupCopy, turnOnSetupCopy, type TurnedOn,
+  loadSetupForSync,
+  needsSetupKey,
+  saveSetup,
+  turnOffSetupCopy,
+  turnOnSetupCopy,
+  type TurnedOn,
 } from '../../services/setup/setupSession';
 import { createButton, createPlainButton, createStatus } from './fistfulSignIn';
 import { createDialogStatus, showOfferDialog } from './offerDialog';
 import {
-  FINISH_IN_WINDOW, GETTING_SETUP, getKeyFromWindow, OTHER_HOUSEHOLD, waitForSetup, type SetupWait,
+  FINISH_IN_WINDOW,
+  GETTING_SETUP,
+  getKeyFromWindow,
+  OTHER_HOUSEHOLD,
+  waitForSetup,
+  type SetupWait,
 } from './setupDialog';
 import { askWhoseChoices } from './setupDifferences';
 import { createLine, createSetupHomeLine, createText, leaveSetupCopy, offerSetupRemoval } from './setupHome';
 
 const TITLE = 'Use your setup in all your browsers';
-const TEXT = 'Fistful can keep your settings, accounts and mappings. What is about your accounts is locked with a passkey, so only you can read it. Turn it on in every browser you sync with.';
+const TEXT =
+  'Fistful can keep your settings, accounts and mappings. What is about your accounts is locked with a passkey, so only you can read it. Turn it on in every browser you sync with.';
 const RESTORE_TITLE = 'Get your setup from your other browser';
 const RESTORE_TEXT = 'Your settings, accounts and mappings are on Fistful. Your passkey unlocks them here.';
 const NOT_SAVED = 'Your setup could not be saved to Fistful. Please try again later';
-const NO_MONARCH = 'Monarch can\'t be reached. Sign in there first, then try again';
+const NO_MONARCH = "Monarch can't be reached. Sign in there first, then try again";
 const PROBLEMS: Record<string, string> = { failed: NOT_SAVED, noMonarch: NO_MONARCH };
 const BLUE = '#0073b1';
 const GRAY = '#6c757d';
@@ -51,7 +62,9 @@ async function findOffer(): Promise<'restore' | 'save' | null> {
   if (!isFistfulEnabled() || isSetupCopyOn()) return null;
   const isAnswered = browserStorage.get(STORAGE.FISTFUL_SETUP_OFFER_DONE, false) === true;
   if (isAnswered && readAccountContents().length > 0) return null;
-  const tooLate = new Promise<null>((resolve) => { setTimeout(() => resolve(null), CHECK_TIMEOUT_MS); });
+  const tooLate = new Promise<null>((resolve) => {
+    setTimeout(() => resolve(null), CHECK_TIMEOUT_MS);
+  });
   const find = async (): Promise<'restore' | 'save' | null> => {
     const connection = await getFistfulConnection();
     if (!connection?.setupOwner) return null;
@@ -128,7 +141,7 @@ const BEFORE_SYNC: SetupWait = {
   title: 'Your setup is on Fistful',
   text: 'It also knows what your other browsers have uploaded, so nothing reaches Monarch twice. A sync needs it to start.',
   finishInWindow: `${FINISH_IN_WINDOW}. Your sync starts after that`,
-  outOfReach: 'Fistful can\'t be reached. Nothing was synced',
+  outOfReach: "Fistful can't be reached. Nothing was synced",
   cancel: 'Cancel the sync',
   load: loadSetupForSync,
 };
@@ -140,7 +153,8 @@ const BEFORE_SYNC: SetupWait = {
 export async function openSetupBeforeSync(): Promise<boolean> {
   const first = clicked;
   const state = first ? null : await loadSetupForSync();
-  const mayStart = state === 'ready' || await waitForSetup(BEFORE_SYNC, state ?? (first as NonNullable<typeof first>).key);
+  const mayStart =
+    state === 'ready' || (await waitForSetup(BEFORE_SYNC, state ?? (first as NonNullable<typeof first>).key));
   first?.stop();
   clicked = null;
   if (!mayStart) return false;
@@ -171,7 +185,7 @@ export function createSetupCopySetting(): HTMLElement {
   function showOn(): void {
     const turnOffButton = createButton('setup-copy-turn-off', 'Turn off', GRAY, async () => {
       turnOffButton.disabled = true;
-      if (!await leaveSetupCopy()) {
+      if (!(await leaveSetupCopy())) {
         turnOffButton.disabled = false;
         return;
       }
@@ -188,14 +202,19 @@ export function createSetupCopySetting(): HTMLElement {
   function showOff(problem?: string): void {
     body.replaceChildren(
       ...(problem ? [createStatus(problem, 'error')] : []),
-      createLine(createText('setup-copy-status', TITLE, TEXT), createButton('setup-copy-turn-on', 'Turn on', BLUE, start)),
+      createLine(
+        createText('setup-copy-status', TITLE, TEXT),
+        createButton('setup-copy-turn-on', 'Turn on', BLUE, start),
+      ),
     );
   }
 
   async function start(): Promise<void> {
     const wait = new AbortController();
     // Stop asking once the settings are closed or another tab is shown
-    const watcher = setInterval(() => { if (!body.isConnected) wait.abort(); }, 1000);
+    const watcher = setInterval(() => {
+      if (!body.isConnected) wait.abort();
+    }, 1000);
     const result = turnOn(wait.signal);
     body.replaceChildren(
       createStatus(FINISH_IN_WINDOW, 'neutral'),

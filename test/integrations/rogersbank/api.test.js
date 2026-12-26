@@ -7,10 +7,22 @@
 
 import { withReadCache } from '../../../src/core/readCache';
 import { createApi } from '../../../src/integrations/rogersbank/source/api';
-import { clearRogersBankCredentials, installRogersBankNetworkHooks } from '../../../src/integrations/rogersbank/source/credentialCapture';
+import {
+  clearRogersBankCredentials,
+  installRogersBankNetworkHooks,
+} from '../../../src/integrations/rogersbank/source/credentialCapture';
 import { readAccountNameFromPage, DEFAULT_ACCOUNT_NAME } from '../../../src/integrations/rogersbank/source/accountName';
 import {
-  ACCOUNT_ID, CUSTOMER_ID, ACCOUNT_DETAIL_URL, PROFILE_URL, PAGE_HEADERS, CAPTURED, installFakeXhr, sendPageXhr, useInMemoryGmStorage, expectNoCredentialsInCalls,
+  ACCOUNT_ID,
+  CUSTOMER_ID,
+  ACCOUNT_DETAIL_URL,
+  PROFILE_URL,
+  PAGE_HEADERS,
+  CAPTURED,
+  installFakeXhr,
+  sendPageXhr,
+  useInMemoryGmStorage,
+  expectNoCredentialsInCalls,
 } from '../../helpers/rogersBankPage';
 
 vi.mock('../../../src/core/utils', () => ({
@@ -77,7 +89,8 @@ describe('Rogers Bank API', () => {
   describe('getAccountsSummary', () => {
     test('returns the captured account, named as the page shows it', async () => {
       connect();
-      document.body.innerHTML = '<h2 id="mastercard-title"><span>Example</span> <span> World Elite </span><span></span></h2>';
+      document.body.innerHTML =
+        '<h2 id="mastercard-title"><span>Example</span> <span> World Elite </span><span></span></h2>';
 
       await expect(api.checkConnection()).resolves.toBeUndefined();
       await expect(api.getAccountsSummary()).resolves.toEqual([
@@ -89,9 +102,12 @@ describe('Rogers Bank API', () => {
   describe('getAccountDetails', () => {
     test('is requested once per sync for the credit limit and the balance', async () => {
       const apiFetch = connect();
-      apiFetch.mockResolvedValue(jsonResponse({
-        statusCode: '200', accountDetail: { currentBalance: { value: '100' }, creditLimit: { value: '5000' } },
-      }));
+      apiFetch.mockResolvedValue(
+        jsonResponse({
+          statusCode: '200',
+          accountDetail: { currentBalance: { value: '100' }, creditLimit: { value: '5000' } },
+        }),
+      );
       await withReadCache(async () => {
         expect(await api.getCreditLimit(ACCOUNT_ID)).toBe(5000);
         expect(await api.getBalance(ACCOUNT_ID)).toEqual({ currentBalance: 100 });
@@ -101,10 +117,16 @@ describe('Rogers Bank API', () => {
 
     test('sends the bank page headers to the account details endpoint', async () => {
       const apiFetch = connect();
-      apiFetch.mockResolvedValue(jsonResponse({
-        statusCode: '200',
-        accountDetail: { currentBalance: { value: '1234.56' }, creditLimit: { value: '5000' }, openedDate: '2020-01-15' },
-      }));
+      apiFetch.mockResolvedValue(
+        jsonResponse({
+          statusCode: '200',
+          accountDetail: {
+            currentBalance: { value: '1234.56' },
+            creditLimit: { value: '5000' },
+            openedDate: '2020-01-15',
+          },
+        }),
+      );
 
       const details = await api.getAccountDetails(ACCOUNT_ID);
 
@@ -124,12 +146,18 @@ describe('Rogers Bank API', () => {
     });
 
     test('reports a missing credit limit and opening date as null', async () => {
-      connect().mockResolvedValue(jsonResponse({
-        statusCode: '200',
-        accountDetail: { currentBalance: { value: 10 }, creditLimit: { value: 'n/a' } },
-      }));
+      connect().mockResolvedValue(
+        jsonResponse({
+          statusCode: '200',
+          accountDetail: { currentBalance: { value: 10 }, creditLimit: { value: 'n/a' } },
+        }),
+      );
 
-      await expect(api.getAccountDetails(ACCOUNT_ID)).resolves.toEqual({ balance: 10, creditLimit: null, openedDate: null });
+      await expect(api.getAccountDetails(ACCOUNT_ID)).resolves.toEqual({
+        balance: 10,
+        creditLimit: null,
+        openedDate: null,
+      });
     });
 
     test('throws on an API error status', async () => {
@@ -157,7 +185,9 @@ describe('Rogers Bank API', () => {
     test('reports other HTTP failures with their status', async () => {
       connect().mockResolvedValue(jsonResponse({}, { ok: false, status: 503, statusText: 'Service Unavailable' }));
 
-      await expect(api.getAccountDetails(ACCOUNT_ID)).rejects.toThrow('Rogers Bank API request failed: 503 Service Unavailable');
+      await expect(api.getAccountDetails(ACCOUNT_ID)).rejects.toThrow(
+        'Rogers Bank API request failed: 503 Service Unavailable',
+      );
     });
 
     test('propagates network errors', async () => {
@@ -174,7 +204,9 @@ describe('Rogers Bank API', () => {
     });
 
     test('never logs a credential or account ID', async () => {
-      connect().mockResolvedValue(jsonResponse({ statusCode: '200', accountDetail: { currentBalance: { value: '1' } } }));
+      connect().mockResolvedValue(
+        jsonResponse({ statusCode: '200', accountDetail: { currentBalance: { value: '1' } } }),
+      );
 
       await api.getAccountDetails(ACCOUNT_ID);
 
@@ -185,10 +217,12 @@ describe('Rogers Bank API', () => {
 
   describe('getBalance and getCreditLimit', () => {
     test('read the account details', async () => {
-      connect().mockResolvedValue(jsonResponse({
-        statusCode: '200',
-        accountDetail: { currentBalance: { value: '-25.50' }, creditLimit: { value: 3000 } },
-      }));
+      connect().mockResolvedValue(
+        jsonResponse({
+          statusCode: '200',
+          accountDetail: { currentBalance: { value: '-25.50' }, creditLimit: { value: 3000 } },
+        }),
+      );
 
       await expect(api.getBalance(ACCOUNT_ID)).resolves.toEqual({ currentBalance: -25.5 });
       await expect(api.getCreditLimit(ACCOUNT_ID)).resolves.toBe(3000);
@@ -222,14 +256,18 @@ describe('Rogers Bank API', () => {
       connect().mockResolvedValue(jsonResponse({ activitySummary: {} }));
 
       await expect(api.getTransactions(ACCOUNT_ID, '2026-01-01', '2026-01-31')).resolves.toEqual({
-        transactions: [], totalCount: 0, truncated: false,
+        transactions: [],
+        totalCount: 0,
+        truncated: false,
       });
     });
 
     test('throws when the response has no activity summary', async () => {
       connect().mockResolvedValue(jsonResponse({ statusCode: '200' }));
 
-      await expect(api.getTransactions(ACCOUNT_ID, '2026-01-01', '2026-01-31')).rejects.toThrow('missing activitySummary');
+      await expect(api.getTransactions(ACCOUNT_ID, '2026-01-01', '2026-01-31')).rejects.toThrow(
+        'missing activitySummary',
+      );
     });
 
     test('throws a descriptive error on a body that is not JSON', async () => {
@@ -242,7 +280,8 @@ describe('Rogers Bank API', () => {
 
 describe('readAccountNameFromPage', () => {
   test('joins the non-empty spans of the card title', () => {
-    document.body.innerHTML = '<div id="mastercard-title"><span> Example </span><span>  </span><span>Mastercard</span></div>';
+    document.body.innerHTML =
+      '<div id="mastercard-title"><span> Example </span><span>  </span><span>Mastercard</span></div>';
 
     expect(readAccountNameFromPage()).toBe('Example Mastercard');
   });

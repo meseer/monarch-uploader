@@ -6,7 +6,10 @@
  * transactions.
  */
 
-import { extractRogersCardholder, extractCardLast4 } from '../../../src/integrations/rogersbank/source/cardholderExtractor';
+import {
+  extractRogersCardholder,
+  extractCardLast4,
+} from '../../../src/integrations/rogersbank/source/cardholderExtractor';
 
 describe('extractCardLast4', () => {
   it('extracts the last 4 digits from a masked card number', () => {
@@ -82,10 +85,12 @@ describe('extractRogersCardholder', () => {
 
   it('distinguishes two cardholders on the same account', () => {
     const first = extractRogersCardholder({
-      name: { nameOnCard: 'JANE DOE' }, cardNumber: '************1234',
+      name: { nameOnCard: 'JANE DOE' },
+      cardNumber: '************1234',
     });
     const second = extractRogersCardholder({
-      name: { nameOnCard: 'LIUBOV MONSAR' }, cardNumber: '************2142',
+      name: { nameOnCard: 'LIUBOV MONSAR' },
+      cardNumber: '************2142',
     });
 
     expect(first).toEqual({ name: 'JANE DOE', cardLast4: '1234' });

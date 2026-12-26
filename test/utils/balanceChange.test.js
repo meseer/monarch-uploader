@@ -11,13 +11,17 @@ import {
 describe('balanceChange', () => {
   describe('readStoredBalanceBaseline', () => {
     it('returns the stored balance with its own date', () => {
-      expect(readStoredBalanceBaseline({ lastSyncBalance: -250.5, lastSyncBalanceDate: '2025-03-01' }))
-        .toEqual({ date: '2025-03-01', amount: -250.5 });
+      expect(readStoredBalanceBaseline({ lastSyncBalance: -250.5, lastSyncBalanceDate: '2025-03-01' })).toEqual({
+        date: '2025-03-01',
+        amount: -250.5,
+      });
     });
 
     it('accepts a zero balance', () => {
-      expect(readStoredBalanceBaseline({ lastSyncBalance: 0, lastSyncBalanceDate: '2025-03-01' }))
-        .toEqual({ date: '2025-03-01', amount: 0 });
+      expect(readStoredBalanceBaseline({ lastSyncBalance: 0, lastSyncBalanceDate: '2025-03-01' })).toEqual({
+        date: '2025-03-01',
+        amount: 0,
+      });
     });
 
     it('returns null without account data', () => {
@@ -48,14 +52,21 @@ describe('balanceChange', () => {
     });
 
     it('includes the summary type and transaction count when given', () => {
-      expect(buildBalanceChange({
-        previous: null, newBalance: 42, accountType: 'cash', transactionCount: 0,
-      })).toEqual({ newBalance: 42, accountType: 'cash', transactionCount: 0 });
+      expect(
+        buildBalanceChange({
+          previous: null,
+          newBalance: 42,
+          accountType: 'cash',
+          transactionCount: 0,
+        }),
+      ).toEqual({ newBalance: 42, accountType: 'cash', transactionCount: 0 });
     });
 
     it('computes the change against the baseline', () => {
       const result = buildBalanceChange({
-        previous: { date: '2025-03-01', amount: 1000 }, newBalance: 1100, accountType: 'investment',
+        previous: { date: '2025-03-01', amount: 1000 },
+        newBalance: 1100,
+        accountType: 'investment',
       });
 
       expect(result).toEqual({

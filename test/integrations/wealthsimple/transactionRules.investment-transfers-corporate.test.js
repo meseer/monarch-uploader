@@ -658,7 +658,9 @@ describe('Wealthsimple Transaction Rules Engine - Investment Transfers & Corpora
       const result = formatCorporateActionNotes('CONSOLIDATION', childActivities);
 
       expect(result).toContain('Polestar Automotive Holding UK Limited (PSNY) performed a consolidation');
-      expect(result).toContain('Every 30 shares of PSNY you held were replaced by 1 share of Polestar Automotive Holding UK PLC (PSNY)');
+      expect(result).toContain(
+        'Every 30 shares of PSNY you held were replaced by 1 share of Polestar Automotive Holding UK PLC (PSNY)',
+      );
       expect(result).toContain(' - Remove 2100 PSNY (Polestar Automotive Holding UK Limited)');
       expect(result).toContain(' - Receive 70 PSNY (Polestar Automotive Holding UK PLC)');
     });

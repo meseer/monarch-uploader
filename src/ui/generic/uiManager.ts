@@ -35,7 +35,13 @@ import { addStylesheet, ensureLayoutStyles } from './layoutStyles';
 import { areAllAccountsClosed, planClosures, type ClosurePlan } from '../../services/common/accountClosure';
 import { showDatePickerPromise } from '../components/datePicker';
 import type {
-  AccountClosurePolicy, AccountGroup, DescribeMissingAccountsHook, IsAccountClosedHook, InjectionContainerStyle, InjectionSelector, IntegrationUIExtensions,
+  AccountClosurePolicy,
+  AccountGroup,
+  DescribeMissingAccountsHook,
+  IsAccountClosedHook,
+  InjectionContainerStyle,
+  InjectionSelector,
+  IntegrationUIExtensions,
 } from '../../integrations/types';
 
 // ──────────────────────────────────────────────────────────────
@@ -160,7 +166,8 @@ function getUIState(integrationId: string): UIState {
 }
 
 /** Whether the navigation monitor injects the UI, also again after the site drops it */
-const restoresUI = ({ shadowDom, restoreWhenRemoved }: InjectionPoint): boolean => Boolean(shadowDom || restoreWhenRemoved);
+const restoresUI = ({ shadowDom, restoreWhenRemoved }: InjectionPoint): boolean =>
+  Boolean(shadowDom || restoreWhenRemoved);
 
 /** The injected container while it is in the page, inside a shadow root or not */
 function getUIContainer(state: UIState, containerId: string): HTMLElement | null {
@@ -396,7 +403,10 @@ function resolveContainerStyle(injectionPoint: InjectionPoint): InjectionContain
 /** The element the UI goes to on the current page, or null while it is not there */
 function findInjectionTarget(injectionPoint: InjectionPoint): InjectionTarget | null {
   const pageMode = getActivePageMode(injectionPoint);
-  return findTarget(pageMode?.selectors?.length ? pageMode.selectors : injectionPoint.selectors, injectionPoint.shadowDom);
+  return findTarget(
+    pageMode?.selectors?.length ? pageMode.selectors : injectionPoint.selectors,
+    injectionPoint.shadowDom,
+  );
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -589,9 +599,7 @@ function loadAccountsForUpload({ manifest, api }: RegistryEntry): Promise<Accoun
  *
  * @returns The plan, or undefined when it does not apply
  */
-async function planAccountClosures(
-  registryEntry: RegistryEntry, state: UIState,
-): Promise<ClosurePlan | undefined> {
+async function planAccountClosures(registryEntry: RegistryEntry, state: UIState): Promise<ClosurePlan | undefined> {
   const { manifest, injectionPoint, api, syncHooks } = registryEntry;
   if (!manifest.accountClosure || getActivePageMode(injectionPoint)?.selectAccounts) return undefined;
 
@@ -605,9 +613,12 @@ async function planAccountClosures(
     accountKeyName: manifest.accountKeyName as string,
     policy: manifest.accountClosure,
     listed: state.cachedAccounts,
-    describe: describeMissingAccounts && (() => withBusyOverlay('Looking up accounts that are no longer listed...', async () => describeMissingAccounts(
-      api as unknown as Parameters<DescribeMissingAccountsHook>[0], state.cachedAccounts,
-    ))),
+    describe:
+      describeMissingAccounts &&
+      (() =>
+        withBusyOverlay('Looking up accounts that are no longer listed...', async () =>
+          describeMissingAccounts(api as unknown as Parameters<DescribeMissingAccountsHook>[0], state.cachedAccounts),
+        )),
   });
 }
 
@@ -624,7 +635,10 @@ function reportNothingToSync({ id, displayName }: Manifest, { keptOpen }: Closur
 
 /** The upload buttons for the current page and connection state */
 function buildUploadButton(registryEntry: RegistryEntry): HTMLElement {
-  const { manifest: { id, displayName, uiExtensions }, injectionPoint } = registryEntry;
+  const {
+    manifest: { id, displayName, uiExtensions },
+    injectionPoint,
+  } = registryEntry;
   const state = getUIState(id);
   const isSingleAccountPage = Boolean(getActivePageMode(injectionPoint)?.selectAccounts);
   return createUploadButton({
@@ -634,10 +648,18 @@ function buildUploadButton(registryEntry: RegistryEntry): HTMLElement {
     label: getUploadLabel(injectionPoint),
     busyLabel: state.uploadBusyLabel,
     minWidthPx: state.uploadButtonWidth,
-    onUploadClick: () => { handleUploadClick(registryEntry); },
-    onUploadFromDateClick: uiExtensions?.uploadFromDate ? () => { handleUploadFromDateClick(registryEntry); } : undefined,
+    onUploadClick: () => {
+      handleUploadClick(registryEntry);
+    },
+    onUploadFromDateClick: uiExtensions?.uploadFromDate
+      ? () => {
+          handleUploadFromDateClick(registryEntry);
+        }
+      : undefined,
     accountGroups: isSingleAccountPage ? undefined : uiExtensions?.accountGroups,
-    onGroupClick: (group) => { handleUploadClick(registryEntry, { group }); },
+    onGroupClick: (group) => {
+      handleUploadClick(registryEntry, { group });
+    },
   });
 }
 
@@ -661,7 +683,8 @@ async function handleUploadFromDateClick(registryEntry: RegistryEntry): Promise<
  * page), then syncs them all under one progress dialog.
  */
 async function handleUploadClick(
-  registryEntry: RegistryEntry, { startDate, group }: { startDate?: string; group?: AccountGroup } = {},
+  registryEntry: RegistryEntry,
+  { startDate, group }: { startDate?: string; group?: AccountGroup } = {},
 ): Promise<void> {
   const { manifest, api, syncHooks } = registryEntry;
   const { requireMonarchLogin, refreshAccountsOnUpload } = manifest.uiExtensions ?? {};
@@ -679,11 +702,17 @@ async function handleUploadClick(
 
   try {
     if (refreshAccountsOnUpload) state.cachedAccounts = [];
-    setUploadBusy(state, registryEntry.injectionPoint, state.cachedAccounts.length === 0 ? 'Fetching...' : 'Syncing...');
-    if (requireMonarchLogin && !await ensureMonarchAuthentication(null, `sync ${manifest.displayName} accounts`)) return;
+    setUploadBusy(
+      state,
+      registryEntry.injectionPoint,
+      state.cachedAccounts.length === 0 ? 'Fetching...' : 'Syncing...',
+    );
+    if (requireMonarchLogin && !(await ensureMonarchAuthentication(null, `sync ${manifest.displayName} accounts`))) {
+      return;
+    }
 
     // Which accounts are closed is told from the setup
-    if (isSetupMissing() && !await openSetupBeforeSync()) return;
+    if (isSetupMissing() && !(await openSetupBeforeSync())) return;
 
     const closures = await planAccountClosures(registryEntry, state);
     if (closures && state.cachedAccounts.length === 0 && closures.closing.length === 0) {
@@ -753,7 +782,12 @@ async function handleUploadClick(
     toast.show((error as Error).message || 'Failed to start upload', 'error');
     // It stopped before any account was synced, which is all that happens while signed out of the bank
     shareSyncOutcome({
-      institution: manifest.id, result: 'failed', problem: describeProblem(error, 'load_accounts'), seconds: Math.round((Date.now() - startedAt) / 1000), accounts: 0, transactions: 0,
+      institution: manifest.id,
+      result: 'failed',
+      problem: describeProblem(error, 'load_accounts'),
+      seconds: Math.round((Date.now() - startedAt) / 1000),
+      accounts: 0,
+      transactions: 0,
     });
   } finally {
     setUploadBusy(state, registryEntry.injectionPoint, null);
@@ -775,7 +809,9 @@ async function initializeUIComponents(container: HTMLElement, registryEntry: Reg
 
   try {
     // Clear existing dynamic content (keep header)
-    Array.from(container.children).slice(1).forEach((child) => child.remove());
+    Array.from(container.children)
+      .slice(1)
+      .forEach((child) => child.remove());
 
     // Connection status (show "Checking..." initially)
     const connectionStatus = createConnectionStatus(manifest.shortName ?? manifest.displayName);
@@ -797,7 +833,8 @@ async function initializeUIComponents(container: HTMLElement, registryEntry: Reg
     }
 
     // Defensive cleanup: remove any duplicate upload button container before inserting
-    container.querySelectorAll('#generic-upload-button-container, .generic-upload-button-container')
+    container
+      .querySelectorAll('#generic-upload-button-container, .generic-upload-button-container')
       .forEach((el) => el.remove());
 
     // Upload button
@@ -813,8 +850,12 @@ async function initializeUIComponents(container: HTMLElement, registryEntry: Reg
       updateConnectionStatusDisplay(connectionStatus, registryEntry);
     }
 
-    debugLog(`${logPrefix} UI components initialized, connected:`, state.institutionConnected,
-      'accounts:', state.cachedAccounts.length);
+    debugLog(
+      `${logPrefix} UI components initialized, connected:`,
+      state.institutionConnected,
+      'accounts:',
+      state.cachedAccounts.length,
+    );
     toast.show(`${manifest.displayName} Balance Uploader initialized`, 'debug', 2000);
   } catch (error) {
     debugLog(`${logPrefix} Error initializing UI components:`, error);
@@ -848,18 +889,22 @@ function verifyConnectionInBackground(
   generation: number,
 ): void {
   const state = getUIState(registryEntry.manifest.id);
-  probeConnection(registryEntry).then(() => {
-    if (generation !== state.initGeneration || !container.isConnected) return;
-    updateConnectionStatusDisplay(connectionStatus, registryEntry);
-  }).catch((error) => {
-    debugLog(`[${registryEntry.manifest.displayName}] Background connection check failed:`, error);
-  });
+  probeConnection(registryEntry)
+    .then(() => {
+      if (generation !== state.initGeneration || !container.isConnected) return;
+      updateConnectionStatusDisplay(connectionStatus, registryEntry);
+    })
+    .catch((error) => {
+      debugLog(`[${registryEntry.manifest.displayName}] Background connection check failed:`, error);
+    });
 }
 
 /** Refresh the institution indicator, with the time its session has left when the integration shows it */
 function updateInstitutionIndicator(connectionStatus: HTMLElement, { manifest, auth }: RegistryEntry): void {
   const connected = getUIState(manifest.id).institutionConnected;
-  const expiry = manifest.uiExtensions?.showTokenExpiry ? createExpiryLabel(auth?.checkStatus?.(), connected) : undefined;
+  const expiry = manifest.uiExtensions?.showTokenExpiry
+    ? createExpiryLabel(auth?.checkStatus?.(), connected)
+    : undefined;
   updateInstitutionStatus(connectionStatus, manifest.shortName ?? manifest.displayName, connected, expiry);
 }
 
@@ -870,7 +915,9 @@ function startCountdown(registryEntry: RegistryEntry): void {
   if (state.countdownRunning || !manifest.uiExtensions?.showTokenExpiry) return;
   state.countdownRunning = true;
   setInterval(() => {
-    const connectionStatus = getUIContainer(state, injectionPoint.containerId)?.querySelector<HTMLElement>('#generic-connection-status');
+    const connectionStatus = getUIContainer(state, injectionPoint.containerId)?.querySelector<HTMLElement>(
+      '#generic-connection-status',
+    );
     if (!connectionStatus) return;
     updateInstitutionIndicator(connectionStatus, registryEntry);
     updateMonarchStatusOnly(connectionStatus);

@@ -55,11 +55,13 @@ vi.mock('../../../src/services/common/accountService', () => ({
 }));
 
 vi.mock('../../../src/api/monarchHousehold', () => ({
-  getHouseholdMembers: vi.fn(() => Promise.resolve({
-    currentUserId: 'user-1',
-    householdId: 'hh-1',
-    members: [],
-  })),
+  getHouseholdMembers: vi.fn(() =>
+    Promise.resolve({
+      currentUserId: 'user-1',
+      householdId: 'hh-1',
+      members: [],
+    }),
+  ),
 }));
 
 vi.mock('../../../src/services/common/cardholderMatching', () => ({
@@ -129,21 +131,24 @@ describe('collectCardholders', () => {
   });
 
   it('discovers multiple distinct cardholders', () => {
-    const result = collectCardholders([
-      rogersTx('MYKHAILO DELEGAN', '************8584'),
-      rogersTx('LIUBOV MONSAR', '************2142'),
-      rogersTx('MYKHAILO DELEGAN', '************8584'),
-    ], rogersExtract);
+    const result = collectCardholders(
+      [
+        rogersTx('MYKHAILO DELEGAN', '************8584'),
+        rogersTx('LIUBOV MONSAR', '************2142'),
+        rogersTx('MYKHAILO DELEGAN', '************8584'),
+      ],
+      rogersExtract,
+    );
 
     expect(Object.keys(result).sort()).toEqual(['LIUBOV MONSAR', 'MYKHAILO DELEGAN']);
     expect(result['LIUBOV MONSAR'].cardLast4).toBe('2142');
   });
 
   it('backfills cardLast4 from a later transaction when the first lacks it', () => {
-    const result = collectCardholders([
-      rogersTx('MYKHAILO DELEGAN', null),
-      rogersTx('MYKHAILO DELEGAN', '************8584'),
-    ], rogersExtract);
+    const result = collectCardholders(
+      [rogersTx('MYKHAILO DELEGAN', null), rogersTx('MYKHAILO DELEGAN', '************8584')],
+      rogersExtract,
+    );
 
     expect(result['MYKHAILO DELEGAN'].cardLast4).toBe('8584');
   });
@@ -166,10 +171,7 @@ describe('collectCardholders', () => {
       return rogersExtract(tx);
     };
 
-    const result = collectCardholders([
-      { bad: true },
-      rogersTx('MYKHAILO DELEGAN'),
-    ], throwingExtract);
+    const result = collectCardholders([{ bad: true }, rogersTx('MYKHAILO DELEGAN')], throwingExtract);
 
     expect(Object.keys(result)).toEqual(['MYKHAILO DELEGAN']);
   });
@@ -221,7 +223,9 @@ describe('mergeCardholders', () => {
   it('never overwrites an existing manual member mapping', () => {
     const existing = {
       'MYKHAILO DELEGAN': entry({
-        monarchUserId: 'user-1', monarchUserName: 'Mykhailo Delegan', matchType: 'manual',
+        monarchUserId: 'user-1',
+        monarchUserName: 'Mykhailo Delegan',
+        matchType: 'manual',
       }),
     };
 
@@ -479,12 +483,14 @@ describe('promptForUnmappedCardholders', () => {
 
     await promptForUnmappedCardholders({ 'MYKHAILO DELEGAN': entry() }, [member()], prompt);
 
-    expect(prompt).toHaveBeenCalledWith(expect.objectContaining({
-      cardholderName: 'MYKHAILO DELEGAN',
-      cardLast4: '8584',
-      suggestedMemberId: 'user-1',
-      suggestedMatchType: 'exact-name',
-    }));
+    expect(prompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cardholderName: 'MYKHAILO DELEGAN',
+        cardLast4: '8584',
+        suggestedMemberId: 'user-1',
+        suggestedMatchType: 'exact-name',
+      }),
+    );
   });
 
   it('passes a null suggestion when nothing matched', async () => {
@@ -493,14 +499,17 @@ describe('promptForUnmappedCardholders', () => {
 
     await promptForUnmappedCardholders({ 'LIUBOV MONSAR': entry() }, [member()], prompt);
 
-    expect(prompt).toHaveBeenCalledWith(expect.objectContaining({
-      suggestedMemberId: null,
-      suggestedMatchType: null,
-    }));
+    expect(prompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        suggestedMemberId: null,
+        suggestedMatchType: null,
+      }),
+    );
   });
 
   it('continues to the next cardholder when a prompt rejects', async () => {
-    const prompt = vi.fn()
+    const prompt = vi
+      .fn()
       .mockRejectedValueOnce(new Error('render failed'))
       .mockResolvedValueOnce({ member: member() });
 
@@ -529,16 +538,14 @@ describe('resolveOwner', () => {
       'MYKHAILO DELEGAN': entry({ monarchUserId: 'user-1', monarchUserName: 'Mykhailo Delegan' }),
     };
 
-    expect(resolveOwner(rogersTx('MYKHAILO DELEGAN'), cardholders, rogersExtract))
-      .toBe('Mykhailo Delegan');
+    expect(resolveOwner(rogersTx('MYKHAILO DELEGAN'), cardholders, rogersExtract)).toBe('Mykhailo Delegan');
   });
 
   // Everything below returns EMPTY rather than "Shared". Nothing is assigned for
   // these rows, so Monarch's account-level owner governs them. Printing "Shared"
   // implied we were setting an owner, which we never do here.
   it('returns empty for an unmapped cardholder', () => {
-    expect(resolveOwner(rogersTx('MYKHAILO DELEGAN'), { 'MYKHAILO DELEGAN': entry() }, rogersExtract))
-      .toBe('');
+    expect(resolveOwner(rogersTx('MYKHAILO DELEGAN'), { 'MYKHAILO DELEGAN': entry() }, rogersExtract)).toBe('');
   });
 
   it('returns empty for an explicitly Shared cardholder', () => {
@@ -557,7 +564,9 @@ describe('resolveOwner', () => {
   });
 
   it('returns empty when the extractor throws', () => {
-    const throwing = () => { throw new Error('boom'); };
+    const throwing = () => {
+      throw new Error('boom');
+    };
 
     expect(resolveOwner(rogersTx('MYKHAILO DELEGAN'), {}, throwing)).toBe('');
   });
@@ -579,7 +588,9 @@ describe('resolveTag', () => {
   });
 
   it('returns an empty string when the extractor throws', () => {
-    const throwing = () => { throw new Error('boom'); };
+    const throwing = () => {
+      throw new Error('boom');
+    };
 
     expect(resolveTag(rogersTx('MYKHAILO DELEGAN'), {}, throwing)).toBe('');
   });
@@ -594,7 +605,10 @@ describe('applyCardholderFields', () => {
 
   it('adds only the owner fields when tagging is disabled', () => {
     const [result] = applyCardholderFields([rogersTx('MYKHAILO DELEGAN')], {
-      cardholders, extract: rogersExtract, shouldTag: false, shouldMapOwner: true,
+      cardholders,
+      extract: rogersExtract,
+      shouldTag: false,
+      shouldMapOwner: true,
     });
 
     expect(result.cardholderOwner).toBe('Mykhailo Delegan');
@@ -604,7 +618,10 @@ describe('applyCardholderFields', () => {
 
   it('sets cardholderOwnerUserId — the field that actually drives assignment', () => {
     const [result] = applyCardholderFields([rogersTx('MYKHAILO DELEGAN')], {
-      cardholders, extract: rogersExtract, shouldTag: false, shouldMapOwner: true,
+      cardholders,
+      extract: rogersExtract,
+      shouldTag: false,
+      shouldMapOwner: true,
     });
 
     expect(result.cardholderOwnerUserId).toBe('user-1');
@@ -615,7 +632,10 @@ describe('applyCardholderFields', () => {
     const shared = { 'MYKHAILO DELEGAN': entry({ isShared: true, matchType: 'manual' }) };
 
     const [result] = applyCardholderFields([rogersTx('MYKHAILO DELEGAN')], {
-      cardholders: shared, extract: rogersExtract, shouldTag: false, shouldMapOwner: true,
+      cardholders: shared,
+      extract: rogersExtract,
+      shouldTag: false,
+      shouldMapOwner: true,
     });
 
     expect(result.cardholderOwnerUserId).toBeNull();
@@ -635,7 +655,10 @@ describe('applyCardholderFields', () => {
 
   it('adds only the tag field when owner mapping is disabled', () => {
     const [result] = applyCardholderFields([rogersTx('MYKHAILO DELEGAN')], {
-      cardholders, extract: rogersExtract, shouldTag: true, shouldMapOwner: false,
+      cardholders,
+      extract: rogersExtract,
+      shouldTag: true,
+      shouldMapOwner: false,
     });
 
     expect(result.cardholderTag).toBe('Mike');
@@ -644,7 +667,10 @@ describe('applyCardholderFields', () => {
 
   it('adds both fields when both features are enabled', () => {
     const [result] = applyCardholderFields([rogersTx('MYKHAILO DELEGAN')], {
-      cardholders, extract: rogersExtract, shouldTag: true, shouldMapOwner: true,
+      cardholders,
+      extract: rogersExtract,
+      shouldTag: true,
+      shouldMapOwner: true,
     });
 
     expect(result).toMatchObject({ cardholderOwner: 'Mykhailo Delegan', cardholderTag: 'Mike' });
@@ -653,7 +679,10 @@ describe('applyCardholderFields', () => {
   it('returns the input untouched when both features are disabled', () => {
     const input = [rogersTx('MYKHAILO DELEGAN')];
     const result = applyCardholderFields(input, {
-      cardholders, extract: rogersExtract, shouldTag: false, shouldMapOwner: false,
+      cardholders,
+      extract: rogersExtract,
+      shouldTag: false,
+      shouldMapOwner: false,
     });
 
     expect(result).toBe(input);
@@ -662,7 +691,10 @@ describe('applyCardholderFields', () => {
   it('does not mutate the input transactions', () => {
     const input = [rogersTx('MYKHAILO DELEGAN')];
     applyCardholderFields(input, {
-      cardholders, extract: rogersExtract, shouldTag: true, shouldMapOwner: true,
+      cardholders,
+      extract: rogersExtract,
+      shouldTag: true,
+      shouldMapOwner: true,
     });
 
     expect(input[0].cardholderOwner).toBeUndefined();
@@ -673,7 +705,10 @@ describe('applyCardholderFields', () => {
     const [result] = applyCardholderFields(
       [{ ...rogersTx('MYKHAILO DELEGAN'), isPending: true, pendingId: 'rb-tx:abc' }],
       {
-        cardholders, extract: rogersExtract, shouldTag: true, shouldMapOwner: true,
+        cardholders,
+        extract: rogersExtract,
+        shouldTag: true,
+        shouldMapOwner: true,
       },
     );
 
@@ -757,7 +792,11 @@ describe('syncCardholders', () => {
       cardholderOwnerMode: 'on',
       cardholderTagMode: 'off',
       cardholders: {
-        'MYKHAILO DELEGAN': entry({ monarchUserId: 'user-1', monarchUserName: 'Mykhailo Delegan', matchType: 'manual' }),
+        'MYKHAILO DELEGAN': entry({
+          monarchUserId: 'user-1',
+          monarchUserName: 'Mykhailo Delegan',
+          matchType: 'manual',
+        }),
       },
     });
     getHouseholdMembers.mockResolvedValue({ currentUserId: 'user-1', householdId: 'hh-1', members: [member()] });
@@ -794,10 +833,7 @@ describe('syncCardholders', () => {
 
     const result = await syncCardholders({
       ...baseParams,
-      transactions: [
-        rogersTx('MYKHAILO DELEGAN', '************8584'),
-        rogersTx('LIUBOV MONSAR', '************2142'),
-      ],
+      transactions: [rogersTx('MYKHAILO DELEGAN', '************8584'), rogersTx('LIUBOV MONSAR', '************2142')],
     });
 
     expect(result.shouldTag).toBe(true);

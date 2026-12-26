@@ -14,7 +14,9 @@ const today = formatDaysAgoLocal(0);
 const yesterday = formatDaysAgoLocal(1);
 const upload = (id, date = today) => ({ id, date, merchant: `Shop ${id}` });
 const browserWith = (...uploads) => ({
-  questrade_accounts_list: JSON.stringify([{ questradeAccount: { id: '1', nickname: 'TFSA' }, uploadedTransactions: uploads }]),
+  questrade_accounts_list: JSON.stringify([
+    { questradeAccount: { id: '1', nickname: 'TFSA' }, uploadedTransactions: uploads },
+  ]),
 });
 
 beforeAll(() => vi.stubGlobal('crypto', webcrypto));
@@ -29,9 +31,17 @@ describe('account turn', () => {
   let monarch;
   const account = (browser) => JSON.parse(browser.questrade_accounts_list)[0];
   const ids = (browser) => account(browser).uploadedTransactions.map(({ id }) => id);
-  const unconfirmed = (browser) => account(browser).uploadedTransactions.filter(({ isConfirmed }) => isConfirmed === false).map(({ id }) => id);
-  const start = (browser) => { fistful.use(browser); return startAccountTurn('questrade', '1'); };
-  const waitOutTurn = () => { fistful.state.now += 181; };
+  const unconfirmed = (browser) =>
+    account(browser)
+      .uploadedTransactions.filter(({ isConfirmed }) => isConfirmed === false)
+      .map(({ id }) => id);
+  const start = (browser) => {
+    fistful.use(browser);
+    return startAccountTurn('questrade', '1');
+  };
+  const waitOutTurn = () => {
+    fistful.state.now += 181;
+  };
 
   /** The end of a sync: upload what this browser does not know of yet */
   async function sync(browser, atBank) {
@@ -40,7 +50,14 @@ describe('account turn', () => {
       const refs = atBank.filter(({ id }) => !ids(browser).includes(id));
       if (refs.length === 0) return;
       await uploadTransactionsAndSaveRefs({
-        integrationId: 'questrade', sourceAccountId: '1', monarchAccountId: 'm1', csvData: refs.map(({ id }) => id).join(), filename: 'x.csv', transactionRefs: refs, transactions: refs, turn,
+        integrationId: 'questrade',
+        sourceAccountId: '1',
+        monarchAccountId: 'm1',
+        csvData: refs.map(({ id }) => id).join(),
+        filename: 'x.csv',
+        transactionRefs: refs,
+        transactions: refs,
+        turn,
       });
     } finally {
       await turn.finish();
@@ -55,7 +72,10 @@ describe('account turn', () => {
     shared.lock.generation = 0;
     vi.spyOn(setupSession, 'getSharedSetup').mockImplementation(() => shared);
     monarch = [];
-    vi.spyOn(monarchApi, 'uploadTransactions').mockImplementation(async (_account, csv) => { monarch.push(...csv.split(',')); return true; });
+    vi.spyOn(monarchApi, 'uploadTransactions').mockImplementation(async (_account, csv) => {
+      monarch.push(...csv.split(','));
+      return true;
+    });
     laptop = browserWith();
     desktop = browserWith();
   });
@@ -106,11 +126,16 @@ describe('account turn', () => {
 
   it('shows Fistful nothing about the account or its transactions', async () => {
     await sync(laptop, [upload('secret-id')]);
-    expect(JSON.stringify([fistful.requests, [...fistful.batches.values()], [...fistful.turns.keys()]])).not.toMatch(/secret-id|Shop|questrade|TFSA/);
+    expect(JSON.stringify([fistful.requests, [...fistful.batches.values()], [...fistful.turns.keys()]])).not.toMatch(
+      /secret-id|Shop|questrade|TFSA/,
+    );
   });
 
   it('writes a long list down in several batches', async () => {
-    await sync(laptop, Array.from({ length: 1100 }, (_, i) => upload(`t${i}`)));
+    await sync(
+      laptop,
+      Array.from({ length: 1100 }, (_, i) => upload(`t${i}`)),
+    );
     expect([fistful.batches.size, [...fistful.batches.values()].every(({ uploaded }) => uploaded)]).toEqual([3, true]);
   });
 
@@ -119,10 +144,12 @@ describe('account turn', () => {
     expect([...fistful.batches.values()][0].keepUntil).toBe(formatDaysAgoLocal(-91));
   });
 
-  describe('when it is somebody else\'s turn', () => {
+  describe("when it is somebody else's turn", () => {
     it('says who has it and for how long', async () => {
       await start(laptop);
-      await expect(start(desktop)).rejects.toThrow('Another browser (Firefox on Linux) is syncing this account. Wait for it to finish, or try again in 3 minutes if it has stopped.');
+      await expect(start(desktop)).rejects.toThrow(
+        'Another browser (Firefox on Linux) is syncing this account. Wait for it to finish, or try again in 3 minutes if it has stopped.',
+      );
     });
 
     it('goes on once the other page was closed for 3 minutes', async () => {
@@ -174,12 +201,14 @@ describe('account turn', () => {
   describe('when Fistful can not be used', () => {
     it('does not start', async () => {
       fistful.state.isDown = true;
-      await expect(start(laptop)).rejects.toThrow('Fistful can\'t be reached');
+      await expect(start(laptop)).rejects.toThrow("Fistful can't be reached");
     });
 
     it('gives the turn back when the record can not be read', async () => {
-      fistful.state.before = (what) => { if (what === 'GET accounts/batches') throw new Error('broken'); };
-      await expect(start(laptop)).rejects.toThrow('Fistful can\'t be reached');
+      fistful.state.before = (what) => {
+        if (what === 'GET accounts/batches') throw new Error('broken');
+      };
+      await expect(start(laptop)).rejects.toThrow("Fistful can't be reached");
       fistful.state.before = null;
       await expect(start(desktop)).resolves.not.toBeNull();
     });
@@ -224,7 +253,7 @@ describe('account turn', () => {
       expect([monarch, unconfirmed(laptop)]).toEqual([['a'], []]);
     });
 
-    it('does not forget twice when Fistful\'s answer was lost', async () => {
+    it("does not forget twice when Fistful's answer was lost", async () => {
       await sync(laptop, [upload('a')]);
       forgetUploads('questrade', '1');
       const stale = structuredClone(laptop);
@@ -242,9 +271,21 @@ describe('account turn', () => {
     expect(monarch).toEqual(['a']);
   });
 
-  it.each([[true, 'confirms'], [false, 'takes back']])('%s: %s an upload later if Fistful was out of reach', async (arrived) => {
-    if (!arrived) monarchApi.uploadTransactions.mockImplementationOnce(async () => { fistful.state.isDown = true; throw new NothingUploadedError(new Error('refused')); });
-    else monarchApi.uploadTransactions.mockImplementationOnce(async () => { fistful.state.isDown = true; monarch.push('a'); return true; });
+  it.each([
+    [true, 'confirms'],
+    [false, 'takes back'],
+  ])('%s: %s an upload later if Fistful was out of reach', async (arrived) => {
+    if (!arrived)
+      monarchApi.uploadTransactions.mockImplementationOnce(async () => {
+        fistful.state.isDown = true;
+        throw new NothingUploadedError(new Error('refused'));
+      });
+    else
+      monarchApi.uploadTransactions.mockImplementationOnce(async () => {
+        fistful.state.isDown = true;
+        monarch.push('a');
+        return true;
+      });
     await sync(laptop, [upload('a')]).catch(() => undefined);
     fistful.state.isDown = false;
     waitOutTurn();
@@ -267,45 +308,65 @@ describe('account turn', () => {
     expect(fistful.batches.size).toBe(1);
   });
 
-  it.each(['another browser', 'the same browser'])('never uploads twice, and shows what may be missing, wherever a page is closed and %s goes on', async (next) => {
-    const outcomes = { missing: 0, uploaded: 0 };
-    for (let closedAfter = 0; closedAfter < 12; closedAfter += 1) {
-      fistful = createFakeFistful();
-      monarch = [];
-      const closed = browserWith();
-      let requests = 0;
-      const isOpen = () => requests <= closedAfter;
-      monarchApi.uploadTransactions.mockImplementationOnce(async () => {
-        requests += 1;
-        if (!isOpen()) return new Promise(() => undefined);
-        monarch.push('a');
-        return true;
-      });
-      fistful.use(closed);
-      const send = global.GM_xmlhttpRequest;
-      global.GM_xmlhttpRequest = (request) => { requests += 1; if (isOpen()) send(request); };
-      startAccountTurn('questrade', '1').then(async (turn) => {
-        await uploadTransactionsAndSaveRefs({
-          integrationId: 'questrade', sourceAccountId: '1', monarchAccountId: 'm1', csvData: 'a', filename: 'x.csv', transactionRefs: [upload('a')], transactions: [], turn,
+  it.each(['another browser', 'the same browser'])(
+    'never uploads twice, and shows what may be missing, wherever a page is closed and %s goes on',
+    async (next) => {
+      const outcomes = { missing: 0, uploaded: 0 };
+      for (let closedAfter = 0; closedAfter < 12; closedAfter += 1) {
+        fistful = createFakeFistful();
+        monarch = [];
+        const closed = browserWith();
+        let requests = 0;
+        const isOpen = () => requests <= closedAfter;
+        monarchApi.uploadTransactions.mockImplementationOnce(async () => {
+          requests += 1;
+          if (!isOpen()) return new Promise(() => undefined);
+          monarch.push('a');
+          return true;
         });
-        await turn.finish();
-      }).catch(() => undefined);
-      await new Promise((resolve) => { setTimeout(resolve, 20); });
-      const uploadedByClosed = monarch.length;
-      monarchApi.uploadTransactions.mockReset().mockImplementation(async (_account, csv) => { monarch.push(...csv.split(',')); return true; });
+        fistful.use(closed);
+        const send = global.GM_xmlhttpRequest;
+        global.GM_xmlhttpRequest = (request) => {
+          requests += 1;
+          if (isOpen()) send(request);
+        };
+        startAccountTurn('questrade', '1')
+          .then(async (turn) => {
+            await uploadTransactionsAndSaveRefs({
+              integrationId: 'questrade',
+              sourceAccountId: '1',
+              monarchAccountId: 'm1',
+              csvData: 'a',
+              filename: 'x.csv',
+              transactionRefs: [upload('a')],
+              transactions: [],
+              turn,
+            });
+            await turn.finish();
+          })
+          .catch(() => undefined);
+        await new Promise((resolve) => {
+          setTimeout(resolve, 20);
+        });
+        const uploadedByClosed = monarch.length;
+        monarchApi.uploadTransactions.mockReset().mockImplementation(async (_account, csv) => {
+          monarch.push(...csv.split(','));
+          return true;
+        });
 
-      waitOutTurn();
-      fistful.use(closed);
-      const other = next === 'the same browser' ? closed : browserWith();
-      await sync(other, [upload('a')]);
-      expect(monarch.length).toBeLessThanOrEqual(1);
-      if (monarch.length === 0) {
-        expect(unconfirmed(other)).toEqual(['a']);
-        outcomes.missing += 1;
+        waitOutTurn();
+        fistful.use(closed);
+        const other = next === 'the same browser' ? closed : browserWith();
+        await sync(other, [upload('a')]);
+        expect(monarch.length).toBeLessThanOrEqual(1);
+        if (monarch.length === 0) {
+          expect(unconfirmed(other)).toEqual(['a']);
+          outcomes.missing += 1;
+        }
+        outcomes.uploaded += uploadedByClosed;
       }
-      outcomes.uploaded += uploadedByClosed;
-    }
-    expect(outcomes.missing).toBeGreaterThan(0);
-    expect(outcomes.uploaded).toBeGreaterThan(0);
-  });
+      expect(outcomes.missing).toBeGreaterThan(0);
+      expect(outcomes.uploaded).toBeGreaterThan(0);
+    },
+  );
 });

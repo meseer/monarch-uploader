@@ -27,6 +27,7 @@ updates:
       development-dependencies:
         patterns:
           - "oxlint*"
+          - "oxfmt"
           - "vite*"
           - "@vitest/*"
         dependency-type: "development"

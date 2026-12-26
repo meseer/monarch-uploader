@@ -14,8 +14,14 @@ describe('the setup when a page opens', () => {
   let lock;
   let laptop;
   let desktop;
-  const open = (browser) => { fistful.use(browser); startSetup(); };
-  const update = async (browser) => { open(browser); await updateSetupCopy('sam', lock); };
+  const open = (browser) => {
+    fistful.use(browser);
+    startSetup();
+  };
+  const update = async (browser) => {
+    open(browser);
+    await updateSetupCopy('sam', lock);
+  };
   const config = (browser) => JSON.parse(browser.rogersbank_config);
   const account = (browser) => JSON.parse(browser.rogersbank_accounts_list)[0];
 
@@ -43,8 +49,18 @@ describe('the setup when a page opens', () => {
   });
 
   it.each([
-    ['is gone', () => { delete laptop.rogersbank_config; }],
-    ['was cut short', () => { laptop.rogersbank_config = laptop.rogersbank_config.slice(0, 20); }],
+    [
+      'is gone',
+      () => {
+        delete laptop.rogersbank_config;
+      },
+    ],
+    [
+      'was cut short',
+      () => {
+        laptop.rogersbank_config = laptop.rogersbank_config.slice(0, 20);
+      },
+    ],
   ])('brings settings back that a migration would have written over, when the value %s', async (_what, lose) => {
     lose();
     await update(laptop);

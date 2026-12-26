@@ -734,7 +734,9 @@ fragment CustodianAccount on CustodianAccount {
  * @param fundingIntentId - Funding intent ID (e.g., "funding_intent-XlVAMs38eHXAMyBguEFOdMArAKZ")
  * @returns Status summary object or null if not found
  */
-export async function fetchFundingIntentStatusSummary(fundingIntentId: string): Promise<FundingIntentStatusSummaryData | null> {
+export async function fetchFundingIntentStatusSummary(
+  fundingIntentId: string,
+): Promise<FundingIntentStatusSummaryData | null> {
   try {
     if (!fundingIntentId) {
       debugLog('No funding intent ID provided for fetchFundingIntentStatusSummary');

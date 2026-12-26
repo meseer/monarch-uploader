@@ -19,15 +19,20 @@ import type { CanadaLifeAccount, CanadaLifePlan, SponsorInfo } from './types';
  */
 export async function fetchSponsorInfo(): Promise<SponsorInfo> {
   // The method takes no arguments: `params` must be left out entirely
-  const response = await makeAuraApiCall(buildApexActionPayload({
-    id: '99;a',
-    classname: 'IMSCommunityHelperSfiLwc',
-    method: 'getSponsorInfo',
-  }));
+  const response = await makeAuraApiCall(
+    buildApexActionPayload({
+      id: '99;a',
+      classname: 'IMSCommunityHelperSfiLwc',
+      method: 'getSponsorInfo',
+    }),
+  );
 
   const sponsor = response?.getSponsorInfo;
   if (!sponsor?.GRS_ParticId__c && !sponsor?.SponsorId__c && !sponsor?.Id && !sponsor?.User__c) {
-    throw new CanadaLifeApiError('Canada Life did not say whose plans to load. Please make sure you are signed in.', null);
+    throw new CanadaLifeApiError(
+      'Canada Life did not say whose plans to load. Please make sure you are signed in.',
+      null,
+    );
   }
 
   return {
@@ -42,12 +47,14 @@ export async function fetchSponsorInfo(): Promise<SponsorInfo> {
 export async function fetchAccounts(sponsor: SponsorInfo): Promise<CanadaLifeAccount[]> {
   if (!sponsor.adminSystemId) return [];
 
-  const data = await makeAuraApiCall(buildApexActionPayload({
-    id: '141;a',
-    classname: 'MclawGrsaActivityPlansController',
-    method: 'getPlanSelectionScreenData',
-    params: { adminSystemId: sponsor.adminSystemId, language: 'en' },
-  }));
+  const data = await makeAuraApiCall(
+    buildApexActionPayload({
+      id: '141;a',
+      classname: 'MclawGrsaActivityPlansController',
+      method: 'getPlanSelectionScreenData',
+      params: { adminSystemId: sponsor.adminSystemId, language: 'en' },
+    }),
+  );
 
   // `IPResult.MemberPlans` is the shape of the retired controllers
   const plans = data?.plansList ?? data?.IPResult?.MemberPlans;

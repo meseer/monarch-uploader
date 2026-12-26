@@ -7,7 +7,6 @@
  * markup by the modal.
  */
 
-
 import { showMonarchSecuritySelector } from '../../src/ui/components/securitySelector';
 import monarchApi from '../../src/api/monarch';
 
@@ -53,13 +52,16 @@ describe('Security Selector XSS escaping', () => {
     it('renders a malicious exchange and description as text, not elements', async () => {
       monarchApi.searchSecurities.mockResolvedValue([]);
 
-      await showMonarchSecuritySelector({
-        security: {
-          symbol: 'AAPL',
-          listingMarket: PAYLOAD,
-          description: PAYLOAD,
+      await showMonarchSecuritySelector(
+        {
+          security: {
+            symbol: 'AAPL',
+            listingMarket: PAYLOAD,
+            description: PAYLOAD,
+          },
         },
-      }, vi.fn());
+        vi.fn(),
+      );
 
       const details = document.getElementById('security-selector-details');
       expect(details.querySelector('img')).toBeNull();
@@ -69,9 +71,12 @@ describe('Security Selector XSS escaping', () => {
     it('keeps benign details readable', async () => {
       monarchApi.searchSecurities.mockResolvedValue([]);
 
-      await showMonarchSecuritySelector({
-        security: { symbol: 'AAPL', listingMarket: 'NASDAQ', description: 'APPLE INC' },
-      }, vi.fn());
+      await showMonarchSecuritySelector(
+        {
+          security: { symbol: 'AAPL', listingMarket: 'NASDAQ', description: 'APPLE INC' },
+        },
+        vi.fn(),
+      );
 
       const details = document.getElementById('security-selector-details');
       expect(details.textContent).toContain('AAPL');
@@ -92,16 +97,15 @@ describe('Security Selector XSS escaping', () => {
       const message = document.getElementById('security-selector-no-results');
       expect(message).toBeTruthy();
       expect(message.textContent).toContain(`No securities found for "${PAYLOAD}"`);
-      expect(document.getElementById('security-selector-no-results-hint').textContent)
-        .toBe('Try searching by ticker symbol or company name');
+      expect(document.getElementById('security-selector-no-results-hint').textContent).toBe(
+        'Try searching by ticker symbol or company name',
+      );
     });
   });
 
   describe('search error message', () => {
     it('renders an API error body as text, not markup', async () => {
-      monarchApi.searchSecurities.mockRejectedValue(
-        new Error(`Request failed: ${PAYLOAD}`),
-      );
+      monarchApi.searchSecurities.mockRejectedValue(new Error(`Request failed: ${PAYLOAD}`));
 
       await showMonarchSecuritySelector({ security: { symbol: 'AAPL' } }, vi.fn());
       // Allow the rejected search promise to settle

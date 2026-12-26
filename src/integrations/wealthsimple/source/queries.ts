@@ -142,7 +142,10 @@ interface CryptoOrderDetails {
  * @param ordersServiceOrderId - Order ID (e.g., "order-00YDx9aoiwh1")
  * @returns Activity data or null if not found
  */
-export async function fetchActivityByOrdersServiceOrderId(accountId: string, ordersServiceOrderId: string): Promise<ActivityByOrderData | null> {
+export async function fetchActivityByOrdersServiceOrderId(
+  accountId: string,
+  ordersServiceOrderId: string,
+): Promise<ActivityByOrderData | null> {
   try {
     if (!accountId) {
       debugLog('No account ID provided for fetchActivityByOrdersServiceOrderId');
@@ -295,7 +298,9 @@ fragment SoOrdersExtendedOrder on SoOrders_ExtendedOrderResponse {
  * @param activityCanonicalId - Corporate action activity canonical ID
  * @returns Array of child activity nodes
  */
-export async function fetchCorporateActionChildActivities(activityCanonicalId: string): Promise<CorporateActionChildActivity[]> {
+export async function fetchCorporateActionChildActivities(
+  activityCanonicalId: string,
+): Promise<CorporateActionChildActivity[]> {
   try {
     if (!activityCanonicalId) {
       debugLog('No activity canonical ID provided for corporate action fetch');
@@ -520,7 +525,9 @@ export async function fetchAccountCurrentFinancialPositions(
 
     const { includeCash = true, includeManaged = true } = options;
 
-    debugLog(`Fetching current financial positions for account ${accountId} (includeCash=${includeCash}, includeManaged=${includeManaged})...`);
+    debugLog(
+      `Fetching current financial positions for account ${accountId} (includeCash=${includeCash}, includeManaged=${includeManaged})...`,
+    );
 
     // Use exact query as provided by Wealthsimple API
     const query = `query FetchAccountCurrentFinancialPositions($id: ID!, $currency: Currency, $positionFilter: PositionFilter) {
@@ -613,7 +620,9 @@ fragment AccountCurrentFinancialPositions on PositionConnection {
         };
       });
 
-    debugLog(`Fetched ${positions.length} current financial positions for account ${accountId} (totalCount: ${positionConnection.totalCount})`);
+    debugLog(
+      `Fetched ${positions.length} current financial positions for account ${accountId} (totalCount: ${positionConnection.totalCount})`,
+    );
 
     return positions;
   } catch (error) {
@@ -737,7 +746,10 @@ fragment Balance on Balance {
  * @param transactionIds - Array of transaction IDs to fetch details for
  * @returns Map of transaction ID to spend details
  */
-export async function fetchSpendTransactions(accountId: string, transactionIds: string[]): Promise<Map<string, SpendTransactionDetails>> {
+export async function fetchSpendTransactions(
+  accountId: string,
+  transactionIds: string[],
+): Promise<Map<string, SpendTransactionDetails>> {
   try {
     if (!accountId) {
       debugLog('No account ID provided for fetchSpendTransactions');
@@ -749,7 +761,9 @@ export async function fetchSpendTransactions(accountId: string, transactionIds: 
       return new Map();
     }
 
-    debugLog(`Fetching spend transaction details for ${transactionIds.length} transaction(s) in account ${accountId}...`);
+    debugLog(
+      `Fetching spend transaction details for ${transactionIds.length} transaction(s) in account ${accountId}...`,
+    );
 
     const query = `query FetchSpendTransactions($transactionIds: [String!], $accountId: String!, $cursor: String) {
   spendTransactions(
@@ -911,4 +925,3 @@ fragment CryptoOrder on Crypto_Order {
     return null;
   }
 }
-

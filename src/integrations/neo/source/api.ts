@@ -187,7 +187,11 @@ export interface NeoApiClient {
 export function createApi(httpClient: HttpClient, _auth: unknown): NeoApiClient {
   const accountTypes = new Map<string, NeoAccountType>();
 
-  async function query<T>(operationName: string, queryText: string, variables: Record<string, unknown> = {}): Promise<T> {
+  async function query<T>(
+    operationName: string,
+    queryText: string,
+    variables: Record<string, unknown> = {},
+  ): Promise<T> {
     const response = await httpClient.request({
       method: 'POST',
       url: API_URL,
@@ -276,10 +280,12 @@ export function createApi(httpClient: HttpClient, _auth: unknown): NeoApiClient 
 
     while (hasNextPage) {
       const page = await fetchPage(accountId, cursor);
-      transactions.push(...page.results.filter((transaction) => {
-        const date = transactionDate(transaction);
-        return date <= endDate && (!startDate || date >= startDate);
-      }));
+      transactions.push(
+        ...page.results.filter((transaction) => {
+          const date = transactionDate(transaction);
+          return date <= endDate && (!startDate || date >= startDate);
+        }),
+      );
 
       const lastTransaction = page.results.at(-1);
       if (startDate && lastTransaction && transactionDate(lastTransaction) < startDate) {
@@ -355,7 +361,9 @@ export function createApi(httpClient: HttpClient, _auth: unknown): NeoApiClient 
         return { currentBalance: balance / 100, currency: 'CAD' };
       }
 
-      const data = await query<NeoSavingsBalanceResponse>('NeoSavingsBalance', SAVINGS_BALANCE_QUERY, { id: accountId });
+      const data = await query<NeoSavingsBalanceResponse>('NeoSavingsBalance', SAVINGS_BALANCE_QUERY, {
+        id: accountId,
+      });
       const balance = data.user.savingsAccount?.balances.currentBalanceCents;
       if (balance === undefined) {
         throw new Error('Neo savings account balance was not returned');
@@ -376,9 +384,8 @@ export function createApi(httpClient: HttpClient, _auth: unknown): NeoApiClient 
     },
 
     async getTransactions(accountId: string, startDate: string | null, endDate: string): Promise<NeoTransaction[]> {
-      const fetchPage = accountTypeFor(accountId) === 'credit'
-        ? fetchCreditTransactionPage
-        : fetchSavingsTransactionPage;
+      const fetchPage =
+        accountTypeFor(accountId) === 'credit' ? fetchCreditTransactionPage : fetchSavingsTransactionPage;
       return fetchTransactions(accountId, startDate, endDate, fetchPage);
     },
   };

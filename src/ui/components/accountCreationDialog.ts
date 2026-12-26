@@ -105,9 +105,7 @@ interface CardholderSectionResult {
 /**
  * Show account creation dialog
  */
-export async function showAccountCreationDialog(
-  options: AccountCreationOptions = {},
-): Promise<CreatedAccount | null> {
+export async function showAccountCreationDialog(options: AccountCreationOptions = {}): Promise<CreatedAccount | null> {
   const {
     defaultName = '',
     defaultType = null,
@@ -131,7 +129,7 @@ export async function showAccountCreationDialog(
   // Fetch account type options from Monarch
   let accountTypeOptions: AccountTypeOption[];
   try {
-    accountTypeOptions = await monarchApi.getAccountTypeOptions() as AccountTypeOption[];
+    accountTypeOptions = (await monarchApi.getAccountTypeOptions()) as AccountTypeOption[];
     debugLog(`Fetched ${accountTypeOptions.length} account type options from Monarch`);
   } catch (error) {
     debugLog('Failed to fetch account type options:', error);
@@ -200,32 +198,15 @@ export async function showAccountCreationDialog(
     form.style.cssText = 'display: flex; flex-direction: column; gap: 15px;';
 
     // Account Name field
-    const nameGroup = createFormGroup(
-      'account-name',
-      'Account Name:',
-      'text',
-      defaultName,
-      'Enter account name',
-      true,
-    );
+    const nameGroup = createFormGroup('account-name', 'Account Name:', 'text', defaultName, 'Enter account name', true);
     form.appendChild(nameGroup.container);
 
     // Account Type dropdown
-    const typeGroup = createTypeDropdown(
-      'account-type',
-      'Account Type:',
-      accountTypeOptions,
-      defaultType,
-    );
+    const typeGroup = createTypeDropdown('account-type', 'Account Type:', accountTypeOptions, defaultType);
     form.appendChild(typeGroup.container);
 
     // Account Subtype dropdown
-    const subtypeGroup = createSubtypeDropdown(
-      'account-subtype',
-      'Account Subtype:',
-      [],
-      defaultSubtype,
-    );
+    const subtypeGroup = createSubtypeDropdown('account-subtype', 'Account Subtype:', [], defaultSubtype);
     form.appendChild(subtypeGroup.container);
 
     // Account Owner dropdown — Shared by default, matching Monarch's own default
@@ -238,17 +219,9 @@ export async function showAccountCreationDialog(
     // Initial Balance field (round to 2 decimal places) - hidden in holdings mode
     let balanceGroup: FormGroupResult | null = null;
     if (!isHoldingsMode) {
-      const roundedBalance = typeof defaultBalance === 'number'
-        ? Math.round(defaultBalance * 100) / 100
-        : defaultBalance;
-      balanceGroup = createFormGroup(
-        'account-balance',
-        'Initial Balance:',
-        'number',
-        roundedBalance,
-        '0.00',
-        true,
-      );
+      const roundedBalance =
+        typeof defaultBalance === 'number' ? Math.round(defaultBalance * 100) / 100 : defaultBalance;
+      balanceGroup = createFormGroup('account-balance', 'Initial Balance:', 'number', roundedBalance, '0.00', true);
       balanceGroup.input.step = '0.01';
       form.appendChild(balanceGroup.container);
     }
@@ -264,11 +237,7 @@ export async function showAccountCreationDialog(
     // Include in Net Worth checkbox - hidden in holdings mode (always true for holdings accounts)
     let netWorthGroup: CheckboxGroupResult | null = null;
     if (!isHoldingsMode) {
-      netWorthGroup = createCheckboxGroup(
-        'account-net-worth',
-        'Include in net worth',
-        defaultIncludeInNetWorth,
-      );
+      netWorthGroup = createCheckboxGroup('account-net-worth', 'Include in net worth', defaultIncludeInNetWorth);
       form.appendChild(netWorthGroup.container);
     }
 
@@ -369,7 +338,7 @@ export async function showAccountCreationDialog(
       const accountName = nameGroup.input.value.trim();
       const accountType = typeGroup.select.value;
       const accountSubtype = subtypeGroup.select.value;
-      const initialBalance = balanceGroup ? (parseFloat(balanceGroup.input.value) || 0) : 0;
+      const initialBalance = balanceGroup ? parseFloat(balanceGroup.input.value) || 0 : 0;
       const includeInNetWorth = netWorthGroup ? netWorthGroup.checkbox.checked : true;
 
       if (!accountName) {
@@ -403,10 +372,10 @@ export async function showAccountCreationDialog(
           });
 
           // Create investments account with holdings tracking via Monarch API
-          accountId = await monarchApi.createManualInvestmentsAccount({
+          accountId = (await monarchApi.createManualInvestmentsAccount({
             name: accountName,
             subtype: accountSubtype,
-          }) as string;
+          })) as string;
 
           debugLog(`Successfully created investments account with ID: ${accountId}`);
           toast.show(`Created investment account "${accountName}" (Track Holdings)`, 'info');
@@ -420,13 +389,13 @@ export async function showAccountCreationDialog(
           });
 
           // Create the account via Monarch API
-          accountId = await monarchApi.createManualAccount({
+          accountId = (await monarchApi.createManualAccount({
             type: accountType,
             subtype: accountSubtype,
             name: accountName,
             displayBalance: initialBalance,
             includeInNetWorth,
-          }) as string;
+          })) as string;
 
           debugLog(`Successfully created account with ID: ${accountId}`);
           toast.show(`Created account "${accountName}"`, 'info');
@@ -438,15 +407,12 @@ export async function showAccountCreationDialog(
         if (selectedOwnerUserId !== SHARED_OWNER_VALUE) {
           const applied = await assignAccountOwner(accountId, selectedOwnerUserId);
           if (!applied) {
-            toast.show(
-              'Account created, but the owner could not be set. You can set it in Monarch.',
-              'warning',
-            );
+            toast.show('Account created, but the owner could not be set. You can set it in Monarch.', 'warning');
           }
         }
 
         // Fetch the full account details to return
-        const accounts = await monarchApi.listAccounts(accountType) as unknown as Array<Record<string, unknown>>;
+        const accounts = (await monarchApi.listAccounts(accountType)) as unknown as Array<Record<string, unknown>>;
         const createdAccount = accounts.find((acc) => acc.id === accountId);
 
         // Cardholder choices are REPORTED, not saved: they belong on the source
@@ -559,11 +525,7 @@ function createFormGroup(
 /**
  * Create a checkbox form group
  */
-function createCheckboxGroup(
-  id: string,
-  label: string,
-  defaultChecked: boolean,
-): CheckboxGroupResult {
+function createCheckboxGroup(id: string, label: string, defaultChecked: boolean): CheckboxGroupResult {
   const container = document.createElement('div');
   container.id = `${id}-group`;
   container.style.cssText = 'display: flex; align-items: center; gap: 8px;';
@@ -626,9 +588,7 @@ function createTypeDropdown(
   select.appendChild(placeholderOption);
 
   // Sort account types alphabetically by display name
-  const sortedAccountTypes = [...accountTypeOptions].sort((a, b) =>
-    a.type.display.localeCompare(b.type.display),
-  );
+  const sortedAccountTypes = [...accountTypeOptions].sort((a, b) => a.type.display.localeCompare(b.type.display));
 
   // Add type options
   sortedAccountTypes.forEach((typeOption) => {
@@ -701,11 +661,7 @@ function createSubtypeDropdown(
  * (Contrast the cardholder→transaction mapping, which caches `name`; here the
  * value sent is the member **id**, so the label is purely cosmetic.)
  */
-function createOwnerDropdown(
-  id: string,
-  label: string,
-  members: HouseholdMember[],
-): DropdownGroupResult {
+function createOwnerDropdown(id: string, label: string, members: HouseholdMember[]): DropdownGroupResult {
   const container = document.createElement('div');
   container.id = `${id}-group`;
   container.style.cssText = 'display: flex; flex-direction: column; gap: 5px;';
@@ -772,8 +728,9 @@ function createOwnerDropdown(
 function createCardholderSection(ownerMappingAvailable: boolean): CardholderSectionResult {
   const container = document.createElement('div');
   container.id = 'cardholder-sync-section';
-  container.style.cssText = 'display: flex; flex-direction: column; gap: 12px; '
-    + 'padding: 12px; border: 1px solid var(--mu-input-border, #ddd); border-radius: 6px;';
+  container.style.cssText =
+    'display: flex; flex-direction: column; gap: 12px; ' +
+    'padding: 12px; border: 1px solid var(--mu-input-border, #ddd); border-radius: 6px;';
 
   const heading = document.createElement('div');
   heading.id = 'cardholder-sync-heading';
@@ -837,9 +794,10 @@ function createCardholderSection(ownerMappingAvailable: boolean): CardholderSect
 
   const tagSelect = document.createElement('select');
   tagSelect.id = 'cardholder-tag-mode';
-  tagSelect.style.cssText = 'padding: 6px; border: 1px solid var(--mu-input-border, #ccc); '
-    + 'border-radius: 4px; font-size: 0.9em; background: var(--mu-input-bg, white); '
-    + 'color: var(--mu-text-primary, #333);';
+  tagSelect.style.cssText =
+    'padding: 6px; border: 1px solid var(--mu-input-border, #ccc); ' +
+    'border-radius: 4px; font-size: 0.9em; background: var(--mu-input-bg, white); ' +
+    'color: var(--mu-text-primary, #333);';
 
   [
     { value: CARDHOLDER.TAG_MODE.OFF, label: 'Off' },
@@ -871,9 +829,7 @@ function createCardholderSection(ownerMappingAvailable: boolean): CardholderSect
     readValues: () => ({
       // A disabled toggle can never be checked, so this stays 'off' for a
       // single-member household without a separate guard.
-      cardholderOwnerMode: ownerToggle.checked
-        ? CARDHOLDER.OWNER_MODE.ON
-        : CARDHOLDER.OWNER_MODE.OFF,
+      cardholderOwnerMode: ownerToggle.checked ? CARDHOLDER.OWNER_MODE.ON : CARDHOLDER.OWNER_MODE.OFF,
       cardholderTagMode: tagSelect.value || CARDHOLDER.TAG_MODE.OFF,
     }),
   };
@@ -933,9 +889,7 @@ function updateSubtypeDropdown(
   select.appendChild(placeholderOption);
 
   // Sort subtypes alphabetically by display name
-  const sortedSubtypes = [...subtypes].sort((a, b) =>
-    a.display.localeCompare(b.display),
-  );
+  const sortedSubtypes = [...subtypes].sort((a, b) => a.display.localeCompare(b.display));
 
   // Add subtype options
   sortedSubtypes.forEach((subtype) => {
@@ -981,4 +935,3 @@ function createModalOverlay(onClose: () => void): HTMLDivElement {
 
   return overlay;
 }
-

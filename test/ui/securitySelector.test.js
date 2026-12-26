@@ -2,7 +2,6 @@
  * Test suite for Security Selector Component
  */
 
-
 // Import after mocks
 import { showMonarchSecuritySelector } from '../../src/ui/components/securitySelector';
 import monarchApi from '../../src/api/monarch';
@@ -445,11 +444,9 @@ describe('Security Selector Component', () => {
     test('should display custom source label, security name, and identifier fallback', async () => {
       monarchApi.searchSecurities.mockResolvedValue([]);
 
-      showMonarchSecuritySelector(
-        { security: { symbol: 'XEQT', name: 'ISHARES CORE EQUITY ETF' } },
-        mockCallback,
-        { sourceLabel: 'TD Direct Investing' },
-      );
+      showMonarchSecuritySelector({ security: { symbol: 'XEQT', name: 'ISHARES CORE EQUITY ETF' } }, mockCallback, {
+        sourceLabel: 'TD Direct Investing',
+      });
       vi.advanceTimersByTime(100);
 
       let details = document.getElementById('security-selector-details');

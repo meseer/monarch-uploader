@@ -207,9 +207,7 @@ describe('Monarch Manual Account APIs', () => {
         includeInNetWorth: true,
       };
 
-      await expect(createManualAccount(accountData)).rejects.toThrow(
-        'Missing required fields',
-      );
+      await expect(createManualAccount(accountData)).rejects.toThrow('Missing required fields');
     });
 
     test('throws error when name is missing', async () => {
@@ -220,9 +218,7 @@ describe('Monarch Manual Account APIs', () => {
         includeInNetWorth: true,
       };
 
-      await expect(createManualAccount(accountData)).rejects.toThrow(
-        'Missing required fields',
-      );
+      await expect(createManualAccount(accountData)).rejects.toThrow('Missing required fields');
     });
 
     test('throws error when displayBalance is missing', async () => {
@@ -233,9 +229,7 @@ describe('Monarch Manual Account APIs', () => {
         includeInNetWorth: true,
       };
 
-      await expect(createManualAccount(accountData)).rejects.toThrow(
-        'Missing required fields',
-      );
+      await expect(createManualAccount(accountData)).rejects.toThrow('Missing required fields');
     });
 
     test('throws error when includeInNetWorth is missing', async () => {
@@ -246,9 +240,7 @@ describe('Monarch Manual Account APIs', () => {
         displayBalance: 0,
       };
 
-      await expect(createManualAccount(accountData)).rejects.toThrow(
-        'Missing required fields',
-      );
+      await expect(createManualAccount(accountData)).rejects.toThrow('Missing required fields');
     });
 
     test('accepts displayBalance of 0', async () => {

@@ -23,7 +23,10 @@ vi.mock('../../../src/core/utils', () => ({
   formatDate: vi.fn((d) => d.toISOString().split('T')[0]),
   formatAmount: (amount) => {
     if (amount === null || amount === undefined || isNaN(Number(amount))) return '0';
-    return parseFloat(String(amount)).toString().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    return parseFloat(String(amount))
+      .toString()
+      .replace(/(\.\d*?)0+$/, '$1')
+      .replace(/\.$/, '');
   },
 }));
 
@@ -64,7 +67,7 @@ vi.mock('../../../src/mappers/category', () => ({
 // Everything else (e.g. the pure computeSettledTagIds helper) keeps its real
 // implementation so the settle path exercises the production tag logic.
 vi.mock('../../../src/services/common/pendingReconciliation', async () => ({
-  ...await vi.importActual('../../../src/services/common/pendingReconciliation'),
+  ...(await vi.importActual('../../../src/services/common/pendingReconciliation')),
   fetchMonarchPendingTransactions: vi.fn(),
 }));
 
@@ -209,7 +212,7 @@ describe('regenerateSettledNotes', () => {
       canonicalId: 'can-123',
       type: 'DIVIDEND',
       subType: null,
-      amount: 12.50,
+      amount: 12.5,
       currency: 'CAD',
       assetSymbol: 'VFV',
       assetQuantity: 100,
@@ -451,12 +454,7 @@ describe('reconcileWealthsimpleFetchedPending', () => {
         timeInForce: 'GTC',
       });
 
-      const result = await reconcileWealthsimpleFetchedPending(
-        pendingTag,
-        [monarchTx],
-        [wsTx],
-        'SELF_DIRECTED_TFSA',
-      );
+      const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [wsTx], 'SELF_DIRECTED_TFSA');
 
       expect(result.settled).toBe(1);
 
@@ -471,11 +469,7 @@ describe('reconcileWealthsimpleFetchedPending', () => {
 
     it('does not update notes when regenerated notes match existing', async () => {
       const existingNotes = 'Dividend on VFV: CAD$12.50\nHoldings on record date: 100 shares';
-      const monarchTx = makeMonarchTx(
-        'mtx-2',
-        `${existingNotes}\nws-tx:div-123`,
-        { amount: 12.5 },
-      );
+      const monarchTx = makeMonarchTx('mtx-2', `${existingNotes}\nws-tx:div-123`, { amount: 12.5 });
 
       mockMonarchApi.updateTransaction.mockResolvedValue({});
       mockMonarchApi.setTransactionTags.mockResolvedValue({});
@@ -492,12 +486,7 @@ describe('reconcileWealthsimpleFetchedPending', () => {
         amountSign: 'positive',
       });
 
-      const result = await reconcileWealthsimpleFetchedPending(
-        pendingTag,
-        [monarchTx],
-        [wsTx],
-        'SELF_DIRECTED_TFSA',
-      );
+      const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [wsTx], 'SELF_DIRECTED_TFSA');
 
       expect(result.settled).toBe(1);
 
@@ -508,12 +497,9 @@ describe('reconcileWealthsimpleFetchedPending', () => {
     });
 
     it('removes "Expected dividends" line and replaces "Upcoming" with "Dividend" on settle', async () => {
-      const pendingNotes = 'Upcoming dividend on ZHY\nExpected dividends: CAD$2.06\nHoldings on record date: 34.3537 shares\nGross dividend rate: CAD$0.06 per share\nws-tx:div-456';
-      const monarchTx = makeMonarchTx(
-        'mtx-div',
-        pendingNotes,
-        { amount: 0 },
-      );
+      const pendingNotes =
+        'Upcoming dividend on ZHY\nExpected dividends: CAD$2.06\nHoldings on record date: 34.3537 shares\nGross dividend rate: CAD$0.06 per share\nws-tx:div-456';
+      const monarchTx = makeMonarchTx('mtx-div', pendingNotes, { amount: 0 });
 
       mockMonarchApi.updateTransaction.mockResolvedValue({});
       mockMonarchApi.setTransactionTags.mockResolvedValue({});
@@ -531,12 +517,7 @@ describe('reconcileWealthsimpleFetchedPending', () => {
         amountSign: 'positive',
       });
 
-      const result = await reconcileWealthsimpleFetchedPending(
-        pendingTag,
-        [monarchTx],
-        [wsTx],
-        'MANAGED_RESP',
-      );
+      const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [wsTx], 'MANAGED_RESP');
 
       expect(result.settled).toBe(1);
 
@@ -556,12 +537,9 @@ describe('reconcileWealthsimpleFetchedPending', () => {
       'MANAGED_PORTFOLIO_JOINT_RESP',
       'MANAGED_PORTFOLIO_JOINT_RESP_FAMILY',
     ])('settles completed investment transaction via unifiedStatus for %s', async (accountType) => {
-      const pendingNotes = 'Upcoming dividend on ZHY\nExpected dividends: CAD$2.06\nHoldings on record date: 34.3537 shares\nGross dividend rate: CAD$0.06 per share\nws-tx:div-456';
-      const monarchTx = makeMonarchTx(
-        'mtx-div-mp',
-        pendingNotes,
-        { amount: 0 },
-      );
+      const pendingNotes =
+        'Upcoming dividend on ZHY\nExpected dividends: CAD$2.06\nHoldings on record date: 34.3537 shares\nGross dividend rate: CAD$0.06 per share\nws-tx:div-456';
+      const monarchTx = makeMonarchTx('mtx-div-mp', pendingNotes, { amount: 0 });
 
       mockMonarchApi.updateTransaction.mockResolvedValue({});
       mockMonarchApi.setTransactionTags.mockResolvedValue({});
@@ -579,12 +557,7 @@ describe('reconcileWealthsimpleFetchedPending', () => {
         amountSign: 'positive',
       });
 
-      const result = await reconcileWealthsimpleFetchedPending(
-        pendingTag,
-        [monarchTx],
-        [wsTx],
-        accountType,
-      );
+      const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [wsTx], accountType);
 
       expect(result.settled).toBe(1);
     });
@@ -622,12 +595,7 @@ describe('reconcileWealthsimpleFetchedPending', () => {
         filledAt: '2026-01-09T15:30:00Z',
       });
 
-      const result = await reconcileWealthsimpleFetchedPending(
-        pendingTag,
-        [monarchTx],
-        [wsTx],
-        'SELF_DIRECTED_TFSA',
-      );
+      const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [wsTx], 'SELF_DIRECTED_TFSA');
 
       expect(result.settled).toBe(1);
 
@@ -640,11 +608,10 @@ describe('reconcileWealthsimpleFetchedPending', () => {
     });
 
     it('does not include date in update when settlement date equals current date', async () => {
-      const monarchTx = makeMonarchTx(
-        'mtx-same-date',
-        'Some pending notes\nws-tx:credit-transaction-same',
-        { amount: -25, date: '2026-01-10' },
-      );
+      const monarchTx = makeMonarchTx('mtx-same-date', 'Some pending notes\nws-tx:credit-transaction-same', {
+        amount: -25,
+        date: '2026-01-10',
+      });
 
       mockMonarchApi.updateTransaction.mockResolvedValue({});
       mockMonarchApi.setTransactionTags.mockResolvedValue({});
@@ -656,12 +623,7 @@ describe('reconcileWealthsimpleFetchedPending', () => {
         occurredAt: '2026-01-10T12:00:00Z',
       });
 
-      const result = await reconcileWealthsimpleFetchedPending(
-        pendingTag,
-        [monarchTx],
-        [wsTx],
-        'CREDIT_CARD',
-      );
+      const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [wsTx], 'CREDIT_CARD');
 
       expect(result.settled).toBe(1);
 
@@ -693,12 +655,7 @@ describe('reconcileWealthsimpleFetchedPending', () => {
         occurredAt: '2026-02-10T12:00:00Z',
       });
 
-      const result = await reconcileWealthsimpleFetchedPending(
-        pendingTag,
-        [monarchTx],
-        [wsTx],
-        'MANAGED_RESP',
-      );
+      const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [wsTx], 'MANAGED_RESP');
 
       expect(result.settled).toBe(1);
 
@@ -707,11 +664,7 @@ describe('reconcileWealthsimpleFetchedPending', () => {
     });
 
     it('handles notes regeneration failure gracefully', async () => {
-      const monarchTx = makeMonarchTx(
-        'mtx-3',
-        'Some pending notes\nws-tx:credit-transaction-xyz',
-        { amount: -25 },
-      );
+      const monarchTx = makeMonarchTx('mtx-3', 'Some pending notes\nws-tx:credit-transaction-xyz', { amount: -25 });
 
       mockMonarchApi.updateTransaction.mockResolvedValue({});
       mockMonarchApi.setTransactionTags.mockResolvedValue({});
@@ -722,12 +675,7 @@ describe('reconcileWealthsimpleFetchedPending', () => {
         amountSign: 'negative',
       });
 
-      const result = await reconcileWealthsimpleFetchedPending(
-        pendingTag,
-        [monarchTx],
-        [wsTx],
-        'CREDIT_CARD',
-      );
+      const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [wsTx], 'CREDIT_CARD');
 
       expect(result.settled).toBe(1);
       expect(result.failed).toBe(0);
@@ -842,12 +790,7 @@ describe('reconcilePendingTransactions', () => {
 
     const wsTx = makeWsTx('credit-transaction-abc123', { status: 'settled', amount: 25, amountSign: 'negative' });
 
-    const result = await reconcilePendingTransactions(
-      'monarch-acct-1',
-      [wsTx],
-      90,
-      'CREDIT_CARD',
-    );
+    const result = await reconcilePendingTransactions('monarch-acct-1', [wsTx], 90, 'CREDIT_CARD');
 
     expect(result.settled).toBe(1);
     expect(fetchMonarchPendingTransactions).toHaveBeenCalledWith('monarch-acct-1', 90);
@@ -917,12 +860,7 @@ describe('reconcileWealthsimpleFetchedPending — settled ID suffix change (regr
       occurredAt: '2026-01-10T12:00:00Z',
     });
 
-    const result = await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [settledWsTx],
-      'CREDIT_CARD',
-    );
+    const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [settledWsTx], 'CREDIT_CARD');
 
     expect(result.settled).toBe(1);
     expect(result.cancelled).toBe(0);
@@ -940,12 +878,7 @@ describe('reconcileWealthsimpleFetchedPending — settled ID suffix change (regr
       spendMerchant: 'COFFEE SHOP',
     });
 
-    const result = await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [settledWsTx],
-      'CREDIT_CARD',
-    );
+    const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [settledWsTx], 'CREDIT_CARD');
 
     expect(result.settledRefIds).toEqual([WS_SETTLED_ID]);
   });
@@ -963,12 +896,7 @@ describe('reconcileWealthsimpleFetchedPending — settled ID suffix change (regr
       spendMerchant: 'COFFEE SHOP',
     });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [settledWsTx],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [settledWsTx], 'CREDIT_CARD');
 
     const merchantCall = mockMonarchApi.updateTransaction.mock.calls.find((call) => 'name' in call[1]);
     expect(merchantCall).toBeDefined();
@@ -989,12 +917,7 @@ describe('reconcileWealthsimpleFetchedPending — settled ID suffix change (regr
       spendMerchant: 'COFFEE SHOP',
     });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [settledWsTx],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [settledWsTx], 'CREDIT_CARD');
 
     const merchantCall = mockMonarchApi.updateTransaction.mock.calls.find((call) => 'name' in call[1]);
     expect(merchantCall).toBeUndefined();
@@ -1010,12 +933,7 @@ describe('reconcileWealthsimpleFetchedPending — settled ID suffix change (regr
       spendMerchant: 'OTHER',
     });
 
-    const result = await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [unrelatedWsTx],
-      'CREDIT_CARD',
-    );
+    const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [unrelatedWsTx], 'CREDIT_CARD');
 
     expect(result.cancelled).toBe(1);
     expect(result.settled).toBe(0);
@@ -1067,15 +985,16 @@ describe('reconcileWealthsimpleFetchedPending — foreign currency on settle', (
     rewardRate: '0.02',
   };
 
-  const buildSettledCardTx = () => makeWsTx(WS_SETTLED_ID, {
-    type: 'CREDIT_CARD',
-    subType: 'PURCHASE',
-    status: 'settled',
-    amount: 47.16,
-    amountSign: 'negative',
-    spendMerchant: 'CAFE BERLIN',
-    occurredAt: '2026-01-10T12:00:00Z',
-  });
+  const buildSettledCardTx = () =>
+    makeWsTx(WS_SETTLED_ID, {
+      type: 'CREDIT_CARD',
+      subType: 'PURCHASE',
+      status: 'settled',
+      amount: 47.16,
+      amountSign: 'negative',
+      spendMerchant: 'CAFE BERLIN',
+      occurredAt: '2026-01-10T12:00:00Z',
+    });
 
   beforeEach(() => {
     mockMonarchApi.updateTransaction.mockResolvedValue({});
@@ -1088,12 +1007,7 @@ describe('reconcileWealthsimpleFetchedPending — foreign currency on settle', (
   it('fetches card activity details for the settled credit card purchase', async () => {
     const monarchTx = makeMonarchTx('mtx-fx', `ws-tx:${WS_PENDING_ID}`, { amount: -47.16 });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
     expect(mockWealthsimpleApi.fetchCreditCardActivity).toHaveBeenCalledWith(WS_SETTLED_ID);
     // The batched spend API is 403 for credit cards and must not be used here
@@ -1123,12 +1037,7 @@ describe('reconcileWealthsimpleFetchedPending — foreign currency on settle', (
   it('applies the currency tag instead of clearing all tags', async () => {
     const monarchTx = makeMonarchTx('mtx-fx-tag', `ws-tx:${WS_PENDING_ID}`, { amount: -47.16 });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
     expect(mockMonarchApi.getTagByName).toHaveBeenCalledWith('EUR');
     expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-fx-tag', ['tag-eur']);
@@ -1162,12 +1071,7 @@ describe('reconcileWealthsimpleFetchedPending — foreign currency on settle', (
 
     const monarchTx = makeMonarchTx('mtx-domestic', `ws-tx:${WS_PENDING_ID}`, { amount: -47.16 });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
     expect(mockMonarchApi.getTagByName).not.toHaveBeenCalled();
     expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-domestic', []);
@@ -1190,15 +1094,20 @@ describe('reconcileWealthsimpleFetchedPending — foreign currency on settle', (
   });
 
   it('uses the spend API (not card activity) for a CASH SPEND/PREPAID transaction', async () => {
-    mockWealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map([
-      ['spend-tx-1', {
-        isForeign: true,
-        foreignAmount: 84.28,
-        foreignCurrency: 'USD',
-        foreignExchangeRate: 1.3622,
-        hasReward: false,
-      }],
-    ]));
+    mockWealthsimpleApi.fetchSpendTransactions.mockResolvedValue(
+      new Map([
+        [
+          'spend-tx-1',
+          {
+            isForeign: true,
+            foreignAmount: 84.28,
+            foreignCurrency: 'USD',
+            foreignExchangeRate: 1.3622,
+            hasReward: false,
+          },
+        ],
+      ]),
+    );
     mockMonarchApi.getTagByName.mockResolvedValue({ id: 'tag-usd', name: 'USD' });
 
     const monarchTx = makeMonarchTx('mtx-cash-fx', 'ws-tx:spend-tx-1', { amount: -114.81 });
@@ -1214,12 +1123,7 @@ describe('reconcileWealthsimpleFetchedPending — foreign currency on settle', (
       occurredAt: '2026-01-10T12:00:00Z',
     });
 
-    const result = await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [settledSpendTx],
-      'CASH',
-    );
+    const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [settledSpendTx], 'CASH');
 
     expect(result.settled).toBe(1);
     expect(mockWealthsimpleApi.fetchSpendTransactions).toHaveBeenCalledWith('ca-cash-abc', ['spend-tx-1']);
@@ -1267,21 +1171,23 @@ describe('reconcileWealthsimpleFetchedPending — user tags preserved on settle'
     hasReward: false,
   };
 
-  const buildSettledCardTx = () => makeWsTx(WS_SETTLED_ID, {
-    type: 'CREDIT_CARD',
-    subType: 'PURCHASE',
-    status: 'settled',
-    amount: 47.16,
-    amountSign: 'negative',
-    spendMerchant: 'CAFE BERLIN',
-    occurredAt: '2026-01-10T12:00:00Z',
-  });
+  const buildSettledCardTx = () =>
+    makeWsTx(WS_SETTLED_ID, {
+      type: 'CREDIT_CARD',
+      subType: 'PURCHASE',
+      status: 'settled',
+      amount: 47.16,
+      amountSign: 'negative',
+      spendMerchant: 'CAFE BERLIN',
+      occurredAt: '2026-01-10T12:00:00Z',
+    });
 
   /** Pending Monarch tx carrying both the Pending tag and user-applied tags */
-  const makeTaggedMonarchTx = (id, extraTags) => makeMonarchTx(id, `ws-tx:${WS_PENDING_ID}`, {
-    amount: -47.16,
-    tags: [{ id: 'tag-pending', name: 'Pending' }, ...extraTags],
-  });
+  const makeTaggedMonarchTx = (id, extraTags) =>
+    makeMonarchTx(id, `ws-tx:${WS_PENDING_ID}`, {
+      amount: -47.16,
+      tags: [{ id: 'tag-pending', name: 'Pending' }, ...extraTags],
+    });
 
   beforeEach(() => {
     mockMonarchApi.updateTransaction.mockResolvedValue({});
@@ -1292,9 +1198,7 @@ describe('reconcileWealthsimpleFetchedPending — user tags preserved on settle'
   });
 
   it('keeps a user tag and adds the currency tag for a settled foreign purchase', async () => {
-    const monarchTx = makeTaggedMonarchTx('mtx-fx-user-tag', [
-      { id: 'tag-reimbursable', name: 'Reimbursable' },
-    ]);
+    const monarchTx = makeTaggedMonarchTx('mtx-fx-user-tag', [{ id: 'tag-reimbursable', name: 'Reimbursable' }]);
 
     const result = await reconcileWealthsimpleFetchedPending(
       pendingTag,
@@ -1304,10 +1208,7 @@ describe('reconcileWealthsimpleFetchedPending — user tags preserved on settle'
     );
 
     expect(result.settled).toBe(1);
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-fx-user-tag',
-      ['tag-reimbursable', 'tag-eur'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-fx-user-tag', ['tag-reimbursable', 'tag-eur']);
   });
 
   it('keeps multiple user tags on a settled foreign purchase', async () => {
@@ -1316,25 +1217,19 @@ describe('reconcileWealthsimpleFetchedPending — user tags preserved on settle'
       { id: 'tag-travel', name: 'Travel' },
     ]);
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-fx-multi-tag',
-      ['tag-reimbursable', 'tag-travel', 'tag-eur'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-fx-multi-tag', [
+      'tag-reimbursable',
+      'tag-travel',
+      'tag-eur',
+    ]);
   });
 
   it('keeps a user tag on a settled DOMESTIC purchase (was wiped to [])', async () => {
     mockWealthsimpleApi.fetchCreditCardActivity.mockResolvedValue(DOMESTIC_ACTIVITY);
 
-    const monarchTx = makeTaggedMonarchTx('mtx-domestic-user-tag', [
-      { id: 'tag-reimbursable', name: 'Reimbursable' },
-    ]);
+    const monarchTx = makeTaggedMonarchTx('mtx-domestic-user-tag', [{ id: 'tag-reimbursable', name: 'Reimbursable' }]);
 
     const result = await reconcileWealthsimpleFetchedPending(
       pendingTag,
@@ -1345,10 +1240,7 @@ describe('reconcileWealthsimpleFetchedPending — user tags preserved on settle'
 
     expect(result.settled).toBe(1);
     expect(mockMonarchApi.getTagByName).not.toHaveBeenCalled();
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-domestic-user-tag',
-      ['tag-reimbursable'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-domestic-user-tag', ['tag-reimbursable']);
   });
 
   it('keeps user tags when the currency tag does not exist in Monarch yet', async () => {
@@ -1367,42 +1259,34 @@ describe('reconcileWealthsimpleFetchedPending — user tags preserved on settle'
 
     expect(result.settled).toBe(1);
     // Pending is still removed, and the user tag survives the missing currency tag
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-missing-currency-tag',
-      ['tag-reimbursable'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-missing-currency-tag', ['tag-reimbursable']);
   });
 
   it('does not duplicate the currency tag when re-settling an already-tagged transaction', async () => {
     // Idempotency: a later sync may re-process a transaction that already
     // carries the currency tag (e.g. a previous run failed after tagging).
-    const monarchTx = makeTaggedMonarchTx('mtx-idempotent-tag', [
-      { id: 'tag-eur', name: 'EUR' },
-    ]);
+    const monarchTx = makeTaggedMonarchTx('mtx-idempotent-tag', [{ id: 'tag-eur', name: 'EUR' }]);
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-idempotent-tag',
-      ['tag-eur'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-idempotent-tag', ['tag-eur']);
   });
 
   it('keeps a user tag on a settled CASH SPEND/PREPAID transaction', async () => {
-    mockWealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map([
-      ['spend-tx-1', {
-        isForeign: true,
-        foreignAmount: 84.28,
-        foreignCurrency: 'USD',
-        foreignExchangeRate: 1.3622,
-        hasReward: false,
-      }],
-    ]));
+    mockWealthsimpleApi.fetchSpendTransactions.mockResolvedValue(
+      new Map([
+        [
+          'spend-tx-1',
+          {
+            isForeign: true,
+            foreignAmount: 84.28,
+            foreignCurrency: 'USD',
+            foreignExchangeRate: 1.3622,
+            hasReward: false,
+          },
+        ],
+      ]),
+    );
     mockMonarchApi.getTagByName.mockResolvedValue({ id: 'tag-usd', name: 'USD' });
 
     const monarchTx = makeMonarchTx('mtx-cash-user-tag', 'ws-tx:spend-tx-1', {
@@ -1424,18 +1308,10 @@ describe('reconcileWealthsimpleFetchedPending — user tags preserved on settle'
       occurredAt: '2026-01-10T12:00:00Z',
     });
 
-    const result = await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [settledSpendTx],
-      'CASH',
-    );
+    const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [settledSpendTx], 'CASH');
 
     expect(result.settled).toBe(1);
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-cash-user-tag',
-      ['tag-shared', 'tag-usd'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-cash-user-tag', ['tag-shared', 'tag-usd']);
   });
 
   it('still removes only the Pending tag when it is the sole tag', async () => {
@@ -1443,12 +1319,7 @@ describe('reconcileWealthsimpleFetchedPending — user tags preserved on settle'
 
     const monarchTx = makeTaggedMonarchTx('mtx-pending-only', []);
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
     expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-pending-only', []);
   });
@@ -1474,15 +1345,16 @@ describe('reconcileWealthsimpleFetchedPending — user notes preserved on settle
     rewardRate: '0.02',
   };
 
-  const buildSettledCardTx = () => makeWsTx(WS_SETTLED_ID, {
-    type: 'CREDIT_CARD',
-    subType: 'PURCHASE',
-    status: 'settled',
-    amount: 47.16,
-    amountSign: 'negative',
-    spendMerchant: 'CAFE BERLIN',
-    occurredAt: '2026-01-10T12:00:00Z',
-  });
+  const buildSettledCardTx = () =>
+    makeWsTx(WS_SETTLED_ID, {
+      type: 'CREDIT_CARD',
+      subType: 'PURCHASE',
+      status: 'settled',
+      amount: 47.16,
+      amountSign: 'negative',
+      spendMerchant: 'CAFE BERLIN',
+      occurredAt: '2026-01-10T12:00:00Z',
+    });
 
   const getNotesUpdate = () => {
     const call = mockMonarchApi.updateTransaction.mock.calls.find((c) => 'notes' in c[1]);
@@ -1498,11 +1370,7 @@ describe('reconcileWealthsimpleFetchedPending — user notes preserved on settle
   });
 
   it('keeps a user memo added to a pending foreign credit card transaction', async () => {
-    const monarchTx = makeMonarchTx(
-      'mtx-user-note',
-      `Gift for Anna\nws-tx:${WS_PENDING_ID}`,
-      { amount: -47.16 },
-    );
+    const monarchTx = makeMonarchTx('mtx-user-note', `Gift for Anna\nws-tx:${WS_PENDING_ID}`, { amount: -47.16 });
 
     const result = await reconcileWealthsimpleFetchedPending(
       pendingTag,
@@ -1524,18 +1392,11 @@ describe('reconcileWealthsimpleFetchedPending — user notes preserved on settle
   });
 
   it('keeps a multi-line user memo', async () => {
-    const monarchTx = makeMonarchTx(
-      'mtx-multiline-note',
-      `Gift for Anna\nSplit with Bob\nws-tx:${WS_PENDING_ID}`,
-      { amount: -47.16 },
-    );
+    const monarchTx = makeMonarchTx('mtx-multiline-note', `Gift for Anna\nSplit with Bob\nws-tx:${WS_PENDING_ID}`, {
+      amount: -47.16,
+    });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
     const notes = getNotesUpdate();
     expect(notes).toContain('Gift for Anna');
@@ -1544,18 +1405,11 @@ describe('reconcileWealthsimpleFetchedPending — user notes preserved on settle
   });
 
   it('keeps a user memo written after the transaction-type prefix form', async () => {
-    const monarchTx = makeMonarchTx(
-      'mtx-prefixed-note',
-      `Reimburse from work\nPURCHASE / ws-tx:${WS_PENDING_ID}`,
-      { amount: -47.16 },
-    );
+    const monarchTx = makeMonarchTx('mtx-prefixed-note', `Reimburse from work\nPURCHASE / ws-tx:${WS_PENDING_ID}`, {
+      amount: -47.16,
+    });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
     const notes = getNotesUpdate();
     expect(notes).toContain('Reimburse from work');
@@ -1572,12 +1426,7 @@ describe('reconcileWealthsimpleFetchedPending — user notes preserved on settle
       { amount: -47.16 },
     );
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
     const notes = getNotesUpdate();
     expect(notes).toContain('Gift for Anna');
@@ -1586,22 +1435,25 @@ describe('reconcileWealthsimpleFetchedPending — user notes preserved on settle
   });
 
   it('keeps a user memo on a settled CASH SPEND/PREPAID foreign transaction', async () => {
-    mockWealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map([
-      ['spend-tx-note', {
-        isForeign: true,
-        foreignAmount: 84.28,
-        foreignCurrency: 'USD',
-        foreignExchangeRate: 1.3622,
-        hasReward: false,
-      }],
-    ]));
+    mockWealthsimpleApi.fetchSpendTransactions.mockResolvedValue(
+      new Map([
+        [
+          'spend-tx-note',
+          {
+            isForeign: true,
+            foreignAmount: 84.28,
+            foreignCurrency: 'USD',
+            foreignExchangeRate: 1.3622,
+            hasReward: false,
+          },
+        ],
+      ]),
+    );
     mockMonarchApi.getTagByName.mockResolvedValue({ id: 'tag-usd', name: 'USD' });
 
-    const monarchTx = makeMonarchTx(
-      'mtx-cash-user-note',
-      'Conference travel\nws-tx:spend-tx-note',
-      { amount: -114.81 },
-    );
+    const monarchTx = makeMonarchTx('mtx-cash-user-note', 'Conference travel\nws-tx:spend-tx-note', {
+      amount: -114.81,
+    });
 
     const settledSpendTx = makeWsTx('spend-tx-note', {
       accountId: 'ca-cash-abc',
@@ -1614,12 +1466,7 @@ describe('reconcileWealthsimpleFetchedPending — user notes preserved on settle
       occurredAt: '2026-01-10T12:00:00Z',
     });
 
-    const result = await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [settledSpendTx],
-      'CASH',
-    );
+    const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [settledSpendTx], 'CASH');
 
     expect(result.settled).toBe(1);
 
@@ -1657,12 +1504,7 @@ describe('reconcileWealthsimpleFetchedPending — user notes preserved on settle
       occurredAt: '2026-01-05T10:00:00Z',
     });
 
-    const result = await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [wsTx],
-      'SELF_DIRECTED_TFSA',
-    );
+    const result = await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [wsTx], 'SELF_DIRECTED_TFSA');
 
     expect(result.settled).toBe(1);
 

@@ -86,9 +86,9 @@ describe('Credit Limit Sync Service', () => {
 
       await syncCreditLimit('rogersbank', 'rb-1', 'monarch-1', 7500);
 
-      expect(accountService.updateAccountInList).toHaveBeenCalledWith(
-        'rogersbank', 'rb-1', { lastSyncedCreditLimit: 7500 },
-      );
+      expect(accountService.updateAccountInList).toHaveBeenCalledWith('rogersbank', 'rb-1', {
+        lastSyncedCreditLimit: 7500,
+      });
     });
 
     it('should return failure when Monarch returns different limit', async () => {

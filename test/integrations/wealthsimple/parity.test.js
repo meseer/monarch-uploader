@@ -12,7 +12,10 @@ import syncHooks from '../../../src/integrations/wealthsimple/sinks/monarch/sync
 import { createApi } from '../../../src/integrations/wealthsimple/source/client';
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
 import { showMonarchAccountSelectorWithCreate } from '../../../src/ui/components/accountSelectorWithCreate';
-import { showManualTransactionCategorization, showMonarchCategorySelector } from '../../../src/ui/components/categorySelector';
+import {
+  showManualTransactionCategorization,
+  showMonarchCategorySelector,
+} from '../../../src/ui/components/categorySelector';
 import { showDatePickerWithOptionsPromise } from '../../../src/ui/components/datePicker';
 import { showProgressDialog } from '../../../src/ui/components/progressDialog';
 import { showMonarchSecuritySelector } from '../../../src/ui/components/securitySelector';
@@ -21,9 +24,17 @@ import { describeOutcome, setUpWorld } from './parityWorld';
 
 vi.mock('../../../src/api/monarch');
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
-vi.mock('../../../src/ui/components/fistfulOffer', () => ({ offerFistfulBeforeFirstSync: vi.fn(), showFistfulDuringSync: vi.fn() }));
-vi.mock('../../../src/ui/components/accountSelectorWithCreate', () => ({ showMonarchAccountSelectorWithCreate: vi.fn() }));
-vi.mock('../../../src/ui/components/categorySelector', () => ({ showManualTransactionCategorization: vi.fn(), showMonarchCategorySelector: vi.fn() }));
+vi.mock('../../../src/ui/components/fistfulOffer', () => ({
+  offerFistfulBeforeFirstSync: vi.fn(),
+  showFistfulDuringSync: vi.fn(),
+}));
+vi.mock('../../../src/ui/components/accountSelectorWithCreate', () => ({
+  showMonarchAccountSelectorWithCreate: vi.fn(),
+}));
+vi.mock('../../../src/ui/components/categorySelector', () => ({
+  showManualTransactionCategorization: vi.fn(),
+  showMonarchCategorySelector: vi.fn(),
+}));
 vi.mock('../../../src/ui/components/datePicker', () => ({ showDatePickerWithOptionsPromise: vi.fn() }));
 vi.mock('../../../src/ui/components/progressDialog', () => ({ showProgressDialog: vi.fn() }));
 vi.mock('../../../src/ui/components/securitySelector', () => ({ showMonarchSecuritySelector: vi.fn() }));
@@ -31,8 +42,24 @@ vi.mock('../../../src/ui/components/securitySelector', () => ({ showMonarchSecur
 /** Answer every dialog and note that it was shown */
 function answerDialogs(scenario, log) {
   showMonarchAccountSelectorWithCreate.mockImplementation((accounts, done, _close, type, defaults) => {
-    log.prompts.push(['pick Monarch account', type, defaults.defaultName, defaults.defaultType, defaults.defaultSubtype, defaults.defaultBalance ?? null, defaults.warningMessage ?? null]);
-    done(scenario.choice ?? { id: 'm-new', displayName: 'New Account', newlyCreated: true, isManual: true, manualInvestmentsTrackingMethod: 'holdings' });
+    log.prompts.push([
+      'pick Monarch account',
+      type,
+      defaults.defaultName,
+      defaults.defaultType,
+      defaults.defaultSubtype,
+      defaults.defaultBalance ?? null,
+      defaults.warningMessage ?? null,
+    ]);
+    done(
+      scenario.choice ?? {
+        id: 'm-new',
+        displayName: 'New Account',
+        newlyCreated: true,
+        isManual: true,
+        manualInvestmentsTrackingMethod: 'holdings',
+      },
+    );
   });
   showDatePickerWithOptionsPromise.mockImplementation(async (date, _text, options) => {
     log.prompts.push(['pick start date', date, options]);
@@ -52,14 +79,22 @@ function answerDialogs(scenario, log) {
   });
   showProgressDialog.mockImplementation(() => ({
     initSteps: vi.fn(),
-    updateStepStatus: (_id, step, status) => { log.steps[step] = status; },
-    updateProgress: (_id, status) => { log.steps.account = status; },
-    updateBalanceChange: (_id, change) => { log.balanceChange = change; },
+    updateStepStatus: (_id, step, status) => {
+      log.steps[step] = status;
+    },
+    updateProgress: (_id, status) => {
+      log.steps.account = status;
+    },
+    updateBalanceChange: (_id, change) => {
+      log.balanceChange = change;
+    },
     onCancel: vi.fn(),
     isCancelled: () => false,
     hideCancel: vi.fn(),
     close: vi.fn(),
-    showSummary: (summary) => { log.summary = summary; },
+    showSummary: (summary) => {
+      log.summary = summary;
+    },
   }));
 }
 
@@ -78,7 +113,10 @@ async function syncAll() {
   registerIntegration({ manifest, api, auth: {}, injectionPoint: {}, monarchMapper: {}, syncHooks });
   const accounts = await api.getAccounts();
   await syncAccountsTogether({
-    integrationId: manifest.id, manifest, hooks: syncHooks, api,
+    integrationId: manifest.id,
+    manifest,
+    hooks: syncHooks,
+    api,
     accounts: accounts.map((account) => ({ account, accountDisplayName: account.displayName })),
   });
 }

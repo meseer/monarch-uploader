@@ -4,11 +4,7 @@
  * Wealthsimple coverage lives in csv.wealthsimple.test.js (file-size limit).
  */
 
-import {
-  convertToCSV,
-  convertMbnaTransactionsToMonarchCSV,
-  parseCSV,
-} from '../../src/utils/csv';
+import { convertToCSV, convertMbnaTransactionsToMonarchCSV, parseCSV } from '../../src/utils/csv';
 
 // Mock dependencies
 vi.mock('../../src/core/utils', () => ({
@@ -216,7 +212,7 @@ describe('CSV Conversion Utilities', () => {
         date: '2026-02-17',
         merchant: 'Uber',
         originalStatement: 'UBER *EATS HELP.UBER.COM ON',
-        amount: 25.50,
+        amount: 25.5,
         isPending: true,
         pendingId: 'mbna-tx:abc123def456ab78',
         autoCategory: null,
@@ -246,15 +242,17 @@ describe('CSV Conversion Utilities', () => {
     });
 
     test('should use Uncategorized when both resolvedMonarchCategory and autoCategory are null', () => {
-      const txs = [{
-        date: '2026-02-17',
-        merchant: 'Some Store',
-        originalStatement: 'SOME STORE',
-        amount: 10.00,
-        isPending: false,
-        autoCategory: null,
-        resolvedMonarchCategory: null,
-      }];
+      const txs = [
+        {
+          date: '2026-02-17',
+          merchant: 'Some Store',
+          originalStatement: 'SOME STORE',
+          amount: 10.0,
+          isPending: false,
+          autoCategory: null,
+          resolvedMonarchCategory: null,
+        },
+      ];
 
       const result = convertMbnaTransactionsToMonarchCSV(txs, 'MBNA Mastercard');
       expect(result).toContain('Uncategorized');
@@ -324,14 +322,16 @@ describe('CSV Conversion Utilities', () => {
     });
 
     test('should handle pending transaction without pendingId', () => {
-      const txs = [{
-        date: '2026-02-17',
-        merchant: 'Test',
-        originalStatement: 'TEST',
-        amount: 5.00,
-        isPending: true,
-        // No pendingId
-      }];
+      const txs = [
+        {
+          date: '2026-02-17',
+          merchant: 'Test',
+          originalStatement: 'TEST',
+          amount: 5.0,
+          isPending: true,
+          // No pendingId
+        },
+      ];
 
       const result = convertMbnaTransactionsToMonarchCSV(txs, 'MBNA Mastercard');
       expect(result).toContain('Pending');
@@ -339,15 +339,17 @@ describe('CSV Conversion Utilities', () => {
     });
 
     test('should pass through empty string category for skip categorization', () => {
-      const txs = [{
-        date: '2026-02-17',
-        merchant: 'Store',
-        originalStatement: 'STORE',
-        amount: 10.00,
-        isPending: false,
-        resolvedMonarchCategory: '',
-        autoCategory: null,
-      }];
+      const txs = [
+        {
+          date: '2026-02-17',
+          merchant: 'Store',
+          originalStatement: 'STORE',
+          amount: 10.0,
+          isPending: false,
+          resolvedMonarchCategory: '',
+          autoCategory: null,
+        },
+      ];
 
       const result = convertMbnaTransactionsToMonarchCSV(txs, 'MBNA Mastercard');
       const lines = result.split('\n');

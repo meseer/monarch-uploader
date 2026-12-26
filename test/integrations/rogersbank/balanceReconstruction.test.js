@@ -14,7 +14,7 @@ vi.mock('../../../src/core/utils', async (importOriginal) => ({
 const settled = (date, value) => ({ date, amount: { value: String(value) }, activityStatus: 'APPROVED' });
 
 describe('reconstructBalanceHistory', () => {
-  test('adds each day\'s activity to a running balance, one entry per day', () => {
+  test("adds each day's activity to a running balance, one entry per day", () => {
     const history = reconstructBalanceHistory({
       settled: [settled('2026-01-02', 100), settled('2026-01-02', 25.5), settled('2026-01-04', -50)],
       fromDate: '2026-01-01',
@@ -49,7 +49,12 @@ describe('reconstructBalanceHistory', () => {
 
   test('aligns to the last day when today is outside the range, and rounds to cents', () => {
     const history = reconstructBalanceHistory({
-      settled: [settled('2026-01-01', 0.1), settled('2026-01-01', 0.2), { date: '2026-01-02' }, { amount: { value: '5' } }],
+      settled: [
+        settled('2026-01-01', 0.1),
+        settled('2026-01-01', 0.2),
+        { date: '2026-01-02' },
+        { amount: { value: '5' } },
+      ],
       fromDate: '2026-01-01',
       toDate: '2026-01-02',
       currentBalance: 1.3,
@@ -75,8 +80,13 @@ describe('reconstructBalanceHistory', () => {
   });
 
   test('returns nothing for an empty range', () => {
-    expect(reconstructBalanceHistory({
-      settled: [], fromDate: '2026-01-05', toDate: '2026-01-01', currentBalance: 10,
-    })).toEqual([]);
+    expect(
+      reconstructBalanceHistory({
+        settled: [],
+        fromDate: '2026-01-05',
+        toDate: '2026-01-01',
+        currentBalance: 10,
+      }),
+    ).toEqual([]);
   });
 });

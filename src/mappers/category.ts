@@ -20,10 +20,7 @@ import {
 // Types
 // ============================================================================
 
-import type {
-  CategoryGroupRef,
-  SimilarityInfo,
-} from '../types/monarch';
+import type { CategoryGroupRef, SimilarityInfo } from '../types/monarch';
 import { setupStorage } from '../core/storageAdapter';
 
 /** Result returned when manual category selection is needed */
@@ -171,7 +168,10 @@ function saveWealthsimpleCategoryMapping(merchantName: string, monarchCategory: 
 /**
  * Find the best matching Monarch category using similarity scoring
  */
-function findBestMonarchCategoryMatch(bankCategory: string, availableCategories: MonarchCategory[] = []): CategoryMatchResult {
+function findBestMonarchCategoryMatch(
+  bankCategory: string,
+  availableCategories: MonarchCategory[] = [],
+): CategoryMatchResult {
   if (!bankCategory) {
     return { bestMatch: 'Uncategorized', score: 0 };
   }
@@ -213,7 +213,10 @@ function findBestMonarchCategoryMatch(bankCategory: string, availableCategories:
 /**
  * Apply category mapping with similarity scoring and user selection (Rogers Bank)
  */
-export function applyCategoryMapping(category: string, availableCategories: MonarchCategory[] = []): string | ManualSelectionResult {
+export function applyCategoryMapping(
+  category: string,
+  availableCategories: MonarchCategory[] = [],
+): string | ManualSelectionResult {
   if (!category) {
     return 'Uncategorized';
   }
@@ -278,7 +281,10 @@ export function saveUserCategorySelection(bankCategory: string, monarchCategory:
  * Apply Wealthsimple category mapping with similarity scoring
  * Uses merchant names for matching (no merchant codes available)
  */
-export function applyWealthsimpleCategoryMapping(merchantName: string, availableCategories: MonarchCategory[] = []): string | ManualSelectionResult {
+export function applyWealthsimpleCategoryMapping(
+  merchantName: string,
+  availableCategories: MonarchCategory[] = [],
+): string | ManualSelectionResult {
   if (!merchantName) {
     return 'Uncategorized';
   }
@@ -394,7 +400,10 @@ export function getAllSavedCategoryMappings(): Record<string, string> {
 /**
  * Calculate comprehensive similarity data for all categories and groups
  */
-export function calculateAllCategorySimilarities(bankCategory: string, availableCategories: MonarchCategoryObject[] = []): CategorySimilarityData {
+export function calculateAllCategorySimilarities(
+  bankCategory: string,
+  availableCategories: MonarchCategoryObject[] = [],
+): CategorySimilarityData {
   if (!bankCategory || !availableCategories || availableCategories.length === 0) {
     return {
       bankCategory,
@@ -406,7 +415,10 @@ export function calculateAllCategorySimilarities(bankCategory: string, available
   debugLog('Calculating similarities for all categories against:', bankCategory);
 
   // Group categories by their group and calculate similarities
-  const categoriesByGroup: Record<string, { group: CategoryGroupRef & { order?: number }; categories: ScoredCategory[] }> = {};
+  const categoriesByGroup: Record<
+    string,
+    { group: CategoryGroupRef & { order?: number }; categories: ScoredCategory[] }
+  > = {};
 
   availableCategories.forEach((category) => {
     if (category && !category.isDisabled && category.group) {
@@ -433,22 +445,20 @@ export function calculateAllCategorySimilarities(bankCategory: string, available
   const categoryGroups: ScoredCategoryGroup[] = Object.values(categoriesByGroup)
     .map((groupData) => {
       // Sort categories within group by similarity score (descending)
-      const sortedCategories = groupData.categories
-        .sort((a, b) => {
-          if (b.similarityScore !== a.similarityScore) {
-            return b.similarityScore - a.similarityScore;
-          }
-          // Fall back to original sorting
-          if ((a.order ?? 0) !== (b.order ?? 0)) {
-            return (a.order ?? 0) - (b.order ?? 0);
-          }
-          return a.name.localeCompare(b.name);
-        });
+      const sortedCategories = groupData.categories.sort((a, b) => {
+        if (b.similarityScore !== a.similarityScore) {
+          return b.similarityScore - a.similarityScore;
+        }
+        // Fall back to original sorting
+        if ((a.order ?? 0) !== (b.order ?? 0)) {
+          return (a.order ?? 0) - (b.order ?? 0);
+        }
+        return a.name.localeCompare(b.name);
+      });
 
       // Calculate max similarity score for the group
-      const maxSimilarityScore = sortedCategories.length > 0
-        ? Math.max(...sortedCategories.map((cat) => cat.similarityScore))
-        : 0;
+      const maxSimilarityScore =
+        sortedCategories.length > 0 ? Math.max(...sortedCategories.map((cat) => cat.similarityScore)) : 0;
 
       return {
         ...groupData.group,
@@ -482,12 +492,14 @@ export function calculateAllCategorySimilarities(bankCategory: string, available
 /**
  * Batch apply category mappings to multiple transactions
  */
-export function applyCategoryMappingBatch(transactions: Record<string, unknown>[], availableCategories: MonarchCategory[] = []): Record<string, unknown>[] {
+export function applyCategoryMappingBatch(
+  transactions: Record<string, unknown>[],
+  availableCategories: MonarchCategory[] = [],
+): Record<string, unknown>[] {
   return transactions.map((transaction) => {
     const merchant = transaction.merchant as Record<string, unknown> | undefined;
-    const originalCategory = (merchant?.categoryDescription as string)
-      || (merchant?.category as string)
-      || 'Uncategorized';
+    const originalCategory =
+      (merchant?.categoryDescription as string) || (merchant?.category as string) || 'Uncategorized';
 
     const mappingResult = applyCategoryMapping(originalCategory, availableCategories);
 

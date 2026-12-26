@@ -10,7 +10,9 @@ describe('sync sharing', () => {
     document.body.innerHTML = '';
     const store = {};
     global.GM_getValue = vi.fn((key, fallback) => (key in store ? store[key] : fallback));
-    global.GM_setValue = vi.fn((key, value) => { store[key] = value; });
+    global.GM_setValue = vi.fn((key, value) => {
+      store[key] = value;
+    });
   });
 
   it('says once during a sync what is shared from the next one on', () => {
@@ -35,7 +37,9 @@ describe('sync sharing', () => {
     showSyncSharingNote(place);
     expect(place).not.toHaveBeenCalled();
     setSyncSharing(true);
-    place.mockImplementationOnce(() => { throw new Error('no dialog'); });
+    place.mockImplementationOnce(() => {
+      throw new Error('no dialog');
+    });
     expect(() => showSyncSharingNote(place)).not.toThrow();
     expect(isSyncSharingKnown()).toBe(false);
   });

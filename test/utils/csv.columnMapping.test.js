@@ -62,9 +62,8 @@ vi.mock('../../src/core/config', () => ({
   MARKER_TAGS: { PENDING: 'Pending', PENDING_OWNER_UPDATE: 'pendingOwnerUpdate' },
 }));
 
-const parseMapping = (columns) => JSON.parse(
-  columns === undefined ? buildMonarchColumnMapping() : buildMonarchColumnMapping(columns),
-);
+const parseMapping = (columns) =>
+  JSON.parse(columns === undefined ? buildMonarchColumnMapping() : buildMonarchColumnMapping(columns));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -109,8 +108,15 @@ describe('buildMonarchColumnMapping', () => {
   it('maps only keys Monarch lists as valid', () => {
     // Straight from the importer's own error message
     const validColumns = [
-      'account', 'amount', 'category', 'data_provider_description',
-      'date', 'id', 'merchant_name', 'notes', 'tags',
+      'account',
+      'amount',
+      'category',
+      'data_provider_description',
+      'date',
+      'id',
+      'merchant_name',
+      'notes',
+      'tags',
     ];
 
     Object.keys(parseMapping()).forEach((key) => {
@@ -168,8 +174,14 @@ describe('buildMonarchColumnMapping', () => {
       // This is the corruption the header-derived mapping exists to prevent:
       // an 8-column CSV must never be told `id` lives at index 9.
       const eightColumnCsv = [
-        'Date', 'Merchant', 'Category', 'Account',
-        'Original Statement', 'Notes', 'Amount', 'Tags',
+        'Date',
+        'Merchant',
+        'Category',
+        'Account',
+        'Original Statement',
+        'Notes',
+        'Amount',
+        'Tags',
       ];
 
       Object.values(parseMapping(eightColumnCsv)).forEach((index) => {

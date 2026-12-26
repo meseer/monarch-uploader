@@ -70,7 +70,9 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
       controller.close();
     },
   });
-  const reader = source.pipeThrough(new DecompressionStream('deflate-raw') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>).getReader();
+  const reader = source
+    .pipeThrough(new DecompressionStream('deflate-raw') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>)
+    .getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -96,7 +98,11 @@ async function readText(bytes: Uint8Array, entries: Map<string, ZipEntry>, name:
   if (view.getUint32(entry.localOffset, true) !== LOCAL_SIGNATURE) {
     throw new Error('iA export is not a valid xlsx file (corrupt zip entry).');
   }
-  const start = entry.localOffset + 30 + view.getUint16(entry.localOffset + 26, true) + view.getUint16(entry.localOffset + 28, true);
+  const start =
+    entry.localOffset +
+    30 +
+    view.getUint16(entry.localOffset + 26, true) +
+    view.getUint16(entry.localOffset + 28, true);
   const raw = bytes.subarray(start, start + entry.compressedSize);
   if (entry.method === 0) return new TextDecoder().decode(raw);
   if (entry.method === 8) return new TextDecoder().decode(await inflateRaw(raw));
@@ -146,7 +152,9 @@ export async function readXlsxRows(buffer: ArrayBuffer | Uint8Array): Promise<Xl
   const parser = new DOMParser();
 
   const sharedStrings = stringsXml
-    ? Array.from(parser.parseFromString(stringsXml, 'text/xml').querySelectorAll('si')).map((si) => si.textContent ?? '')
+    ? Array.from(parser.parseFromString(stringsXml, 'text/xml').querySelectorAll('si')).map(
+        (si) => si.textContent ?? '',
+      )
     : [];
 
   const sheet = parser.parseFromString(sheetXml as string, 'text/xml');

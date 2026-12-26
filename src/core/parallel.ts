@@ -19,7 +19,9 @@ const DEFAULT_LIMIT = 4;
  * @returns Results in the order of the items
  */
 export async function mapInParallel<T, R>(
-  items: readonly T[], work: (item: T, index: number) => Promise<R>, limit = DEFAULT_LIMIT,
+  items: readonly T[],
+  work: (item: T, index: number) => Promise<R>,
+  limit = DEFAULT_LIMIT,
 ): Promise<R[]> {
   const results = new Array<R>(items.length);
   let next = 0;

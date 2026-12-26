@@ -116,7 +116,9 @@ describe('Wealthsimple Transaction Rules Engine - Cash Internal', () => {
         expect(result.category).toBe('Transfer');
         // Format: Transfer In: Destination ← Source
         expect(result.merchant).toBe('Transfer In: Wealthsimple TFSA (5678) ← Wealthsimple Cash (1234)');
-        expect(result.originalStatement).toBe('INTERNAL_TRANSFER:DESTINATION:Transfer In: Wealthsimple TFSA (5678) ← Wealthsimple Cash (1234)');
+        expect(result.originalStatement).toBe(
+          'INTERNAL_TRANSFER:DESTINATION:Transfer In: Wealthsimple TFSA (5678) ← Wealthsimple Cash (1234)',
+        );
         expect(result.notes).toBe(''); // Notes only contain annotation (no transfer amount)
         expect(result.technicalDetails).toBe('');
       });
@@ -159,7 +161,9 @@ describe('Wealthsimple Transaction Rules Engine - Cash Internal', () => {
         expect(result.category).toBe('Transfer');
         // Format: Transfer Out: Current → Opposing
         expect(result.merchant).toBe('Transfer Out: Wealthsimple Cash (1234) → Wealthsimple TFSA (5678)');
-        expect(result.originalStatement).toBe('INTERNAL_TRANSFER:SOURCE:Transfer Out: Wealthsimple Cash (1234) → Wealthsimple TFSA (5678)');
+        expect(result.originalStatement).toBe(
+          'INTERNAL_TRANSFER:SOURCE:Transfer Out: Wealthsimple Cash (1234) → Wealthsimple TFSA (5678)',
+        );
         expect(result.notes).toBe(''); // Notes only contain annotation (no transfer amount)
         expect(result.technicalDetails).toBe('');
       });
@@ -297,9 +301,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Internal', () => {
     };
 
     it('should return account nickname when found', () => {
-      setupMockAccounts([
-        { id: 'test-account-1', nickname: 'My Cash Account' },
-      ]);
+      setupMockAccounts([{ id: 'test-account-1', nickname: 'My Cash Account' }]);
 
       const result = getAccountNameById('test-account-1');
       expect(result).toBe('My Cash Account');
@@ -433,7 +435,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Internal', () => {
           billPayCompanyName: 'BC Hydro',
           billPayPayeeNickname: 'Home Electricity',
           redactedExternalAccountNumber: '****5678',
-          amount: 150.00,
+          amount: 150.0,
           amountSign: 'negative',
         };
 
@@ -692,7 +694,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Internal', () => {
           type: 'INTEREST',
           subType: 'SAVINGS_INTEREST',
           accountId: 'account-cash-123',
-          amount: 12.50,
+          amount: 12.5,
           amountSign: 'positive',
         };
 
@@ -731,7 +733,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Internal', () => {
           type: 'INTEREST',
           subType: 'SAVINGS_INTEREST',
           accountId: null,
-          amount: 1.00,
+          amount: 1.0,
           amountSign: 'positive',
         };
 
@@ -749,7 +751,7 @@ describe('Wealthsimple Transaction Rules Engine - Cash Internal', () => {
           type: 'INTEREST',
           subType: 'SAVINGS_INTEREST',
           accountId: 'account-unknown-999',
-          amount: 2.00,
+          amount: 2.0,
           amountSign: 'positive',
         };
 
@@ -1100,27 +1102,21 @@ describe('Wealthsimple Transaction Rules Engine - Cash Internal', () => {
     });
 
     it('should return null when accountType is null', () => {
-      setupMockAccountsWithTypes([
-        { id: 'cc-123', nickname: 'Credit Card', type: 'CREDIT_CARD' },
-      ]);
+      setupMockAccountsWithTypes([{ id: 'cc-123', nickname: 'Credit Card', type: 'CREDIT_CARD' }]);
 
       const result = getAccountNameByType(null);
       expect(result).toBeNull();
     });
 
     it('should return null when accountType is undefined', () => {
-      setupMockAccountsWithTypes([
-        { id: 'cc-123', nickname: 'Credit Card', type: 'CREDIT_CARD' },
-      ]);
+      setupMockAccountsWithTypes([{ id: 'cc-123', nickname: 'Credit Card', type: 'CREDIT_CARD' }]);
 
       const result = getAccountNameByType(undefined);
       expect(result).toBeNull();
     });
 
     it('should return null when accountType is not found', () => {
-      setupMockAccountsWithTypes([
-        { id: 'cash-123', nickname: 'Cash Account', type: 'CASH' },
-      ]);
+      setupMockAccountsWithTypes([{ id: 'cash-123', nickname: 'Cash Account', type: 'CASH' }]);
 
       const result = getAccountNameByType('CREDIT_CARD');
       expect(result).toBeNull();

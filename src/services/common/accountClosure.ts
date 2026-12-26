@@ -75,28 +75,38 @@ interface PlanParams {
 
 /** Stored entries with their source account */
 function storedEntries(integrationId: string, accountKeyName: string) {
-  return accountService.getAccounts(integrationId).map((entry) => {
-    const source = (entry[accountKeyName] ?? {}) as Record<string, unknown>;
-    const accountId = String(source.id ?? '');
-    return { entry, source, accountId, displayName: String(source.nickname || source.name || accountId) };
-  }).filter(({ accountId }) => accountId);
+  return accountService
+    .getAccounts(integrationId)
+    .map((entry) => {
+      const source = (entry[accountKeyName] ?? {}) as Record<string, unknown>;
+      const accountId = String(source.id ?? '');
+      return { entry, source, accountId, displayName: String(source.nickname || source.name || accountId) };
+    })
+    .filter(({ accountId }) => accountId);
 }
 
 /** Resume accounts that are listed again: closing one had turned its sync off. */
 function reopenListedAccounts({ integrationId, accountKeyName, listed }: PlanParams): void {
   const listedIds = new Set(listed.map((account) => account.accountId));
-  const reopened = storedEntries(integrationId, accountKeyName)
-    .filter(({ entry, accountId }) => listedIds.has(accountId) && entry.status === ACCOUNT_STATUS.CLOSED);
+  const reopened = storedEntries(integrationId, accountKeyName).filter(
+    ({ entry, accountId }) => listedIds.has(accountId) && entry.status === ACCOUNT_STATUS.CLOSED,
+  );
   for (const { accountId } of reopened) {
     debugLog(`[${integrationId}] Account is listed again, no longer closed: ${accountId}`);
     accountService.updateAccountInList(integrationId, accountId, {
-      status: ACCOUNT_STATUS.ACTIVE, closedDate: null, syncEnabled: true,
+      status: ACCOUNT_STATUS.ACTIVE,
+      closedDate: null,
+      syncEnabled: true,
     });
   }
-  const closedInMonarch = reopened
-    .filter(({ entry }) => (entry.monarchAccount as { deactivatedAt?: string } | null)?.deactivatedAt);
+  const closedInMonarch = reopened.filter(
+    ({ entry }) => (entry.monarchAccount as { deactivatedAt?: string } | null)?.deactivatedAt,
+  );
   if (closedInMonarch.length > 0) {
-    toast.show(`Open again: ${closedInMonarch.map((account) => account.displayName).join(', ')}. Reopen in Monarch too.`, 'warning');
+    toast.show(
+      `Open again: ${closedInMonarch.map((account) => account.displayName).join(', ')}. Reopen in Monarch too.`,
+      'warning',
+    );
   }
 }
 
@@ -104,10 +114,13 @@ function reopenListedAccounts({ integrationId, accountKeyName, listed }: PlanPar
 function findUnlistedAccounts({ integrationId, accountKeyName, listed }: PlanParams): UnlistedAccount[] {
   const listedIds = new Set(listed.map((account) => account.accountId));
   return storedEntries(integrationId, accountKeyName)
-    .filter(({ entry, accountId }) => !listedIds.has(accountId)
-      && entry.monarchAccount
-      && entry.syncEnabled !== false
-      && entry.status !== ACCOUNT_STATUS.CLOSED)
+    .filter(
+      ({ entry, accountId }) =>
+        !listedIds.has(accountId) &&
+        entry.monarchAccount &&
+        entry.syncEnabled !== false &&
+        entry.status !== ACCOUNT_STATUS.CLOSED,
+    )
     .map(({ source, accountId, displayName }) => ({ ...source, accountId, displayName }));
 }
 
@@ -115,7 +128,8 @@ function defaultPrompt({ displayName, policy }: PlanParams): MissingAccountsProm
   return {
     title: `Closed ${displayName} Accounts?`,
     description: `${displayName} no longer lists these accounts. Select the ones that are closed.${
-      policy.finalSync ? ' They are synced one last time first.' : ''}`,
+      policy.finalSync ? ' They are synced one last time first.' : ''
+    }`,
     defaultClosedDate: getTodayLocal(),
   };
 }
@@ -170,9 +184,17 @@ export function areAllAccountsClosed(integrationId: string): boolean {
   return entries.length > 0 && entries.every((entry) => entry.status === ACCOUNT_STATUS.CLOSED);
 }
 
-function markClosed(integrationId: string, accountId: string, closedDate: string, fields: Record<string, unknown> = {}): void {
+function markClosed(
+  integrationId: string,
+  accountId: string,
+  closedDate: string,
+  fields: Record<string, unknown> = {},
+): void {
   accountService.updateAccountInList(integrationId, accountId, {
-    status: ACCOUNT_STATUS.CLOSED, closedDate, syncEnabled: false, ...fields,
+    status: ACCOUNT_STATUS.CLOSED,
+    closedDate,
+    syncEnabled: false,
+    ...fields,
   });
 }
 
@@ -203,8 +225,14 @@ async function uploadZeroBalance(account: ClosingAccount, monarchAccountId: stri
 
 /** Close an account in Monarch (if wanted) and in the uploader. */
 export async function closeAccount(integrationId: string, account: ClosingAccount): Promise<CloseOutcome> {
-  const { accountId, closure: { closeInMonarch, closedDate } } = account;
-  const monarchAccount = accountService.getMonarchAccountMapping(integrationId, accountId) as Record<string, unknown> | null;
+  const {
+    accountId,
+    closure: { closeInMonarch, closedDate },
+  } = account;
+  const monarchAccount = accountService.getMonarchAccountMapping(integrationId, accountId) as Record<
+    string,
+    unknown
+  > | null;
   const monarchAccountId = monarchAccount?.id as string | undefined;
   if (!closeInMonarch || !monarchAccountId) {
     markClosed(integrationId, accountId, closedDate);
@@ -235,19 +263,34 @@ export async function closeAccount(integrationId: string, account: ClosingAccoun
 export async function closeAccountWithProgress(
   integrationId: string,
   account: ClosingAccount,
-  updateStepStatus: (accountId: string, step: string, status: 'processing' | 'success' | 'error', message: string) => void,
+  updateStepStatus: (
+    accountId: string,
+    step: string,
+    status: 'processing' | 'success' | 'error',
+    message: string,
+  ) => void,
 ): Promise<CloseOutcome> {
   const { accountId, closure } = account;
-  updateStepStatus(accountId, CLOSE_STEP.key, 'processing', closure.closeInMonarch ? 'Closing in Monarch...' : 'Marking closed...');
+  updateStepStatus(
+    accountId,
+    CLOSE_STEP.key,
+    'processing',
+    closure.closeInMonarch ? 'Closing in Monarch...' : 'Marking closed...',
+  );
   const outcome = await closeAccount(integrationId, account);
   if (outcome.status === 'failed') {
     updateStepStatus(accountId, CLOSE_STEP.key, 'error', outcome.error);
   } else {
-    updateStepStatus(accountId, CLOSE_STEP.key, 'success', {
-      closed: `Closed (${closure.closedDate})`,
-      closedLocally: `Closed in uploader (${closure.closedDate})`,
-      notInMonarch: 'Closed in uploader (not in Monarch)',
-    }[outcome.status]);
+    updateStepStatus(
+      accountId,
+      CLOSE_STEP.key,
+      'success',
+      {
+        closed: `Closed (${closure.closedDate})`,
+        closedLocally: `Closed in uploader (${closure.closedDate})`,
+        notInMonarch: 'Closed in uploader (not in Monarch)',
+      }[outcome.status],
+    );
   }
   return outcome;
 }

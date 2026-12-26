@@ -1,13 +1,14 @@
-import {
-  createAuth, readToken, waitForToken,
-} from '../../../src/integrations/canadalife/source/auth';
+import { createAuth, readToken, waitForToken } from '../../../src/integrations/canadalife/source/auth';
 import { signIn, signOut } from './harness';
 
 vi.mock('../../../src/core/utils', () => ({ debugLog: vi.fn() }));
 
 describe('Canada Life auth', () => {
   beforeEach(() => signOut());
-  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('reads the token the page has now', () => {
     expect(readToken()).toBeNull();
@@ -18,7 +19,9 @@ describe('Canada Life auth', () => {
   });
 
   it('treats unreadable page storage as signed out', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
     expect(readToken()).toBeNull();
   });
 

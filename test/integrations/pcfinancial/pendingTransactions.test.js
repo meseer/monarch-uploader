@@ -1,4 +1,8 @@
-import { createApi, parsePendingTransactions, validateTransactions } from '../../../src/integrations/pcfinancial/source/api';
+import {
+  createApi,
+  parsePendingTransactions,
+  validateTransactions,
+} from '../../../src/integrations/pcfinancial/source/api';
 import {
   extractUtcTimestamp,
   isAwaitingSettlement,
@@ -7,7 +11,10 @@ import {
   validatePendingTransaction,
   validateTransaction,
 } from '../../../src/integrations/pcfinancial/source/transactionValidation';
-import syncHooks, { getPendingIdFields, processTransaction } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
+import syncHooks, {
+  getPendingIdFields,
+  processTransaction,
+} from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
 import manifest from '../../../src/integrations/pcfinancial/manifest';
 import {
   generatePendingTransactionId,
@@ -114,23 +121,30 @@ describe('validatePendingTransaction', () => {
   });
 
   it('skips declined authorizations', () => {
-    expect(validatePendingTransaction(pendingRaw({ authorizedTransactionStatus: 'DECLINED' }), accountId))
-      .toEqual({ skipped: true });
+    expect(validatePendingTransaction(pendingRaw({ authorizedTransactionStatus: 'DECLINED' }), accountId)).toEqual({
+      skipped: true,
+    });
   });
 
   it('accepts an authorization with no status', () => {
-    const { transaction } = validatePendingTransaction(pendingRaw({ authorizedTransactionStatus: undefined }), accountId);
+    const { transaction } = validatePendingTransaction(
+      pendingRaw({ authorizedTransactionStatus: undefined }),
+      accountId,
+    );
     expect(transaction).toBeDefined();
   });
 
   it('reports every problem with a pending transaction', () => {
-    const result = validatePendingTransaction(pendingRaw({
-      accountId: 'other',
-      authorizationCode: ' ',
-      signedFinalAmount: 'abc',
-      debitCredit: 'X',
-      currencyCode: 'USD',
-    }), accountId);
+    const result = validatePendingTransaction(
+      pendingRaw({
+        accountId: 'other',
+        authorizationCode: ' ',
+        signedFinalAmount: 'abc',
+        debitCredit: 'X',
+        currencyCode: 'USD',
+      }),
+      accountId,
+    );
     expect(result.invalid).toEqual({
       date: '2026-12-01',
       description: 'EXAMPLE GROCER #100',
@@ -145,7 +159,10 @@ describe('validatePendingTransaction', () => {
   });
 
   it('leaves the description out of the report when there is no merchant or description', () => {
-    const result = validatePendingTransaction(pendingRaw({ merchantName: ' ', description: undefined, debitCredit: 'X' }), accountId);
+    const result = validatePendingTransaction(
+      pendingRaw({ merchantName: ' ', description: undefined, debitCredit: 'X' }),
+      accountId,
+    );
     expect(result.invalid).not.toHaveProperty('description');
     expect(result.invalid.reasons).toEqual(['Unknown debit/credit indicator ("X")']);
   });
@@ -155,20 +172,25 @@ describe('validatePendingTransaction', () => {
       id: '12345A',
       reasons: ['Unreadable authorization time ("soon")'],
     });
-    expect(validatePendingTransaction(null, accountId).invalid).toEqual({ reasons: ['Unreadable pending transaction record'] });
+    expect(validatePendingTransaction(null, accountId).invalid).toEqual({
+      reasons: ['Unreadable pending transaction record'],
+    });
   });
 });
 
 describe('parsePendingTransactions', () => {
   it('returns approved transactions oldest-first and reports invalid ones', () => {
-    const result = parsePendingTransactions({
-      data: [
-        pendingRaw({ authorizationCode: 'NEW001', authorizedTimestamp: '2026-12-03T10:00:00-05:00' }),
-        pendingRaw({ authorizationCode: 'DEC001', authorizedTransactionStatus: 'DECLINED' }),
-        pendingRaw({ authorizationCode: 'BAD001', debitCredit: 'REVERSAL' }),
-        pendingRaw({ authorizationCode: 'OLD001', authorizedTimestamp: '2026-12-01T10:00:00-05:00' }),
-      ],
-    }, accountId);
+    const result = parsePendingTransactions(
+      {
+        data: [
+          pendingRaw({ authorizationCode: 'NEW001', authorizedTimestamp: '2026-12-03T10:00:00-05:00' }),
+          pendingRaw({ authorizationCode: 'DEC001', authorizedTransactionStatus: 'DECLINED' }),
+          pendingRaw({ authorizationCode: 'BAD001', debitCredit: 'REVERSAL' }),
+          pendingRaw({ authorizationCode: 'OLD001', authorizedTimestamp: '2026-12-01T10:00:00-05:00' }),
+        ],
+      },
+      accountId,
+    );
 
     expect(result.transactions.map((tx) => tx.transactionId)).toEqual(['OLD001', 'NEW001']);
     expect(result.invalid.map((tx) => tx.id)).toEqual(['BAD001']);
@@ -184,10 +206,13 @@ describe('parsePendingTransactions', () => {
 describe('PC Financial API getPendingTransactions', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
-    window.sessionStorage.setItem('CREDENTIALS', JSON.stringify({
-      access_token: 'test-access-token',
-      x_pcf_csrf_token: 'test-csrf-token',
-    }));
+    window.sessionStorage.setItem(
+      'CREDENTIALS',
+      JSON.stringify({
+        access_token: 'test-access-token',
+        x_pcf_csrf_token: 'test-csrf-token',
+      }),
+    );
   });
 
   it('requests the unpaginated authorized-transactions endpoint for the session account', async () => {
@@ -196,16 +221,20 @@ describe('PC Financial API getPendingTransactions', () => {
 
     const result = await api.getPendingTransactions(accountId);
 
-    expect(httpClient.request).toHaveBeenCalledWith(expect.objectContaining({
-      method: 'GET',
-      url: `https://app.pcfinancial.ca/inet/banking/v2.0/accounts/${accountId}/authorized-transactions`,
-    }));
+    expect(httpClient.request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'GET',
+        url: `https://app.pcfinancial.ca/inet/banking/v2.0/accounts/${accountId}/authorized-transactions`,
+      }),
+    );
     expect(result.transactions).toHaveLength(1);
     expect(result.invalid).toEqual([]);
   });
 
   it('surfaces server errors', async () => {
-    const httpClient = { request: vi.fn().mockResolvedValueOnce(jsonResponse({ fault: { faultstring: 'boom' } }, 500)) };
+    const httpClient = {
+      request: vi.fn().mockResolvedValueOnce(jsonResponse({ fault: { faultstring: 'boom' } }, 500)),
+    };
     await expect(createApi(httpClient).getPendingTransactions(accountId)).rejects.toThrow('HTTP 500');
   });
 });
@@ -239,8 +268,12 @@ describe('PC Financial pending ↔ posted matching', () => {
   });
 
   it('uses empty values for missing fields on unvalidated records', () => {
-    expect(getPendingIdFields({ authorizationCode: '12345A', authorizedTimestamp: '2026-12-01T23:30:00Z' }))
-      .toEqual(['auth', '12345A', '2026-12-01', '']);
+    expect(getPendingIdFields({ authorizationCode: '12345A', authorizedTimestamp: '2026-12-01T23:30:00Z' })).toEqual([
+      'auth',
+      '12345A',
+      '2026-12-01',
+      '',
+    ]);
     expect(getPendingIdFields({})).toEqual(['posted', '']);
   });
 
@@ -249,7 +282,10 @@ describe('PC Financial pending ↔ posted matching', () => {
       txIdPrefix: manifest.txIdPrefix,
       getPendingIdFields,
       settled: [posted()],
-      pending: [pending(), validatePendingTransaction(pendingRaw({ authorizationCode: '22222B' }), accountId).transaction],
+      pending: [
+        pending(),
+        validatePendingTransaction(pendingRaw({ authorizationCode: '22222B' }), accountId).transaction,
+      ],
     });
     expect(result.duplicatesRemoved).toBe(1);
     expect(result.pending.map((tx) => tx.authorizationCode)).toEqual(['22222B']);
@@ -271,8 +307,12 @@ describe('PC Financial pending sync hooks', () => {
   it('returns posted and pending transactions and merges invalid reports', async () => {
     const pendingTx = validatePendingTransaction(pendingRaw(), accountId).transaction;
     const api = {
-      getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [], unsettled: [], invalid: [{ id: 'p', reasons: ['x'] }] }),
-      getPendingTransactions: vi.fn().mockResolvedValue({ transactions: [pendingTx], invalid: [{ id: 'q', reasons: ['y'] }] }),
+      getPostedTransactions: vi
+        .fn()
+        .mockResolvedValue({ transactions: [], unsettled: [], invalid: [{ id: 'p', reasons: ['x'] }] }),
+      getPendingTransactions: vi
+        .fn()
+        .mockResolvedValue({ transactions: [pendingTx], invalid: [{ id: 'q', reasons: ['y'] }] }),
     };
     const fetched = await syncHooks.fetchTransactions(api, accountId, '2026-12-01', { onProgress: vi.fn() });
     expect(fetched.pending).toEqual([{ ...pendingTx, matchDate: '2026-12-01' }]);
@@ -281,19 +321,21 @@ describe('PC Financial pending sync hooks', () => {
 
   it('processes pending transactions with their generated ID', () => {
     const { pending } = syncHooks.processTransactions([], [pendingWithId()], { includePending: true });
-    expect(pending).toEqual([{
-      date: expect.stringMatching(/^2026-12-0[12]$/),
-      merchant: expect.any(String),
-      originalStatement: 'EXAMPLE GROCER #100',
-      amount: -40,
-      referenceNumber: 'pcf-tx:0123456789abcdef',
-      isPending: true,
-      pendingId: 'pcf-tx:0123456789abcdef',
-      autoCategory: null,
-      bankCategoryCode: 'FOOD-GROCERIES',
-      bankCategoryLabel: 'Food and Groceries',
-      txHashId: 'pcf-tx:0123456789abcdef',
-    }]);
+    expect(pending).toEqual([
+      {
+        date: expect.stringMatching(/^2026-12-0[12]$/),
+        merchant: expect.any(String),
+        originalStatement: 'EXAMPLE GROCER #100',
+        amount: -40,
+        referenceNumber: 'pcf-tx:0123456789abcdef',
+        isPending: true,
+        pendingId: 'pcf-tx:0123456789abcdef',
+        autoCategory: null,
+        bankCategoryCode: 'FOOD-GROCERIES',
+        bankCategoryLabel: 'Food and Groceries',
+        txHashId: 'pcf-tx:0123456789abcdef',
+      },
+    ]);
     expect(syncHooks.getPendingRefId(pending[0])).toBe('pcf-tx:0123456789abcdef');
   });
 
@@ -306,13 +348,21 @@ describe('PC Financial pending sync hooks', () => {
 
   it('always writes the pending ID to notes, and never the settled reference for pending rows', () => {
     const tx = { isPending: true, pendingId: 'pcf-tx:0123456789abcdef', referenceNumber: 'pcf-tx:0123456789abcdef' };
-    expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: false })).toBe('pcf-tx:0123456789abcdef');
-    expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: true })).toBe('pcf-tx:0123456789abcdef');
+    expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: false })).toBe(
+      'pcf-tx:0123456789abcdef',
+    );
+    expect(syncHooks.buildTransactionNotes(tx, { storeTransactionDetailsInNotes: true })).toBe(
+      'pcf-tx:0123456789abcdef',
+    );
   });
 
   it('writes empty notes for a pending row without an ID', () => {
-    expect(syncHooks.buildTransactionNotes({ isPending: true, pendingId: null, referenceNumber: 'x' }, { storeTransactionDetailsInNotes: true }))
-      .toBe('');
+    expect(
+      syncHooks.buildTransactionNotes(
+        { isPending: true, pendingId: null, referenceNumber: 'x' },
+        { storeTransactionDetailsInNotes: true },
+      ),
+    ).toBe('');
   });
 });
 
@@ -342,7 +392,11 @@ describe('Eastern-time helpers', () => {
 
 describe('PC Financial posted transactions awaiting settlement', () => {
   it('returns unsettled records as pending instead of reporting them invalid', () => {
-    const result = validateTransactions([postedRaw(), unsettledRaw({ authorizationCode: '22222B' })], accountId, '2026-12-05');
+    const result = validateTransactions(
+      [postedRaw(), unsettledRaw({ authorizationCode: '22222B' })],
+      accountId,
+      '2026-12-05',
+    );
 
     expect(result.transactions).toEqual([]); // filtered by fromDate
     expect(result.invalid).toEqual([]);
@@ -363,7 +417,11 @@ describe('PC Financial posted transactions awaiting settlement', () => {
   });
 
   it('drops an unsettled record with a declined status', () => {
-    const result = validateTransactions([unsettledRaw({ authorizedTransactionStatus: 'DECLINED' })], accountId, '2026-12-01');
+    const result = validateTransactions(
+      [unsettledRaw({ authorizedTransactionStatus: 'DECLINED' })],
+      accountId,
+      '2026-12-01',
+    );
     expect(result).toEqual({ transactions: [], unsettled: [], invalid: [] });
   });
 
@@ -375,9 +433,15 @@ describe('PC Financial posted transactions awaiting settlement', () => {
 
   it('matches an evening purchase across pending, unsettled and settled forms', () => {
     // 22:30 Eastern on Dec 1 is already Dec 2 in UTC.
-    const pendingTx = validatePendingTransaction(pendingRaw({ authorizedTimestamp: '2026-12-01T22:30:00-05:00' }), accountId).transaction;
+    const pendingTx = validatePendingTransaction(
+      pendingRaw({ authorizedTimestamp: '2026-12-01T22:30:00-05:00' }),
+      accountId,
+    ).transaction;
     const unsettledTx = validatePendingTransaction(unsettledRaw(), accountId).transaction;
-    const settledTx = validateTransaction(postedRaw({ authorizedTimestamp: '2026-12-02T03:30:00Z' }), accountId).transaction;
+    const settledTx = validateTransaction(
+      postedRaw({ authorizedTimestamp: '2026-12-02T03:30:00Z' }),
+      accountId,
+    ).transaction;
 
     const expected = ['auth', '12345A', '2026-12-01', 'DEBIT'];
     expect(getPendingIdFields(pendingTx)).toEqual(expected);
@@ -386,10 +450,17 @@ describe('PC Financial posted transactions awaiting settlement', () => {
   });
 
   it('merges unsettled records with authorizations, oldest-first', async () => {
-    const unsettledTx = validatePendingTransaction(unsettledRaw({ authorizationCode: 'OLD001' }), accountId).transaction;
-    const pendingTx = validatePendingTransaction(pendingRaw({
-      authorizationCode: 'NEW001', authorizedTimestamp: '2026-12-03T10:00:00-05:00',
-    }), accountId).transaction;
+    const unsettledTx = validatePendingTransaction(
+      unsettledRaw({ authorizationCode: 'OLD001' }),
+      accountId,
+    ).transaction;
+    const pendingTx = validatePendingTransaction(
+      pendingRaw({
+        authorizationCode: 'NEW001',
+        authorizedTimestamp: '2026-12-03T10:00:00-05:00',
+      }),
+      accountId,
+    ).transaction;
     const api = {
       getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [], unsettled: [unsettledTx], invalid: [] }),
       getPendingTransactions: vi.fn().mockResolvedValue({ transactions: [pendingTx], invalid: [] }),

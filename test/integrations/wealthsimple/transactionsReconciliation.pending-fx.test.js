@@ -23,7 +23,10 @@ vi.mock('../../../src/core/utils', () => ({
   formatDate: vi.fn((d) => d.toISOString().split('T')[0]),
   formatAmount: (amount) => {
     if (amount === null || amount === undefined || isNaN(Number(amount))) return '0';
-    return parseFloat(String(amount)).toString().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+    return parseFloat(String(amount))
+      .toString()
+      .replace(/(\.\d*?)0+$/, '$1')
+      .replace(/\.$/, '');
   },
 }));
 
@@ -63,7 +66,7 @@ vi.mock('../../../src/mappers/category', () => ({
 // The pure computeSettledTagIds helper keeps its real implementation so the
 // settle path exercises the production tag logic.
 vi.mock('../../../src/services/common/pendingReconciliation', async () => ({
-  ...await vi.importActual('../../../src/services/common/pendingReconciliation'),
+  ...(await vi.importActual('../../../src/services/common/pendingReconciliation')),
   fetchMonarchPendingTransactions: vi.fn(),
 }));
 
@@ -133,8 +136,9 @@ const buildPendingUploadedMonarchTx = (id, { notes, tags } = {}) => ({
 
 /** Extract the notes value from the first updateTransaction call for an id */
 const getUpdatedNotes = (monarchTxId) => {
-  const call = mockMonarchApi.updateTransaction.mock.calls
-    .find(([id, payload]) => id === monarchTxId && payload.notes !== undefined);
+  const call = mockMonarchApi.updateTransaction.mock.calls.find(
+    ([id, payload]) => id === monarchTxId && payload.notes !== undefined,
+  );
   return call ? call[1].notes : undefined;
 };
 
@@ -162,10 +166,7 @@ describe('reconcileWealthsimpleFetchedPending — FX data captured while pending
 
     expect(result.settled).toBe(1);
     // Only "Pending" is removed — EUR stays exactly once
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-carryover-tag',
-      ['tag-eur'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-carryover-tag', ['tag-eur']);
   });
 
   it('keeps the currency tag alongside a tag the user added while pending', async () => {
@@ -177,28 +178,15 @@ describe('reconcileWealthsimpleFetchedPending — FX data captured while pending
       ],
     });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-carryover-user-tag',
-      ['tag-eur', 'tag-travel'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-carryover-user-tag', ['tag-eur', 'tag-travel']);
   });
 
   it('refreshes the FX note in place rather than appending a second copy', async () => {
     const monarchTx = buildPendingUploadedMonarchTx('mtx-carryover-note');
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
     const notes = getUpdatedNotes('mtx-carryover-note');
 
@@ -217,12 +205,7 @@ describe('reconcileWealthsimpleFetchedPending — FX data captured while pending
       notes: `Dinner with the team\n${PENDING_FX_NOTE}\nws-tx:${WS_PENDING_ID}`,
     });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
     const notes = getUpdatedNotes('mtx-carryover-memo');
 
@@ -246,12 +229,7 @@ describe('reconcileWealthsimpleFetchedPending — FX data captured while pending
       notes: `Team lunch\n${PENDING_FX_NOTE}\nws-tx:${WS_PENDING_ID}`,
     });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
     const notes = getUpdatedNotes('mtx-carryover-idempotent');
 
@@ -283,10 +261,7 @@ describe('reconcileWealthsimpleFetchedPending — FX data captured while pending
     expect(notes).toContain(PENDING_FX_NOTE);
 
     // The currency tag applied while pending is still not dropped
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-carryover-no-enrichment',
-      ['tag-eur'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-carryover-no-enrichment', ['tag-eur']);
   });
 
   it('adds the currency tag at settle for a transaction that had no FX data while pending', async () => {
@@ -297,17 +272,9 @@ describe('reconcileWealthsimpleFetchedPending — FX data captured while pending
       tags: [{ id: 'tag-pending', name: 'Pending' }],
     });
 
-    await reconcileWealthsimpleFetchedPending(
-      pendingTag,
-      [monarchTx],
-      [buildSettledCardTx()],
-      'CREDIT_CARD',
-    );
+    await reconcileWealthsimpleFetchedPending(pendingTag, [monarchTx], [buildSettledCardTx()], 'CREDIT_CARD');
 
-    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith(
-      'mtx-late-fx',
-      ['tag-eur'],
-    );
+    expect(mockMonarchApi.setTransactionTags).toHaveBeenCalledWith('mtx-late-fx', ['tag-eur']);
 
     const notes = getUpdatedNotes('mtx-late-fx');
     expect(notes).toContain(SETTLED_FX_NOTE);
@@ -323,16 +290,18 @@ describe('reconcileWealthsimpleFetchedPending — FX data captured while pending
     await reconcileWealthsimpleFetchedPending(
       pendingTag,
       [monarchTx],
-      [{
-        externalCanonicalId: 'dividend-1',
-        type: 'DIVIDEND',
-        subType: 'DIY_DIVIDEND',
-        unifiedStatus: 'COMPLETED',
-        amount: 47.16,
-        amountSign: 'positive',
-        currency: 'USD',
-        occurredAt: '2026-01-10T12:00:00Z',
-      }],
+      [
+        {
+          externalCanonicalId: 'dividend-1',
+          type: 'DIVIDEND',
+          subType: 'DIY_DIVIDEND',
+          unifiedStatus: 'COMPLETED',
+          amount: 47.16,
+          amountSign: 'positive',
+          currency: 'USD',
+          occurredAt: '2026-01-10T12:00:00Z',
+        },
+      ],
       'SELF_DIRECTED_TFSA',
     );
 

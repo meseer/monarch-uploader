@@ -96,10 +96,13 @@ function describeExpiry(idleMs: number): string {
 
 /** Whether an account is being synced in this browser, in any tab */
 export function isSyncRunning(): boolean {
-  return browserStorage.listKeys().filter((key) => key.includes('_sync_lock_')).some((key) => {
-    const record = readLock(key);
-    return record !== null && Date.now() - (record.refreshedAt ?? record.acquiredAt) < SYNC_LOCK_TTL_MS;
-  });
+  return browserStorage
+    .listKeys()
+    .filter((key) => key.includes('_sync_lock_'))
+    .some((key) => {
+      const record = readLock(key);
+      return record !== null && Date.now() - (record.refreshedAt ?? record.acquiredAt) < SYNC_LOCK_TTL_MS;
+    });
 }
 
 /**
@@ -123,8 +126,8 @@ export function acquireSyncLock(integrationId: string, accountId: string): SyncL
     const idleMs = now - (existing.refreshedAt ?? existing.acquiredAt);
     if (idleMs < SYNC_LOCK_TTL_MS) {
       throw new Error(
-        `Another sync of this account is already running (started ${describeAge(now - existing.acquiredAt)}), possibly in another tab. `
-        + `Wait for it to finish, or try again ${describeExpiry(idleMs)} if it has stopped.`,
+        `Another sync of this account is already running (started ${describeAge(now - existing.acquiredAt)}), possibly in another tab. ` +
+          `Wait for it to finish, or try again ${describeExpiry(idleMs)} if it has stopped.`,
       );
     }
     debugLog(`[syncLock] Taking over abandoned lock ${key} (not refreshed for ${Math.round(idleMs / 1000)}s)`);

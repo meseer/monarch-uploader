@@ -39,7 +39,9 @@ describe('updateSettledDividendNotes', () => {
   });
 
   it('removes the "Expected dividends" line', () => {
-    const result = updateSettledDividendNotes('Upcoming dividend on ZHY\nExpected dividends: CAD$2.06\nHoldings on record date: 34 shares');
+    const result = updateSettledDividendNotes(
+      'Upcoming dividend on ZHY\nExpected dividends: CAD$2.06\nHoldings on record date: 34 shares',
+    );
     expect(result).not.toContain('Expected dividends');
     expect(result).toContain('Holdings on record date: 34 shares');
   });
@@ -61,9 +63,7 @@ describe('mergeSettledNotes', () => {
       settledNotes: 'Amount: 29.29 EUR (rate: 1.610106)\nRewards: 0.94 (rate: 2%)',
     });
 
-    expect(result).toBe(
-      'Gift for Anna\n\nAmount: 29.29 EUR (rate: 1.610106)\nRewards: 0.94 (rate: 2%)',
-    );
+    expect(result).toBe('Gift for Anna\n\nAmount: 29.29 EUR (rate: 1.610106)\nRewards: 0.94 (rate: 2%)');
   });
 
   it('preserves a multi-line user memo', () => {

@@ -1,6 +1,4 @@
-import {
-  buildBalanceSeries, cashFlowsFromRows,
-} from '../../../src/integrations/ia/sinks/monarch/balanceHistory';
+import { buildBalanceSeries, cashFlowsFromRows } from '../../../src/integrations/ia/sinks/monarch/balanceHistory';
 
 const row = (kind, sign, amount, date = '2025-01-10') => ({ kind, sign, amount, date });
 
@@ -38,7 +36,10 @@ describe('buildBalanceSeries', () => {
     it('adds each contribution on its day and ends with the real balance today', () => {
       const series = buildBalanceSeries({
         currentBalance: 1000,
-        flows: [{ date: '2025-01-02', amount: 100 }, { date: '2025-01-04', amount: 100 }],
+        flows: [
+          { date: '2025-01-02', amount: 100 },
+          { date: '2025-01-04', amount: 100 },
+        ],
         baseline: null,
         fromDate: '2025-01-01',
         today: '2025-01-06',
@@ -56,7 +57,10 @@ describe('buildBalanceSeries', () => {
     it('subtracts withdrawals', () => {
       const series = buildBalanceSeries({
         currentBalance: 500,
-        flows: [{ date: '2025-01-01', amount: 300 }, { date: '2025-01-02', amount: -120 }],
+        flows: [
+          { date: '2025-01-01', amount: 300 },
+          { date: '2025-01-02', amount: -120 },
+        ],
         baseline: null,
         fromDate: '2025-01-01',
         today: '2025-01-04',
@@ -67,7 +71,10 @@ describe('buildBalanceSeries', () => {
     it('sums several flows on one day', () => {
       const series = buildBalanceSeries({
         currentBalance: 9,
-        flows: [{ date: '2025-01-01', amount: 100 }, { date: '2025-01-01', amount: 50 }],
+        flows: [
+          { date: '2025-01-01', amount: 100 },
+          { date: '2025-01-01', amount: 50 },
+        ],
         baseline: null,
         fromDate: '2025-01-01',
         today: '2025-01-03',
@@ -88,14 +95,24 @@ describe('buildBalanceSeries', () => {
     });
 
     it('is just today when the start date is today', () => {
-      expect(buildBalanceSeries({
-        currentBalance: 50, flows: [], baseline: null, fromDate: '2025-01-03', today: '2025-01-03',
-      })).toEqual([{ date: '2025-01-03', amount: 50 }]);
+      expect(
+        buildBalanceSeries({
+          currentBalance: 50,
+          flows: [],
+          baseline: null,
+          fromDate: '2025-01-03',
+          today: '2025-01-03',
+        }),
+      ).toEqual([{ date: '2025-01-03', amount: 50 }]);
     });
 
     it('crosses month, year and leap-day boundaries without skipping or repeating days', () => {
       const series = buildBalanceSeries({
-        currentBalance: 1, flows: [], baseline: null, fromDate: '2023-12-30', today: '2024-03-02',
+        currentBalance: 1,
+        flows: [],
+        baseline: null,
+        fromDate: '2023-12-30',
+        today: '2024-03-02',
       });
       const dates = series.map((s) => s.date);
       expect(new Set(dates).size).toBe(dates.length);
@@ -107,7 +124,10 @@ describe('buildBalanceSeries', () => {
     it('rounds away floating point noise', () => {
       const series = buildBalanceSeries({
         currentBalance: 1,
-        flows: [{ date: '2025-01-01', amount: 0.1 }, { date: '2025-01-01', amount: 0.2 }],
+        flows: [
+          { date: '2025-01-01', amount: 0.1 },
+          { date: '2025-01-01', amount: 0.2 },
+        ],
         baseline: null,
         fromDate: '2025-01-01',
         today: '2025-01-02',
@@ -125,16 +145,17 @@ describe('buildBalanceSeries', () => {
         fromDate: '2025-01-05',
         today: '2025-01-14',
       });
-      expect(series.map((s) => s.date)).toEqual([
-        '2025-01-11', '2025-01-12', '2025-01-13', '2025-01-14',
-      ]);
+      expect(series.map((s) => s.date)).toEqual(['2025-01-11', '2025-01-12', '2025-01-13', '2025-01-14']);
       expect(series.map((s) => s.amount)).toEqual([1500, 1600, 1600, 2000]);
     });
 
     it('does not count flows dated on or before the baseline day (already in the baseline)', () => {
       const series = buildBalanceSeries({
         currentBalance: 2000,
-        flows: [{ date: '2025-01-08', amount: 100 }, { date: '2025-01-10', amount: 100 }],
+        flows: [
+          { date: '2025-01-08', amount: 100 },
+          { date: '2025-01-10', amount: 100 },
+        ],
         baseline: { date: '2025-01-10', amount: 1500 },
         fromDate: '2025-01-05',
         today: '2025-01-12',
@@ -154,33 +175,39 @@ describe('buildBalanceSeries', () => {
     });
 
     it('is just today when the previous sync was today', () => {
-      expect(buildBalanceSeries({
-        currentBalance: 1700,
-        flows: [{ date: '2025-01-10', amount: 100 }],
-        baseline: { date: '2025-01-10', amount: 1500 },
-        fromDate: '2025-01-01',
-        today: '2025-01-10',
-      })).toEqual([{ date: '2025-01-10', amount: 1700 }]);
+      expect(
+        buildBalanceSeries({
+          currentBalance: 1700,
+          flows: [{ date: '2025-01-10', amount: 100 }],
+          baseline: { date: '2025-01-10', amount: 1500 },
+          fromDate: '2025-01-01',
+          today: '2025-01-10',
+        }),
+      ).toEqual([{ date: '2025-01-10', amount: 1700 }]);
     });
 
     it('is just today when the previous sync was yesterday (nothing in between)', () => {
-      expect(buildBalanceSeries({
-        currentBalance: 1700,
-        flows: [],
-        baseline: { date: '2025-01-09', amount: 1500 },
-        fromDate: '2025-01-01',
-        today: '2025-01-10',
-      })).toEqual([{ date: '2025-01-10', amount: 1700 }]);
+      expect(
+        buildBalanceSeries({
+          currentBalance: 1700,
+          flows: [],
+          baseline: { date: '2025-01-09', amount: 1500 },
+          fromDate: '2025-01-01',
+          today: '2025-01-10',
+        }),
+      ).toEqual([{ date: '2025-01-10', amount: 1700 }]);
     });
 
     it('is just today when the fetched window starts after the baseline (flows could be missing)', () => {
-      expect(buildBalanceSeries({
-        currentBalance: 2000,
-        flows: [{ date: '2025-01-20', amount: 100 }],
-        baseline: { date: '2025-01-10', amount: 1500 },
-        fromDate: '2025-01-15',
-        today: '2025-01-25',
-      })).toEqual([{ date: '2025-01-25', amount: 2000 }]);
+      expect(
+        buildBalanceSeries({
+          currentBalance: 2000,
+          flows: [{ date: '2025-01-20', amount: 100 }],
+          baseline: { date: '2025-01-10', amount: 1500 },
+          fromDate: '2025-01-15',
+          today: '2025-01-25',
+        }),
+      ).toEqual([{ date: '2025-01-25', amount: 2000 }]);
     });
 
     it('ignores flows dated in the future', () => {

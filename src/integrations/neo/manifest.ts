@@ -15,11 +15,7 @@ const manifest: IntegrationManifest = {
   defaultLookbackDays: 91,
   configSchema: {
     auth: ['sessionActive', 'lastChecked'],
-    settings: [
-      'storeTransactionDetailsInNotes',
-      'transactionRetentionDays',
-      'transactionRetentionCount',
-    ],
+    settings: ['storeTransactionDetailsInNotes', 'transactionRetentionDays', 'transactionRetentionCount'],
     hasCategoryMappings: false,
     hasHoldingsMappings: false,
   },
@@ -55,8 +51,7 @@ const manifest: IntegrationManifest = {
     // so this falls back to safe savings defaults instead of throwing and
     // aborting the sync for every account after it.
     const productInfo = getDepositProductInfo(String(account.productName ?? ''));
-    const subtype = productInfo?.accountSubtype
-      ?? (account.category === 'EVERYDAY' ? 'checking' : 'savings');
+    const subtype = productInfo?.accountSubtype ?? (account.category === 'EVERYDAY' ? 'checking' : 'savings');
     return {
       accountCreateDefaults: {
         defaultType: 'depository',

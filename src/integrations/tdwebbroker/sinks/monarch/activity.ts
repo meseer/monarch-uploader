@@ -98,7 +98,9 @@ function trimmed(value: number, max: number): string {
  * @returns Kind and Monarch category, or null when not recognized
  */
 export function classifyAction(action: string): { kind: ActivityKind; category: string } | null {
-  const code = String(action || '').trim().toUpperCase();
+  const code = String(action || '')
+    .trim()
+    .toUpperCase();
   const rule = ACTION_RULES.find(([pattern]) => pattern.test(code));
   return rule ? { kind: rule[1], category: rule[2] } : null;
 }
@@ -114,11 +116,15 @@ export function extractOrderNumber(description?: string): string | null {
 
 /** Security identity of a row: symbol when present, else TD's security number. */
 export function securityOf(record: TdActivityRecord): string {
-  return String(record.symbol || record.securityNumber || '').trim().toUpperCase();
+  return String(record.symbol || record.securityNumber || '')
+    .trim()
+    .toUpperCase();
 }
 
 /** Whether a validated activity row represents an in-kind security transfer. */
-export function isSecurityTransfer(row: Pick<TdActivityRow, 'kind' | 'quantity' | 'symbol' | 'securityNumber'>): boolean {
+export function isSecurityTransfer(
+  row: Pick<TdActivityRow, 'kind' | 'quantity' | 'symbol' | 'securityNumber'>,
+): boolean {
   return row.kind === 'transfer' && (Math.abs(row.quantity ?? 0) > 0 || Boolean(row.symbol || row.securityNumber));
 }
 
@@ -139,7 +145,9 @@ function collapseSecurityTransfers(records: TdActivityRecord[]): TdActivityRecor
   for (let i = 0; i < records.length; i += 1) {
     if (consumed.has(i)) continue;
     const rec = records[i];
-    const action = String(rec.action || '').trim().toUpperCase();
+    const action = String(rec.action || '')
+      .trim()
+      .toUpperCase();
     const date = recordDate(rec);
     const amount = rec.netAmount;
     const isTransfer = classifyAction(action)?.kind === 'transfer';
@@ -153,12 +161,26 @@ function collapseSecurityTransfers(records: TdActivityRecord[]): TdActivityRecor
       collapsed.push(rec);
       continue;
     }
-    const desc = String(rec.description || '').trim().toUpperCase();
+    const desc = String(rec.description || '')
+      .trim()
+      .toUpperCase();
     const matchIdx = records.findIndex((other, j) => {
       if (j <= i || consumed.has(j)) return false;
       if (recordDate(other) !== date) return false;
-      if (String(other.action || '').trim().toUpperCase() !== action) return false;
-      if (String(other.description || '').trim().toUpperCase() !== desc) return false;
+      if (
+        String(other.action || '')
+          .trim()
+          .toUpperCase() !== action
+      ) {
+        return false;
+      }
+      if (
+        String(other.description || '')
+          .trim()
+          .toUpperCase() !== desc
+      ) {
+        return false;
+      }
       if (typeof other.netAmount !== 'number' || round2(amount + other.netAmount) !== 0) return false;
       const otherIsCash = !securityOf(other) && (other.quantity ?? 0) === 0;
       const otherIsSec = Boolean(securityOf(other)) && (other.quantity ?? 0) !== 0;
@@ -189,7 +211,9 @@ function collapseSecurityTransfers(records: TdActivityRecord[]): TdActivityRecor
 function collapseZeroSplitFills(records: TdActivityRecord[]): TdActivityRecord[] {
   const zeroByKey = new Map<string, number[]>();
   const keyOf = (rec: TdActivityRecord): string | null => {
-    const action = String(rec.action || '').trim().toUpperCase();
+    const action = String(rec.action || '')
+      .trim()
+      .toUpperCase();
     const kind = classifyAction(action)?.kind;
     const date = recordDate(rec);
     const sec = securityOf(rec);
@@ -228,7 +252,9 @@ function validate(accountId: string, currency: string, record: TdActivityRecord)
   const reasons: string[] = [];
   const date = tdDate(record.tradeDate) || tdDate(record.effectiveDate);
   const amount = record.netAmount;
-  const actionCode = String(record.action || '').trim().toUpperCase();
+  const actionCode = String(record.action || '')
+    .trim()
+    .toUpperCase();
   const classification = classifyAction(actionCode);
   if (!date) reasons.push('It has no trade date.');
   if (typeof amount !== 'number' || !Number.isFinite(amount)) reasons.push('It has no net amount.');
@@ -237,14 +263,21 @@ function validate(accountId: string, currency: string, record: TdActivityRecord)
   if (reasons.length > 0 || !date || !classification || typeof amount !== 'number') return { reasons };
 
   const quantity = typeof record.quantity === 'number' && Number.isFinite(record.quantity) ? record.quantity : 0;
-  const orderNumber = (classification.kind === 'buy' || classification.kind === 'sell')
-    ? (extractOrderNumber(record.description) ?? undefined)
-    : undefined;
+  const orderNumber =
+    classification.kind === 'buy' || classification.kind === 'sell'
+      ? (extractOrderNumber(record.description) ?? undefined)
+      : undefined;
   const fields = [accountId, date, actionCode, securityOf(record), trimmed(quantity, 6), amount.toFixed(2)];
   return {
     fields,
     row: {
-      ...record, accountId, currency, date, actionCode, ...classification, amount: round2(amount),
+      ...record,
+      accountId,
+      currency,
+      date,
+      actionCode,
+      ...classification,
+      amount: round2(amount),
       ...(orderNumber ? { orderNumber } : {}),
     },
   };
@@ -268,17 +301,19 @@ export async function buildActivityRows(
   const invalid: InvalidSourceTransaction[] = [];
   // key → the copies from the source that has the most of them
   const merged = new Map<string, Validated[]>();
-  const maxEodDate = options.authoritativeFirst && sources.length > 1
-    ? sources[0].map(recordDate).filter(Boolean).sort().at(-1) ?? null
-    : null;
+  const maxEodDate =
+    options.authoritativeFirst && sources.length > 1
+      ? (sources[0].map(recordDate).filter(Boolean).sort().at(-1) ?? null)
+      : null;
 
   for (let s = 0; s < sources.length; s += 1) {
-    const rawSource = s > 0 && maxEodDate
-      ? sources[s].filter((rec) => {
-        const d = recordDate(rec);
-        return !d || d > maxEodDate;
-      })
-      : sources[s];
+    const rawSource =
+      s > 0 && maxEodDate
+        ? sources[s].filter((rec) => {
+            const d = recordDate(rec);
+            return !d || d > maxEodDate;
+          })
+        : sources[s];
     const source = collapseZeroSplitFills(collapseSecurityTransfers(rawSource));
     const perSource = new Map<string, Validated[]>();
     for (const record of source) {
@@ -303,9 +338,10 @@ export async function buildActivityRows(
   const rows: TdActivityRow[] = [];
   for (const copies of merged.values()) {
     for (let i = 0; i < copies.length; i += 1) {
-      const referenceNumber = await generatePendingTransactionId(
-        ACTIVITY_ID_PREFIX, [...copies[i].fields, String(i + 1)],
-      );
+      const referenceNumber = await generatePendingTransactionId(ACTIVITY_ID_PREFIX, [
+        ...copies[i].fields,
+        String(i + 1),
+      ]);
       rows.push({ ...copies[i].row, referenceNumber });
     }
   }
@@ -329,10 +365,7 @@ export async function buildActivityRows(
  * @param symbolBySecurityId - Uppercased TD security number → ticker symbol
  * @returns Activity rows with `symbol` attached where resolved
  */
-export function enrichSecuritySymbols(
-  rows: TdActivityRow[],
-  symbolBySecurityId: Map<string, string>,
-): TdActivityRow[] {
+export function enrichSecuritySymbols(rows: TdActivityRow[], symbolBySecurityId: Map<string, string>): TdActivityRow[] {
   if (symbolBySecurityId.size === 0) return rows;
   return rows.map((row) => {
     if (row.symbol || !row.securityNumber) return row;
@@ -362,15 +395,23 @@ export function matchSiblingTransfers(
     if (!isSecurityTransfer(row) || row.counterpartyCurrency) return row;
     const qty = Math.abs(Number(row.quantity) || 0);
     if (qty === 0) return row;
-    const rowSec = String(row.securityNumber || '').trim().toUpperCase();
-    const rowSym = String(row.symbol || '').trim().toUpperCase();
+    const rowSec = String(row.securityNumber || '')
+      .trim()
+      .toUpperCase();
+    const rowSym = String(row.symbol || '')
+      .trim()
+      .toUpperCase();
     const matchIdx = siblingTransfers.findIndex((sib, idx) => {
       if (used.has(idx)) return false;
       if (sib.date !== row.date) return false;
-      if ((row.amount >= 0) === (sib.amount >= 0)) return false;
+      if (row.amount >= 0 === sib.amount >= 0) return false;
       if (Math.abs(Number(sib.quantity) || 0) !== qty) return false;
-      const sibSec = String(sib.securityNumber || '').trim().toUpperCase();
-      const sibSym = String(sib.symbol || '').trim().toUpperCase();
+      const sibSec = String(sib.securityNumber || '')
+        .trim()
+        .toUpperCase();
+      const sibSym = String(sib.symbol || '')
+        .trim()
+        .toUpperCase();
       return (Boolean(rowSec) && rowSec === sibSec) || (Boolean(rowSym) && rowSym === sibSym);
     });
     if (matchIdx === -1) return row;
@@ -381,7 +422,9 @@ export function matchSiblingTransfers(
 
 /** Display name for a security: ticker symbol first, then description, then TD security number. */
 function securityLabel(row: TdActivityRow): string {
-  const symbol = String(row.symbol || '').trim().toUpperCase();
+  const symbol = String(row.symbol || '')
+    .trim()
+    .toUpperCase();
   const description = String(row.description || '').trim();
   return symbol || description || securityOf(row);
 }
@@ -390,27 +433,27 @@ function securityLabel(row: TdActivityRow): string {
 function merchantFor(row: TdActivityRow): string {
   const description = String(row.description || '').trim();
   switch (row.kind) {
-  case 'buy':
-  case 'sell':
-  case 'dividend':
-    return securityLabel(row) || 'Unknown security';
-  case 'interest':
-    return 'Interest';
-  case 'transfer': {
-    const isIn = row.amount >= 0;
-    if (!isSecurityTransfer(row)) return isIn ? 'Transfer In' : 'Transfer Out';
-    const label = securityLabel(row);
-    const direction = isIn ? 'Transfer In' : 'Transfer Out';
-    if (row.counterpartyCurrency && row.currency) {
-      const flow = isIn
-        ? `${row.currency} \u2190 ${row.counterpartyCurrency}`
-        : `${row.currency} \u2192 ${row.counterpartyCurrency}`;
-      return `${direction}: ${label} (${flow})`;
+    case 'buy':
+    case 'sell':
+    case 'dividend':
+      return securityLabel(row) || 'Unknown security';
+    case 'interest':
+      return 'Interest';
+    case 'transfer': {
+      const isIn = row.amount >= 0;
+      if (!isSecurityTransfer(row)) return isIn ? 'Transfer In' : 'Transfer Out';
+      const label = securityLabel(row);
+      const direction = isIn ? 'Transfer In' : 'Transfer Out';
+      if (row.counterpartyCurrency && row.currency) {
+        const flow = isIn
+          ? `${row.currency} \u2190 ${row.counterpartyCurrency}`
+          : `${row.currency} \u2192 ${row.counterpartyCurrency}`;
+        return `${direction}: ${label} (${flow})`;
+      }
+      return `${direction}: ${label}`;
     }
-    return `${direction}: ${label}`;
-  }
-  default:
-    return description || 'TD Direct Investing';
+    default:
+      return description || 'TD Direct Investing';
   }
 }
 
@@ -451,12 +494,11 @@ function tradeNotes(row: TdActivityRow): string {
  * @returns Normalized transaction
  */
 export function processActivityRow(row: TdActivityRow): ProcessedTdActivity {
-  const currency = String(row.currency || '').trim().toUpperCase();
+  const currency = String(row.currency || '')
+    .trim()
+    .toUpperCase();
   const isForeign = Boolean(currency) && currency !== 'CAD';
-  const notes = [
-    tradeNotes(row),
-    isForeign ? `Amount in ${currency}` : '',
-  ].filter(Boolean).join('\n');
+  const notes = [tradeNotes(row), isForeign ? `Amount in ${currency}` : ''].filter(Boolean).join('\n');
   return {
     date: row.date,
     merchant: merchantFor(row),

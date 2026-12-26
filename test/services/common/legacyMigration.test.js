@@ -20,7 +20,7 @@ vi.mock('../../../src/core/utils', () => ({
 }));
 
 vi.mock('../../../src/core/config', async (importOriginal) => ({
-  ...await importOriginal(),
+  ...(await importOriginal()),
   STORAGE: {
     // Rogers Bank auth
     ROGERSBANK_AUTH_TOKEN: 'rogersbank_auth_token',
@@ -260,7 +260,9 @@ describe('Legacy Storage Migration', () => {
       expect(total).toBe(1);
       expect(configStore.clearAuth).toHaveBeenCalledWith('rogersbank');
       // The balance sign conversion, which also runs at startup, adds its marker
-      expect(mockConfigData.rogersbank_config).toEqual({ settings: { lookbackDays: 7, balanceSignConvention: 'standard' } });
+      expect(mockConfigData.rogersbank_config).toEqual({
+        settings: { lookbackDays: 7, balanceSignConvention: 'standard' },
+      });
     });
 
     test('should be idempotent — second run returns 0', () => {

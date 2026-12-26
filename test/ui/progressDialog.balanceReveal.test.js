@@ -10,7 +10,11 @@ vi.mock('../../src/core/utils', () => ({
 }));
 
 const CHANGE = {
-  oldBalance: 1000, newBalance: 1100, lastUploadDate: '2024-01-15', changePercent: 10, accountType: 'investment',
+  oldBalance: 1000,
+  newBalance: 1100,
+  lastUploadDate: '2024-01-15',
+  changePercent: 10,
+  accountType: 'investment',
 };
 
 const banner = () => document.getElementById('balance-uploader-balance-change-acc1');
@@ -85,7 +89,10 @@ describe('progress dialog balance change reveal', () => {
     dialog.updateStepStatus('acc1', 'balance', 'success', '$900.00');
     dialog.updateStepStatus('acc1', 'transactions', 'success', 'None');
     dialog.updateBalanceChange('acc1', {
-      oldBalance: 1000, newBalance: 900, lastUploadDate: '2024-01-15', debtAsPositive: true,
+      oldBalance: 1000,
+      newBalance: 900,
+      lastUploadDate: '2024-01-15',
+      debtAsPositive: true,
     });
 
     expect(banner().style.color).toContain('--mu-status-success-text');

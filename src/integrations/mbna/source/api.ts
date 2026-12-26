@@ -106,7 +106,11 @@ export interface MbnaApiClient {
   getCurrentCycleTransactions(accountId: string): Promise<MbnaCycleTransactions>;
   getClosingDates(accountId: string): Promise<string[]>;
   getStatementByClosingDate(accountId: string, closingDate: string): Promise<MbnaNormalizedStatement>;
-  getTransactions(accountId: string, startDate: string, options?: GetTransactionsOptions): Promise<MbnaTransactionResult>;
+  getTransactions(
+    accountId: string,
+    startDate: string,
+    options?: GetTransactionsOptions,
+  ): Promise<MbnaTransactionResult>;
 }
 
 // ── Constants ───────────────────────────────────────────────
@@ -161,9 +165,7 @@ function normalizeAccountSummary(entry: Record<string, unknown>): MbnaAccountSum
     endingIn,
     cardName,
     cardNameShort,
-    displayName: cardName && endingIn
-      ? `${cardName} (${endingIn})`
-      : cardName || null,
+    displayName: cardName && endingIn ? `${cardName} (${endingIn})` : cardName || null,
     primaryCardHolder: (entry.primaryCardHolder as boolean) ?? false,
     raw: entry,
   };
@@ -374,7 +376,11 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
      * cycles until all transactions within the requested date range
      * are collected.
      */
-    async getTransactions(accountId: string, startDate: string, { onProgress }: GetTransactionsOptions = {}): Promise<MbnaTransactionResult> {
+    async getTransactions(
+      accountId: string,
+      startDate: string,
+      { onProgress }: GetTransactionsOptions = {},
+    ): Promise<MbnaTransactionResult> {
       if (!accountId) {
         throw new Error('Account ID is required');
       }
@@ -400,21 +406,22 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
       }
 
       // Step 3: Filter closing dates to those relevant for the requested range
-      const relevantDates = startDate
-        ? closingDates.filter((date) => date >= startDate)
-        : closingDates;
+      const relevantDates = startDate ? closingDates.filter((date) => date >= startDate) : closingDates;
 
       // Step 4: Fetch each relevant statement
-      const statements = await mapInParallel(relevantDates, async (closingDate, index): Promise<MbnaStatementSummary> => {
-        onProgress?.(index + 1, relevantDates.length, closingDate);
-        const statement = await this.getStatementByClosingDate(accountId, closingDate);
-        return {
-          closingDate,
-          statementBalance: statement.statementBalance,
-          transactions: statement.transactions,
-          raw: statement,
-        };
-      });
+      const statements = await mapInParallel(
+        relevantDates,
+        async (closingDate, index): Promise<MbnaStatementSummary> => {
+          onProgress?.(index + 1, relevantDates.length, closingDate);
+          const statement = await this.getStatementByClosingDate(accountId, closingDate);
+          return {
+            closingDate,
+            statementBalance: statement.statementBalance,
+            transactions: statement.transactions,
+            raw: statement,
+          };
+        },
+      );
 
       // Step 5: Merge all settled transactions and deduplicate by referenceNumber
       const seenRefs = new Set<string>();

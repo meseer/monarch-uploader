@@ -80,7 +80,12 @@ function enumerateDays(from: string, to: string): string[] {
  * @returns `{ date, amount }` series (unsigned/asset convention)
  */
 export function buildBalanceSeries({
-  currentBalance, flows, baseline, checkpoints = [], fromDate, today,
+  currentBalance,
+  flows,
+  baseline,
+  checkpoints = [],
+  fromDate,
+  today,
 }: BuildSeriesParams): Array<{ date: string; amount: number }> {
   const todayEntry = { date: today, amount: round2(currentBalance) };
   const start = baseline ? formatDaysBeforeDate(baseline.date, -1) : fromDate;

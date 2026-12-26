@@ -5,13 +5,22 @@ import type { TdApiClient } from '../../source/api';
 import { earliestActivityDate, tdDate } from '../../source/dates';
 import type { TdAccount, TdActivityRecord, TdBalanceTrendPoint } from '../../source/types';
 import {
-  buildActivityRows, enrichSecuritySymbols, isSecurityTransfer, matchSiblingTransfers, processActivityRow,
-  type ProcessedTdActivity, type TdActivityRow,
+  buildActivityRows,
+  enrichSecuritySymbols,
+  isSecurityTransfer,
+  matchSiblingTransfers,
+  processActivityRow,
+  type ProcessedTdActivity,
+  type TdActivityRow,
 } from './activity';
 import { buildTrendSeries } from './balanceHistory';
 import { fetchTdPositions, holdingsHooks, normalizePosition } from './holdings';
 import {
-  enrichActivityFromOrders, normalizeOpenOrders, pendingIdFields, processPendingOrder, type TdPendingOrder,
+  enrichActivityFromOrders,
+  normalizeOpenOrders,
+  pendingIdFields,
+  processPendingOrder,
+  type TdPendingOrder,
 } from './pendingOrders';
 
 /** Chart points and the rate that converts them to CAD, for balance history. */
@@ -36,7 +45,12 @@ async function fetchTrend(client: TdApiClient, accountId: string): Promise<Trend
  * Activity of the window: a dated search (posted history, at most two years
  * back) plus an undated one (adds today's rows).
  */
-async function fetchActivity(client: TdApiClient, accountId: string, fromDate: string, today: string): Promise<TdActivityRecord[][]> {
+async function fetchActivity(
+  client: TdApiClient,
+  accountId: string,
+  fromDate: string,
+  today: string,
+): Promise<TdActivityRecord[][]> {
   const earliest = earliestActivityDate(today);
   const startDate = fromDate < earliest ? earliest : fromDate;
   if (startDate !== fromDate) {
@@ -97,14 +111,17 @@ async function enrichTransferRows(
   try {
     const accounts = await client.getAccountsSummary();
     const siblings = accounts.filter(
-      (other) => other.groupNumber === account.groupNumber && other.accountId !== account.accountId && other.currency !== account.currency,
+      (other) =>
+        other.groupNumber === account.groupNumber &&
+        other.accountId !== account.accountId &&
+        other.currency !== account.currency,
     );
     const earliest = transfers.map((row) => row.date).sort()[0];
     for (const sibling of siblings) {
       const siblingSources = await fetchActivity(client, sibling.accountId, earliest, today);
-      const { rows: siblingRows } = await buildActivityRows(
-        sibling.accountId, sibling.currency, siblingSources, { authoritativeFirst: true },
-      );
+      const { rows: siblingRows } = await buildActivityRows(sibling.accountId, sibling.currency, siblingSources, {
+        authoritativeFirst: true,
+      });
       enriched = matchSiblingTransfers(enriched, siblingRows, sibling.currency);
     }
   } catch (error) {
@@ -125,14 +142,21 @@ const syncHooks: SyncHooks = {
       fetchOpenOrders(client, account),
       fetchTrend(client, accountId),
     ]);
-    const { rows, invalid } = await buildActivityRows(accountId, account.currency, sources, { authoritativeFirst: true });
+    const { rows, invalid } = await buildActivityRows(accountId, account.currency, sources, {
+      authoritativeFirst: true,
+    });
     const settled = rows.filter((row) => row.date >= fromDate);
     if (invalid.length > 0) {
-      debugLog(`[TD WebBroker] ${invalid.length} activity row(s) skipped:`, invalid.map((item) => item.reasons.join(' ')));
+      debugLog(
+        `[TD WebBroker] ${invalid.length} activity row(s) skipped:`,
+        invalid.map((item) => item.reasons.join(' ')),
+      );
     }
 
     let enrichedSettled = enrichActivityFromOrders(settled, rawOrders);
-    const needsOrderLookup = enrichedSettled.some((row) => (row.kind === 'buy' || row.kind === 'sell') && !row.orderInfo);
+    const needsOrderLookup = enrichedSettled.some(
+      (row) => (row.kind === 'buy' || row.kind === 'sell') && !row.orderInfo,
+    );
     if (needsOrderLookup && client.getHistoricalOrders) {
       onProgress('Loading past orders from TD...');
       try {
@@ -146,7 +170,11 @@ const syncHooks: SyncHooks = {
     enrichedSettled = await enrichTransferRows(client, account, enrichedSettled, today);
 
     return {
-      settled: enrichedSettled, pending, metadata: metadata as unknown as Record<string, unknown>, invalid, sourceDataComplete,
+      settled: enrichedSettled,
+      pending,
+      metadata: metadata as unknown as Record<string, unknown>,
+      invalid,
+      sourceDataComplete,
     };
   },
 
@@ -184,7 +212,9 @@ const syncHooks: SyncHooks = {
     { storeTransactionDetailsInNotes = false }: { storeTransactionDetailsInNotes?: boolean } = {},
   ) {
     // Pending rows carry their order summary plus the pending ID so reconciliation finds them.
-    if (tx.isPending) return [tx.notes ? String(tx.notes) : '', tx.pendingId ? String(tx.pendingId) : ''].filter(Boolean).join('\n');
+    if (tx.isPending) {
+      return [tx.notes ? String(tx.notes) : '', tx.pendingId ? String(tx.pendingId) : ''].filter(Boolean).join('\n');
+    }
     const { notes, details } = tx as Pick<ProcessedTdActivity, 'notes' | 'details'>;
     return [notes, storeTransactionDetailsInNotes ? details : ''].filter(Boolean).join('\n');
   },
@@ -201,12 +231,22 @@ const syncHooks: SyncHooks = {
   // The performance chart's points since the window start (only new ones on
   // later syncs), converted to CAD at today's rate, then today's balance.
   buildBalanceHistory({
-    currentBalance, metadata, fromDate, invertBalance, previousBalance = null, today = getTodayLocal(),
+    currentBalance,
+    metadata,
+    fromDate,
+    invertBalance,
+    previousBalance = null,
+    today = getTodayLocal(),
   }) {
     if (currentBalance === null || currentBalance === undefined) return null;
     const { trendPoints = [], trendRate = 1 } = (metadata ?? {}) as Partial<TrendMetadata>;
     const series = buildTrendSeries({
-      points: trendPoints, rate: trendRate, currentBalance, fromDate, after: previousBalance?.date ?? null, today,
+      points: trendPoints,
+      rate: trendRate,
+      currentBalance,
+      fromDate,
+      after: previousBalance?.date ?? null,
+      today,
     });
     return series.map(({ date, amount }) => ({
       date,
@@ -218,7 +258,12 @@ const syncHooks: SyncHooks = {
   async suggestStartDate(api: unknown, accountId: string) {
     try {
       const trend = await (api as TdApiClient).getBalanceTrend(accountId);
-      const start = tdDate(trend.startDate) || trend.points.map((point) => tdDate(point.date)).filter(Boolean).sort()[0];
+      const start =
+        tdDate(trend.startDate) ||
+        trend.points
+          .map((point) => tdDate(point.date))
+          .filter(Boolean)
+          .sort()[0];
       if (start) return { date: start, description: 'Start of the performance history' };
     } catch (error) {
       debugLog('[TD WebBroker] Could not read the performance history start:', (error as Error).message);

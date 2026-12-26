@@ -42,7 +42,7 @@ function totalsByDate(settled: RogersRawTransaction[]): Map<string, number> {
   const totals = new Map<string, number>();
   settled.forEach((tx) => {
     if (!tx.date) return;
-    const amount = tx.amount?.value !== undefined ? (parseFloat(String(tx.amount.value)) || 0) : 0;
+    const amount = tx.amount?.value !== undefined ? parseFloat(String(tx.amount.value)) || 0 : 0;
     totals.set(tx.date, (totals.get(tx.date) || 0) + amount);
   });
   return totals;
@@ -57,7 +57,11 @@ function totalsByDate(settled: RogersRawTransaction[]): Map<string, number> {
  * @returns One entry per day from fromDate to toDate, in Rogers' sign
  */
 export function reconstructBalanceHistory({
-  settled, fromDate, toDate, currentBalance, today = getTodayLocal(),
+  settled,
+  fromDate,
+  toDate,
+  currentBalance,
+  today = getTodayLocal(),
 }: ReconstructParams): RogersBalanceEntry[] {
   const totals = totalsByDate(settled);
   const history: RogersBalanceEntry[] = [];
@@ -77,7 +81,9 @@ export function reconstructBalanceHistory({
   const todayEntry = history.find((entry) => entry.date === today) ?? history[history.length - 1];
   const correction = currentBalance - todayEntry.amount;
   if (correction !== 0) {
-    debugLog(`[rogersbank] Balance correction applied: ${correction} (reconstructed ${todayEntry.amount}, actual ${currentBalance})`);
+    debugLog(
+      `[rogersbank] Balance correction applied: ${correction} (reconstructed ${todayEntry.amount}, actual ${currentBalance})`,
+    );
   }
 
   let seenBalance = false;

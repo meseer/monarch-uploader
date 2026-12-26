@@ -32,7 +32,7 @@ describe('extractMbnaCardholder', () => {
       transactionDate: '2026-05-06',
       description: 'GROCERY STORE',
       cardHolderName: 'LIUBOV MONSAR',
-      amount: 42.10,
+      amount: 42.1,
       primaryCardHolder: false,
       endingIn: '2142',
     };

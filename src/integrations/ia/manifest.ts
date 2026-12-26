@@ -13,7 +13,8 @@ const RRSP_DEFAULTS: IntegrationAccountCreateDefaults = {
 };
 
 /** The "iA" lettermark on white (no elephant, which gets lost at small sizes). */
-const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#ffffff"/><g transform="translate(56 95.05) scale(3.6664)"><path fill="#003BA9" d="M9.2 26.8h17.6l-9.2 61H0zM9.6 10.8C9.6 4.8 14.5 0 20.4 0s10.8 4.8 10.8 10.8c0 5.9-4.8 10.8-10.8 10.8-5.9-.1-10.8-4.9-10.8-10.8M91 87.8h18.1L86.4 5.4h-16L23 87.8h18.2L53.7 66H85zM62.8 50.4l12.1-21.1 5.8 21.1z"/></g></svg>';
+const LOGO_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#ffffff"/><g transform="translate(56 95.05) scale(3.6664)"><path fill="#003BA9" d="M9.2 26.8h17.6l-9.2 61H0zM9.6 10.8C9.6 4.8 14.5 0 20.4 0s10.8 4.8 10.8 10.8c0 5.9-4.8 10.8-10.8 10.8-5.9-.1-10.8-4.9-10.8-10.8M91 87.8h18.1L86.4 5.4h-16L23 87.8h18.2L53.7 66H85zM62.8 50.4l12.1-21.1 5.8 21.1z"/></g></svg>';
 const LOGO_DATA_URL = `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`;
 
 const manifest: IntegrationManifest = {

@@ -42,7 +42,9 @@ export function filterDuplicateSettledTransactions(
   const uploadedRefs = getTransactionIdsFromArray((accountData?.uploadedTransactions as unknown[]) || []);
   const originalCount = transactions.length;
 
-  debugLog(`[${integrationId}] Dedup: checking ${originalCount} settled transactions against ${uploadedRefs.size} stored IDs`);
+  debugLog(
+    `[${integrationId}] Dedup: checking ${originalCount} settled transactions against ${uploadedRefs.size} stored IDs`,
+  );
 
   const newTransactions = transactions.filter((tx) => {
     const refId = getRefId(tx);

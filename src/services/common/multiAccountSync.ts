@@ -18,7 +18,12 @@ import { showSyncSharingNote } from '../../ui/components/syncSharing';
 import { ACCOUNT_STATUS } from '../../core/config';
 import { isSyncSharingKnown, shareSyncOutcome, type SyncProblem } from '../syncReport';
 import {
-  CLOSE_STEP, closeAccountWithProgress, reportClosures, type CloseOutcome, type ClosingAccount, type ClosurePlan,
+  CLOSE_STEP,
+  closeAccountWithProgress,
+  reportClosures,
+  type CloseOutcome,
+  type ClosingAccount,
+  type ClosurePlan,
 } from './accountClosure';
 import { createMonarchAccountsLoader } from './accountMappingResolver';
 import { prepareAccountForSync, syncAccount, type PreparedAccount } from './syncOrchestrator';
@@ -73,9 +78,18 @@ interface Task {
  * Phase 1: mappings and start dates, one dialog at a time. Counts skipped
  * accounts in `result`, and returns nothing to do when the user cancels.
  */
-async function prepareTasks({
-  integrationId, manifest, hooks, api, accounts, startDate, closures,
-}: MultiAccountSyncParams & { closures: ClosurePlan }, result: MultiAccountSyncResult): Promise<{ tasks: Task[]; skippedRows: Task[] }> {
+async function prepareTasks(
+  {
+    integrationId,
+    manifest,
+    hooks,
+    api,
+    accounts,
+    startDate,
+    closures,
+  }: MultiAccountSyncParams & { closures: ClosurePlan },
+  result: MultiAccountSyncResult,
+): Promise<{ tasks: Task[]; skippedRows: Task[] }> {
   const tasks: Task[] = [];
   const skippedRows: Task[] = [];
   const loadMonarchAccounts = createMonarchAccountsLoader();
@@ -91,7 +105,14 @@ async function prepareTasks({
     }
 
     const outcome = await prepareAccountForSync({
-      integrationId, manifest, hooks, api, account, accountDisplayName, startDate, loadMonarchAccounts,
+      integrationId,
+      manifest,
+      hooks,
+      api,
+      account,
+      accountDisplayName,
+      startDate,
+      loadMonarchAccounts,
     } as Parameters<typeof prepareAccountForSync>[0]);
 
     if ('cancelled' in outcome) {
@@ -105,13 +126,19 @@ async function prepareTasks({
       continue;
     }
     tasks.push({
-      accountId: account.accountId, accountDisplayName, typeLabel: typeLabel(account), prepared: outcome.prepared, closing,
+      accountId: account.accountId,
+      accountDisplayName,
+      typeLabel: typeLabel(account),
+      prepared: outcome.prepared,
+      closing,
     });
   }
 
-  tasks.push(...closures.closing
-    .filter(({ closure }) => !closure.finalSync)
-    .map((closing) => ({ accountId: closing.accountId, accountDisplayName: closing.displayName, closing })));
+  tasks.push(
+    ...closures.closing
+      .filter(({ closure }) => !closure.finalSync)
+      .map((closing) => ({ accountId: closing.accountId, accountDisplayName: closing.displayName, closing })),
+  );
   return { tasks, skippedRows };
 }
 
@@ -121,17 +148,30 @@ interface SyncDetails {
   problem?: SyncProblem;
 }
 
-function describeResult({ success, closed, failed, cancelled }: MultiAccountSyncResult): 'complete' | 'partial' | 'failed' | 'cancelled' {
+function describeResult({
+  success,
+  closed,
+  failed,
+  cancelled,
+}: MultiAccountSyncResult): 'complete' | 'partial' | 'failed' | 'cancelled' {
   if (cancelled) return 'cancelled';
   if (failed === 0) return 'complete';
   return success + closed > 0 ? 'partial' : 'failed';
 }
 
 /** Phase 2: sync and close under one progress dialog for all accounts, counting in `result` */
-async function runTasks({
-  integrationId, manifest, hooks, api, closures,
-  askedAboutFistful,
-}: MultiAccountSyncParams & { closures: ClosurePlan; askedAboutFistful: boolean }, { tasks, skippedRows }: { tasks: Task[]; skippedRows: Task[] }, result: MultiAccountSyncResult): Promise<SyncDetails> {
+async function runTasks(
+  {
+    integrationId,
+    manifest,
+    hooks,
+    api,
+    closures,
+    askedAboutFistful,
+  }: MultiAccountSyncParams & { closures: ClosurePlan; askedAboutFistful: boolean },
+  { tasks, skippedRows }: { tasks: Task[]; skippedRows: Task[] },
+  result: MultiAccountSyncResult,
+): Promise<SyncDetails> {
   const details: SyncDetails = { transactions: 0 };
   const shownSkipped = manifest.uiExtensions?.showSkippedAccounts ? skippedRows : [];
   const rows: Task[] = [
@@ -155,7 +195,9 @@ async function runTasks({
   showFistfulDuringSync(progressDialog.addCorner, askedAboutFistful);
   showSyncSharingNote(progressDialog.addNote);
   shownSkipped.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Sync turned off'));
-  closures.keptOpen.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'));
+  closures.keptOpen.forEach(({ accountId }) =>
+    progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'),
+  );
 
   const closeOutcomes: CloseOutcome[] = [];
   for (const { accountId, accountDisplayName, prepared, closing } of tasks) {
@@ -190,7 +232,9 @@ async function runTasks({
         }
         result.failed += 1;
         details.problem ??= outcome.problem;
-        if (closing) progressDialog.updateStepStatus(accountId, CLOSE_STEP.key, 'skipped', 'Left open: the final sync failed');
+        if (closing) {
+          progressDialog.updateStepStatus(accountId, CLOSE_STEP.key, 'skipped', 'Left open: the final sync failed');
+        }
         continue;
       }
     }
@@ -234,20 +278,36 @@ async function runTasks({
  * final sync if it gets one; when that fails the account stays open.
  */
 export async function syncAccountsTogether({
-  integrationId, manifest, hooks, api, accounts, startDate, closures = { closing: [], keptOpen: [] },
+  integrationId,
+  manifest,
+  hooks,
+  api,
+  accounts,
+  startDate,
+  closures = { closing: [], keptOpen: [] },
 }: MultiAccountSyncParams): Promise<MultiAccountSyncResult> {
   const result: MultiAccountSyncResult = {
-    success: 0, failed: 0, skipped: 0, closed: 0, cancelled: false,
+    success: 0,
+    failed: 0,
+    skipped: 0,
+    closed: 0,
+    cancelled: false,
   };
 
   const params = {
-    integrationId, manifest, hooks, api, accounts, startDate, closures,
+    integrationId,
+    manifest,
+    hooks,
+    api,
+    accounts,
+    startDate,
+    closures,
   };
 
   // The first sync waits here until the user signs in or skips
   const askedAboutFistful = await offerFistfulBeforeFirstSync();
   await offerSetupCopyBeforeSync();
-  if (!await openSetupBeforeSync()) {
+  if (!(await openSetupBeforeSync())) {
     result.cancelled = true;
     return result;
   }

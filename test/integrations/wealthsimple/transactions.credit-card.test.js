@@ -4,9 +4,7 @@
  * Covers: fetchAndProcessCreditCardTransactions
  */
 
-import {
-  fetchAndProcessCreditCardTransactions,
-} from '../../../src/integrations/wealthsimple/sinks/monarch/transactions';
+import { fetchAndProcessCreditCardTransactions } from '../../../src/integrations/wealthsimple/sinks/monarch/transactions';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import monarchApi from '../../../src/api/monarch';
 import { applyWealthsimpleCategoryMapping, saveUserWealthsimpleCategorySelection } from '../../../src/mappers/category';
@@ -56,7 +54,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Amazon',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
         {
@@ -66,7 +64,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PAYMENT',
           status: 'settled',
           spendMerchant: null,
-          amount: 100.00,
+          amount: 100.0,
           amountSign: 'positive',
         },
         {
@@ -76,29 +74,20 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'pending',
           spendMerchant: 'Starbucks',
-          amount: 5.50,
+          amount: 5.5,
           amountSign: 'negative',
         },
       ];
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
       monarchApi.getCategoriesAndGroups.mockResolvedValue({
-        categories: [
-          { id: '1', name: 'Shopping', group: { name: 'Shopping' } },
-        ],
+        categories: [{ id: '1', name: 'Shopping', group: { name: 'Shopping' } }],
       });
       applyWealthsimpleCategoryMapping.mockReturnValue('Shopping');
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
-      expect(wealthsimpleApi.fetchTransactions).toHaveBeenCalledWith(
-        'test-account-id',
-        '2025-01-01',
-      );
+      expect(wealthsimpleApi.fetchTransactions).toHaveBeenCalledWith('test-account-id', '2025-01-01');
 
       // Should only include settled transactions (2 out of 3)
       expect(result).toHaveLength(2);
@@ -107,7 +96,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       expect(result[0]).toMatchObject({
         id: 'tx-1',
         date: '2025-01-15',
-        amount: -50.00, // negative amountSign
+        amount: -50.0, // negative amountSign
         subType: 'PURCHASE',
         resolvedMonarchCategory: 'Shopping',
       });
@@ -116,7 +105,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       expect(result[1]).toMatchObject({
         id: 'tx-2',
         date: '2025-01-16',
-        amount: 100.00, // positive amountSign
+        amount: 100.0, // positive amountSign
         subType: 'PAYMENT',
         resolvedMonarchCategory: 'Credit Card Payment', // auto-category
       });
@@ -131,7 +120,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'TST-STARBUCKS #123',
-          amount: 5.50,
+          amount: 5.5,
           amountSign: 'negative',
         },
       ];
@@ -142,11 +131,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       });
       applyWealthsimpleCategoryMapping.mockReturnValue('Coffee Shops');
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       // Merchant should be cleaned up (TST- prefix removed, title cased, store number stripped)
       expect(result[0].merchant).toBe('Starbucks');
@@ -162,7 +147,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'CASH_WITHDRAWAL',
           status: 'settled',
           spendMerchant: 'ATM Withdrawal',
-          amount: 40.00,
+          amount: 40.0,
           amountSign: 'negative',
         },
       ];
@@ -172,11 +157,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
         categories: [],
       });
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       expect(result[0].resolvedMonarchCategory).toBe('Cash & ATM');
     });
@@ -190,7 +171,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'INTEREST',
           status: 'settled',
           spendMerchant: 'Some Interest Merchant',
-          amount: 12.50,
+          amount: 12.5,
           amountSign: 'negative',
         },
       ];
@@ -200,11 +181,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
         categories: [],
       });
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       // Should auto-categorize to Financial Fees
       expect(result[0].resolvedMonarchCategory).toBe('Financial Fees');
@@ -222,7 +199,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'REFUND',
           status: 'settled',
           spendMerchant: 'Amazon',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'positive',
         },
       ];
@@ -233,13 +210,9 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       });
       applyWealthsimpleCategoryMapping.mockReturnValue('Shopping');
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
-      expect(result[0].amount).toBe(25.00); // positive (credit)
+      expect(result[0].amount).toBe(25.0); // positive (credit)
       expect(result[0].subType).toBe('REFUND');
       expect(result[0].resolvedMonarchCategory).toBe('Shopping');
     });
@@ -253,18 +226,14 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'pending', // Neither settled nor authorized
           spendMerchant: 'Test Merchant',
-          amount: 10.00,
+          amount: 10.0,
           amountSign: 'negative',
         },
       ];
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       expect(result).toEqual([]);
     });
@@ -278,7 +247,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Settled Merchant',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
         {
@@ -288,7 +257,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'authorized',
           spendMerchant: 'Pending Merchant',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'negative',
         },
       ];
@@ -303,11 +272,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
         includePendingTransactions: true,
       };
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        accountWithPending,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(accountWithPending, '2025-01-01', '2025-01-31');
 
       // Should include both settled and authorized transactions
       expect(result).toHaveLength(2);
@@ -326,7 +291,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Settled Merchant',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
         {
@@ -336,7 +301,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'authorized',
           spendMerchant: 'Pending Merchant',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'negative',
         },
       ];
@@ -351,11 +316,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
         includePendingTransactions: false,
       };
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        accountWithoutPending,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(accountWithoutPending, '2025-01-01', '2025-01-31');
 
       // Should only include settled transactions
       expect(result).toHaveLength(1);
@@ -372,7 +333,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'authorized',
           spendMerchant: 'Pending Merchant',
-          amount: 25.00,
+          amount: 25.0,
           amountSign: 'negative',
         },
       ];
@@ -390,11 +351,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
         },
       };
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        accountDefault,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(accountDefault, '2025-01-01', '2025-01-31');
 
       // Should include authorized transaction by default
       expect(result).toHaveLength(1);
@@ -414,7 +371,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Test Merchant',
-          amount: 10.00,
+          amount: 10.0,
           amountSign: 'negative',
         },
         {
@@ -424,7 +381,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Valid Merchant',
-          amount: 20.00,
+          amount: 20.0,
           amountSign: 'negative',
         },
       ];
@@ -435,11 +392,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       });
       applyWealthsimpleCategoryMapping.mockReturnValue('Shopping');
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       // Both settled transactions are processed (no type filtering)
       expect(result).toHaveLength(2);
@@ -451,11 +404,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       wealthsimpleApi.fetchTransactions.mockRejectedValue(new Error('API Error'));
 
       await expect(
-        fetchAndProcessCreditCardTransactions(
-          mockConsolidatedAccount,
-          '2025-01-01',
-          '2025-01-31',
-        ),
+        fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31'),
       ).rejects.toThrow('API Error');
     });
 
@@ -472,7 +421,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'New Unique Merchant',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
         {
@@ -482,7 +431,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'New Unique Merchant', // Same merchant
-          amount: 75.00,
+          amount: 75.0,
           amountSign: 'negative',
         },
       ];
@@ -515,11 +464,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
         });
       });
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       // With "Assign Once": both same-merchant transactions get "Food" for this sync
       expect(result).toHaveLength(2);
@@ -543,7 +488,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'New Unique Merchant',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
         {
@@ -553,7 +498,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'New Unique Merchant', // Same merchant
-          amount: 75.00,
+          amount: 75.0,
           amountSign: 'negative',
         },
       ];
@@ -594,11 +539,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
         });
       });
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       // With "Save as Rule":
       // - Both transactions get "Food" (applied to all matching merchants)
@@ -619,7 +560,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Uncategorized Merchant',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
@@ -635,12 +576,9 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
 
       const uploadedIds = new Set(['tx-already-uploaded']);
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-        { uploadedTransactionIds: uploadedIds },
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31', {
+        uploadedTransactionIds: uploadedIds,
+      });
 
       // Transaction should be filtered out before categorization
       expect(result).toEqual([]);
@@ -661,7 +599,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Uncategorized Merchant',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
@@ -678,12 +616,9 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       // Stored using the same key getTransactionId produces (canonicalId fallback)
       const uploadedIds = new Set(['canonical-already-uploaded']);
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-        { uploadedTransactionIds: uploadedIds },
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31', {
+        uploadedTransactionIds: uploadedIds,
+      });
 
       // Transaction should be filtered out before categorization
       expect(result).toEqual([]);
@@ -704,7 +639,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'authorized', // still pending
           spendMerchant: 'Uncategorized Merchant',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
@@ -749,7 +684,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Settled Merchant Name',
-          amount: 52.00,
+          amount: 52.0,
           amountSign: 'negative',
         },
       ];
@@ -789,7 +724,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Different Merchant',
-          amount: 10.00,
+          amount: 10.0,
           amountSign: 'negative',
         },
       ];
@@ -820,16 +755,14 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
           subType: 'PURCHASE',
           status: 'settled',
           spendMerchant: 'Another Merchant',
-          amount: 50.00,
+          amount: 50.0,
           amountSign: 'negative',
         },
       ];
 
       wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
       monarchApi.getCategoriesAndGroups.mockResolvedValue({
-        categories: [
-          { id: '1', name: 'Shopping', group: { id: 'g1', name: 'Expenses' } },
-        ],
+        categories: [{ id: '1', name: 'Shopping', group: { id: 'g1', name: 'Expenses' } }],
         categoryGroups: [],
       });
 
@@ -853,11 +786,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
         });
       });
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       // Transaction should have the selected category
       expect(result).toHaveLength(1);
@@ -904,11 +833,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue([buildPurchase('tx-fx', 'settled')]);
       wealthsimpleApi.fetchCreditCardActivity.mockResolvedValue(FOREIGN_ACTIVITY);
 
-      await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       expect(wealthsimpleApi.fetchCreditCardActivity).toHaveBeenCalledWith('tx-fx');
       expect(wealthsimpleApi.fetchSpendTransactions).not.toHaveBeenCalled();
@@ -918,11 +843,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue([buildPurchase('tx-fx', 'settled')]);
       wealthsimpleApi.fetchCreditCardActivity.mockResolvedValue(FOREIGN_ACTIVITY);
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0].notes).toBe('Amount: 29.29 EUR (rate: 1.610106)\nRewards: 0.94 (rate: 2%)');
@@ -987,11 +908,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
         hasReward: false,
       });
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       expect(result[0].notes).toBe('');
       expect(result[0].foreignCurrency).toBeNull();
@@ -1001,11 +918,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       wealthsimpleApi.fetchTransactions.mockResolvedValue([buildPurchase('tx-fail', 'settled')]);
       wealthsimpleApi.fetchCreditCardActivity.mockResolvedValue(null);
 
-      const result = await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      const result = await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0].notes).toBe('');
@@ -1017,12 +930,7 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
       wealthsimpleApi.fetchCreditCardActivity.mockResolvedValue(FOREIGN_ACTIVITY);
       const onProgress = vi.fn();
 
-      await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-        { onProgress },
-      );
+      await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31', { onProgress });
 
       expect(onProgress).toHaveBeenCalledWith('Card activity details (1/1)');
     });
@@ -1041,14 +949,9 @@ describe('Wealthsimple Transaction Service - Credit Card', () => {
         },
       ]);
 
-      await fetchAndProcessCreditCardTransactions(
-        mockConsolidatedAccount,
-        '2025-01-01',
-        '2025-01-31',
-      );
+      await fetchAndProcessCreditCardTransactions(mockConsolidatedAccount, '2025-01-01', '2025-01-31');
 
       expect(wealthsimpleApi.fetchCreditCardActivity).not.toHaveBeenCalled();
     });
   });
-
 });

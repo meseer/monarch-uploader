@@ -18,12 +18,16 @@ function isNextSteps(sponsor: SponsorInfo): boolean {
 
 function describe(sponsor: SponsorInfo): string {
   if (!sponsor.hasSavingsPlans) {
-    return `No active savings plans were found under ${sponsor.sponsorName || 'your current Canada Life sponsor'}. `
-      + 'These accounts may have been closed or transferred (for example, to a NextSteps plan).';
+    return (
+      `No active savings plans were found under ${sponsor.sponsorName || 'your current Canada Life sponsor'}. ` +
+      'These accounts may have been closed or transferred (for example, to a NextSteps plan).'
+    );
   }
   if (isNextSteps(sponsor)) {
-    return `The following previously synced accounts were not found under ${sponsor.sponsorName}. `
-      + 'They may have been closed when transferred to your NextSteps plan.';
+    return (
+      `The following previously synced accounts were not found under ${sponsor.sponsorName}. ` +
+      'They may have been closed when transferred to your NextSteps plan.'
+    );
   }
   return 'The following previously synced accounts were not returned by Canada Life and may have been closed.';
 }
@@ -34,15 +38,16 @@ function suggestClosedDate(sponsor: SponsorInfo, listed: CanadaLifeAccount[]) {
     .map((account) => ({ account, date: account.EnrollmentDate?.slice(0, 10) || '' }))
     .filter(({ date }) => date)
     .sort((a, b) => b.date.localeCompare(a.date));
-  const neverSynced = opened.filter(({ account }) => (
-    !accountService.getAccountData('canadalife', account.accountId)?.lastSyncDate
-  ));
+  const neverSynced = opened.filter(
+    ({ account }) => !accountService.getAccountData('canadalife', account.accountId)?.lastSyncDate,
+  );
   const newest = neverSynced[0] ?? (isNextSteps(sponsor) ? opened[0] : undefined);
 
   if (!newest) {
     return {
       defaultClosedDate: getTodayLocal(),
-      closedDateHint: 'Please confirm or adjust the closure date (for a NextSteps transfer, use the date the new NextSteps account opened).',
+      closedDateHint:
+        'Please confirm or adjust the closure date (for a NextSteps transfer, use the date the new NextSteps account opened).',
     };
   }
   const name = newest.account.EnglishShortName || newest.account.displayName;
@@ -52,10 +57,7 @@ function suggestClosedDate(sponsor: SponsorInfo, listed: CanadaLifeAccount[]) {
   };
 }
 
-export function buildMissingAccountsPrompt(
-  sponsor: SponsorInfo,
-  listed: CanadaLifeAccount[],
-): MissingAccountsPrompt {
+export function buildMissingAccountsPrompt(sponsor: SponsorInfo, listed: CanadaLifeAccount[]): MissingAccountsPrompt {
   return {
     title: 'Closed or Transferred Canada Life Accounts Detected',
     description: describe(sponsor),

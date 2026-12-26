@@ -16,9 +16,7 @@ import { debugLog } from '../../core/utils';
 import monarchApi from '../../api/monarch';
 import accountService from './accountService';
 import { processAccountPositions } from './holdingsSync';
-import type {
-  HoldingsSyncResult, IntegrationApi, IntegrationCapabilities, SyncHooks,
-} from '../../integrations/types';
+import type { HoldingsSyncResult, IntegrationApi, IntegrationCapabilities, SyncHooks } from '../../integrations/types';
 
 interface StepProgressDialog {
   updateStepStatus: (accountId: string, step: string, status: string, message: string) => void;
@@ -106,7 +104,13 @@ async function resolveMonarchAccountForHoldings(
  * @returns The holdings result, or null when the positions could not be fetched
  */
 export async function executeHoldingsStep({
-  integrationId, accountId, monarchAccountId, api, hooks, progressDialog, monarchAccount,
+  integrationId,
+  accountId,
+  monarchAccountId,
+  api,
+  hooks,
+  progressDialog,
+  monarchAccount,
 }: {
   integrationId: string;
   accountId: string;
@@ -116,18 +120,22 @@ export async function executeHoldingsStep({
   progressDialog: StepProgressDialog;
   monarchAccount?: Record<string, unknown> | null;
 }): Promise<HoldingsSyncResult | null> {
-  const report = (status: string, message: string) => progressDialog.updateStepStatus(
-    accountId, HOLDINGS_STEP_KEY, status, message,
-  );
+  const report = (status: string, message: string) =>
+    progressDialog.updateStepStatus(accountId, HOLDINGS_STEP_KEY, status, message);
   if (!hooks.fetchPositions || !hooks.holdingsHooks) {
     report('skipped', 'Not available');
     return null;
   }
   const resolvedAccount = await resolveMonarchAccountForHoldings(
-    integrationId, accountId, monarchAccountId, monarchAccount,
+    integrationId,
+    accountId,
+    monarchAccountId,
+    monarchAccount,
   );
   if (!tracksHoldings(resolvedAccount)) {
-    debugLog(`[holdingsStep] Skipping holdings for ${integrationId}/${accountId}: the Monarch account tracks balance only`);
+    debugLog(
+      `[holdingsStep] Skipping holdings for ${integrationId}/${accountId}: the Monarch account tracks balance only`,
+    );
     report('skipped', 'Monarch account tracks balance only');
     return null;
   }
@@ -145,8 +153,13 @@ export async function executeHoldingsStep({
   const isComplete = Array.isArray(fetched);
   const { positions, error } = Array.isArray(fetched) ? { positions: fetched, error: undefined } : fetched;
   const result = await processAccountPositions(
-    integrationId, accountId, monarchAccountId, positions, hooks.holdingsHooks,
-    { updateStatus: report }, { removeMissing: isComplete },
+    integrationId,
+    accountId,
+    monarchAccountId,
+    positions,
+    hooks.holdingsHooks,
+    { updateStatus: report },
+    { removeMissing: isComplete },
   );
   if (error) {
     report('error', result.positionsProcessed > 0 ? `${result.positionsProcessed} synced\n${error}` : error);

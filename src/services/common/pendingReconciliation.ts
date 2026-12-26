@@ -461,7 +461,9 @@ export async function fetchMonarchPendingTransactions(
       }
     }
 
-    debugLog(`[reconciliation:phase1] Found ${monarchPendingTransactions.length} pending transaction(s), oldest date: ${oldestPendingDate}`);
+    debugLog(
+      `[reconciliation:phase1] Found ${monarchPendingTransactions.length} pending transaction(s), oldest date: ${oldestPendingDate}`,
+    );
 
     return {
       pendingTag,
@@ -510,7 +512,14 @@ export async function reconcileFetchedPendingTransactions({
   buildSettledNotes,
   sourceDataComplete,
 }: ReconcileFetchedParams): Promise<ReconciliationResult> {
-  const result: ReconciliationResult = { success: true, settled: 0, cancelled: 0, failed: 0, error: null, settledRefIds: [] };
+  const result: ReconciliationResult = {
+    success: true,
+    settled: 0,
+    cancelled: 0,
+    failed: 0,
+    error: null,
+    settledRefIds: [],
+  };
 
   try {
     const sourceSettled = Array.isArray(rawSettled) ? rawSettled : [];
@@ -524,8 +533,8 @@ export async function reconcileFetchedPendingTransactions({
     });
 
     // Source data untrustworthy — never read "absent" as "cancelled"
-    const feedUntrustworthy = sourceDataComplete === false
-      || (sourceSettled.length === 0 && sourcePending.length === 0);
+    const feedUntrustworthy =
+      sourceDataComplete === false || (sourceSettled.length === 0 && sourcePending.length === 0);
 
     if (feedUntrustworthy && monarchPendingTransactions.length > 0) {
       const error = 'Source transactions unavailable — reconciliation skipped';
@@ -543,7 +552,9 @@ export async function reconcileFetchedPendingTransactions({
       sourcePending,
     );
 
-    debugLog(`[reconciliation:phase2] Lookup: ${settledIdMap.size} settled hashes, ${pendingIdMap.size} pending hashes`);
+    debugLog(
+      `[reconciliation:phase2] Lookup: ${settledIdMap.size} settled hashes, ${pendingIdMap.size} pending hashes`,
+    );
 
     // Each row is on its own: a failure in one is counted and leaves the others alone
     const settledRefs = await mapInParallel(monarchPendingTransactions, async (monarchTx): Promise<string | null> => {
@@ -662,7 +673,14 @@ export async function reconcilePendingTransactions({
   getSettledRefId,
   sourceDataComplete,
 }: ReconcileParams): Promise<ReconciliationResult> {
-  const emptyResult: ReconciliationResult = { success: true, settled: 0, cancelled: 0, failed: 0, error: null, settledRefIds: [] };
+  const emptyResult: ReconciliationResult = {
+    success: true,
+    settled: 0,
+    cancelled: 0,
+    failed: 0,
+    error: null,
+    settledRefIds: [],
+  };
 
   try {
     // Phase 1: Fetch pending transactions from Monarch
@@ -712,18 +730,22 @@ export async function reconcilePendingTransactions({
  * @returns {Promise<SeparateResult>} pending entries have `generatedId` and
  *   `isPending: true` attached; settled entries carry `txHashId` only
  */
-export async function separateAndDeduplicateTransactions({ txIdPrefix, getPendingIdFields, pending, settled }: SeparateParams): Promise<SeparateResult> {
+export async function separateAndDeduplicateTransactions({
+  txIdPrefix,
+  getPendingIdFields,
+  pending,
+  settled,
+}: SeparateParams): Promise<SeparateResult> {
   debugLog(`[reconciliation] Separation: ${settled.length} settled, ${pending.length} pending`);
 
   const {
-    settledIdMap, pendingIdMap, duplicatesRemoved,
-    settledHashIds, settledHashCollisions, pendingHashCollisions,
-  } = await buildHashMaps(
-    txIdPrefix,
-    getPendingIdFields,
-    settled,
-    pending,
-  );
+    settledIdMap,
+    pendingIdMap,
+    duplicatesRemoved,
+    settledHashIds,
+    settledHashCollisions,
+    pendingHashCollisions,
+  } = await buildHashMaps(txIdPrefix, getPendingIdFields, settled, pending);
 
   if (duplicatesRemoved > 0) {
     debugLog(`[reconciliation] Removed ${duplicatesRemoved} pending duplicate(s) that matched settled`);
@@ -799,4 +821,3 @@ export function formatReconciliationMessage(result: ReconciliationResult): strin
 
   return parts.join(', ');
 }
-

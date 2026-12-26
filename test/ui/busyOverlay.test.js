@@ -52,7 +52,11 @@ describe('Busy overlay', () => {
     const shown = () => document.getElementById('busy-overlay-message')?.textContent;
     await expect(withBusyOverlay('Loading...', async () => shown())).resolves.toBe('Loading...');
     expect(shown()).toBeUndefined();
-    await expect(withBusyOverlay('Loading...', async () => { throw new Error('offline'); })).rejects.toThrow('offline');
+    await expect(
+      withBusyOverlay('Loading...', async () => {
+        throw new Error('offline');
+      }),
+    ).rejects.toThrow('offline');
     expect(shown()).toBeUndefined();
   });
 });

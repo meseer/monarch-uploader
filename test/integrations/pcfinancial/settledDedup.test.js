@@ -1,26 +1,40 @@
 import monarchApi from '../../../src/api/monarch';
 import {
-  generatePendingTransactionId, reconcileFetchedPendingTransactions,
+  generatePendingTransactionId,
+  reconcileFetchedPendingTransactions,
 } from '../../../src/services/common/pendingReconciliation';
 import { resolveMatchDates } from '../../../src/integrations/pcfinancial/sinks/monarch/pendingMatching';
 import syncHooks, { getPendingIdFields } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
-import { validatePendingTransaction, validateTransaction } from '../../../src/integrations/pcfinancial/source/transactionValidation';
+import {
+  validatePendingTransaction,
+  validateTransaction,
+} from '../../../src/integrations/pcfinancial/source/transactionValidation';
 
 // All IDs, codes and amounts below are invented.
 const accountId = 's1d-00000000000000000000000000000001';
 const base = {
-  accountId, authorizationCode: '12345A', debitCredit: 'DEBIT', currencyCode: 'CAD', merchantName: 'EXAMPLE STORE', signedFinalAmount: 20,
+  accountId,
+  authorizationCode: '12345A',
+  debitCredit: 'DEBIT',
+  currencyCode: 'CAD',
+  merchantName: 'EXAMPLE STORE',
+  signedFinalAmount: 20,
 };
-const pendingTx = () => validatePendingTransaction({ ...base, authorizedTimestamp: '2026-12-01T12:00:00-05:00' }, accountId).transaction;
-const settledTx = (extra = {}) => validateTransaction({
-  ...base,
-  pcbTransactionNumber: 'pcb-1',
-  transactionId: 'per-request',
-  authorizedTimestamp: '2026-12-01T17:00:00Z',
-  transactionTimestamp: '2026-12-01T17:00:00Z',
-  postedDate: '2026-12-02',
-  ...extra,
-}, accountId).transaction;
+const pendingTx = () =>
+  validatePendingTransaction({ ...base, authorizedTimestamp: '2026-12-01T12:00:00-05:00' }, accountId).transaction;
+const settledTx = (extra = {}) =>
+  validateTransaction(
+    {
+      ...base,
+      pcbTransactionNumber: 'pcb-1',
+      transactionId: 'per-request',
+      authorizedTimestamp: '2026-12-01T17:00:00Z',
+      transactionTimestamp: '2026-12-01T17:00:00Z',
+      postedDate: '2026-12-02',
+      ...extra,
+    },
+    accountId,
+  ).transaction;
 
 describe('getSettledRefId', () => {
   it('reads the stable number from processed and from raw validated transactions', () => {
@@ -45,7 +59,10 @@ describe('settled transactions already uploaded as pending', () => {
 
   it('does not upload a settled transaction already in Monarch as pending', () => {
     const { settled } = syncHooks.processTransactions(
-      [{ ...settledTx(), pendingIdUploaded: true }, settledTx({ pcbTransactionNumber: 'pcb-2', authorizationCode: '22222B' })],
+      [
+        { ...settledTx(), pendingIdUploaded: true },
+        settledTx({ pcbTransactionNumber: 'pcb-2', authorizationCode: '22222B' }),
+      ],
       [],
       { includePending: true },
     );

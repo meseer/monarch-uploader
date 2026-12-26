@@ -141,9 +141,8 @@ export function isSupportedWealthsimpleAccountType(wealthsimpleType: string): bo
   return getMonarchAccountTypeMapping(wealthsimpleType) !== null;
 }
 
-const mapsTo = (wealthsimpleType: string | null | undefined, ...monarchTypes: string[]): boolean => (
-  monarchTypes.includes(getMonarchAccountTypeMapping(wealthsimpleType ?? '')?.type ?? '')
-);
+const mapsTo = (wealthsimpleType: string | null | undefined, ...monarchTypes: string[]): boolean =>
+  monarchTypes.includes(getMonarchAccountTypeMapping(wealthsimpleType ?? '')?.type ?? '');
 
 /** Accounts with positions: self-directed, managed and crypto */
 export const isInvestmentType = (type?: string | null): boolean => mapsTo(type, 'brokerage');
@@ -158,9 +157,8 @@ export const isCashLikeType = (type?: string | null): boolean => mapsTo(type, 'd
 export const needsBalanceReconstruction = (type?: string | null): boolean => mapsTo(type, 'credit', 'loan');
 
 /** Accounts whose transactions can be pending: all but the line of credit */
-export const hasPendingTransactions = (type?: string | null): boolean => (
-  isSupportedWealthsimpleAccountType(type ?? '') && !mapsTo(type, 'loan')
-);
+export const hasPendingTransactions = (type?: string | null): boolean =>
+  isSupportedWealthsimpleAccountType(type ?? '') && !mapsTo(type, 'loan');
 
 /**
  * Get human-readable display name for a Wealthsimple account type
@@ -180,9 +178,10 @@ export function getAccountTypeDisplayName(wealthsimpleType: string): string {
  * mapped Wealthsimple type joins the right group without a second list. An
  * unmapped type is in none, and only synced with all accounts.
  */
-const inGroup = (...monarchTypes: string[]) => ({ type }: Record<string, unknown>): boolean => (
-  monarchTypes.includes(getMonarchAccountTypeMapping(type as string)?.type ?? '')
-);
+const inGroup =
+  (...monarchTypes: string[]) =>
+  ({ type }: Record<string, unknown>): boolean =>
+    monarchTypes.includes(getMonarchAccountTypeMapping(type as string)?.type ?? '');
 
 export const ACCOUNT_GROUPS: AccountGroup[] = [
   {

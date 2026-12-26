@@ -20,7 +20,9 @@ describe('buildTrendSeries', () => {
   ];
 
   it('keeps points of the window, converts them and ends with today', () => {
-    expect(buildTrendSeries({ points, rate: 1.5, currentBalance: 200, fromDate: '2026-01-01', today: '2026-03-10' })).toEqual([
+    expect(
+      buildTrendSeries({ points, rate: 1.5, currentBalance: 200, fromDate: '2026-01-01', today: '2026-03-10' }),
+    ).toEqual([
       { date: '2026-01-31', amount: 150 },
       { date: '2026-02-28', amount: 165 },
       { date: '2026-03-10', amount: 200 },
@@ -28,13 +30,21 @@ describe('buildTrendSeries', () => {
   });
 
   it('keeps only points after the previous upload', () => {
-    expect(buildTrendSeries({
-      points, rate: 1, currentBalance: 1, fromDate: '2025-01-01', after: '2026-01-31', today: '2026-03-10',
-    }).map((p) => p.date)).toEqual(['2026-02-28', '2026-03-10']);
+    expect(
+      buildTrendSeries({
+        points,
+        rate: 1,
+        currentBalance: 1,
+        fromDate: '2025-01-01',
+        after: '2026-01-31',
+        today: '2026-03-10',
+      }).map((p) => p.date),
+    ).toEqual(['2026-02-28', '2026-03-10']);
   });
 
   it('is just today without points', () => {
-    expect(buildTrendSeries({ points: [], rate: 1, currentBalance: 5, fromDate: '2026-01-01', today: '2026-01-02' }))
-      .toEqual([{ date: '2026-01-02', amount: 5 }]);
+    expect(
+      buildTrendSeries({ points: [], rate: 1, currentBalance: 5, fromDate: '2026-01-01', today: '2026-01-02' }),
+    ).toEqual([{ date: '2026-01-02', amount: 5 }]);
   });
 });

@@ -57,9 +57,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Fees & Tax', () => 
       const expiryDetail = {
         decision: 'ASSIGN',
         reason: 'IN_THE_MONEY',
-        deliverables: [
-          { quantity: 200, securityId: 'sec-o-abc123' },
-        ],
+        deliverables: [{ quantity: 200, securityId: 'sec-o-abc123' }],
       };
 
       const securityCache = new Map();
@@ -75,9 +73,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Fees & Tax', () => 
       const expiryDetail = {
         decision: 'EXPIRE',
         reason: 'UNKNOWN',
-        deliverables: [
-          { quantity: 50, securityId: 'sec-o-notfound' },
-        ],
+        deliverables: [{ quantity: 50, securityId: 'sec-o-notfound' }],
       };
 
       const result = formatShortOptionExpiryNotes(expiryDetail, new Map());
@@ -839,7 +835,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Fees & Tax', () => 
           subType: 'DIVIDEND_WITHHOLDING',
           assetSymbol: 'AAPL',
           accountId: 'account-tfsa-123',
-          amount: 2.50,
+          amount: 2.5,
           currency: 'USD',
         };
 
@@ -861,7 +857,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Fees & Tax', () => 
           subType: null,
           assetSymbol: null,
           accountId: 'account-tfsa-123',
-          amount: 1.00,
+          amount: 1.0,
           currency: 'USD',
         };
 
@@ -881,7 +877,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Fees & Tax', () => 
           subType: null,
           assetSymbol: '',
           accountId: 'account-tfsa-123',
-          amount: 2.00,
+          amount: 2.0,
           currency: 'CAD',
         };
 
@@ -899,7 +895,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Fees & Tax', () => 
           type: 'NON_RESIDENT_TAX',
           subType: null,
           accountId: 'account-tfsa-123',
-          amount: 3.00,
+          amount: 3.0,
           currency: 'USD',
         };
 
@@ -918,7 +914,7 @@ describe('Wealthsimple Transaction Rules Engine - Investment Fees & Tax', () => 
           subType: null,
           assetSymbol: 'GOOGL',
           accountId: 'account-tfsa-123',
-          amount: 4.50,
+          amount: 4.5,
           currency: null,
         };
 

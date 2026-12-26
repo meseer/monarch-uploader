@@ -29,7 +29,9 @@ export async function withReadCache<T>(work: () => Promise<T>): Promise<T> {
  * @param isUsable - Whether an earlier value will do; when not, it is replaced
  */
 export async function readOnce<T>(
-  key: string, load: () => Promise<T>, isUsable: (value: T) => boolean = () => true,
+  key: string,
+  load: () => Promise<T>,
+  isUsable: (value: T) => boolean = () => true,
 ): Promise<T> {
   const cache = entries;
   if (!cache) return load();

@@ -35,7 +35,9 @@ const LABEL_MAP: Record<string, string> = {
  * @returns Monarch subtype
  */
 export function monarchSubtypeFor(customerType: string): string {
-  const key = String(customerType || '').trim().toUpperCase();
+  const key = String(customerType || '')
+    .trim()
+    .toUpperCase();
   return SUBTYPE_MAP[key] || 'brokerage';
 }
 
@@ -47,7 +49,9 @@ export function monarchSubtypeFor(customerType: string): string {
  * @returns Display name, e.g. "Webull Cash (1234)"
  */
 export function buildDisplayName(customerType: string, accountNumber: string): string {
-  const key = String(customerType || '').trim().toUpperCase();
+  const key = String(customerType || '')
+    .trim()
+    .toUpperCase();
   const label = LABEL_MAP[key] || key || 'Brokerage';
   const suffix = accountNumber.length >= 4 ? ` (${accountNumber.slice(-4)})` : '';
   return `Webull ${label}${suffix}`;
@@ -69,20 +73,25 @@ export function normalizeAccounts(raw: unknown): WebullAccount[] {
   }
 
   return accountList
-    .filter((entry: WebullRawAccount) => (
-      entry
-      && entry.status === 'audit_success'
-      && entry.secAccountId !== undefined
-      && entry.secAccountId !== null
-      && String(entry.secAccountId).trim().length > 0
-      && typeof entry.accountNumber === 'string'
-      && entry.accountNumber.trim().length > 0
-    ))
+    .filter(
+      (entry: WebullRawAccount) =>
+        entry &&
+        entry.status === 'audit_success' &&
+        entry.secAccountId !== undefined &&
+        entry.secAccountId !== null &&
+        String(entry.secAccountId).trim().length > 0 &&
+        typeof entry.accountNumber === 'string' &&
+        entry.accountNumber.trim().length > 0,
+    )
     .map((entry: WebullRawAccount) => {
       const accountId = String(entry.accountNumber).trim();
       const secAccountId = String(entry.secAccountId).trim();
-      const customerType = String(entry.customerType || entry.accountType || 'CASH').trim().toUpperCase();
-      const accountType = String(entry.accountType || customerType).trim().toUpperCase();
+      const customerType = String(entry.customerType || entry.accountType || 'CASH')
+        .trim()
+        .toUpperCase();
+      const accountType = String(entry.accountType || customerType)
+        .trim()
+        .toUpperCase();
       return {
         accountId,
         secAccountId,

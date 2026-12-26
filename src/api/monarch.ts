@@ -247,7 +247,9 @@ export function callMonarchGraphQL(operation: string, query: string, variables: 
           if (res.status === 401 || res.status === 403) {
             // Session is invalid or expired, clear auth state
             authService.clearMonarchCredentials();
-            reject(new Error('Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.'));
+            reject(
+              new Error('Monarch Auth Error: Session was invalid or expired. Please open Monarch Money to refresh.'),
+            );
             return;
           }
           if (res.status !== 200) {
@@ -322,9 +324,9 @@ export async function listMonarchAccounts(accountType: string = 'brokerage'): Pr
   );
 
   // Filter for specified account type
-  return accounts.filter((acc: MonarchAccount) => acc.type.name === accountType
-    && acc.isHidden === false
-    && acc.hideFromList === false);
+  return accounts.filter(
+    (acc: MonarchAccount) => acc.type.name === accountType && acc.isHidden === false && acc.hideFromList === false,
+  );
 }
 
 /** Uploading a balance again is harmless, so there is no need to wait for long */
@@ -393,18 +395,20 @@ export async function uploadBalanceToMonarch(
 
     // Submit the upload
     debugLog('Uploading CSV to Monarch (Step 1/2)');
-    const previewResponse = await new Promise<Tampermonkey.Response<unknown>>((resolve, reject) => GM_xmlhttpRequest({
-      method: 'POST',
-      url: API.MONARCH_BALANCE_UPLOAD_URL,
-      headers: {
-        accept: 'application/json',
-        'x-csrftoken': authStatus.credentials!.csrfToken,
-        origin: API.MONARCH_APP_URL,
-      },
-      data: formData as unknown as string,
-      onload: (res: Tampermonkey.Response<unknown>) => resolve(res),
-      onerror: (err) => reject(err),
-    }));
+    const previewResponse = await new Promise<Tampermonkey.Response<unknown>>((resolve, reject) =>
+      GM_xmlhttpRequest({
+        method: 'POST',
+        url: API.MONARCH_BALANCE_UPLOAD_URL,
+        headers: {
+          accept: 'application/json',
+          'x-csrftoken': authStatus.credentials!.csrfToken,
+          origin: API.MONARCH_APP_URL,
+        },
+        data: formData as unknown as string,
+        onload: (res: Tampermonkey.Response<unknown>) => resolve(res),
+        onerror: (err) => reject(err),
+      }),
+    );
 
     if (previewResponse.status !== 200) {
       debugLog('Monarch upload failed with status:', previewResponse.status);
@@ -456,8 +460,13 @@ export async function uploadBalanceToMonarch(
     if (outcome.result === 'completed') return true;
     if (outcome.result === 'failed') throw new Error('Monarch upload processing failed');
     if (outcome.result === 'unreachable') throw outcome.error;
-    throw outcome.lastError ?? new Error(`Upload processing timeout after ${BALANCE_PROCESSING_MAX_WAIT_MS / 1000} seconds. `
-      + 'The upload may still be processing in Monarch.');
+    throw (
+      outcome.lastError ??
+      new Error(
+        `Upload processing timeout after ${BALANCE_PROCESSING_MAX_WAIT_MS / 1000} seconds. ` +
+          'The upload may still be processing in Monarch.',
+      )
+    );
   } catch (error) {
     debugLog('Monarch upload failed:', error);
     throw error;
@@ -530,8 +539,8 @@ export class NothingUploadedError extends Error {
  */
 function unconfirmedUploadError(reason: string, cause?: unknown): Error {
   return new Error(
-    `${reason} The upload may still complete in Monarch: check the account in Monarch `
-    + 'before syncing again, or these transactions may be uploaded twice.',
+    `${reason} The upload may still complete in Monarch: check the account in Monarch ` +
+      'before syncing again, or these transactions may be uploaded twice.',
     cause === undefined ? undefined : { cause },
   );
 }
@@ -612,10 +621,15 @@ async function waitForStatementProcessing(
   });
   if (outcome.result === 'completed') return outcome.session.uploadedStatement?.transactionCount || 0;
   if (outcome.result === 'failed') {
-    throw new NothingUploadedError(new Error(`Monarch transaction upload processing failed: ${outcome.session.errorMessage || 'Unknown error'}`));
+    throw new NothingUploadedError(
+      new Error(`Monarch transaction upload processing failed: ${outcome.session.errorMessage || 'Unknown error'}`),
+    );
   }
   if (outcome.result === 'unreachable') {
-    throw unconfirmedUploadError(`Could not confirm the upload with Monarch (${outcome.error.message}).`, outcome.error);
+    throw unconfirmedUploadError(
+      `Could not confirm the upload with Monarch (${outcome.error.message}).`,
+      outcome.error,
+    );
   }
 
   const minutes = Math.round(STATEMENT_PROCESSING_MAX_WAIT_MS / 60000);
@@ -634,12 +648,7 @@ export async function uploadTransactionsToMonarch(
   csvData: string,
   options: UploadTransactionsOptions = {},
 ): Promise<boolean> {
-  const {
-    filename = null,
-    shouldUpdateBalance = false,
-    skipCheckForDuplicates = false,
-    onProcessingUpdate,
-  } = options;
+  const { filename = null, shouldUpdateBalance = false, skipCheckForDuplicates = false, onProcessingUpdate } = options;
   // Until then Monarch has only a file that it does nothing with
   let isImportRequested = false;
 
@@ -662,18 +671,20 @@ export async function uploadTransactionsToMonarch(
 
     // Submit the upload to get session key
     debugLog('Uploading CSV to Monarch transactions endpoint (Step 1/3)');
-    const uploadResponse = await new Promise<Tampermonkey.Response<unknown>>((resolve, reject) => GM_xmlhttpRequest({
-      method: 'POST',
-      url: API.MONARCH_TRANSACTIONS_UPLOAD_URL,
-      headers: {
-        accept: 'application/json',
-        'x-csrftoken': authStatus.credentials!.csrfToken,
-        origin: API.MONARCH_APP_URL,
-      },
-      data: formData as unknown as string,
-      onload: (res: Tampermonkey.Response<unknown>) => resolve(res),
-      onerror: (err) => reject(err),
-    }));
+    const uploadResponse = await new Promise<Tampermonkey.Response<unknown>>((resolve, reject) =>
+      GM_xmlhttpRequest({
+        method: 'POST',
+        url: API.MONARCH_TRANSACTIONS_UPLOAD_URL,
+        headers: {
+          accept: 'application/json',
+          'x-csrftoken': authStatus.credentials!.csrfToken,
+          origin: API.MONARCH_APP_URL,
+        },
+        data: formData as unknown as string,
+        onload: (res: Tampermonkey.Response<unknown>) => resolve(res),
+        onerror: (err) => reject(err),
+      }),
+    );
 
     if (uploadResponse.status !== 200) {
       throw new Error(`Monarch transactions upload failed: ${uploadResponse.statusText}`);
@@ -699,9 +710,7 @@ export async function uploadTransactionsToMonarch(
     if (!csvColumns) {
       debugLog('Could not read CSV header row — falling back to the canonical column list for columnMapping');
     }
-    const columnMapping = csvColumns
-      ? buildMonarchColumnMapping(csvColumns)
-      : buildMonarchColumnMapping();
+    const columnMapping = csvColumns ? buildMonarchColumnMapping(csvColumns) : buildMonarchColumnMapping();
     debugLog('Parsing uploaded statement (Step 2/3) with columnMapping:', columnMapping);
     isImportRequested = true;
     const parseResult = await callMonarchGraphQL(
@@ -777,7 +786,9 @@ export async function uploadTransactionsToMonarch(
  * @param options - `reuse` accepts the list loaded earlier in the same sync
  * @returns Object containing categoryGroups and categories arrays
  */
-export async function getMonarchCategoriesAndGroups({ reuse = false }: { reuse?: boolean } = {}): Promise<CategoriesAndGroupsResult> {
+export async function getMonarchCategoriesAndGroups({
+  reuse = false,
+}: { reuse?: boolean } = {}): Promise<CategoriesAndGroupsResult> {
   const query = `query ManageGetCategoryGroups {
     categoryGroups {
       id
@@ -805,7 +816,9 @@ export async function getMonarchCategoriesAndGroups({ reuse = false }: { reuse?:
   }`;
 
   return readOnce<CategoriesAndGroupsResult>(
-    'monarch-categories', () => callMonarchGraphQL('ManageGetCategoryGroups', query, {}), () => reuse,
+    'monarch-categories',
+    () => callMonarchGraphQL('ManageGetCategoryGroups', query, {}),
+    () => reuse,
   );
 }
 
@@ -815,7 +828,10 @@ export async function getMonarchCategoriesAndGroups({ reuse = false }: { reuse?:
  * @param options - Search options
  * @returns Array of security objects
  */
-export async function searchSecurities(searchTerm: string, options: SearchSecuritiesOptions = {}): Promise<MonarchSecurity[]> {
+export async function searchSecurities(
+  searchTerm: string,
+  options: SearchSecuritiesOptions = {},
+): Promise<MonarchSecurity[]> {
   const { limit = 5, orderByPopularity = true } = options;
 
   const { securities } = await callMonarchGraphQL(
@@ -1004,12 +1020,7 @@ async function deleteHolding(holdingId: string): Promise<boolean> {
  * @returns Portfolio holdings data
  */
 export async function getHoldings(accountIds: string[], options: GetHoldingsOptions = {}): Promise<PortfolioResult> {
-  const {
-    includeHiddenHoldings = true,
-    startDate = null,
-    endDate = null,
-    topMoversLimit = 4,
-  } = options;
+  const { includeHiddenHoldings = true, startDate = null, endDate = null, topMoversLimit = 4 } = options;
 
   const input: Record<string, unknown> = {
     accountIds,
@@ -1111,7 +1122,6 @@ export {
   updateAccount,
   closeAccount,
   getAccountsByType,
-
   getCreditLimit,
   setCreditLimit,
 } from './monarchAccounts';

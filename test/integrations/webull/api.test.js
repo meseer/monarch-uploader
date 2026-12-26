@@ -1,6 +1,4 @@
-import {
-  describe, it, expect, vi, afterEach,
-} from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   createApi,
   getWebullSigner,
@@ -8,11 +6,13 @@ import {
   WEBULL_API_BASE,
 } from '../../../src/integrations/webull/source/api';
 
-function makeAuth(creds = {
-  accessToken: 'mock-access-token',
-  deviceId: 'mock-device-id',
-  tradeToken: 'mock-trade-token',
-}) {
+function makeAuth(
+  creds = {
+    accessToken: 'mock-access-token',
+    deviceId: 'mock-device-id',
+    tradeToken: 'mock-trade-token',
+  },
+) {
   return {
     checkStatus: () => ({ authenticated: Boolean(creds) }),
     getCredentials: () => creds,
@@ -67,7 +67,8 @@ describe('webull api', () => {
       if (url.includes('/global/tradetab/display')) {
         return {
           status: 200,
-          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","accountType":"CASH","status":"audit_success"}]}',
+          responseText:
+            '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","accountType":"CASH","status":"audit_success"}]}',
           responseHeaders: '',
           response: null,
         };
@@ -129,15 +130,14 @@ describe('webull api', () => {
       id: `ord-${idx + 1}`,
       items: [{ id: `ord-${idx + 1}`, status: 'Filled', filledTime0: Date.UTC(2026, 5, 20) }],
     }));
-    const page2 = [
-      { id: 'ord-51', items: [{ id: 'ord-51', status: 'Filled', filledTime0: Date.UTC(2026, 4, 1) }] },
-    ];
+    const page2 = [{ id: 'ord-51', items: [{ id: 'ord-51', status: 'Filled', filledTime0: Date.UTC(2026, 4, 1) }] }];
 
     const http = makeHttp(async ({ url, data }) => {
       if (url.includes('/global/tradetab/display')) {
         return {
           status: 200,
-          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+          responseText:
+            '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
           responseHeaders: '',
           response: null,
         };
@@ -167,7 +167,8 @@ describe('webull api', () => {
       if (url.includes('/global/tradetab/display')) {
         return {
           status: 200,
-          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+          responseText:
+            '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
           responseHeaders: '',
           response: null,
         };
@@ -184,15 +185,29 @@ describe('webull api', () => {
     await expect(createApi(http, makeAuth(null), makeSigner()).getAccountsSummary()).rejects.toThrow(/Not signed in/i);
     await expect(createApi(http, makeAuth()).getAccountsSummary()).rejects.toThrow(/signer is unavailable/i);
 
-    const errHttp = (status, responseText) => makeHttp(async () => ({
-      status, responseText, responseHeaders: '', response: null,
-    }));
+    const errHttp = (status, responseText) =>
+      makeHttp(async () => ({
+        status,
+        responseText,
+        responseHeaders: '',
+        response: null,
+      }));
 
-    await expect(createApi(errHttp(401, ''), makeAuth(), makeSigner()).getAccountsSummary()).rejects.toThrow(/Not signed in/i);
-    await expect(createApi(errHttp(403, '{"code":"trade.token.expire"}'), makeAuth(), makeSigner()).getAccountsSummary()).rejects.toThrow(/trading session expired/i);
-    await expect(createApi(errHttp(403, 'Illegal Client'), makeAuth(), makeSigner()).getAccountsSummary()).rejects.toThrow(/HTTP 403/i);
-    await expect(createApi(errHttp(500, 'err'), makeAuth(), makeSigner()).getAccountsSummary()).rejects.toThrow(/HTTP 500/i);
-    await expect(createApi(errHttp(200, 'not-json'), makeAuth(), makeSigner()).getAccountsSummary()).rejects.toThrow(/invalid JSON/i);
+    await expect(createApi(errHttp(401, ''), makeAuth(), makeSigner()).getAccountsSummary()).rejects.toThrow(
+      /Not signed in/i,
+    );
+    await expect(
+      createApi(errHttp(403, '{"code":"trade.token.expire"}'), makeAuth(), makeSigner()).getAccountsSummary(),
+    ).rejects.toThrow(/trading session expired/i);
+    await expect(
+      createApi(errHttp(403, 'Illegal Client'), makeAuth(), makeSigner()).getAccountsSummary(),
+    ).rejects.toThrow(/HTTP 403/i);
+    await expect(createApi(errHttp(500, 'err'), makeAuth(), makeSigner()).getAccountsSummary()).rejects.toThrow(
+      /HTTP 500/i,
+    );
+    await expect(createApi(errHttp(200, 'not-json'), makeAuth(), makeSigner()).getAccountsSummary()).rejects.toThrow(
+      /invalid JSON/i,
+    );
 
     // checkConnection throws when no open accounts are returned
     const emptyApi = createApi(errHttp(200, '{"accountList":[]}'), makeAuth(), makeSigner());
@@ -207,7 +222,8 @@ describe('webull api', () => {
       if (url.includes('/global/tradetab/display')) {
         return {
           status: 200,
-          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+          responseText:
+            '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
           responseHeaders: '',
           response: null,
         };
@@ -224,7 +240,8 @@ describe('webull api', () => {
       if (url.includes('/global/tradetab/display')) {
         return {
           status: 200,
-          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+          responseText:
+            '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
           responseHeaders: '',
           response: null,
         };
@@ -265,7 +282,8 @@ describe('webull api', () => {
     const signer = makeSigner();
     const http = makeHttp(async () => ({
       status: 200,
-      responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+      responseText:
+        '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
       responseHeaders: '',
       response: null,
     }));
@@ -283,7 +301,8 @@ describe('webull api', () => {
       if (url.includes('/global/tradetab/display')) {
         return {
           status: 200,
-          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+          responseText:
+            '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
           responseHeaders: '',
           response: null,
         };
@@ -293,7 +312,9 @@ describe('webull api', () => {
         if (body.direction === 'INCOMING') {
           if (!body.lastTransferId) {
             const page1 = Array.from({ length: 50 }, (_, i) => ({
-              transferId: `tr-${i + 1}`, amount: '10', status: 'COMPLETED',
+              transferId: `tr-${i + 1}`,
+              amount: '10',
+              status: 'COMPLETED',
             }));
             return { status: 200, responseText: JSON.stringify(page1), responseHeaders: '', response: null };
           }
@@ -333,7 +354,8 @@ describe('webull api', () => {
       if (url.includes('/global/tradetab/display')) {
         return {
           status: 200,
-          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+          responseText:
+            '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
           responseHeaders: '',
           response: null,
         };
@@ -342,7 +364,9 @@ describe('webull api', () => {
         const body = JSON.parse(data);
         if (body.pageNo === 1) {
           const items = Array.from({ length: 20 }, (_, i) => ({
-            id: `stmt-${i + 1}`, date: '2026-05', showName: `2026-05(${i + 1})`,
+            id: `stmt-${i + 1}`,
+            date: '2026-05',
+            showName: `2026-05(${i + 1})`,
           }));
           return {
             status: 200,
@@ -363,9 +387,19 @@ describe('webull api', () => {
       }
       if (url.includes('/statement/queryStatementFile')) {
         if (url.includes('recordId=missing-path')) {
-          return { status: 200, responseText: JSON.stringify({ id: 'missing-path' }), responseHeaders: '', response: null };
+          return {
+            status: 200,
+            responseText: JSON.stringify({ id: 'missing-path' }),
+            responseHeaders: '',
+            response: null,
+          };
         }
-        return { status: 200, responseText: JSON.stringify({ id: 'stmt-1', path: '/files/s1.pdf' }), responseHeaders: '', response: null };
+        return {
+          status: 200,
+          responseText: JSON.stringify({ id: 'stmt-1', path: '/files/s1.pdf' }),
+          responseHeaders: '',
+          response: null,
+        };
       }
       if (url.includes('/statement/download')) {
         expect(method).toBe('POST');
@@ -386,31 +420,65 @@ describe('webull api', () => {
     await expect(api.downloadStatementPdf('1000001234', 'missing-path')).rejects.toThrow(/missing a download path/i);
 
     // HTTP error branches on statement/download
-    const makeDownloadErrApi = (downloadResp) => createApi(makeHttp(async ({ url }) => {
-      if (url.includes('/global/tradetab/display')) {
-        return {
-          status: 200,
-          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
-          responseHeaders: '',
-          response: null,
-        };
-      }
-      if (url.includes('/statement/queryStatementFile')) {
-        return { status: 200, responseText: '{"path":"/f.pdf"}', responseHeaders: '', response: null };
-      }
-      return downloadResp;
-    }), makeAuth(), signer);
+    const makeDownloadErrApi = (downloadResp) =>
+      createApi(
+        makeHttp(async ({ url }) => {
+          if (url.includes('/global/tradetab/display')) {
+            return {
+              status: 200,
+              responseText:
+                '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+              responseHeaders: '',
+              response: null,
+            };
+          }
+          if (url.includes('/statement/queryStatementFile')) {
+            return { status: 200, responseText: '{"path":"/f.pdf"}', responseHeaders: '', response: null };
+          }
+          return downloadResp;
+        }),
+        makeAuth(),
+        signer,
+      );
 
-    await expect(makeDownloadErrApi({ status: 401, responseText: '', responseHeaders: '', response: null })
-      .downloadStatementPdf('1000001234', 's1')).rejects.toThrow(/Not signed in/i);
-    await expect(makeDownloadErrApi({ status: 403, responseText: '{"code":"trade.token.expire"}', responseHeaders: '', response: null })
-      .downloadStatementPdf('1000001234', 's1')).rejects.toThrow(/trading session expired/i);
-    await expect(makeDownloadErrApi({ status: 403, responseText: 'denied', responseHeaders: '', response: null })
-      .downloadStatementPdf('1000001234', 's1')).rejects.toThrow(/HTTP 403/i);
-    await expect(makeDownloadErrApi({ status: 500, responseText: 'err', responseHeaders: '', response: null })
-      .downloadStatementPdf('1000001234', 's1')).rejects.toThrow(/HTTP 500/i);
-    await expect(makeDownloadErrApi({ status: 200, responseText: '', responseHeaders: '', response: 'not-buffer' })
-      .downloadStatementPdf('1000001234', 's1')).rejects.toThrow(/binary PDF data/i);
+    await expect(
+      makeDownloadErrApi({ status: 401, responseText: '', responseHeaders: '', response: null }).downloadStatementPdf(
+        '1000001234',
+        's1',
+      ),
+    ).rejects.toThrow(/Not signed in/i);
+    await expect(
+      makeDownloadErrApi({
+        status: 403,
+        responseText: '{"code":"trade.token.expire"}',
+        responseHeaders: '',
+        response: null,
+      }).downloadStatementPdf('1000001234', 's1'),
+    ).rejects.toThrow(/trading session expired/i);
+    await expect(
+      makeDownloadErrApi({
+        status: 403,
+        responseText: 'denied',
+        responseHeaders: '',
+        response: null,
+      }).downloadStatementPdf('1000001234', 's1'),
+    ).rejects.toThrow(/HTTP 403/i);
+    await expect(
+      makeDownloadErrApi({
+        status: 500,
+        responseText: 'err',
+        responseHeaders: '',
+        response: null,
+      }).downloadStatementPdf('1000001234', 's1'),
+    ).rejects.toThrow(/HTTP 500/i);
+    await expect(
+      makeDownloadErrApi({
+        status: 200,
+        responseText: '',
+        responseHeaders: '',
+        response: 'not-buffer',
+      }).downloadStatementPdf('1000001234', 's1'),
+    ).rejects.toThrow(/binary PDF data/i);
 
     // Signer disappearing between queryStatementFile and statement/download throws signer error
     let callNum = 0;
@@ -418,7 +486,8 @@ describe('webull api', () => {
       if (url.includes('/global/tradetab/display')) {
         return {
           status: 200,
-          responseText: '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
+          responseText:
+            '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
           responseHeaders: '',
           response: null,
         };
@@ -431,7 +500,8 @@ describe('webull api', () => {
       return { status: 200, responseText: '', responseHeaders: '', response: pdfBytes };
     });
     window.WebullCaptcha = makeSigner();
-    await expect(createApi(vanishSignerHttp, makeAuth()).downloadStatementPdf('1000001234', 's1'))
-      .rejects.toThrow(/signer is unavailable/i);
+    await expect(createApi(vanishSignerHttp, makeAuth()).downloadStatementPdf('1000001234', 's1')).rejects.toThrow(
+      /signer is unavailable/i,
+    );
   });
 });

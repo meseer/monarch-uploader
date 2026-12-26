@@ -4,15 +4,35 @@ import { setCategoryMapping } from '../../../src/services/common/configStore';
 import { AVAILABLE_INTEGRATIONS } from '../../../src/integrations';
 import questrade from '../../../src/integrations/questrade/manifest';
 import rogersbank from '../../../src/integrations/rogersbank/manifest';
+import { STORAGE } from '../../../src/core/config';
 import {
-  forgetSetupCopy, getSetupCopyState, hasUnsavedSetup, isSetupCopyOn, noticeLostSetup, OldSetupKeyError, OtherPersonError, startSetupCopy, updateSetupCopy,
+  acceptNewSetupKey,
+  forgetSetupCopy,
+  getSetupCopyState,
+  hasUnsavedSetup,
+  isSetupCopyOn,
+  noticeLostSetup,
+  OldSetupKeyError,
+  OtherPersonError,
+  startSetupCopy,
+  updateSetupCopy,
 } from '../../../src/services/setup/setupCopy';
 import { createSetupLock } from '../../../src/services/setup/setupLock';
 import { createFakeFistful } from '../../helpers/fakeFistful';
 
 const KEY = '11'.repeat(32);
-const account = (id, more = {}) => ({ questradeAccount: { id, nickname: `Account ${id}` }, monarchAccount: { id: `m${id}`, displayName: 'TFSA' }, syncEnabled: true, ...more });
-const setup = ({ accounts = [account('1'), account('2')], settings = { lookbackDays: 3 }, categoryMappings = { Groceries: 'Food' }, ...others } = {}) => ({
+const account = (id, more = {}) => ({
+  questradeAccount: { id, nickname: `Account ${id}` },
+  monarchAccount: { id: `m${id}`, displayName: 'TFSA' },
+  syncEnabled: true,
+  ...more,
+});
+const setup = ({
+  accounts = [account('1'), account('2')],
+  settings = { lookbackDays: 3 },
+  categoryMappings = { Groceries: 'Food' },
+  ...others
+} = {}) => ({
   questrade_config: JSON.stringify({ settings, categoryMappings, ...others }),
   questrade_accounts_list: JSON.stringify(accounts),
 });
@@ -27,16 +47,30 @@ describe('setup copy', () => {
   let desktop;
   const config = (browser) => JSON.parse(browser.questrade_config);
   const accounts = (browser) => JSON.parse(browser.questrade_accounts_list);
-  const change = (browser, edit) => { const now = config(browser); edit(now); browser.questrade_config = JSON.stringify(now); };
-  const changeAccounts = (browser, edit) => { browser.questrade_accounts_list = JSON.stringify(edit(accounts(browser))); };
-  const start = (browser, person = 'sam') => { fistful.use(browser); return startSetupCopy(person, lock); };
-  const update = (browser, key = lock, person = 'sam') => { fistful.use(browser); return updateSetupCopy(person, key); };
+  const change = (browser, edit) => {
+    const now = config(browser);
+    edit(now);
+    browser.questrade_config = JSON.stringify(now);
+  };
+  const changeAccounts = (browser, edit) => {
+    browser.questrade_accounts_list = JSON.stringify(edit(accounts(browser)));
+  };
+  const start = (browser, person = 'sam') => {
+    fistful.use(browser);
+    return startSetupCopy(person, lock);
+  };
+  const update = (browser, key = lock, person = 'sam') => {
+    fistful.use(browser);
+    return updateSetupCopy(person, key);
+  };
   const lastSave = () => fistful.requests.filter(({ what }) => what === 'PUT setup').at(-1).body.changes;
   const countSaves = () => fistful.requests.filter(({ what }) => what === 'PUT setup').length;
 
   beforeEach(async () => {
     clearRegistry();
-    [questrade, rogersbank].forEach((manifest) => registerIntegration({ manifest, api: {}, auth: {}, injectionPoint: {} }));
+    [questrade, rogersbank].forEach((manifest) =>
+      registerIntegration({ manifest, api: {}, auth: {}, injectionPoint: {} }),
+    );
     fistful = createFakeFistful();
     lock = await createSetupLock(KEY);
     laptop = setup();
@@ -67,19 +101,26 @@ describe('setup copy', () => {
 
   it('shows Fistful no category choice, because it can name a shop', async () => {
     clearRegistry();
-    AVAILABLE_INTEGRATIONS.forEach(({ manifest }) => registerIntegration({ manifest, api: {}, auth: {}, injectionPoint: {} }));
+    AVAILABLE_INTEGRATIONS.forEach(({ manifest }) =>
+      registerIntegration({ manifest, api: {}, auth: {}, injectionPoint: {} }),
+    );
     fistful.use(laptop);
     AVAILABLE_INTEGRATIONS.forEach(({ manifest }) => setCategoryMapping(manifest.id, 'DR SMITH CLINIC', 'Medical'));
     await start(laptop);
     await start(desktop);
     AVAILABLE_INTEGRATIONS.forEach(({ manifest }) => {
-      expect(JSON.parse(desktop[manifest.storageKeys.config]).categoryMappings).toMatchObject({ 'DR SMITH CLINIC': 'Medical' });
+      expect(JSON.parse(desktop[manifest.storageKeys.config]).categoryMappings).toMatchObject({
+        'DR SMITH CLINIC': 'Medical',
+      });
     });
     expect(JSON.stringify(fistful.requests)).not.toMatch(/SMITH|Medical|Groceries|categories-/);
   });
 
   it('keeps old credentials and the record of uploads in this browser', async () => {
-    laptop = setup({ auth: { token: 'secret' }, accounts: [account('1', { uploadedTransactions: [{ id: 't1', date: '2026-01-01' }] })] });
+    laptop = setup({
+      auth: { token: 'secret' },
+      accounts: [account('1', { uploadedTransactions: [{ id: 't1', date: '2026-01-01' }] })],
+    });
     await start(laptop);
     await start(desktop);
     expect(desktop.questrade_config + desktop.questrade_accounts_list).not.toMatch(/secret|t1/);
@@ -95,14 +136,19 @@ describe('setup copy', () => {
     const before = countSaves();
     await update(laptop);
     expect(countSaves()).toBe(before);
-    change(laptop, (c) => { c.settings.lookbackDays = 9; });
+    change(laptop, (c) => {
+      c.settings.lookbackDays = 9;
+    });
     await update(laptop);
     expect(lastSave()).toEqual([{ id: 'settings-questrade', replaces: 1, format: 1, open: '{"lookbackDays":9}' }]);
   });
 
   it('keeps no earlier copy of what only moved on with a sync', async () => {
     await start(laptop);
-    changeAccounts(laptop, ([one, two]) => [{ ...one, lastSyncDate: '2026-01-02', monarchAccount: { ...one.monarchAccount, currentBalance: 7 } }, { ...two, syncEnabled: false }]);
+    changeAccounts(laptop, ([one, two]) => [
+      { ...one, lastSyncDate: '2026-01-02', monarchAccount: { ...one.monarchAccount, currentBalance: 7 } },
+      { ...two, syncEnabled: false },
+    ]);
     await update(laptop);
     expect(lastSave().map(({ keepOld }) => keepOld)).toEqual([false, undefined]);
   });
@@ -114,20 +160,33 @@ describe('setup copy', () => {
     });
 
     it('keeps what each of them changed', async () => {
-      change(laptop, (c) => { c.settings.lookbackDays = 5; c.categoryMappings.Fuel = 'Gas'; });
-      change(desktop, (c) => { c.settings.notes = true; c.categoryMappings.Rent = 'Housing'; });
+      change(laptop, (c) => {
+        c.settings.lookbackDays = 5;
+        c.categoryMappings.Fuel = 'Gas';
+      });
+      change(desktop, (c) => {
+        c.settings.notes = true;
+        c.categoryMappings.Rent = 'Housing';
+      });
       changeAccounts(desktop, ([one, two]) => [one, { ...two, syncEnabled: false }]);
       await update(laptop);
       await update(desktop);
       await update(laptop);
-      expect(config(laptop)).toEqual({ settings: { lookbackDays: 5, notes: true }, categoryMappings: { Groceries: 'Food', Fuel: 'Gas', Rent: 'Housing' } });
+      expect(config(laptop)).toEqual({
+        settings: { lookbackDays: 5, notes: true },
+        categoryMappings: { Groceries: 'Food', Fuel: 'Gas', Rent: 'Housing' },
+      });
       expect(config(desktop)).toEqual(config(laptop));
       expect(accounts(laptop)[1].syncEnabled).toBe(false);
     });
 
     it('lets the later save win when both changed the same setting', async () => {
-      change(laptop, (c) => { c.settings.lookbackDays = 5; });
-      change(desktop, (c) => { c.settings.lookbackDays = 6; });
+      change(laptop, (c) => {
+        c.settings.lookbackDays = 5;
+      });
+      change(desktop, (c) => {
+        c.settings.lookbackDays = 6;
+      });
       await update(laptop);
       await update(desktop);
       await update(laptop);
@@ -135,14 +194,23 @@ describe('setup copy', () => {
     });
 
     it('takes in a save that came between its own reading and saving', async () => {
-      change(laptop, (c) => { c.settings.lookbackDays = 5; });
-      change(desktop, (c) => { c.settings.notes = true; });
+      change(laptop, (c) => {
+        c.settings.lookbackDays = 5;
+      });
+      change(desktop, (c) => {
+        c.settings.notes = true;
+      });
       let isFirst = true;
       fistful.state.before = (what) => {
         if (what !== 'PUT setup' || !isFirst) return;
         isFirst = false;
         fistful.state.revision += 1;
-        fistful.parts.set('settings-questrade', { id: 'settings-questrade', version: fistful.state.revision, format: 1, open: '{"lookbackDays":3,"tags":"x"}' });
+        fistful.parts.set('settings-questrade', {
+          id: 'settings-questrade',
+          version: fistful.state.revision,
+          format: 1,
+          open: '{"lookbackDays":3,"tags":"x"}',
+        });
       };
       await update(desktop);
       expect(config(desktop).settings).toEqual({ lookbackDays: 3, notes: true, tags: 'x' });
@@ -164,22 +232,30 @@ describe('setup copy', () => {
     });
 
     it('removes a mapping, and brings back one that was added again', async () => {
-      change(laptop, (c) => { delete c.categoryMappings.Groceries; });
+      change(laptop, (c) => {
+        delete c.categoryMappings.Groceries;
+      });
       await update(laptop);
       await update(desktop);
       expect(config(desktop).categoryMappings).toEqual({});
-      change(desktop, (c) => { c.categoryMappings = { Groceries: 'Other' }; });
+      change(desktop, (c) => {
+        c.categoryMappings = { Groceries: 'Other' };
+      });
       await update(desktop);
       await update(laptop);
       expect(config(laptop).categoryMappings).toEqual({ Groceries: 'Other' });
     });
 
     it('removes the last holdings mapping, and leaves the settings beside it', async () => {
-      change(laptop, (c) => { c.holdingsMappings = { AAPL: { symbol: 'AAPL' } }; });
+      change(laptop, (c) => {
+        c.holdingsMappings = { AAPL: { symbol: 'AAPL' } };
+      });
       await update(laptop);
       await update(desktop);
       expect(config(desktop).holdingsMappings).toEqual({ AAPL: { symbol: 'AAPL' } });
-      change(desktop, (c) => { delete c.holdingsMappings; });
+      change(desktop, (c) => {
+        delete c.holdingsMappings;
+      });
       await update(desktop);
       await update(laptop);
       expect(config(laptop)).toEqual({ settings: { lookbackDays: 3 }, categoryMappings: { Groceries: 'Food' } });
@@ -187,7 +263,9 @@ describe('setup copy', () => {
 
     it('goes back to the truth when this browser lost what it saved', async () => {
       const lost = structuredClone(laptop);
-      change(laptop, (c) => { c.settings.lookbackDays = 5; });
+      change(laptop, (c) => {
+        c.settings.lookbackDays = 5;
+      });
       await update(laptop);
       await update(lost);
       expect(config(lost).settings.lookbackDays).toBe(5);
@@ -202,15 +280,24 @@ describe('setup copy', () => {
 
   it('fills gaps from both sides when two setups meet, and prefers Fistful where they differ', async () => {
     await start(laptop);
-    desktop = setup({ accounts: [account('2', { syncEnabled: false }), account('3')], settings: { lookbackDays: 8, notes: true } });
+    desktop = setup({
+      accounts: [account('2', { syncEnabled: false }), account('3')],
+      settings: { lookbackDays: 8, notes: true },
+    });
     await start(desktop);
     expect(config(desktop).settings).toEqual({ lookbackDays: 3, notes: true });
-    expect(accounts(desktop).map(({ questradeAccount, syncEnabled }) => [questradeAccount.id, syncEnabled])).toEqual([['2', true], ['3', true], ['1', true]]);
+    expect(accounts(desktop).map(({ questradeAccount, syncEnabled }) => [questradeAccount.id, syncEnabled])).toEqual([
+      ['2', true],
+      ['3', true],
+      ['1', true],
+    ]);
   });
 
   it('sends nothing to somebody else who signed in here, until they turn it on themselves', async () => {
     await start(laptop);
-    change(laptop, (c) => { c.settings.lookbackDays = 5; });
+    change(laptop, (c) => {
+      c.settings.lookbackDays = 5;
+    });
     const before = fistful.requests.length;
     await expect(update(laptop, lock, 'robin')).rejects.toThrow(OtherPersonError);
     expect(fistful.requests).toHaveLength(before);
@@ -219,7 +306,10 @@ describe('setup copy', () => {
   });
 
   describe('when the storage lost a value', () => {
-    const ids = (browser) => accounts(browser).map(({ questradeAccount }) => questradeAccount.id).sort();
+    const ids = (browser) =>
+      accounts(browser)
+        .map(({ questradeAccount }) => questradeAccount.id)
+        .sort();
 
     beforeEach(async () => {
       await start(laptop);
@@ -227,16 +317,34 @@ describe('setup copy', () => {
     });
 
     it.each([
-      ['is gone', (browser) => { delete browser.questrade_accounts_list; }],
-      ['was cut short', (browser) => { browser.questrade_accounts_list = browser.questrade_accounts_list.slice(0, 40); }],
-      ['is something else', (browser) => { browser.questrade_accounts_list = '{}'; }],
+      [
+        'is gone',
+        (browser) => {
+          delete browser.questrade_accounts_list;
+        },
+      ],
+      [
+        'was cut short',
+        (browser) => {
+          browser.questrade_accounts_list = browser.questrade_accounts_list.slice(0, 40);
+        },
+      ],
+      [
+        'is something else',
+        (browser) => {
+          browser.questrade_accounts_list = '{}';
+        },
+      ],
     ])('brings the accounts back when their list %s, and removes none elsewhere', async (_what, lose) => {
       lose(laptop);
       fistful.use(laptop);
       expect(hasUnsavedSetup(true)).toBe(true);
       await update(laptop);
       await update(desktop);
-      expect([ids(laptop), ids(desktop)]).toEqual([['1', '2'], ['1', '2']]);
+      expect([ids(laptop), ids(desktop)]).toEqual([
+        ['1', '2'],
+        ['1', '2'],
+      ]);
     });
 
     it('brings settings and categories back, and changes nothing elsewhere', async () => {
@@ -310,7 +418,9 @@ describe('setup copy', () => {
     it('saves and takes in settings, and leaves accounts for later', async () => {
       await start(laptop);
       await start(desktop);
-      change(laptop, (c) => { c.settings.lookbackDays = 5; });
+      change(laptop, (c) => {
+        c.settings.lookbackDays = 5;
+      });
       changeAccounts(laptop, ([one, two]) => [{ ...one, syncEnabled: false }, two]);
       await update(laptop, null);
       expect([hasUnsavedSetup(false), hasUnsavedSetup(true)]).toEqual([false, true]);
@@ -325,9 +435,21 @@ describe('setup copy', () => {
   it('leaves alone what a newer version saved, and says so', async () => {
     await start(laptop);
     fistful.state.revision += 1;
-    fistful.parts.set('settings-questrade', { id: 'settings-questrade', version: fistful.state.revision, format: 2, open: '[]' });
-    fistful.parts.set('settings-newbank', { id: 'settings-newbank', version: fistful.state.revision, format: 1, open: '{"a":1}' });
-    change(laptop, (c) => { c.settings.lookbackDays = 5; });
+    fistful.parts.set('settings-questrade', {
+      id: 'settings-questrade',
+      version: fistful.state.revision,
+      format: 2,
+      open: '[]',
+    });
+    fistful.parts.set('settings-newbank', {
+      id: 'settings-newbank',
+      version: fistful.state.revision,
+      format: 1,
+      open: '{"a":1}',
+    });
+    change(laptop, (c) => {
+      c.settings.lookbackDays = 5;
+    });
     await update(laptop);
     expect(fistful.parts.get('settings-questrade').format).toBe(2);
     expect(fistful.parts.get('settings-newbank').open).toBe('{"a":1}');
@@ -365,9 +487,21 @@ describe('setup copy', () => {
     });
   });
 
+  it('changes nothing when a new key is accepted while the setup is kept in this browser', async () => {
+    await start(laptop);
+    const before = structuredClone(laptop);
+
+    acceptNewSetupKey();
+
+    expect(laptop).toEqual(before);
+    expect(laptop[STORAGE.FISTFUL_SETUP_ONLY]).toBeUndefined();
+  });
+
   it('changes nothing here when Fistful is out of reach, and catches up later', async () => {
     await start(laptop);
-    change(laptop, (c) => { c.settings.lookbackDays = 5; });
+    change(laptop, (c) => {
+      c.settings.lookbackDays = 5;
+    });
     const before = structuredClone(laptop);
     fistful.state.isDown = true;
     await expect(update(laptop)).rejects.toThrow();
@@ -387,15 +521,21 @@ describe('setup copy', () => {
 
   it('stops when it is turned off in the middle of a save', async () => {
     await start(laptop);
-    change(laptop, (c) => { c.settings.lookbackDays = 5; });
-    fistful.state.before = (what) => { if (what === 'PUT setup') forgetSetupCopy(); };
+    change(laptop, (c) => {
+      c.settings.lookbackDays = 5;
+    });
+    fistful.state.before = (what) => {
+      if (what === 'PUT setup') forgetSetupCopy();
+    };
     await update(laptop);
     expect(isSetupCopyOn()).toBe(false);
   });
 
   it('does not go on for ever when the other side never stops changing', async () => {
     await start(laptop);
-    change(laptop, (c) => { c.settings.lookbackDays = 5; });
+    change(laptop, (c) => {
+      c.settings.lookbackDays = 5;
+    });
     fistful.state.before = (what) => {
       if (what !== 'PUT setup') return;
       fistful.state.revision += 1;

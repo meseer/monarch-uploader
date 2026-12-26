@@ -53,7 +53,13 @@ export interface HttpClient {
 export function createGMHttpClient(): HttpClient {
   return {
     request({
-      method, url, headers, data, responseType, timeout, anonymous,
+      method,
+      url,
+      headers,
+      data,
+      responseType,
+      timeout,
+      anonymous,
     }: HttpRequestOptions): Promise<HttpResponse> {
       return new Promise((resolve, reject) => {
         GM_xmlhttpRequest({
@@ -64,18 +70,18 @@ export function createGMHttpClient(): HttpClient {
           responseType: responseType as Tampermonkey.Request['responseType'],
           ...(timeout === undefined ? {} : { timeout }),
           ...(anonymous ? { anonymous } : {}),
-          onload: (response) => resolve({
-            status: response.status,
-            responseText: response.responseText,
-            responseHeaders: response.responseHeaders,
-            response: response.response,
-          }),
-          onerror: (error) => reject(new Error(
-            `HTTP request failed: ${method || 'GET'} ${url} - ${error.statusText || 'Network error'}`,
-          )),
-          ontimeout: () => reject(new Error(
-            `HTTP request timed out: ${method || 'GET'} ${url}`,
-          )),
+          onload: (response) =>
+            resolve({
+              status: response.status,
+              responseText: response.responseText,
+              responseHeaders: response.responseHeaders,
+              response: response.response,
+            }),
+          onerror: (error) =>
+            reject(
+              new Error(`HTTP request failed: ${method || 'GET'} ${url} - ${error.statusText || 'Network error'}`),
+            ),
+          ontimeout: () => reject(new Error(`HTTP request timed out: ${method || 'GET'} ${url}`)),
         });
       });
     },
@@ -95,16 +101,20 @@ interface MockHttpClient extends HttpClient {
  * Useful for unit tests that need to verify API calls without
  * making real network requests.
  */
-export function createMockHttpClient(options: {
-  handler?: (request: HttpRequestOptions) => HttpResponse | Promise<HttpResponse>;
-} = {}): MockHttpClient {
+export function createMockHttpClient(
+  options: {
+    handler?: (request: HttpRequestOptions) => HttpResponse | Promise<HttpResponse>;
+  } = {},
+): MockHttpClient {
   const requests: HttpRequestOptions[] = [];
-  let handler = options.handler || ((): HttpResponse => ({
-    status: 200,
-    responseText: '{}',
-    responseHeaders: '',
-    response: {},
-  }));
+  let handler =
+    options.handler ||
+    ((): HttpResponse => ({
+      status: 200,
+      responseText: '{}',
+      responseHeaders: '',
+      response: {},
+    }));
 
   return {
     async request(requestOptions: HttpRequestOptions): Promise<HttpResponse> {
@@ -124,4 +134,3 @@ export function createMockHttpClient(options: {
     },
   };
 }
-

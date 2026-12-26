@@ -71,11 +71,13 @@ function throwFailure(what: string, response: HttpResponse): never {
 
 function isConnection(body: unknown): body is ConnectionResponse {
   const { person, browser } = (body ?? {}) as Partial<ConnectionResponse>;
-  return typeof person?.name === 'string'
-    && typeof browser?.id === 'string'
-    && typeof browser?.label === 'string'
-    && typeof browser?.expiresAt === 'string'
-    && !Number.isNaN(Date.parse(browser.expiresAt));
+  return (
+    typeof person?.name === 'string' &&
+    typeof browser?.id === 'string' &&
+    typeof browser?.label === 'string' &&
+    typeof browser?.expiresAt === 'string' &&
+    !Number.isNaN(Date.parse(browser.expiresAt))
+  );
 }
 
 /**
@@ -102,7 +104,9 @@ export async function fetchFistfulConnection(): Promise<FistfulConnection | null
     ...(typeof picture === 'string' && picture.startsWith('https://') ? { pictureUrl: picture } : {}),
     browserLabel: body.browser.label,
     expiresAt: body.browser.expiresAt,
-    ...(body.setup === true && typeof id === 'string' ? { setupOwner: id, hasRecoveryCode: body.recoveryCode === true } : {}),
+    ...(body.setup === true && typeof id === 'string'
+      ? { setupOwner: id, hasRecoveryCode: body.recoveryCode === true }
+      : {}),
   };
 }
 

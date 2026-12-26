@@ -63,7 +63,7 @@ describe('MBNA Pending Transactions', () => {
       const tx = {
         transactionDate: '2026-02-17',
         description: 'UBER *EATS HELP.UBER.COM ON',
-        amount: 25.50,
+        amount: 25.5,
         endingIn: '4201',
       };
       const id = await generatePendingTransactionId(tx);
@@ -83,8 +83,8 @@ describe('MBNA Pending Transactions', () => {
     });
 
     it('should generate different IDs for different amounts', async () => {
-      const tx1 = { transactionDate: '2026-02-17', description: 'TEST', amount: 10.00, endingIn: '4201' };
-      const tx2 = { transactionDate: '2026-02-17', description: 'TEST', amount: 20.00, endingIn: '4201' };
+      const tx1 = { transactionDate: '2026-02-17', description: 'TEST', amount: 10.0, endingIn: '4201' };
+      const tx2 = { transactionDate: '2026-02-17', description: 'TEST', amount: 20.0, endingIn: '4201' };
       const id1 = await generatePendingTransactionId(tx1);
       const id2 = await generatePendingTransactionId(tx2);
       expect(id1).not.toBe(id2);
@@ -101,8 +101,18 @@ describe('MBNA Pending Transactions', () => {
     it('should strip asterisk suffix from description for hashing', async () => {
       // "Amazon.ca*RA6HH70U3 TORONTO ON" and "Amazon.ca*DIFFERENT CODE" should hash the same
       // because both strip to "Amazon.ca"
-      const tx1 = { transactionDate: '2026-02-17', description: 'Amazon.ca*RA6HH70U3 TORONTO ON', amount: 50, endingIn: '4201' };
-      const tx2 = { transactionDate: '2026-02-17', description: 'Amazon.ca*DIFFERENT_CODE', amount: 50, endingIn: '4201' };
+      const tx1 = {
+        transactionDate: '2026-02-17',
+        description: 'Amazon.ca*RA6HH70U3 TORONTO ON',
+        amount: 50,
+        endingIn: '4201',
+      };
+      const tx2 = {
+        transactionDate: '2026-02-17',
+        description: 'Amazon.ca*DIFFERENT_CODE',
+        amount: 50,
+        endingIn: '4201',
+      };
       const id1 = await generatePendingTransactionId(tx1);
       const id2 = await generatePendingTransactionId(tx2);
       expect(id1).toBe(id2);
@@ -118,10 +128,22 @@ describe('MBNA Pending Transactions', () => {
   describe('separateAndDeduplicateTransactions', () => {
     it('should return all pending when no settled match', async () => {
       const pending = [
-        { transactionDate: '2026-02-17', description: 'UBER *EATS', amount: 25.50, endingIn: '4201', referenceNumber: 'TEMP' },
+        {
+          transactionDate: '2026-02-17',
+          description: 'UBER *EATS',
+          amount: 25.5,
+          endingIn: '4201',
+          referenceNumber: 'TEMP',
+        },
       ];
       const settled = [
-        { transactionDate: '2026-02-15', description: 'Amazon.ca*TEST', amount: 77.82, endingIn: '4201', referenceNumber: 'REF1' },
+        {
+          transactionDate: '2026-02-15',
+          description: 'Amazon.ca*TEST',
+          amount: 77.82,
+          endingIn: '4201',
+          referenceNumber: 'REF1',
+        },
       ];
 
       const result = await separateAndDeduplicateTransactions(pending, settled);
@@ -136,10 +158,22 @@ describe('MBNA Pending Transactions', () => {
     it('should remove pending that matches settled by hash', async () => {
       // Same transaction as pending and settled (same date, description root, amount, endingIn)
       const pending = [
-        { transactionDate: '2026-02-17', description: 'TEST MERCHANT', amount: 25.50, endingIn: '4201', referenceNumber: 'TEMP' },
+        {
+          transactionDate: '2026-02-17',
+          description: 'TEST MERCHANT',
+          amount: 25.5,
+          endingIn: '4201',
+          referenceNumber: 'TEMP',
+        },
       ];
       const settled = [
-        { transactionDate: '2026-02-17', description: 'TEST MERCHANT', amount: 25.50, endingIn: '4201', referenceNumber: 'REF1' },
+        {
+          transactionDate: '2026-02-17',
+          description: 'TEST MERCHANT',
+          amount: 25.5,
+          endingIn: '4201',
+          referenceNumber: 'REF1',
+        },
       ];
 
       const result = await separateAndDeduplicateTransactions(pending, settled);
@@ -217,13 +251,15 @@ describe('MBNA Pending Transactions', () => {
       const pendingId = await generatePendingTransactionId(settledTx);
 
       monarchApi.getTransactionsList.mockResolvedValue({
-        results: [{
-          id: 'monarch-tx-1',
-          amount: 42.5,
-          notes: pendingId,
-          tags: [{ id: 'tag-pending', name: 'Pending' }],
-          ownedByUser: { id: 'user-1' },
-        }],
+        results: [
+          {
+            id: 'monarch-tx-1',
+            amount: 42.5,
+            notes: pendingId,
+            tags: [{ id: 'tag-pending', name: 'Pending' }],
+            ownedByUser: { id: 'user-1' },
+          },
+        ],
       });
 
       const result = await reconcileMbnaPendingTransactions('monarch-123', [], [settledTx], 90);
@@ -238,38 +274,42 @@ describe('MBNA Pending Transactions', () => {
       const pendingId = await generatePendingTransactionId(settledTx);
 
       monarchApi.getTransactionsList.mockResolvedValue({
-        results: [{
-          id: 'monarch-tx-tagged',
-          amount: 42.5,
-          notes: pendingId,
-          tags: [
-            { id: 'tag-pending', name: 'Pending' },
-            { id: 'tag-reimbursable', name: 'Reimbursable' },
-            { id: 'tag-shared', name: 'Shared' },
-          ],
-          ownedByUser: { id: 'user-1' },
-        }],
+        results: [
+          {
+            id: 'monarch-tx-tagged',
+            amount: 42.5,
+            notes: pendingId,
+            tags: [
+              { id: 'tag-pending', name: 'Pending' },
+              { id: 'tag-reimbursable', name: 'Reimbursable' },
+              { id: 'tag-shared', name: 'Shared' },
+            ],
+            ownedByUser: { id: 'user-1' },
+          },
+        ],
       });
 
       const result = await reconcileMbnaPendingTransactions('monarch-123', [], [settledTx], 90);
 
       expect(result.settled).toBe(1);
-      expect(monarchApi.setTransactionTags).toHaveBeenCalledWith(
-        'monarch-tx-tagged',
-        ['tag-reimbursable', 'tag-shared'],
-      );
+      expect(monarchApi.setTransactionTags).toHaveBeenCalledWith('monarch-tx-tagged', [
+        'tag-reimbursable',
+        'tag-shared',
+      ]);
     });
 
     it('handles a settling transaction with no tags array', async () => {
       const pendingId = await generatePendingTransactionId(settledTx);
 
       monarchApi.getTransactionsList.mockResolvedValue({
-        results: [{
-          id: 'monarch-tx-no-tags',
-          amount: 42.5,
-          notes: pendingId,
-          ownedByUser: null,
-        }],
+        results: [
+          {
+            id: 'monarch-tx-no-tags',
+            amount: 42.5,
+            notes: pendingId,
+            ownedByUser: null,
+          },
+        ],
       });
 
       const result = await reconcileMbnaPendingTransactions('monarch-123', [], [settledTx], 90);
@@ -298,7 +338,9 @@ describe('MBNA Pending Transactions', () => {
     });
 
     it('should format combined counts', () => {
-      expect(formatReconciliationMessage({ settled: 2, cancelled: 1, failed: 1 })).toBe('2 settled, 1 cancelled, 1 failed');
+      expect(formatReconciliationMessage({ settled: 2, cancelled: 1, failed: 1 })).toBe(
+        '2 settled, 1 cancelled, 1 failed',
+      );
     });
 
     it('should return no pending message for noPendingTag', () => {

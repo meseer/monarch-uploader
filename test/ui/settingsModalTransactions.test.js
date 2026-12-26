@@ -51,12 +51,7 @@ function storedTransactions() {
 
 function render(uploadedTransactions, onRefresh = null) {
   accountService.getAccountData.mockReturnValue({ uploadedTransactions });
-  const section = renderTransactionsManagementSection(
-    INTEGRATION,
-    { uploadedTransactions },
-    ACCOUNT,
-    onRefresh,
-  );
+  const section = renderTransactionsManagementSection(INTEGRATION, { uploadedTransactions }, ACCOUNT, onRefresh);
   document.body.innerHTML = '';
   document.body.appendChild(section);
   return section;
@@ -94,7 +89,12 @@ describe('renderTransactionsManagementSection', () => {
     it('renders an empty div when the integration has no deduplication', () => {
       getCapabilities.mockReturnValue({ hasDeduplication: false, settings: [] });
 
-      const section = renderTransactionsManagementSection(INTEGRATION, { uploadedTransactions: storedTransactions() }, ACCOUNT, null);
+      const section = renderTransactionsManagementSection(
+        INTEGRATION,
+        { uploadedTransactions: storedTransactions() },
+        ACCOUNT,
+        null,
+      );
 
       expect(section.children.length).toBe(0);
     });
@@ -260,7 +260,9 @@ describe('renderTransactionsManagementSection', () => {
     it('deselects rows that the filter hides', () => {
       render(storedTransactions());
       const rows = getRows();
-      rows.forEach((row) => { row.querySelector('input[type="checkbox"]').checked = true; });
+      rows.forEach((row) => {
+        row.querySelector('input[type="checkbox"]').checked = true;
+      });
 
       setFilter('STARBUCKS');
 
@@ -385,8 +387,12 @@ describe('renderTransactionsManagementSection', () => {
       const [first, ...rest] = storedTransactions();
       const section = render([{ ...first, isConfirmed: false }, ...rest]);
       expect(section.textContent).toContain('(3 stored, 1 not confirmed)');
-      expect(document.getElementById(`transaction-unconfirmed-${INTEGRATION}-${ACCOUNT}-0`).textContent).toBe('Not confirmed');
-      expect(document.getElementById(`transactions-unconfirmed-note-${INTEGRATION}-${ACCOUNT}`).textContent).toContain('delete it here and sync again');
+      expect(document.getElementById(`transaction-unconfirmed-${INTEGRATION}-${ACCOUNT}-0`).textContent).toBe(
+        'Not confirmed',
+      );
+      expect(document.getElementById(`transactions-unconfirmed-note-${INTEGRATION}-${ACCOUNT}`).textContent).toContain(
+        'delete it here and sync again',
+      );
     });
 
     it('are not mentioned when there are none', () => {
@@ -396,7 +402,7 @@ describe('renderTransactionsManagementSection', () => {
   });
 
   describe('adding transactions', () => {
-    it('prepends new IDs at the head with today\'s date', () => {
+    it("prepends new IDs at the head with today's date", () => {
       render(storedTransactions());
       document.getElementById(`transactions-add-btn-${INTEGRATION}-${ACCOUNT}`).click();
       document.getElementById(`transactions-textarea-${INTEGRATION}-${ACCOUNT}`).value = 'NEW_1';

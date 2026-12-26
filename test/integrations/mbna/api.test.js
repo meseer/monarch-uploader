@@ -28,21 +28,39 @@ const SAMPLE_ACCOUNT_RESPONSE = {
       { language: 'fr', cardName: 'Mastercardᴹᴰ récompenses Amazon.ca' },
     ],
     creditAvailable: 29806.88,
-    currentBalance: 0.00,
+    currentBalance: 0.0,
   },
 };
 
 // Sample snapshot with transactions
 const SAMPLE_SNAPSHOT_WITH_TRANSACTIONS = {
-  accountSnapshotBalances: { creditLimit: 29900.00 },
+  accountSnapshotBalances: { creditLimit: 29900.0 },
   accountBalances: { currentBalance: 93.12, creditAvailable: 29806.88 },
   accountTransactions: {
     pendingTransactions: [
-      { transactionDate: '2026-02-17', description: 'UBER *EATS HELP.UBER.COM ON', referenceNumber: 'TEMP', amount: 25.50, endingIn: '4201' },
+      {
+        transactionDate: '2026-02-17',
+        description: 'UBER *EATS HELP.UBER.COM ON',
+        referenceNumber: 'TEMP',
+        amount: 25.5,
+        endingIn: '4201',
+      },
     ],
     recentTransactions: [
-      { transactionDate: '2026-02-15', description: 'Amazon.ca*RA6HH70U3 TORONTO ON', referenceNumber: '55490535351206796539264', amount: 77.82, endingIn: '4201' },
-      { transactionDate: '2026-02-10', description: 'PAYMENT', referenceNumber: '03000306013000455833905', amount: -13.32, endingIn: '4201' },
+      {
+        transactionDate: '2026-02-15',
+        description: 'Amazon.ca*RA6HH70U3 TORONTO ON',
+        referenceNumber: '55490535351206796539264',
+        amount: 77.82,
+        endingIn: '4201',
+      },
+      {
+        transactionDate: '2026-02-10',
+        description: 'PAYMENT',
+        referenceNumber: '03000306013000455833905',
+        amount: -13.32,
+        endingIn: '4201',
+      },
     ],
   },
 };
@@ -65,15 +83,33 @@ const SAMPLE_CLOSING_DATES_RESPONSE = {
 const SAMPLE_STATEMENT_RESPONSE = {
   statement: {
     statementBalance: 158.41,
-    creditLimit: 29900.00,
-    minPaymentDue: 10.00,
+    creditLimit: 29900.0,
+    minPaymentDue: 10.0,
     minPaymentDueDate: '2026-02-04',
     statementClosingDate: '2026-01-14',
     nextStatementClosingDate: '2026-02-14',
     accountTransactions: [
-      { transactionDate: '2025-12-17', description: 'Amazon.ca*RA6HH70U3 TORONTO ON', referenceNumber: '55490535351206796539264', amount: 77.82, endingIn: '4201' },
-      { transactionDate: '2025-12-31', description: 'PAYMENT', referenceNumber: '03000305364000552389600', amount: -158.41, endingIn: '4201' },
-      { transactionDate: '2026-01-10', description: 'Amazon.ca*JT4Z76HK3 TORONTO ON', referenceNumber: '55490536010202444838043', amount: 13.32, endingIn: '4201' },
+      {
+        transactionDate: '2025-12-17',
+        description: 'Amazon.ca*RA6HH70U3 TORONTO ON',
+        referenceNumber: '55490535351206796539264',
+        amount: 77.82,
+        endingIn: '4201',
+      },
+      {
+        transactionDate: '2025-12-31',
+        description: 'PAYMENT',
+        referenceNumber: '03000305364000552389600',
+        amount: -158.41,
+        endingIn: '4201',
+      },
+      {
+        transactionDate: '2026-01-10',
+        description: 'Amazon.ca*JT4Z76HK3 TORONTO ON',
+        referenceNumber: '55490536010202444838043',
+        amount: 13.32,
+        endingIn: '4201',
+      },
     ],
   },
   errorCode: '',
@@ -161,7 +197,9 @@ describe('MBNA API Client', () => {
     it('should throw on malformed JSON response', async () => {
       mockHttpClient = createMockHttpClient({ responseText: 'not-json' });
       api = createApi(mockHttpClient, mockAuth);
-      await expect(api.getAccountInfo()).rejects.toThrow(/MBNA API Error: \/current-account returned a success status with a body that is not JSON .* — not-json/);
+      await expect(api.getAccountInfo()).rejects.toThrow(
+        /MBNA API Error: \/current-account returned a success status with a body that is not JSON .* — not-json/,
+      );
     });
   });
 
@@ -222,7 +260,9 @@ describe('MBNA API Client', () => {
     });
 
     it('should fall back to cardName for displayName when endingIn is missing', async () => {
-      mockHttpClient = createMockHttpClient({ responseText: JSON.stringify([{ accountId: '12345', cardName: 'My Card' }]) });
+      mockHttpClient = createMockHttpClient({
+        responseText: JSON.stringify([{ accountId: '12345', cardName: 'My Card' }]),
+      });
       api = createApi(mockHttpClient, mockAuth);
       const result = await api.getAccountsSummary();
       expect(result[0].displayName).toBe('My Card');
@@ -242,7 +282,7 @@ describe('MBNA API Client', () => {
       expect(result.endingIn).toBe('4201');
       expect(result.cardName).toBe('Amazon.ca Rewards Mastercard®');
       expect(result.displayName).toBe('Amazon.ca Rewards Mastercard® (4201)');
-      expect(result.currentBalance).toBe(0.00);
+      expect(result.currentBalance).toBe(0.0);
       expect(result.creditAvailable).toBe(29806.88);
     });
 
@@ -301,10 +341,10 @@ describe('MBNA API Client', () => {
   describe('getCreditLimit', () => {
     it('should extract creditLimit from snapshot response', async () => {
       mockHttpClient = createMockHttpClient({
-        responseText: JSON.stringify({ accountSnapshotBalances: { creditLimit: 29900.00 } }),
+        responseText: JSON.stringify({ accountSnapshotBalances: { creditLimit: 29900.0 } }),
       });
       api = createApi(mockHttpClient, mockAuth);
-      expect(await api.getCreditLimit('00240691635')).toBe(29900.00);
+      expect(await api.getCreditLimit('00240691635')).toBe(29900.0);
     });
 
     it('should return null when accountSnapshotBalances is missing', async () => {
@@ -327,14 +367,14 @@ describe('MBNA API Client', () => {
       mockHttpClient = createMockHttpClient({
         responseText: JSON.stringify({
           accountBalances: { currentBalance: 93.12, creditAvailable: 29806.88 },
-          accountSnapshotBalances: { creditLimit: 29900.00 },
+          accountSnapshotBalances: { creditLimit: 29900.0 },
         }),
       });
       api = createApi(mockHttpClient, mockAuth);
       const result = await api.getBalance('00240691635');
       expect(result.currentBalance).toBe(93.12);
       expect(result.creditAvailable).toBe(29806.88);
-      expect(result.creditLimit).toBe(29900.00);
+      expect(result.creditLimit).toBe(29900.0);
       expect(result.currency).toBe('CAD');
     });
 
@@ -380,7 +420,9 @@ describe('MBNA API Client', () => {
 
     it('should handle missing pendingTransactions key', async () => {
       mockHttpClient = createMockHttpClient({
-        responseText: JSON.stringify({ accountTransactions: { recentTransactions: [{ referenceNumber: 'abc', amount: 10 }] } }),
+        responseText: JSON.stringify({
+          accountTransactions: { recentTransactions: [{ referenceNumber: 'abc', amount: 10 }] },
+        }),
       });
       api = createApi(mockHttpClient, mockAuth);
       const result = await api.getCurrentCycleTransactions('00240691635');
@@ -429,7 +471,9 @@ describe('MBNA API Client', () => {
       api = createApi(mockHttpClient, mockAuth);
       await api.getClosingDates('00240691635');
       expect(mockHttpClient.request).toHaveBeenCalledWith(
-        expect.objectContaining({ url: 'https://service.mbna.ca/waw/mbna/accounts/statement/00240691635/closingdatedropdown' }),
+        expect.objectContaining({
+          url: 'https://service.mbna.ca/waw/mbna/accounts/statement/00240691635/closingdatedropdown',
+        }),
       );
     });
 
@@ -468,7 +512,7 @@ describe('MBNA API Client', () => {
       api = createApi(mockHttpClient, mockAuth);
       const result = await api.getStatementByClosingDate('00240691635', '2026-01-14');
       expect(result.statementBalance).toBe(158.41);
-      expect(result.creditLimit).toBe(29900.00);
+      expect(result.creditLimit).toBe(29900.0);
       expect(result.statementClosingDate).toBe('2026-01-14');
       expect(result.nextStatementClosingDate).toBe('2026-02-14');
       expect(result.transactions).toHaveLength(3);
@@ -498,7 +542,9 @@ describe('MBNA API Client', () => {
     it('should throw when statement object is missing', async () => {
       mockHttpClient = createMockHttpClient({ responseText: JSON.stringify({ errorCode: '', status: 'success' }) });
       api = createApi(mockHttpClient, mockAuth);
-      await expect(api.getStatementByClosingDate('00240691635', '2026-01-14')).rejects.toThrow('Unexpected statement format');
+      await expect(api.getStatementByClosingDate('00240691635', '2026-01-14')).rejects.toThrow(
+        'Unexpected statement format',
+      );
     });
 
     it('should handle statement with no transactions', async () => {
@@ -515,7 +561,7 @@ describe('MBNA API Client', () => {
       mockHttpClient = createMockHttpClient({ responseText: JSON.stringify(SAMPLE_STATEMENT_RESPONSE) });
       api = createApi(mockHttpClient, mockAuth);
       const result = await api.getStatementByClosingDate('00240691635', '2026-01-14');
-      expect(result.minPaymentDue).toBe(10.00);
+      expect(result.minPaymentDue).toBe(10.0);
       expect(result.minPaymentDueDate).toBe('2026-02-04');
     });
 
@@ -565,7 +611,13 @@ describe('MBNA API Client', () => {
             statementBalance: 100,
             statementClosingDate: '2025-12-15',
             accountTransactions: [
-              { transactionDate: '2025-11-20', description: 'COSTCO WHOLESALE', referenceNumber: 'REF001', amount: 55.00, endingIn: '4201' },
+              {
+                transactionDate: '2025-11-20',
+                description: 'COSTCO WHOLESALE',
+                referenceNumber: 'REF001',
+                amount: 55.0,
+                endingIn: '4201',
+              },
             ],
           },
         },
@@ -574,7 +626,13 @@ describe('MBNA API Client', () => {
             statementBalance: 200,
             statementClosingDate: '2025-11-14',
             accountTransactions: [
-              { transactionDate: '2025-10-25', description: 'UBER *TRIP', referenceNumber: 'REF002', amount: 30.00, endingIn: '4201' },
+              {
+                transactionDate: '2025-10-25',
+                description: 'UBER *TRIP',
+                referenceNumber: 'REF002',
+                amount: 30.0,
+                endingIn: '4201',
+              },
             ],
           },
         },
@@ -616,9 +674,7 @@ describe('MBNA API Client', () => {
         '/snapshot': {
           accountTransactions: {
             pendingTransactions: [],
-            recentTransactions: [
-              { transactionDate: '2026-02-15', referenceNumber: 'NEW1', amount: 10 },
-            ],
+            recentTransactions: [{ transactionDate: '2026-02-15', referenceNumber: 'NEW1', amount: 10 }],
           },
         },
         '/closingdatedropdown': { closingDate: { mostRecentTransactions: 'x', '2026-01-14': 'Jan' } },
@@ -734,22 +790,27 @@ describe('MBNA API Client', () => {
       const waiting = [];
       const statement = (closingDate) => ({
         status: 200,
-        responseText: JSON.stringify({ statement: { statementBalance: 1, statementClosingDate: closingDate, accountTransactions: [] } }),
+        responseText: JSON.stringify({
+          statement: { statementBalance: 1, statementClosingDate: closingDate, accountTransactions: [] },
+        }),
       });
       const routed = createRoutedMockHttpClient({
         '/snapshot': { accountTransactions: { pendingTransactions: [], recentTransactions: [] } },
         '/closingdatedropdown': { closingDate: { '2026-01-14': 'Jan', '2025-12-15': 'Dec' } },
       });
-      api = createApi({
-        request: (options) => {
-          const closingDate = options.url.match(/closingdate\/(.+)$/)?.[1];
-          if (!closingDate) return routed.request(options);
-          return new Promise((resolve) => {
-            waiting.push(() => resolve(statement(closingDate)));
-            if (waiting.length === 2) waiting.reverse().forEach((answer) => answer());
-          });
+      api = createApi(
+        {
+          request: (options) => {
+            const closingDate = options.url.match(/closingdate\/(.+)$/)?.[1];
+            if (!closingDate) return routed.request(options);
+            return new Promise((resolve) => {
+              waiting.push(() => resolve(statement(closingDate)));
+              if (waiting.length === 2) waiting.reverse().forEach((answer) => answer());
+            });
+          },
         },
-      }, mockAuth);
+        mockAuth,
+      );
 
       const result = await api.getTransactions('00240691635', '2025-11-01');
       expect(result.statements.map(({ closingDate }) => closingDate)).toEqual(['2026-01-14', '2025-12-15']);
@@ -758,7 +819,9 @@ describe('MBNA API Client', () => {
     it('should call onProgress callback for each statement fetched', async () => {
       mockHttpClient = createRoutedMockHttpClient({
         '/snapshot': { accountTransactions: { pendingTransactions: [], recentTransactions: [] } },
-        '/closingdatedropdown': { closingDate: { mostRecentTransactions: 'x', '2026-01-14': 'Jan', '2025-12-15': 'Dec' } },
+        '/closingdatedropdown': {
+          closingDate: { mostRecentTransactions: 'x', '2026-01-14': 'Jan', '2025-12-15': 'Dec' },
+        },
         '/closingdate/2026-01-14': SAMPLE_STATEMENT_RESPONSE,
         '/closingdate/2025-12-15': {
           statement: { statementBalance: 50, statementClosingDate: '2025-12-15', accountTransactions: [] },
@@ -789,7 +852,9 @@ describe('MBNA API Client', () => {
     it('should handle no startDate (fetch all available)', async () => {
       mockHttpClient = createRoutedMockHttpClient({
         '/snapshot': { accountTransactions: { pendingTransactions: [], recentTransactions: [] } },
-        '/closingdatedropdown': { closingDate: { mostRecentTransactions: 'x', '2026-01-14': 'Jan', '2025-12-15': 'Dec' } },
+        '/closingdatedropdown': {
+          closingDate: { mostRecentTransactions: 'x', '2026-01-14': 'Jan', '2025-12-15': 'Dec' },
+        },
         '/closingdate/2026-01-14': SAMPLE_STATEMENT_RESPONSE,
         '/closingdate/2025-12-15': {
           statement: { statementBalance: 50, statementClosingDate: '2025-12-15', accountTransactions: [] },

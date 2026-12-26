@@ -1,7 +1,12 @@
 import type { IntegrationManifest } from '../types';
 import {
-  ACCOUNT_GROUPS, compareAccountTypes, getAccountTypeDisplayName, getMonarchAccountTypeMapping, hasPendingTransactions,
-  isInvestmentType, isSupportedWealthsimpleAccountType,
+  ACCOUNT_GROUPS,
+  compareAccountTypes,
+  getAccountTypeDisplayName,
+  getMonarchAccountTypeMapping,
+  hasPendingTransactions,
+  isInvestmentType,
+  isSupportedWealthsimpleAccountType,
 } from './accountTypes';
 
 const FALLBACK_MONARCH_TYPE = { type: 'brokerage', subtype: 'brokerage' };
@@ -42,9 +47,12 @@ const manifest: IntegrationManifest = {
       hasHoldings: isInvestmentType(accountType),
       hasPendingTransactions: hasPendingTransactions(accountType),
       // An account type the uploader does not know still gets its balance
-      ...(isSupportedWealthsimpleAccountType(accountType) ? {} : {
-        hasTransactions: false, transactionsUnavailable: `Unsupported account type: ${accountType}`,
-      }),
+      ...(isSupportedWealthsimpleAccountType(accountType)
+        ? {}
+        : {
+            hasTransactions: false,
+            transactionsUnavailable: `Unsupported account type: ${accountType}`,
+          }),
     };
   },
   categoryConfig: { sourceLabel: 'Merchant Name' },
@@ -61,7 +69,9 @@ const manifest: IntegrationManifest = {
     const monarch = getMonarchAccountTypeMapping(type as string) ?? FALLBACK_MONARCH_TYPE;
     return {
       accountCreateDefaults: {
-        defaultType: monarch.type, defaultSubtype: monarch.subtype, accountType: monarch.type,
+        defaultType: monarch.type,
+        defaultSubtype: monarch.subtype,
+        accountType: monarch.type,
       },
       // The source module already gives debts a minus; the shared upload negates by default
       settings: { invertBalance: true },

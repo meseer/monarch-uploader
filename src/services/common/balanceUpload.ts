@@ -12,7 +12,10 @@ import { debugLog, getTodayLocal } from '../../core/utils';
 import monarchApi from '../../api/monarch';
 import accountService from './accountService';
 import {
-  buildBalanceChange, readStoredBalanceBaseline, type BalanceChangeData, type BalanceSummaryType,
+  buildBalanceChange,
+  readStoredBalanceBaseline,
+  type BalanceChangeData,
+  type BalanceSummaryType,
 } from '../../utils/balanceChange';
 
 /**
@@ -37,7 +40,10 @@ export function generateBalanceCSV(balance: number, accountName: string, date?: 
  * @param {string} accountName - Account display name for the CSV
  * @returns {string} CSV content ready for Monarch upload
  */
-export function generateBalanceHistoryCSV(balanceHistory: Array<{ date: string; amount: number }>, accountName: string): string {
+export function generateBalanceHistoryCSV(
+  balanceHistory: Array<{ date: string; amount: number }>,
+  accountName: string,
+): string {
   let csvContent = '"Date","Total Equity","Account Name"\n';
   balanceHistory.forEach((entry) => {
     csvContent += `"${entry.date}","${entry.amount}","${accountName}"\n`;
@@ -74,7 +80,12 @@ export function applyBalanceSign(rawBalance: number | null | undefined, invertBa
  * @param {string} [params.date] - Date in YYYY-MM-DD format (defaults to today)
  * @returns {Promise<boolean>} True if upload succeeded
  */
-export async function uploadSingleDayBalance({ monarchAccountId, balance, accountName, date }: {
+export async function uploadSingleDayBalance({
+  monarchAccountId,
+  balance,
+  accountName,
+  date,
+}: {
   monarchAccountId: string;
   balance: number;
   accountName: string;
@@ -96,7 +107,13 @@ export async function uploadSingleDayBalance({ monarchAccountId, balance, accoun
  * @param {string} params.toDate - End date for the upload range
  * @returns {Promise<boolean>} True if upload succeeded
  */
-export async function uploadBalanceHistory({ monarchAccountId, balanceHistory, accountName, fromDate, toDate }: {
+export async function uploadBalanceHistory({
+  monarchAccountId,
+  balanceHistory,
+  accountName,
+  fromDate,
+  toDate,
+}: {
   monarchAccountId: string;
   balanceHistory: Array<{ date: string; amount: number }>;
   accountName: string;
@@ -144,7 +161,10 @@ interface ExecuteBalanceUploadParams {
   summaryAccountType?: BalanceSummaryType;
   /** Leave the stored baseline alone: the next sync still has to fill the days since it */
   keepBaseline?: boolean;
-  progressDialog?: { updateStepStatus: (...args: unknown[]) => void; updateBalanceChange: (...args: unknown[]) => void } | null;
+  progressDialog?: {
+    updateStepStatus: (...args: unknown[]) => void;
+    updateBalanceChange: (...args: unknown[]) => void;
+  } | null;
 }
 
 export interface BalanceUploadResult {
@@ -175,7 +195,9 @@ export async function executeBalanceUploadStep({
   const previous = readStoredBalanceBaseline(accountService.getAccountData(integrationId, sourceAccountId));
   const reportBalanceChange = (): BalanceChangeData => {
     const balanceChange = buildBalanceChange({
-      previous, newBalance: monarchBalance as number, accountType: summaryAccountType,
+      previous,
+      newBalance: monarchBalance as number,
+      accountType: summaryAccountType,
     });
     progressDialog?.updateBalanceChange(sourceAccountId, balanceChange);
     return balanceChange;
@@ -223,7 +245,10 @@ export async function executeBalanceUploadStep({
         progressDialog.updateStepStatus(sourceAccountId, 'balance', 'success', dayLabel);
       }
       return {
-        success: true, message: dayLabel, monarchBalance, balanceChange: reportBalanceChange(),
+        success: true,
+        message: dayLabel,
+        monarchBalance,
+        balanceChange: reportBalanceChange(),
       };
     }
 
@@ -262,7 +287,10 @@ export async function executeBalanceUploadStep({
       progressDialog.updateStepStatus(sourceAccountId, 'balance', 'success', formatted);
     }
     return {
-      success: true, message: formatted, monarchBalance, balanceChange: reportBalanceChange(),
+      success: true,
+      message: formatted,
+      monarchBalance,
+      balanceChange: reportBalanceChange(),
     };
   }
 

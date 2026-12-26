@@ -43,9 +43,7 @@ export function buildApexActionPayload(options: {
   params?: Record<string, unknown>;
   namespace?: string;
 }): Record<string, unknown> {
-  const {
-    id, classname, method, params, namespace = '',
-  } = options;
+  const { id, classname, method, params, namespace = '' } = options;
 
   const actionParams: Record<string, unknown> = {
     namespace,
@@ -62,12 +60,14 @@ export function buildApexActionPayload(options: {
   }
 
   return {
-    actions: [{
-      id,
-      descriptor: 'aura://ApexActionController/ACTION$execute',
-      callingDescriptor: 'UNKNOWN',
-      params: actionParams,
-    }],
+    actions: [
+      {
+        id,
+        descriptor: 'aura://ApexActionController/ACTION$execute',
+        callingDescriptor: 'UNKNOWN',
+        params: actionParams,
+      },
+    ],
   };
 }
 
@@ -85,9 +85,7 @@ function parseAuraResponse(rawResponse: string): any {
   try {
     return JSON.parse(stripResponseWrapper(rawResponse));
   } catch (error) {
-    throw new CanadaLifeApiError(
-      `Canada Life sent a response that is not JSON: ${(error as Error).message}`, null,
-    );
+    throw new CanadaLifeApiError(`Canada Life sent a response that is not JSON: ${(error as Error).message}`, null);
   }
 }
 
@@ -142,7 +140,7 @@ async function postAuraRequest(
 export async function makeAuraApiCall(
   payload: Record<string, unknown>,
   options: AuraApiCallOptions = {},
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): Promise<any> {
   const auraToken = await waitForToken();
   if (!auraToken) {

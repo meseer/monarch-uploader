@@ -1,4 +1,8 @@
-import { parseContractsFromLinks, parseContractsFromOverlay, parsePid } from '../../../src/integrations/ia/source/contracts';
+import {
+  parseContractsFromLinks,
+  parseContractsFromOverlay,
+  parsePid,
+} from '../../../src/integrations/ia/source/contracts';
 
 describe('parsePid', () => {
   it('reads the person-level id from portal links', () => {

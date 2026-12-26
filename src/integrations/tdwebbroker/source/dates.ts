@@ -32,9 +32,10 @@ export function tdDate(value: unknown): string | null {
 export function easternOffset(date: string): string {
   // Noon UTC on that date is the same calendar day in Toronto.
   const instant = new Date(`${date}T12:00:00Z`);
-  const name = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', timeZoneName: 'shortOffset' })
-    .formatToParts(instant)
-    .find((part) => part.type === 'timeZoneName')?.value || 'GMT-5';
+  const name =
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', timeZoneName: 'shortOffset' })
+      .formatToParts(instant)
+      .find((part) => part.type === 'timeZoneName')?.value || 'GMT-5';
   const match = name.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
   if (!match) return '-0500';
   return `${match[1]}${match[2].padStart(2, '0')}${match[3] || '00'}`;

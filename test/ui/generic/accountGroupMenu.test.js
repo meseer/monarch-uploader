@@ -15,9 +15,16 @@ const menu = () => byId('generic-account-group-menu');
 function render(options = {}) {
   const onGroupClick = vi.fn();
   document.body.innerHTML = '<div id="monarch-uploader-test" style="font-family: TestFont"></div>';
-  byId('monarch-uploader-test').appendChild(createUploadButton({
-    isAuthenticated: true, institutionName: 'Test', onUploadClick: vi.fn(), accountGroups: GROUPS, onGroupClick, ...options,
-  }));
+  byId('monarch-uploader-test').appendChild(
+    createUploadButton({
+      isAuthenticated: true,
+      institutionName: 'Test',
+      onUploadClick: vi.fn(),
+      accountGroups: GROUPS,
+      onGroupClick,
+      ...options,
+    }),
+  );
   return onGroupClick;
 }
 
@@ -40,8 +47,10 @@ describe('account group menu', () => {
     expect(menu().style.position).toBe('fixed');
     expect(menu().style.fontFamily).toBe('TestFont');
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect([...menu().querySelectorAll('[role="menuitem"]')].map((item) => item.id))
-      .toEqual(['generic-account-group-item-cash', 'generic-account-group-item-investing']);
+    expect([...menu().querySelectorAll('[role="menuitem"]')].map((item) => item.id)).toEqual([
+      'generic-account-group-item-cash',
+      'generic-account-group-item-investing',
+    ]);
     expect(byId('generic-account-group-label-cash').textContent).toBe('Sync Cash only');
     expect(byId('generic-account-group-description-investing').textContent).toBe('Brokerage');
   });

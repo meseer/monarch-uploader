@@ -102,21 +102,23 @@ describe('webull syncHooks', () => {
     expect(await syncHooks.resolveCategories(processed.settled)).toBe(processed.settled);
 
     expect(syncHooks.buildTransactionNotes(tradeTx)).toBe('BUY 5 FOO (LMT @ 20, Filled)');
-    expect(syncHooks.buildTransactionNotes(tradeTx, { storeTransactionDetailsInNotes: false }))
-      .toBe('BUY 5 FOO (LMT @ 20, Filled)');
-    expect(syncHooks.buildTransactionNotes(tradeTx, { storeTransactionDetailsInNotes: true }))
-      .toContain('order ord-1');
+    expect(syncHooks.buildTransactionNotes(tradeTx, { storeTransactionDetailsInNotes: false })).toBe(
+      'BUY 5 FOO (LMT @ 20, Filled)',
+    );
+    expect(syncHooks.buildTransactionNotes(tradeTx, { storeTransactionDetailsInNotes: true })).toContain('order ord-1');
   });
 
   it('builds reconstructed balance history and suggests start date from oldest activity or statement', async () => {
     expect(syncHooks.buildBalanceHistory({ currentBalance: null, invertBalance: true })).toBeNull();
-    expect(syncHooks.buildBalanceHistory({
-      currentBalance: 1000,
-      metadata: { cashFlows: [{ date: '2026-05-14', amount: 200 }] },
-      fromDate: '2026-05-13',
-      invertBalance: true,
-      today: '2026-05-15',
-    })).toEqual([
+    expect(
+      syncHooks.buildBalanceHistory({
+        currentBalance: 1000,
+        metadata: { cashFlows: [{ date: '2026-05-14', amount: 200 }] },
+        fromDate: '2026-05-13',
+        invertBalance: true,
+        today: '2026-05-15',
+      }),
+    ).toEqual([
       { date: '2026-05-13', amount: 800 },
       { date: '2026-05-14', amount: 1000 },
       { date: '2026-05-15', amount: 1000 },
@@ -125,21 +127,25 @@ describe('webull syncHooks', () => {
     // suggestStartDate picks earliest across orders, funding transfers, and monthly statements
     const tOrder = new Date(2026, 3, 10, 12, 0, 0).getTime();
     const apiWithActivity = {
-      getOrders: vi.fn(async () => [{
-        id: 'ord-1',
-        status: 'Filled',
-        action: 'BUY',
-        filledAmount: '100',
-        filledTime0: tOrder,
-        ticker: { symbol: 'FOO', currencyCode: 'CAD' },
-      }]),
-      getFundingTransfers: vi.fn(async () => [{
-        transferId: 'tr-1',
-        direction: 'INCOMING',
-        status: 'COMPLETED',
-        amount: '500',
-        finishTime: '2026-02-05',
-      }]),
+      getOrders: vi.fn(async () => [
+        {
+          id: 'ord-1',
+          status: 'Filled',
+          action: 'BUY',
+          filledAmount: '100',
+          filledTime0: tOrder,
+          ticker: { symbol: 'FOO', currencyCode: 'CAD' },
+        },
+      ]),
+      getFundingTransfers: vi.fn(async () => [
+        {
+          transferId: 'tr-1',
+          direction: 'INCOMING',
+          status: 'COMPLETED',
+          amount: '500',
+          finishTime: '2026-02-05',
+        },
+      ]),
       getStatementDates: vi.fn(async () => ['2026-03']),
     };
     expect(await syncHooks.suggestStartDate(apiWithActivity, '1000001234')).toEqual({
@@ -149,15 +155,19 @@ describe('webull syncHooks', () => {
 
     // Picks earliest monthly statement when it predates the oldest trade/funding record
     const apiStmtEarlier = {
-      getOrders: vi.fn(async () => [{
-        id: 'ord-1',
-        status: 'Filled',
-        action: 'BUY',
-        filledAmount: '100',
-        filledTime0: tOrder,
-        ticker: { symbol: 'FOO', currencyCode: 'CAD' },
-      }]),
-      getFundingTransfers: vi.fn(async () => { throw new Error('boom'); }),
+      getOrders: vi.fn(async () => [
+        {
+          id: 'ord-1',
+          status: 'Filled',
+          action: 'BUY',
+          filledAmount: '100',
+          filledTime0: tOrder,
+          ticker: { symbol: 'FOO', currencyCode: 'CAD' },
+        },
+      ]),
+      getFundingTransfers: vi.fn(async () => {
+        throw new Error('boom');
+      }),
       getStatementDates: vi.fn(async () => ['2026-01', '2025-12']),
     };
     expect(await syncHooks.suggestStartDate(apiStmtEarlier, '1000001234')).toEqual({
@@ -166,12 +176,18 @@ describe('webull syncHooks', () => {
     });
 
     // Returns null on API error
-    const apiError = { getOrders: vi.fn(async () => { throw new Error('network'); }) };
+    const apiError = {
+      getOrders: vi.fn(async () => {
+        throw new Error('network');
+      }),
+    };
     expect(await syncHooks.suggestStartDate(apiError, '1000001234')).toBeNull();
   });
 
   it('reports unrecognized PDF format and statement download errors without breaking the sync', async () => {
-    const unknownPdf = new TextEncoder().encode('%PDF-1.4\n1 0 obj\n<< >>\nstream\nBT 1 0 0 1 10 10 Tm (Unknown Layout) Tj ET\nendstream\nendobj\n%%EOF').buffer;
+    const unknownPdf = new TextEncoder().encode(
+      '%PDF-1.4\n1 0 obj\n<< >>\nstream\nBT 1 0 0 1 10 10 Tm (Unknown Layout) Tj ET\nendstream\nendobj\n%%EOF',
+    ).buffer;
     const onProgress = vi.fn();
 
     const apiMixed = {
@@ -196,7 +212,9 @@ describe('webull syncHooks', () => {
     const apiListFail = {
       getOrders: vi.fn(async () => []),
       getFundingTransfers: vi.fn(async () => []),
-      listStatements: vi.fn(async () => { throw new Error('session expired'); }),
+      listStatements: vi.fn(async () => {
+        throw new Error('session expired');
+      }),
       downloadStatementPdf: vi.fn(),
     };
     const resListFail = await syncHooks.fetchTransactions(apiListFail, '1000001234', '2026-06-01', { onProgress });
@@ -205,26 +223,38 @@ describe('webull syncHooks', () => {
     expect(resListFail.invalid[0].reasons[0]).toMatch(/Could not fetch Webull monthly statements.*session expired/i);
 
     // No statement API methods & empty statement list both return cleanly with 0 invalid items
-    const resNoApi = await syncHooks.fetchTransactions({ getOrders: vi.fn(async () => []) }, '1000001234', '2026-06-01', { onProgress });
+    const resNoApi = await syncHooks.fetchTransactions(
+      { getOrders: vi.fn(async () => []) },
+      '1000001234',
+      '2026-06-01',
+      { onProgress },
+    );
     expect(resNoApi.invalid).toEqual([]);
-    const resEmptyList = await syncHooks.fetchTransactions({
-      getOrders: vi.fn(async () => []),
-      getFundingTransfers: vi.fn(async () => []),
-      listStatements: vi.fn(async () => []),
-      downloadStatementPdf: vi.fn(),
-    }, '1000001234', '2026-06-01', { onProgress });
+    const resEmptyList = await syncHooks.fetchTransactions(
+      {
+        getOrders: vi.fn(async () => []),
+        getFundingTransfers: vi.fn(async () => []),
+        listStatements: vi.fn(async () => []),
+        downloadStatementPdf: vi.fn(),
+      },
+      '1000001234',
+      '2026-06-01',
+      { onProgress },
+    );
     expect(resEmptyList.invalid).toEqual([]);
   });
 
   it('builds account entries', () => {
-    expect(syncHooks.buildAccountEntry({
-      accountId: '1000001234',
-      secAccountId: '123456789012345678',
-      customerType: 'CASH',
-      accountType: 'CASH',
-      currency: 'CAD',
-      displayName: 'Webull Cash (1234)',
-    })).toEqual({
+    expect(
+      syncHooks.buildAccountEntry({
+        accountId: '1000001234',
+        secAccountId: '123456789012345678',
+        customerType: 'CASH',
+        accountType: 'CASH',
+        currency: 'CAD',
+        displayName: 'Webull Cash (1234)',
+      }),
+    ).toEqual({
       id: '1000001234',
       accountId: '1000001234',
       customerType: 'CASH',

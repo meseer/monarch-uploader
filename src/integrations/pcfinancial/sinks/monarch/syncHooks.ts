@@ -4,7 +4,10 @@ import type { SyncCallbacks, SyncHooks } from '../../../types';
 import { resolvePcFinancialCategories, type CategorizableTransaction } from './categories';
 import { getPendingIdFields, loadUploadedPendingIds, resolveMatchDates } from './pendingMatching';
 import type {
-  PcFinancialAccount, PcFinancialApiClient, PcFinancialPendingTransaction, PcFinancialTransaction,
+  PcFinancialAccount,
+  PcFinancialApiClient,
+  PcFinancialPendingTransaction,
+  PcFinancialTransaction,
 } from '../../source/api';
 
 export interface ProcessedPcFinancialTransaction extends Record<string, unknown> {
@@ -56,7 +59,9 @@ export function getLocalTransactionDate(
   const parsed = typeof tx.transactionTimestamp === 'string' ? new Date(tx.transactionTimestamp) : null;
   if (!parsed || Number.isNaN(parsed.getTime())) return tx.postedDate;
   // The en-CA locale formats dates as YYYY-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(parsed);
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    parsed,
+  );
 }
 
 /** Return a trimmed non-empty string, or null. */
@@ -105,8 +110,9 @@ const syncHooks: SyncHooks = {
     onProgress('Fetching pending transactions...');
     const pending = await client.getPendingTransactions(accountId);
     // Posted-but-unsettled records join the authorizations, oldest-first.
-    const allPending = [...posted.unsettled, ...pending.transactions]
-      .sort((a, b) => a.authorizedTimestamp.localeCompare(b.authorizedTimestamp));
+    const allPending = [...posted.unsettled, ...pending.transactions].sort((a, b) =>
+      a.authorizedTimestamp.localeCompare(b.authorizedTimestamp),
+    );
     const uploadedIds = loadUploadedPendingIds(accountId);
     return {
       settled: await resolveMatchDates(posted.transactions, uploadedIds),
@@ -124,14 +130,16 @@ const syncHooks: SyncHooks = {
     const settledTx = settled as Array<PcFinancialTransaction & { pendingIdUploaded?: boolean }>;
     const notYetUploaded = settledTx.filter((tx) => tx.pendingIdUploaded !== true);
     if (notYetUploaded.length < settledTx.length) {
-      debugLog(`[PC Financial hooks] Skipped ${settledTx.length - notYetUploaded.length} settled transaction(s) already in Monarch as pending`);
+      debugLog(
+        `[PC Financial hooks] Skipped ${settledTx.length - notYetUploaded.length} settled transaction(s) already in Monarch as pending`,
+      );
     }
     return {
       settled: notYetUploaded.map((tx) => processTransaction(tx)),
       pending: includePending
         ? pendingWithIds
-          .filter((tx) => Boolean(tx.generatedId))
-          .map((tx) => processTransaction(tx, undefined, tx.generatedId as string))
+            .filter((tx) => Boolean(tx.generatedId))
+            .map((tx) => processTransaction(tx, undefined, tx.generatedId as string))
         : [],
     };
   },
@@ -181,7 +189,9 @@ const syncHooks: SyncHooks = {
       accountSubtype: pcAccount.accountSubtype,
       productType: pcAccount.productType,
       productCode: pcAccount.productCode,
-      ...(pcAccount.maskedCardNumber ? { maskedCardNumber: pcAccount.maskedCardNumber, endingIn: pcAccount.maskedCardNumber } : {}),
+      ...(pcAccount.maskedCardNumber
+        ? { maskedCardNumber: pcAccount.maskedCardNumber, endingIn: pcAccount.maskedCardNumber }
+        : {}),
       ...(pcAccount.dateOpened ? { dateOpened: pcAccount.dateOpened } : {}),
       nickname: pcAccount.displayName,
       displayName: pcAccount.displayName,

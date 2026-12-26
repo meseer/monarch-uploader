@@ -22,7 +22,12 @@ const README = `# Title
 describe('release notes', () => {
   test('group commits by type and only count dependency updates', () => {
     const { sections, dependencyUpdates } = groupCommits([
-      'fix: a "quoted" fix (#4)', 'feat(ui)!: a feature (#3)', 'deps-dev(deps-dev): bump x (#2)', 'ci(deps): bump y', 'refactor: tidy (#1)', 'No prefix',
+      'fix: a "quoted" fix (#4)',
+      'feat(ui)!: a feature (#3)',
+      'deps-dev(deps-dev): bump x (#2)',
+      'ci(deps): bump y',
+      'refactor: tidy (#1)',
+      'No prefix',
     ]);
 
     expect(sections).toEqual([
@@ -40,7 +45,9 @@ describe('release notes', () => {
 
   test('list every registered integration of the real README', () => {
     const root = path.resolve(__dirname, '../..');
-    const integrations = fs.readdirSync(path.join(root, 'src/integrations'), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+    const integrations = fs
+      .readdirSync(path.join(root, 'src/integrations'), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory());
     expect(parseInstitutions(fs.readFileSync(path.join(root, 'README.md'), 'utf8'))).toHaveLength(integrations.length);
   });
 

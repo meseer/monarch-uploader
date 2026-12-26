@@ -60,14 +60,30 @@ vi.mock('../../../src/services/common/pendingReconciliation', () => ({
   collectMonarchPendingIds: vi.fn(() => new Set()),
   fetchMonarchPendingTransactions: vi.fn(),
   reconcileFetchedPendingTransactions: vi.fn(),
-  separateAndDeduplicateTransactions: vi.fn(({ settled, pending }) => Promise.resolve({
-    settled, pending, duplicatesRemoved: 0, settledIdMap: new Map(), pendingIdMap: new Map(),
-  })),
+  separateAndDeduplicateTransactions: vi.fn(({ settled, pending }) =>
+    Promise.resolve({
+      settled,
+      pending,
+      duplicatesRemoved: 0,
+      settledIdMap: new Map(),
+      pendingIdMap: new Map(),
+    }),
+  ),
   formatReconciliationMessage: vi.fn(() => 'No pending transactions'),
 }));
 vi.mock('../../../src/utils/csv', () => ({
   convertToCSV: vi.fn(() => 'Date,Merchant\n2024-01-15,Amazon'),
-  MONARCH_CSV_COLUMNS: ['Date', 'Merchant', 'Category', 'Account', 'Original Statement', 'Notes', 'Amount', 'Tags', 'Owner'],
+  MONARCH_CSV_COLUMNS: [
+    'Date',
+    'Merchant',
+    'Category',
+    'Account',
+    'Original Statement',
+    'Notes',
+    'Amount',
+    'Tags',
+    'Owner',
+  ],
   MONARCH_CSV_COLUMNS_WITHOUT_ID: ['Date', 'Merchant'],
   buildMonarchTags: vi.fn(() => ''),
   resolveNotesTransactionId: vi.fn(() => ''),
@@ -84,9 +100,17 @@ vi.mock('../../../src/services/common/cardholders', () => ({
 }));
 
 vi.mock('../../../src/services/common/ownerSync', () => ({
-  syncTransactionOwners: vi.fn(() => Promise.resolve({
-    success: true, updated: 1, alreadyOwned: 0, unmatched: 0, failed: 0, deferred: 0, error: null,
-  })),
+  syncTransactionOwners: vi.fn(() =>
+    Promise.resolve({
+      success: true,
+      updated: 1,
+      alreadyOwned: 0,
+      unmatched: 0,
+      failed: 0,
+      deferred: 0,
+      error: null,
+    }),
+  ),
   buildOwnerResolver: vi.fn(() => () => 'user-1'),
   formatOwnerSyncMessage: vi.fn(() => '1 owner set'),
 }));
@@ -106,11 +130,13 @@ const createProgressDialog = () => ({
 });
 
 const hooks = () => ({
-  fetchTransactions: vi.fn(() => Promise.resolve({
-    settled: [{ date: '2024-01-15', description: 'Amazon', amount: 10, referenceNumber: 'R1' }],
-    pending: [],
-    metadata: null,
-  })),
+  fetchTransactions: vi.fn(() =>
+    Promise.resolve({
+      settled: [{ date: '2024-01-15', description: 'Amazon', amount: 10, referenceNumber: 'R1' }],
+      pending: [],
+      metadata: null,
+    }),
+  ),
   processTransactions: vi.fn((settled) => ({
     settled: settled.map((tx) => ({ ...tx, isPending: false })),
     pending: [],
@@ -129,22 +155,26 @@ const manifest = (capabilities = {}) => ({
   displayName: 'Test',
   txIdPrefix: 'test-tx',
   capabilities: {
-    hasTransactions: true, hasCreditLimit: false, hasCardholders: true, ...capabilities,
+    hasTransactions: true,
+    hasCreditLimit: false,
+    hasCardholders: true,
+    ...capabilities,
   },
 });
 
-const run = async (progressDialog, overrides = {}) => syncAccount({
-  integrationId: 'test',
-  manifest: manifest(),
-  hooks: hooks(),
-  api: { getBalance: vi.fn(() => Promise.resolve({ currentBalance: 0 })) },
-  account: { accountId: 'acc-1' },
-  accountDisplayName: 'Test Card',
-  monarchAccount: { id: 'monarch-1' },
-  fromDate: '2024-01-01',
-  progressDialog,
-  ...overrides,
-});
+const run = async (progressDialog, overrides = {}) =>
+  syncAccount({
+    integrationId: 'test',
+    manifest: manifest(),
+    hooks: hooks(),
+    api: { getBalance: vi.fn(() => Promise.resolve({ currentBalance: 0 })) },
+    account: { accountId: 'acc-1' },
+    accountDisplayName: 'Test Card',
+    monarchAccount: { id: 'monarch-1' },
+    fromDate: '2024-01-01',
+    progressDialog,
+    ...overrides,
+  });
 
 /** Step keys handed to the progress dialog */
 const stepKeys = (progressDialog) => progressDialog.initSteps.mock.calls[0][1].map((s) => s.key);
@@ -204,10 +234,12 @@ describe('step list when owner mapping is on', () => {
   it('runs the owner sync pass', async () => {
     await run(createProgressDialog());
 
-    expect(syncTransactionOwners).toHaveBeenCalledWith(expect.objectContaining({
-      monarchAccountId: 'monarch-1',
-      txIdPrefix: 'test-tx',
-    }));
+    expect(syncTransactionOwners).toHaveBeenCalledWith(
+      expect.objectContaining({
+        monarchAccountId: 'monarch-1',
+        txIdPrefix: 'test-tx',
+      }),
+    );
   });
 
   it('builds the resolver from the collected owner assignments', async () => {
@@ -221,28 +253,36 @@ describe('step list when owner mapping is on', () => {
 
     await run(progressDialog);
 
-    expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
-      'acc-1', 'ownerSync', 'success', '1 owner set',
-    );
+    expect(progressDialog.updateStepStatus).toHaveBeenCalledWith('acc-1', 'ownerSync', 'success', '1 owner set');
   });
 
   it('marks the step as errored when the pass reports failure', async () => {
     syncTransactionOwners.mockResolvedValueOnce({
-      success: false, updated: 0, alreadyOwned: 0, unmatched: 0, failed: 0, deferred: 0, error: 'boom',
+      success: false,
+      updated: 0,
+      alreadyOwned: 0,
+      unmatched: 0,
+      failed: 0,
+      deferred: 0,
+      error: 'boom',
     });
     const progressDialog = createProgressDialog();
 
     await run(progressDialog);
 
-    expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
-      'acc-1', 'ownerSync', 'error', expect.any(String),
-    );
+    expect(progressDialog.updateStepStatus).toHaveBeenCalledWith('acc-1', 'ownerSync', 'error', expect.any(String));
   });
 
   it('still uploads the balance after an owner sync failure', async () => {
     const { executeBalanceUploadStep } = balanceUploadModule;
     syncTransactionOwners.mockResolvedValueOnce({
-      success: false, updated: 0, alreadyOwned: 0, unmatched: 0, failed: 0, deferred: 0, error: 'boom',
+      success: false,
+      updated: 0,
+      alreadyOwned: 0,
+      unmatched: 0,
+      failed: 0,
+      deferred: 0,
+      error: 'boom',
     });
 
     const result = await run(createProgressDialog());

@@ -24,13 +24,7 @@ import type { HouseholdMember } from '../../api/monarchHousehold';
  * chose the mapping (including choosing "Shared"), and `unresolved` means no
  * candidate was found.
  */
-export type CardholderMatchType =
-  | 'exact-name'
-  | 'exact-display'
-  | 'initial'
-  | 'first-name'
-  | 'manual'
-  | 'unresolved';
+export type CardholderMatchType = 'exact-name' | 'exact-display' | 'initial' | 'first-name' | 'manual' | 'unresolved';
 
 /** A suggested cardholder → member match */
 export interface CardholderMatch {
@@ -143,19 +137,19 @@ export function findBestMemberMatch(
  */
 export function describeMatchType(matchType: CardholderMatchType): string {
   switch (matchType) {
-  case 'exact-name':
-    return 'Exact name match';
-  case 'exact-display':
-    return 'Matched display name';
-  case 'initial':
-    return 'Matched first name + last initial';
-  case 'first-name':
-    return 'Matched first name';
-  case 'manual':
-    return 'Set manually';
-  case 'unresolved':
-  default:
-    return 'Not mapped';
+    case 'exact-name':
+      return 'Exact name match';
+    case 'exact-display':
+      return 'Matched display name';
+    case 'initial':
+      return 'Matched first name + last initial';
+    case 'first-name':
+      return 'Matched first name';
+    case 'manual':
+      return 'Set manually';
+    case 'unresolved':
+    default:
+      return 'Not mapped';
   }
 }
 

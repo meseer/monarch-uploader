@@ -60,11 +60,7 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
         });
       });
 
-      const result = await wealthsimpleApi.makeGraphQLQuery(
-        'FetchAllAccounts',
-        'query { ... }',
-        {},
-      );
+      const result = await wealthsimpleApi.makeGraphQLQuery('FetchAllAccounts', 'query { ... }', {});
 
       expect(result).toEqual(mockResponse.data);
       expect(GM_xmlhttpRequest).toHaveBeenCalledWith(
@@ -128,9 +124,9 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
     it('should throw error when not authenticated', async () => {
       setupWealthsimpleAuth(null);
 
-      await expect(
-        wealthsimpleApi.makeGraphQLQuery('TestQuery', 'query { ... }', {}),
-      ).rejects.toThrow('Wealthsimple auth token not found');
+      await expect(wealthsimpleApi.makeGraphQLQuery('TestQuery', 'query { ... }', {})).rejects.toThrow(
+        'Wealthsimple auth token not found',
+      );
     });
 
     it('should reject with an expired-token error on 401 without touching storage', async () => {
@@ -145,9 +141,9 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
         onload({ status: 401 });
       });
 
-      await expect(
-        wealthsimpleApi.makeGraphQLQuery('TestQuery', 'query { ... }', {}),
-      ).rejects.toThrow('Auth token expired');
+      await expect(wealthsimpleApi.makeGraphQLQuery('TestQuery', 'query { ... }', {})).rejects.toThrow(
+        'Auth token expired',
+      );
 
       // Nothing is stored, so there is nothing to clear
       expect(GM_setValue).not.toHaveBeenCalled();
@@ -163,10 +159,7 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
       });
 
       const errorResponse = {
-        errors: [
-          { message: 'Field not found' },
-          { message: 'Invalid query' },
-        ],
+        errors: [{ message: 'Field not found' }, { message: 'Invalid query' }],
       };
 
       GM_xmlhttpRequest.mockImplementation(({ onload }) => {
@@ -176,9 +169,9 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
         });
       });
 
-      await expect(
-        wealthsimpleApi.makeGraphQLQuery('TestQuery', 'query { ... }', {}),
-      ).rejects.toThrow('GraphQL Error: Field not found, Invalid query');
+      await expect(wealthsimpleApi.makeGraphQLQuery('TestQuery', 'query { ... }', {})).rejects.toThrow(
+        'GraphQL Error: Field not found, Invalid query',
+      );
     });
 
     it('should handle network errors', async () => {
@@ -193,9 +186,7 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
         onerror(new Error('Network failure'));
       });
 
-      await expect(
-        wealthsimpleApi.makeGraphQLQuery('TestQuery', 'query { ... }', {}),
-      ).rejects.toThrow('Network error');
+      await expect(wealthsimpleApi.makeGraphQLQuery('TestQuery', 'query { ... }', {})).rejects.toThrow('Network error');
     });
   });
 
@@ -520,9 +511,7 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
         });
       });
 
-      await expect(wealthsimpleApi.fetchAccounts()).rejects.toThrow(
-        'Server error',
-      );
+      await expect(wealthsimpleApi.fetchAccounts()).rejects.toThrow('Server error');
     });
   });
 
@@ -597,16 +586,19 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
 
     it('should thread the endCursor into the next page request', async () => {
       const requests = [];
-      mockPages([
-        {
-          edges: [buildEdge('acc-1')],
-          pageInfo: { hasNextPage: true, endCursor: 'cursor-abc' },
-        },
-        {
-          edges: [buildEdge('acc-2')],
-          pageInfo: { hasNextPage: false, endCursor: null },
-        },
-      ], requests);
+      mockPages(
+        [
+          {
+            edges: [buildEdge('acc-1')],
+            pageInfo: { hasNextPage: true, endCursor: 'cursor-abc' },
+          },
+          {
+            edges: [buildEdge('acc-2')],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        ],
+        requests,
+      );
 
       await wealthsimpleApi.fetchAccounts();
 
@@ -632,9 +624,7 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
     });
 
     it('should stop after one page when pageInfo is absent', async () => {
-      mockPages([
-        { edges: [buildEdge('acc-1')] },
-      ]);
+      mockPages([{ edges: [buildEdge('acc-1')] }]);
 
       const result = await wealthsimpleApi.fetchAccounts();
 
@@ -760,17 +750,18 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
       let call = 0;
       GM_xmlhttpRequest.mockImplementation(({ onload }) => {
         call += 1;
-        const body = call === 1
-          ? {
-            identity: {
-              id: 'identity-123',
-              accounts: {
-                edges: [buildEdge('acc-1')],
-                pageInfo: { hasNextPage: true, endCursor: 'cursor-1' },
-              },
-            },
-          }
-          : {};
+        const body =
+          call === 1
+            ? {
+                identity: {
+                  id: 'identity-123',
+                  accounts: {
+                    edges: [buildEdge('acc-1')],
+                    pageInfo: { hasNextPage: true, endCursor: 'cursor-1' },
+                  },
+                },
+              }
+            : {};
         onload({
           status: 200,
           responseText: JSON.stringify({ data: body }),
@@ -841,7 +832,7 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
       expect(acc1Balance.currency).toBe('CAD');
       expect(acc1Balance.amount).toBeCloseTo(96780.95, 2);
       expect(result.balances.get('acc-2')).toEqual({
-        amount: 45000.50,
+        amount: 45000.5,
         currency: 'CAD',
       });
     });
@@ -868,9 +859,7 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
         }
       });
 
-      const accounts = [
-        { id: 'cc-1', type: 'CREDIT_CARD', currency: 'CAD' },
-      ];
+      const accounts = [{ id: 'cc-1', type: 'CREDIT_CARD', currency: 'CAD' }];
       const result = await wealthsimpleApi.fetchAccountBalances(accounts);
 
       expect(result.success).toBe(true);
@@ -939,7 +928,7 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
       });
       // Investment account balance stays positive
       expect(result.balances.get('tfsa-1')).toEqual({
-        amount: 50000.00,
+        amount: 50000.0,
         currency: 'CAD',
       });
     });
@@ -980,7 +969,7 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
 
       expect(result.success).toBe(true);
       expect(result.balances.get('acc-1')).toEqual({
-        amount: 1000.00,
+        amount: 1000.0,
         currency: 'CAD',
       });
       expect(result.balances.get('acc-2')).toBeNull();
@@ -1120,8 +1109,7 @@ describe('Wealthsimple API Client - Queries & Accounts', () => {
       expect(result.success).toBe(true);
       expect(result.balances.get('cc-1').currency).toBe('CAD');
       // Balance should be negated
-      expect(result.balances.get('cc-1').amount).toBe(-100.00);
+      expect(result.balances.get('cc-1').amount).toBe(-100.0);
     });
   });
-
 });

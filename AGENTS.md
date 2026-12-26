@@ -69,7 +69,7 @@ See `VERSIONING.md` for full details and examples.
 npm run build:full
 ```
 
-This single command runs: clean → lint → typecheck → knip → tests with coverage
+This single command runs: clean → lint → format check → typecheck → knip → tests with coverage
 thresholds → patch coverage check → Vite production build.
 
 All steps must complete with **zero errors**. Fix warnings even when the build
@@ -82,6 +82,7 @@ If it fails, fix the root cause and re-run.
 | Command | Purpose |
 |---------|---------|
 | `npm run lint` | Oxlint checks, configured in `.oxlintrc.json` (`npm run lint:fix` for auto-fixable issues) |
+| `npm run format:check` | oxfmt formatting check, configured in `.oxfmtrc.json` (`npm run format` rewrites files) |
 | `npm run typecheck` | TypeScript type checking (`tsc --noEmit`) |
 | `npm run knip` | Unused files, dependencies and unresolved imports |
 | `npm test` | Vitest test suite |
@@ -109,6 +110,12 @@ three ways from that one number: by Codecov's `codecov/patch` status, by
 `npm run coverage:patch` in `build:full`, and by the same script inside the
 required `test (24.x)` CI check. When it fails, the script lists the missed and
 partial lines.
+
+The script compares each modified source file with its base version as oxfmt
+would write it, so a line that was only reformatted does not count
+([ADR-016](docs/decisions/016-format-with-oxfmt.md)). Codecov's own status
+cannot do this, so it may report a lower number on a change that reformats
+code; the required check is the script's.
 
 ### Test File Locations
 

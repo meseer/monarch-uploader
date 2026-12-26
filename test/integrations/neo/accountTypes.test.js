@@ -2,10 +2,7 @@
  * Tests for the shared Neo deposit account types table.
  */
 
-import {
-  getDepositProductInfo,
-  SUPPORTED_DEPOSIT_CATEGORIES,
-} from '../../../src/integrations/neo/accountTypes';
+import { getDepositProductInfo, SUPPORTED_DEPOSIT_CATEGORIES } from '../../../src/integrations/neo/accountTypes';
 import manifest from '../../../src/integrations/neo/manifest';
 
 // The manifest is a declaration and must load without the API client. If it
@@ -32,9 +29,12 @@ describe('Neo deposit account types', () => {
   });
 
   it('lets the manifest load and resolve defaults without the API client', () => {
-    expect(manifest.accountDefaultsForAccount({ accountType: 'depository', category: 'HISA', productName: 'SAVINGS' }))
-      .toEqual(expect.objectContaining({
+    expect(
+      manifest.accountDefaultsForAccount({ accountType: 'depository', category: 'HISA', productName: 'SAVINGS' }),
+    ).toEqual(
+      expect.objectContaining({
         accountCreateDefaults: expect.objectContaining({ defaultSubtype: 'savings' }),
-      }));
+      }),
+    );
   });
 });

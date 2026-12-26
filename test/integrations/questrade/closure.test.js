@@ -15,14 +15,29 @@ import { START, respond, stored } from './closureScenarios';
 import { ALL_SCOPES, addSession } from './helpers';
 
 vi.mock('../../../src/api/monarch', () => ({
-  default: { uploadBalance: vi.fn(async () => true), uploadTransactions: vi.fn(async () => true), getHoldings: vi.fn(async () => null), closeAccount: vi.fn() },
+  default: {
+    uploadBalance: vi.fn(async () => true),
+    uploadTransactions: vi.fn(async () => true),
+    getHoldings: vi.fn(async () => null),
+    closeAccount: vi.fn(),
+  },
 }));
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
-vi.mock('../../../src/ui/components/fistfulOffer', () => ({ offerFistfulBeforeFirstSync: vi.fn(), showFistfulDuringSync: vi.fn() }));
+vi.mock('../../../src/ui/components/fistfulOffer', () => ({
+  offerFistfulBeforeFirstSync: vi.fn(),
+  showFistfulDuringSync: vi.fn(),
+}));
 vi.mock('../../../src/ui/components/closedAccountsDialog', () => ({ showClosedAccountsDialog: vi.fn() }));
 vi.mock('../../../src/ui/components/progressDialog', () => ({
   showProgressDialog: () => ({
-    initSteps: vi.fn(), updateStepStatus: vi.fn(), updateProgress: vi.fn(), updateBalanceChange: vi.fn(), onCancel: vi.fn(), isCancelled: () => false, hideCancel: vi.fn(), showSummary: vi.fn(),
+    initSteps: vi.fn(),
+    updateStepStatus: vi.fn(),
+    updateProgress: vi.fn(),
+    updateBalanceChange: vi.fn(),
+    onCancel: vi.fn(),
+    isCancelled: () => false,
+    hideCancel: vi.fn(),
+    showSummary: vi.fn(),
   }),
 }));
 
@@ -36,25 +51,45 @@ async function sync(scenario) {
   const api = questrade.createApi(createGMHttpClient());
   const listed = await api.getAccountsSummary();
   const closures = await planClosures({
-    integrationId: 'questrade', displayName: 'Questrade', accountKeyName: manifest.accountKeyName, policy: manifest.accountClosure, listed,
+    integrationId: 'questrade',
+    displayName: 'Questrade',
+    accountKeyName: manifest.accountKeyName,
+    policy: manifest.accountClosure,
+    listed,
   });
   return syncAccountsTogether({
-    integrationId: 'questrade', manifest, hooks: syncHooks, api, closures, accounts: listed.map((account) => ({ account, accountDisplayName: account.displayName })),
+    integrationId: 'questrade',
+    manifest,
+    hooks: syncHooks,
+    api,
+    closures,
+    accounts: listed.map((account) => ({ account, accountDisplayName: account.displayName })),
   });
 }
 
 beforeAll(() => registerIntegration({ ...questrade, api: {}, auth: null }));
-afterAll(() => { unregisterIntegration('questrade'); });
+afterAll(() => {
+  unregisterIntegration('questrade');
+});
 beforeEach(() => {
   vi.clearAllMocks();
   storage.clear();
   storage.set('questrade_accounts_list', JSON.stringify(stored()));
-  GM_deleteValue.mockImplementation((key) => { storage.delete(key); });
+  GM_deleteValue.mockImplementation((key) => {
+    storage.delete(key);
+  });
   GM_getValue.mockImplementation((key, fallback) => storage.get(key) ?? fallback);
-  GM_setValue.mockImplementation((key, value) => { storage.set(key, value); });
+  GM_setValue.mockImplementation((key, value) => {
+    storage.set(key, value);
+  });
   addSession('all', { scope: ALL_SCOPES });
   monarchApi.closeAccount.mockResolvedValue({ deactivatedAt: START });
-  showClosedAccountsDialog.mockResolvedValue({ confirmed: true, selectedAccountIds: ['gone'], closeInMonarch: false, closedDate: START });
+  showClosedAccountsDialog.mockResolvedValue({
+    confirmed: true,
+    selectedAccountIds: ['gone'],
+    closeInMonarch: false,
+    closedDate: START,
+  });
 });
 
 it.each([
@@ -77,7 +112,11 @@ it.each([
   expect(gone().status === 'closed').toBe(closed);
   expect(gone().lastSyncDate !== START).toBe(closed);
   expect(monarchApi.uploadBalance.mock.calls.some(([id]) => id === 'm-gone')).toBe(hasBalance);
-  expect(gone().uploadedTransactions.map((tx) => tx.id).sort()).toEqual(transactionIds);
+  expect(
+    gone()
+      .uploadedTransactions.map((tx) => tx.id)
+      .sort(),
+  ).toEqual(transactionIds);
   expect(monarchApi.closeAccount).not.toHaveBeenCalled();
 });
 
@@ -87,13 +126,23 @@ it('closes nothing when the account list cannot be loaded', async () => {
 });
 
 it('leaves the account alone when the user says it is not closed', async () => {
-  showClosedAccountsDialog.mockResolvedValue({ confirmed: false, selectedAccountIds: [], closeInMonarch: false, closedDate: '' });
+  showClosedAccountsDialog.mockResolvedValue({
+    confirmed: false,
+    selectedAccountIds: [],
+    closeInMonarch: false,
+    closedDate: '',
+  });
   await sync('still answers with data');
   expect(gone()).toEqual(stored()[1]);
 });
 
 it('closes it in Monarch after the last data is in, and asks no more', async () => {
-  showClosedAccountsDialog.mockResolvedValue({ confirmed: true, selectedAccountIds: ['gone'], closeInMonarch: true, closedDate: START });
+  showClosedAccountsDialog.mockResolvedValue({
+    confirmed: true,
+    selectedAccountIds: ['gone'],
+    closeInMonarch: true,
+    closedDate: START,
+  });
   expect(await sync('still answers with data')).toMatchObject({ success: 1, failed: 0, closed: 1 });
   const [finalSync, zero] = monarchApi.uploadBalance.mock.calls.filter(([id]) => id === 'm-gone');
   expect(finalSync[1]).toContain('"100"');

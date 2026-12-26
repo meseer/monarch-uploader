@@ -53,7 +53,7 @@ describe('Questrade Transaction Rules', () => {
     });
 
     test('removes trailing zeroes', () => {
-      expect(formatNumber(100.5000)).toBe('100.5');
+      expect(formatNumber(100.5)).toBe('100.5');
     });
 
     test('removes trailing zeroes after decimal point', () => {
@@ -83,7 +83,7 @@ describe('Questrade Transaction Rules', () => {
     });
 
     test('formats positive amount', () => {
-      expect(formatAmount(100.50)).toBe('100.5');
+      expect(formatAmount(100.5)).toBe('100.5');
     });
 
     test('formats negative amount', () => {
@@ -174,7 +174,7 @@ describe('Questrade Transaction Rules', () => {
 
   describe('getTransactionAmount', () => {
     test('returns amount from details', () => {
-      const details = { net: { amount: 100.50 } };
+      const details = { net: { amount: 100.5 } };
       expect(getTransactionAmount(details)).toBe(100.5);
     });
 
@@ -305,16 +305,16 @@ describe('Questrade Transaction Rules', () => {
         const details = {
           transactionType: 'FX conversion',
           action: 'FXT',
-          net: { currencyCode: 'USD', amount: 100.00 },
+          net: { currencyCode: 'USD', amount: 100.0 },
           fx: {
-            baseCurrency: { currencyCode: 'CAD', amount: 135.00 },
+            baseCurrency: { currencyCode: 'CAD', amount: 135.0 },
             averageRate: 0.7407407407,
           },
         };
         const result = applyTransactionRule(tx, details);
         expect(result.category).toBe('Buy');
         expect(result.merchant).toBe('USD'); // non-CAD currency
-        expect(result.amountOverride).toBe(135.00); // fx.baseCurrency.amount
+        expect(result.amountOverride).toBe(135.0); // fx.baseCurrency.amount
         expect(result.currencyOverride).toBe('USD');
         expect(result.ruleId).toBe('fx-conversion-fxt');
       });
@@ -324,16 +324,16 @@ describe('Questrade Transaction Rules', () => {
         const details = {
           transactionType: 'FX conversion',
           action: 'FXT',
-          net: { currencyCode: 'USD', amount: -100.00 },
+          net: { currencyCode: 'USD', amount: -100.0 },
           fx: {
-            baseCurrency: { currencyCode: 'CAD', amount: -135.00 },
+            baseCurrency: { currencyCode: 'CAD', amount: -135.0 },
             averageRate: 0.7407407407,
           },
         };
         const result = applyTransactionRule(tx, details);
         expect(result.category).toBe('Sell');
         expect(result.merchant).toBe('USD'); // non-CAD currency
-        expect(result.amountOverride).toBe(-135.00); // fx.baseCurrency.amount
+        expect(result.amountOverride).toBe(-135.0); // fx.baseCurrency.amount
         expect(result.currencyOverride).toBe('USD');
         expect(result.ruleId).toBe('fx-conversion-fxt');
       });
@@ -343,9 +343,9 @@ describe('Questrade Transaction Rules', () => {
         const details = {
           transactionType: 'FX conversion',
           action: 'FXT',
-          net: { currencyCode: 'CAD', amount: 100.00 },
+          net: { currencyCode: 'CAD', amount: 100.0 },
           fx: {
-            baseCurrency: { currencyCode: 'CAD', amount: 135.00 },
+            baseCurrency: { currencyCode: 'CAD', amount: 135.0 },
             averageRate: 0.7407407407,
           },
         };
@@ -368,7 +368,7 @@ describe('Questrade Transaction Rules', () => {
     describe('Fees and Rebates', () => {
       test('FCH - Fee (negative amount)', () => {
         const tx = { transactionType: 'Fees and rebates', action: 'FCH' };
-        const details = { net: { amount: -10.00 } };
+        const details = { net: { amount: -10.0 } };
         const result = applyTransactionRule(tx, details);
         expect(result.category).toBe('Financial Fees');
         expect(result.merchant).toBe('Fee');
@@ -377,7 +377,7 @@ describe('Questrade Transaction Rules', () => {
 
       test('FCH - Rebate (positive amount)', () => {
         const tx = { transactionType: 'Fees and rebates', action: 'FCH' };
-        const details = { net: { amount: 5.00 } };
+        const details = { net: { amount: 5.0 } };
         const result = applyTransactionRule(tx, details);
         expect(result.category).toBe('Financial Fees');
         expect(result.merchant).toBe('Fee Rebate');
@@ -396,7 +396,7 @@ describe('Questrade Transaction Rules', () => {
     describe('Interest', () => {
       test('Interest income (positive amount)', () => {
         const tx = { transactionType: 'Interest', action: '' };
-        const details = { net: { amount: 25.00 } };
+        const details = { net: { amount: 25.0 } };
         const result = applyTransactionRule(tx, details);
         expect(result.category).toBe('Interest');
         expect(result.merchant).toBe('Interest');
@@ -405,7 +405,7 @@ describe('Questrade Transaction Rules', () => {
 
       test('Margin interest (negative amount)', () => {
         const tx = { transactionType: 'Interest', action: '' };
-        const details = { net: { amount: -15.00 } };
+        const details = { net: { amount: -15.0 } };
         const result = applyTransactionRule(tx, details);
         expect(result.category).toBe('Financial Fees');
         expect(result.merchant).toBe('Margin Interest');

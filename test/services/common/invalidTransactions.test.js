@@ -25,14 +25,15 @@ describe('formatInvalidTransactionsMessage', () => {
   });
 
   it('lists each invalid transaction with its reasons', () => {
-    expect(formatInvalidTransactionsMessage([
-      invalidTx(),
-      invalidTx({ id: 'tx-2', amount: -4.29, reasons: ['A', 'B'] }),
-    ])).toBe([
-      '2 transactions skipped, will retry next sync:',
-      '• 2026-11-30 · NO FRILLS · $73.32: Unknown debit/credit indicator (missing)',
-      '• 2026-11-30 · NO FRILLS · $4.29: A; B',
-    ].join('\n'));
+    expect(
+      formatInvalidTransactionsMessage([invalidTx(), invalidTx({ id: 'tx-2', amount: -4.29, reasons: ['A', 'B'] })]),
+    ).toBe(
+      [
+        '2 transactions skipped, will retry next sync:',
+        '• 2026-11-30 · NO FRILLS · $73.32: Unknown debit/credit indicator (missing)',
+        '• 2026-11-30 · NO FRILLS · $4.29: A; B',
+      ].join('\n'),
+    );
   });
 
   it('handles missing date, description, and amount', () => {
@@ -70,10 +71,12 @@ describe('resolveLastSyncDate', () => {
   });
 
   it('holds back to the earliest invalid transaction date', () => {
-    expect(resolveLastSyncDate({
-      ...base,
-      invalid: [invalidTx({ date: '2026-11-30' }), invalidTx({ date: '2026-11-25' })],
-    })).toBe('2026-11-25');
+    expect(
+      resolveLastSyncDate({
+        ...base,
+        invalid: [invalidTx({ date: '2026-11-30' }), invalidTx({ date: '2026-11-25' })],
+      }),
+    ).toBe('2026-11-25');
   });
 
   it('can move earlier than the previous lastSyncDate', () => {
@@ -85,9 +88,13 @@ describe('resolveLastSyncDate', () => {
   });
 
   it('falls back to fromDate on a first sync with an undated invalid transaction', () => {
-    expect(resolveLastSyncDate({
-      ...base, previousLastSyncDate: undefined, invalid: [invalidTx({ date: undefined })],
-    })).toBe('2026-11-01');
+    expect(
+      resolveLastSyncDate({
+        ...base,
+        previousLastSyncDate: undefined,
+        invalid: [invalidTx({ date: undefined })],
+      }),
+    ).toBe('2026-11-01');
   });
 
   it('never returns a date after today', () => {

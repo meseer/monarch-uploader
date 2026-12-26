@@ -9,10 +9,7 @@
  * behind.
  */
 
-import {
-  purgeStoredWealthsimpleAuth,
-  migrateAllLegacyStorage,
-} from '../../../src/services/common/legacyMigration';
+import { purgeStoredWealthsimpleAuth, migrateAllLegacyStorage } from '../../../src/services/common/legacyMigration';
 
 import { useInMemoryGmStorage } from '../../helpers/wealthsimpleAuthCookie';
 

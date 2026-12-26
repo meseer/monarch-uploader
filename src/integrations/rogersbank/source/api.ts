@@ -78,8 +78,14 @@ export interface RogersBankApi {
  */
 function requireCredentials(accountId?: string) {
   const creds = getRogersBankCredentials();
-  if (!creds.authToken || !creds.accountId || !creds.customerId
-      || !creds.accountIdEncoded || !creds.customerIdEncoded || !creds.deviceId) {
+  if (
+    !creds.authToken ||
+    !creds.accountId ||
+    !creds.customerId ||
+    !creds.accountIdEncoded ||
+    !creds.customerIdEncoded ||
+    !creds.deviceId
+  ) {
     throw new Error('Rogers Bank is not connected yet. Open your account page, or refresh it, and try again.');
   }
   if (accountId && accountId !== creds.accountId) {
@@ -160,7 +166,8 @@ export function createApi(): RogersBankApi {
   }
 
   /** The balance and the credit limit are in one response */
-  const readAccountDetails = (accountId: string) => readOnce(`rogersbank-details:${accountId}`, () => getAccountDetails(accountId));
+  const readAccountDetails = (accountId: string) =>
+    readOnce(`rogersbank-details:${accountId}`, () => getAccountDetails(accountId));
 
   return {
     /** The account this login covers, named as the page shows it */

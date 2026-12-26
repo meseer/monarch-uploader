@@ -126,8 +126,14 @@ describe('Transaction Storage Utilities', () => {
 
   describe('mergeNewestFirstRuns', () => {
     test('interleaves two newest-first runs into one newest-first run', () => {
-      const settled = [{ id: 's1', date: '2025-10-22' }, { id: 's2', date: '2025-10-18' }];
-      const pending = [{ id: 'p1', date: '2025-10-24' }, { id: 'p2', date: '2025-10-20' }];
+      const settled = [
+        { id: 's1', date: '2025-10-22' },
+        { id: 's2', date: '2025-10-18' },
+      ];
+      const pending = [
+        { id: 'p1', date: '2025-10-24' },
+        { id: 'p2', date: '2025-10-20' },
+      ];
 
       const result = mergeNewestFirstRuns(settled, pending);
 
@@ -146,7 +152,10 @@ describe('Transaction Storage Utilities', () => {
     });
 
     test('keeps run A first on ties, so each run keeps its own intra-day order', () => {
-      const a = [{ id: 'a1', date: '2025-10-22' }, { id: 'a2', date: '2025-10-22' }];
+      const a = [
+        { id: 'a1', date: '2025-10-22' },
+        { id: 'a2', date: '2025-10-22' },
+      ];
       const b = [{ id: 'b1', date: '2025-10-22' }];
 
       const result = mergeNewestFirstRuns(a, b);
@@ -165,7 +174,10 @@ describe('Transaction Storage Utilities', () => {
 
     test('drains the remaining run when one is exhausted', () => {
       const a = [{ id: 'a1', date: '2025-10-24' }];
-      const b = [{ id: 'b1', date: '2025-10-23' }, { id: 'b2', date: '2025-10-22' }];
+      const b = [
+        { id: 'b1', date: '2025-10-23' },
+        { id: 'b2', date: '2025-10-22' },
+      ];
 
       const result = mergeNewestFirstRuns(a, b);
 
@@ -431,9 +443,7 @@ describe('Transaction Storage Utilities', () => {
 
   describe('mergeAndRetainTransactions', () => {
     test('merges new transactions with existing and applies retention', () => {
-      const existing = [
-        { id: 'tx1', date: '2025-10-20' },
-      ];
+      const existing = [{ id: 'tx1', date: '2025-10-20' }];
       const newTransactions = ['tx2', 'tx3'];
       const settings = { days: 90, count: 1000 };
 
@@ -446,9 +456,7 @@ describe('Transaction Storage Utilities', () => {
     });
 
     test('skips duplicate transactions', () => {
-      const existing = [
-        { id: 'tx1', date: '2025-10-20' },
-      ];
+      const existing = [{ id: 'tx1', date: '2025-10-20' }];
       const newTransactions = ['tx1', 'tx2']; // tx1 already exists
       const settings = { days: 90, count: 1000 };
 
@@ -531,9 +539,7 @@ describe('Transaction Storage Utilities', () => {
     });
 
     test('handles empty new transactions array', () => {
-      const existing = [
-        { id: 'tx1', date: '2025-10-20' },
-      ];
+      const existing = [{ id: 'tx1', date: '2025-10-20' }];
       const newTransactions = [];
       const settings = { days: 90, count: 1000 };
 
@@ -545,11 +551,7 @@ describe('Transaction Storage Utilities', () => {
 
     test('handles mixed format new transactions', () => {
       const existing = [];
-      const newTransactions = [
-        'stringId',
-        { id: 'objectId', date: '2025-10-22' },
-        { id: 'objectWithoutDate' },
-      ];
+      const newTransactions = ['stringId', { id: 'objectId', date: '2025-10-22' }, { id: 'objectWithoutDate' }];
       const settings = { days: 90, count: 1000 };
       const defaultDate = '2025-10-24';
 
@@ -587,7 +589,12 @@ describe('Transaction Storage Utilities', () => {
       ];
       const settings = { days: 90, count: 1000 };
 
-      const result = mergeAndRetainTransactions(existing, [{ id: 'brand-new', date: '2025-10-23' }], settings, '2025-10-24');
+      const result = mergeAndRetainTransactions(
+        existing,
+        [{ id: 'brand-new', date: '2025-10-23' }],
+        settings,
+        '2025-10-24',
+      );
 
       expect(result[0].id).toBe('brand-new');
     });

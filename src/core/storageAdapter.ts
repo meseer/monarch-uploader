@@ -75,7 +75,7 @@ export interface SetupOwner {
 /** null when the setup is stored here. Another tab can change it any time. */
 export function getSetupOnlyOnFistful(): SetupOwner | null {
   const whose = GM_getValue(STORAGE.FISTFUL_SETUP_ONLY, null) as Partial<SetupOwner> | null;
-  return typeof whose?.owner === 'string' && typeof whose.generation === 'number' ? whose as SetupOwner : null;
+  return typeof whose?.owner === 'string' && typeof whose.generation === 'number' ? (whose as SetupOwner) : null;
 }
 
 function createSetupStorage(): StorageAdapter {
@@ -177,4 +177,3 @@ export function createMemoryStorageAdapter(initialData: Record<string, unknown> 
     },
   };
 }
-

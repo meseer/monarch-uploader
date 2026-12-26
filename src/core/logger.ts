@@ -26,13 +26,19 @@ type LogLevel = 'debug' | 'info' | 'warning' | 'error';
  * Debug logging function
  */
 export function debugLog(...args: unknown[]): void {
-  const level: LogLevel = args.length > 0 && typeof args[args.length - 1] === 'string'
-    && ['debug', 'info', 'warning', 'error'].includes(args[args.length - 1] as string)
-    ? args.pop() as LogLevel : 'debug';
+  const level: LogLevel =
+    args.length > 0 &&
+    typeof args[args.length - 1] === 'string' &&
+    ['debug', 'info', 'warning', 'error'].includes(args[args.length - 1] as string)
+      ? (args.pop() as LogLevel)
+      : 'debug';
 
   const currentLogLevel = browserStorage.get('debug_log_level', 'info') as string;
   const logLevels: Record<string, number> = {
-    debug: 0, info: 1, warning: 2, error: 3,
+    debug: 0,
+    info: 1,
+    warning: 2,
+    error: 3,
   };
 
   // Only log if the message level is at or above the current log level
@@ -51,4 +57,3 @@ export function debugLog(...args: unknown[]): void {
     }
   }
 }
-

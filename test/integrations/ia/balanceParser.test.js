@@ -4,8 +4,18 @@ const nbsp = ' ';
 const nnbsp = ' ';
 
 /** Synthetic balance page; amounts are invented. */
-function balancePage({ total = '$300.00', split = [['Regular', '$100.00'], ['Employer', '$200.00']], duplicate = total } = {}) {
-  const splitTable = split.length === 0 ? '' : `
+function balancePage({
+  total = '$300.00',
+  split = [
+    ['Regular', '$100.00'],
+    ['Employer', '$200.00'],
+  ],
+  duplicate = total,
+} = {}) {
+  const splitTable =
+    split.length === 0
+      ? ''
+      : `
     <table class="tableBlock withSpacing">
       <thead><tr><th>Contribution type</th><th>Balance</th></tr></thead>
       <tbody>${split.map(([label, amount]) => `<tr><td>${label}</td><td>${amount}</td></tr>`).join('')}</tbody>
@@ -67,12 +77,20 @@ describe('parseBalancePage', () => {
   });
 
   it('reads a French page with the same keys', () => {
-    const page = parseBalancePage(balancePage({
-      total: '300,00 $',
-      split: [['Régulières', `100,00${nbsp}$`], ['Employeur', '200,00 $']],
-    }));
+    const page = parseBalancePage(
+      balancePage({
+        total: '300,00 $',
+        split: [
+          ['Régulières', `100,00${nbsp}$`],
+          ['Employeur', '200,00 $'],
+        ],
+      }),
+    );
     expect(page.total).toBe(300);
-    expect(page.subBalances.map((s) => [s.subKey, s.balance])).toEqual([['regular', 100], ['employer', 200]]);
+    expect(page.subBalances.map((s) => [s.subKey, s.balance])).toEqual([
+      ['regular', 100],
+      ['employer', 200],
+    ]);
   });
 
   it('ignores the small-screen duplicate of the total', () => {
@@ -86,6 +104,8 @@ describe('parseBalancePage', () => {
   });
 
   it('throws a descriptive error when the layout is not recognised', () => {
-    expect(() => parseBalancePage('<html><body>Please sign in</body></html>')).toThrow(/could not find the plan balance/);
+    expect(() => parseBalancePage('<html><body>Please sign in</body></html>')).toThrow(
+      /could not find the plan balance/,
+    );
   });
 });

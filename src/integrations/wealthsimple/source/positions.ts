@@ -65,7 +65,9 @@ export async function fetchBalanceHistory(
       throw new Error('Start date is required');
     }
 
-    debugLog(`Fetching balance history for account(s): ${accountIds.join(', ')} from ${startDate} to ${endDate || 'today'}`);
+    debugLog(
+      `Fetching balance history for account(s): ${accountIds.join(', ')} from ${startDate} to ${endDate || 'today'}`,
+    );
 
     const query = `query FetchIdentityHistoricalFinancials($identityId: ID!, $currency: Currency!, $startDate: Date, $endDate: Date, $first: Int, $cursor: String, $accountIds: [ID!], $includeSimpleReturns: Boolean = false) {
   identity(id: $identityId) {
@@ -180,15 +182,17 @@ fragment Money on Money {
 
       const nextPageData = await makeGraphQLQuery('FetchIdentityHistoricalFinancials', query, nextPageVariables);
       if (nextPageData?.identity?.financials?.historicalDaily?.edges) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const nextPageHistory: BalanceHistoryRecord[] = nextPageData.identity.financials.historicalDaily.edges.map((edge: any) => {
-          const node = edge.node;
-          return {
-            date: node.date,
-            amount: parseFloat(node.netLiquidationValueV2?.amount || 0),
-            currency: node.netLiquidationValueV2?.currency || currency,
-          };
-        });
+        const nextPageHistory: BalanceHistoryRecord[] = nextPageData.identity.financials.historicalDaily.edges.map(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (edge: any) => {
+            const node = edge.node;
+            return {
+              date: node.date,
+              amount: parseFloat(node.netLiquidationValueV2?.amount || 0),
+              currency: node.netLiquidationValueV2?.currency || currency,
+            };
+          },
+        );
         balanceHistory.push(...nextPageHistory);
       }
     }
@@ -548,7 +552,9 @@ fragment PositionV2 on PositionV2 {
 
       const { edges, pageInfo, totalCount, hasOptionsPosition, securityTypes } = currentFinancials.positions;
 
-      debugLog(`Page ${pageCount}: ${edges?.length || 0} positions, total: ${totalCount}, hasOptions: ${hasOptionsPosition}, types: ${securityTypes?.join(', ')}`);
+      debugLog(
+        `Page ${pageCount}: ${edges?.length || 0} positions, total: ${totalCount}, hasOptions: ${hasOptionsPosition}, types: ${securityTypes?.join(', ')}`,
+      );
 
       if (!edges || edges.length === 0) {
         debugLog('No more positions found');
@@ -578,4 +584,3 @@ fragment PositionV2 on PositionV2 {
     throw error;
   }
 }
-

@@ -17,10 +17,7 @@
  * users who have not opted in is the **notes**, which is what these assert.
  */
 
-import {
-  buildMonarchTags,
-  convertMbnaTransactionsToMonarchCSV,
-} from '../../src/utils/csv';
+import { buildMonarchTags, convertMbnaTransactionsToMonarchCSV } from '../../src/utils/csv';
 
 vi.mock('../../src/core/utils', () => ({
   debugLog: vi.fn(),
@@ -94,26 +91,25 @@ describe('buildMonarchTags — owner marker', () => {
   });
 
   it('emits both markers for a pending row that also needs an owner', () => {
-    expect(buildMonarchTags({ isPending: true, ownerSyncPending: true }))
-      .toBe('Pending,pendingOwnerUpdate');
+    expect(buildMonarchTags({ isPending: true, ownerSyncPending: true })).toBe('Pending,pendingOwnerUpdate');
   });
 
   it('keeps the cardholder tag alongside both markers', () => {
-    expect(buildMonarchTags({
-      isPending: true,
-      ownerSyncPending: true,
-      cardholderTag: 'Mykhailo Delegan',
-    })).toBe('Pending,pendingOwnerUpdate,Mykhailo Delegan');
+    expect(
+      buildMonarchTags({
+        isPending: true,
+        ownerSyncPending: true,
+        cardholderTag: 'Mykhailo Delegan',
+      }),
+    ).toBe('Pending,pendingOwnerUpdate,Mykhailo Delegan');
   });
 
   it('keeps currency and other extra tags alongside the markers', () => {
-    expect(buildMonarchTags({ ownerSyncPending: true, extraTags: ['EUR'] }))
-      .toBe('pendingOwnerUpdate,EUR');
+    expect(buildMonarchTags({ ownerSyncPending: true, extraTags: ['EUR'] })).toBe('pendingOwnerUpdate,EUR');
   });
 
   it('does not duplicate the marker', () => {
-    expect(buildMonarchTags({ ownerSyncPending: true, extraTags: ['pendingOwnerUpdate'] }))
-      .toBe('pendingOwnerUpdate');
+    expect(buildMonarchTags({ ownerSyncPending: true, extraTags: ['pendingOwnerUpdate'] })).toBe('pendingOwnerUpdate');
   });
 });
 
@@ -122,7 +118,7 @@ describe('MBNA CSV — owner sync emission', () => {
     date: '2026-05-05',
     merchant: 'Grocery Store',
     originalStatement: 'GROCERY STORE',
-    amount: -42.10,
+    amount: -42.1,
     referenceNumber: '00000406124000533681201',
     resolvedMonarchCategory: 'Groceries',
     txHashId: 'mbna-tx:abcdef0123456789',
@@ -137,10 +133,7 @@ describe('MBNA CSV — owner sync emission', () => {
   });
 
   it('emits the marker and the id for an owned settled row', () => {
-    const csv = convertMbnaTransactionsToMonarchCSV(
-      [mbnaTx({ cardholderOwnerUserId: OWNER_ID })],
-      'MBNA Card',
-    );
+    const csv = convertMbnaTransactionsToMonarchCSV([mbnaTx({ cardholderOwnerUserId: OWNER_ID })], 'MBNA Card');
 
     expect(field(csv, 0, 'Tags')).toBe('pendingOwnerUpdate');
     expect(field(csv, 0, 'Notes')).toBe('mbna-tx:abcdef0123456789');

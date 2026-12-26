@@ -49,12 +49,7 @@ const CAPTURED = {
 };
 
 /** Every credential value, for scanning storage for leaks */
-const SECRET_VALUES = [
-  CAPTURED.authToken,
-  CAPTURED.accountIdEncoded,
-  CAPTURED.customerIdEncoded,
-  CAPTURED.deviceId,
-];
+const SECRET_VALUES = [CAPTURED.authToken, CAPTURED.accountIdEncoded, CAPTURED.customerIdEncoded, CAPTURED.deviceId];
 
 /**
  * Replace the global XMLHttpRequest with an inert fake. Call before

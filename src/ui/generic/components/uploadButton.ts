@@ -49,15 +49,19 @@ export const UPLOAD_BUTTON_LABEL = 'Upload to Monarch';
 export function darkenColor(hex: string, percent = 20): string {
   const num = parseInt(hex.replace('#', ''), 16);
   const r = Math.max(0, (num >> 16) - Math.round(2.55 * percent));
-  const g = Math.max(0, ((num >> 8) & 0x00FF) - Math.round(2.55 * percent));
-  const b = Math.max(0, (num & 0x0000FF) - Math.round(2.55 * percent));
-  return `#${(1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1)}`;
+  const g = Math.max(0, ((num >> 8) & 0x00ff) - Math.round(2.55 * percent));
+  const b = Math.max(0, (num & 0x0000ff) - Math.round(2.55 * percent));
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
 /**
  * Creates a styled button with the given brand color
  */
-function createStyledButton(text: string, onClick: ((e: Event) => void) | null, options: StyledButtonOptions = {}): HTMLButtonElement {
+function createStyledButton(
+  text: string,
+  onClick: ((e: Event) => void) | null,
+  options: StyledButtonOptions = {},
+): HTMLButtonElement {
   const button = document.createElement('button');
   button.textContent = text;
   const color = options.color || '#28a745';
@@ -115,8 +119,16 @@ function createStyledButton(text: string, onClick: ((e: Event) => void) | null, 
  * Creates the main upload button for a modular integration
  */
 export function createUploadButton({
-  isAuthenticated, institutionName, buttonColor, label = UPLOAD_BUTTON_LABEL, busyLabel = null, minWidthPx = null,
-  onUploadClick, onUploadFromDateClick, accountGroups, onGroupClick,
+  isAuthenticated,
+  institutionName,
+  buttonColor,
+  label = UPLOAD_BUTTON_LABEL,
+  busyLabel = null,
+  minWidthPx = null,
+  onUploadClick,
+  onUploadFromDateClick,
+  accountGroups,
+  onGroupClick,
 }: UploadButtonParams): HTMLElement {
   const container = document.createElement('div');
   container.className = 'generic-upload-button-container';
@@ -152,11 +164,15 @@ export function createUploadButton({
     return container;
   }
 
-  const uploadButton = createStyledButton(busyLabel ?? label, () => {
-    if (onUploadClick) {
-      onUploadClick(uploadButton);
-    }
-  }, { color: buttonColor || '#28a745', id: 'generic-upload-button', disabled: busyLabel !== null });
+  const uploadButton = createStyledButton(
+    busyLabel ?? label,
+    () => {
+      if (onUploadClick) {
+        onUploadClick(uploadButton);
+      }
+    },
+    { color: buttonColor || '#28a745', id: 'generic-upload-button', disabled: busyLabel !== null },
+  );
 
   // The label changes while uploading, and a button that resizes shifts in
   // right-aligned layouts, so it never shrinks below its idle width.
@@ -178,11 +194,14 @@ export function createUploadButton({
   }
 
   if (onUploadFromDateClick) {
-    container.appendChild(createStyledButton('Upload from Date…', onUploadFromDateClick, {
-      color: '#6c757d', id: 'generic-upload-from-date-button', disabled: busyLabel !== null,
-    }));
+    container.appendChild(
+      createStyledButton('Upload from Date…', onUploadFromDateClick, {
+        color: '#6c757d',
+        id: 'generic-upload-from-date-button',
+        disabled: busyLabel !== null,
+      }),
+    );
   }
 
   return container;
 }
-

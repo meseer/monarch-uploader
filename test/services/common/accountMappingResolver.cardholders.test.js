@@ -60,18 +60,17 @@ const MANIFEST = {
 
 /** Make the selector resolve with a given account object */
 const selectorResolvesWith = (account) => {
-  showMonarchAccountSelectorWithCreate.mockImplementation(
-    (_accounts, callback) => callback(account),
-  );
+  showMonarchAccountSelectorWithCreate.mockImplementation((_accounts, callback) => callback(account));
 };
 
-const resolve = () => resolveAccountMapping({
-  integrationId: 'rogersbank',
-  manifest: MANIFEST,
-  account: { accountId: 'rb-acct-1' },
-  accountDisplayName: 'Rogers Mastercard',
-  buildAccountEntry: (a) => ({ id: a.accountId, nickname: 'Rogers Mastercard' }),
-});
+const resolve = () =>
+  resolveAccountMapping({
+    integrationId: 'rogersbank',
+    manifest: MANIFEST,
+    account: { accountId: 'rb-acct-1' },
+    accountDisplayName: 'Rogers Mastercard',
+    buildAccountEntry: (a) => ({ id: a.accountId, nickname: 'Rogers Mastercard' }),
+  });
 
 /** The payload handed to upsertAccount */
 const upsertPayload = () => accountService.upsertAccount.mock.calls[0][1];
@@ -257,7 +256,8 @@ describe('paths that must not persist cardholder settings', () => {
   it('does not re-prompt or rewrite for an already-mapped account', async () => {
     // Existing accounts keep their settings; changes go through the settings modal
     accountService.getMonarchAccountMapping.mockReturnValue({
-      id: 'monarch-1', displayName: 'Rogers Card',
+      id: 'monarch-1',
+      displayName: 'Rogers Card',
     });
 
     const result = await resolve();

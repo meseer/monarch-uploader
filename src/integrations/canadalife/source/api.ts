@@ -51,7 +51,9 @@ export function createApi(): CanadaLifeApi {
           return;
         } catch (error) {
           debugLog(`[Canada Life] Session not ready, checking again in ${delay} ms:`, (error as Error).message);
-          await new Promise((resolve) => { setTimeout(resolve, delay); });
+          await new Promise((resolve) => {
+            setTimeout(resolve, delay);
+          });
         }
       }
       await fetchSponsorInfo();

@@ -24,28 +24,36 @@ describe('Neo manifest', () => {
   });
 
   it('uses checking defaults and asset sign for Everyday accounts', () => {
-    expect(manifest.accountDefaultsForAccount({ accountType: 'depository', category: 'EVERYDAY', productName: 'EVERYDAY' })).toEqual({
+    expect(
+      manifest.accountDefaultsForAccount({ accountType: 'depository', category: 'EVERYDAY', productName: 'EVERYDAY' }),
+    ).toEqual({
       accountCreateDefaults: { defaultType: 'depository', defaultSubtype: 'checking', accountType: 'depository' },
       settings: { invertBalance: true },
     });
   });
 
   it('uses savings defaults and asset sign for HISA accounts', () => {
-    expect(manifest.accountDefaultsForAccount({ accountType: 'depository', category: 'HISA', productName: 'HISA' })).toEqual({
+    expect(
+      manifest.accountDefaultsForAccount({ accountType: 'depository', category: 'HISA', productName: 'HISA' }),
+    ).toEqual({
       accountCreateDefaults: { defaultType: 'depository', defaultSubtype: 'savings', accountType: 'depository' },
       settings: { invertBalance: true },
     });
   });
 
   it('uses savings defaults without throwing for an unknown deposit account', () => {
-    expect(manifest.accountDefaultsForAccount({ accountType: 'depository', category: 'UNKNOWN', productName: 'UNKNOWN' })).toEqual({
+    expect(
+      manifest.accountDefaultsForAccount({ accountType: 'depository', category: 'UNKNOWN', productName: 'UNKNOWN' }),
+    ).toEqual({
       accountCreateDefaults: { defaultType: 'depository', defaultSubtype: 'savings', accountType: 'depository' },
       settings: { invertBalance: true },
     });
   });
 
   it('uses checking defaults for an unknown Everyday product', () => {
-    expect(manifest.accountDefaultsForAccount({ accountType: 'depository', category: 'EVERYDAY', productName: 'UNKNOWN' })).toEqual({
+    expect(
+      manifest.accountDefaultsForAccount({ accountType: 'depository', category: 'EVERYDAY', productName: 'UNKNOWN' }),
+    ).toEqual({
       accountCreateDefaults: { defaultType: 'depository', defaultSubtype: 'checking', accountType: 'depository' },
       settings: { invertBalance: true },
     });
@@ -57,12 +65,18 @@ describe('Neo manifest', () => {
 
   it('injects into account pages and skips the login route', () => {
     expect(injectionPoint.isSPA).toBe(true);
-    expect(injectionPoint.appPagePatterns.some((pattern) => pattern.test('https://member.neofinancial.com/en-CA/accounts'))).toBe(true);
-    expect(injectionPoint.skipPatterns.some((pattern) => pattern.test('https://member.neofinancial.com/login'))).toBe(true);
-    expect(injectionPoint.pageModes).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: 'accounts', uiType: 'all-accounts' }),
-      expect.objectContaining({ id: 'account', uiType: 'all-accounts' }),
-    ]));
+    expect(
+      injectionPoint.appPagePatterns.some((pattern) => pattern.test('https://member.neofinancial.com/en-CA/accounts')),
+    ).toBe(true);
+    expect(injectionPoint.skipPatterns.some((pattern) => pattern.test('https://member.neofinancial.com/login'))).toBe(
+      true,
+    );
+    expect(injectionPoint.pageModes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'accounts', uiType: 'all-accounts' }),
+        expect.objectContaining({ id: 'account', uiType: 'all-accounts' }),
+      ]),
+    );
     expect(injectionPoint.pageModes[0].selectors).toEqual([
       { selector: '.MuiContainer-root.MuiContainer-maxWidthXl', insertMethod: 'prepend' },
     ]);

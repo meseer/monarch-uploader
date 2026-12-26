@@ -5,11 +5,19 @@
 
 import { debugLog } from '../../core/utils';
 import {
-  FistfulUpdateNeededError, getFistfulConnection, isFistfulEnabled, type FistfulConnection,
+  FistfulUpdateNeededError,
+  getFistfulConnection,
+  isFistfulEnabled,
+  type FistfulConnection,
 } from '../../services/fistful';
 import { createAccountLine } from './fistfulAccount';
 import {
-  createButton, createCountNote, createGoogleButton, createStatus, FISTFUL_LOGO, signInWithGoogle,
+  createButton,
+  createCountNote,
+  createGoogleButton,
+  createStatus,
+  FISTFUL_LOGO,
+  signInWithGoogle,
 } from './fistfulSignIn';
 import { createSetupCopySetting } from './setupCopy';
 import { createSection } from './settingsModalHelpers';
@@ -33,11 +41,15 @@ function showUpdateNeeded(body: HTMLElement): void {
 async function signIn(body: HTMLElement): Promise<void> {
   const wait = new AbortController();
   // Stop asking once the settings are closed or another tab is shown
-  const watcher = setInterval(() => { if (!body.isConnected) wait.abort(); }, 1000);
-  const result = await signInWithGoogle(wait.signal, () => body.replaceChildren(
-    createStatus('Finish signing in in the window that opened', 'neutral'),
-    createButton('fistful-cancel-button', 'Cancel', '#6c757d', () => wait.abort()),
-  ));
+  const watcher = setInterval(() => {
+    if (!body.isConnected) wait.abort();
+  }, 1000);
+  const result = await signInWithGoogle(wait.signal, () =>
+    body.replaceChildren(
+      createStatus('Finish signing in in the window that opened', 'neutral'),
+      createButton('fistful-cancel-button', 'Cancel', '#6c757d', () => wait.abort()),
+    ),
+  );
   clearInterval(watcher);
 
   if (result.outcome === 'signedIn') showSignedIn(body, result.connection);

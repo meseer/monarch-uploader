@@ -14,8 +14,18 @@ import toast from '../../ui/toast';
 import { getFistfulConnection, isFistfulEnabled } from '../fistful';
 import { isFromThisHousehold } from './household';
 import {
-  acceptNewSetupKey, forgetSetupCopy, getSetupOwner, hasNewSetupKey, hasUnsavedSetup, isSetupCopyOn, isSetupMissing, OldSetupKeyError,
-  OtherPersonError, readAccountsOnFistful, startSetupCopy, updateSetupCopy,
+  acceptNewSetupKey,
+  forgetSetupCopy,
+  getSetupOwner,
+  hasNewSetupKey,
+  hasUnsavedSetup,
+  isSetupCopyOn,
+  isSetupMissing,
+  OldSetupKeyError,
+  OtherPersonError,
+  readAccountsOnFistful,
+  startSetupCopy,
+  updateSetupCopy,
 } from './setupCopy';
 import { hasUntoldRecords, readAccountContents } from './setupParts';
 import { createHandover, type SetupLock } from './setupLock';
@@ -55,7 +65,9 @@ export async function waitForSetupKey(code: string, signal: AbortSignal): Promis
       // Signed out until the user has finished in the window, or out of reach for a moment
       debugLog('No key from Fistful yet:', error);
     }
-    await new Promise((resolve) => { setTimeout(resolve, polls < FAST_POLLS ? FAST_POLL_MS : SLOW_POLL_MS); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, polls < FAST_POLLS ? FAST_POLL_MS : SLOW_POLL_MS);
+    });
   }
   return false;
 }
@@ -65,7 +77,9 @@ function reactTo(error: unknown): void {
   // Their setup is not this one, so they are asked first, like anybody else
   if (error instanceof OtherPersonError && !getSetupOnlyOnFistful()) turnOffSetupCopy();
   // The user started again with a new key. The next sync asks for that one
-  if (error instanceof OldSetupKeyError || (error instanceof FistfulRefusedError && error.type === 'key_changed')) lock = null;
+  if (error instanceof OldSetupKeyError || (error instanceof FistfulRefusedError && error.type === 'key_changed')) {
+    lock = null;
+  }
 }
 
 /** @returns What the update gave, or null when it failed */
@@ -94,15 +108,17 @@ export async function turnOnSetupCopy(anyway = false): Promise<TurnedOn> {
   const key = lock;
   if (!key) return 'failed';
   isAnyHouseholdFine ||= anyway;
-  return await run(async (personId): Promise<TurnedOn> => {
-    if (!isAnyHouseholdFine) {
-      const accounts = await readAccountsOnFistful(key);
-      const isKnown = await isFromThisHousehold(accounts).catch(() => null);
-      if (!isKnown) return isKnown === null ? 'noMonarch' : 'otherHousehold';
-    }
-    await startSetupCopy(personId, key);
-    return 'on';
-  }) ?? 'failed';
+  return (
+    (await run(async (personId): Promise<TurnedOn> => {
+      if (!isAnyHouseholdFine) {
+        const accounts = await readAccountsOnFistful(key);
+        const isKnown = await isFromThisHousehold(accounts).catch(() => null);
+        if (!isKnown) return isKnown === null ? 'noMonarch' : 'otherHousehold';
+      }
+      await startSetupCopy(personId, key);
+      return 'on';
+    })) ?? 'failed'
+  );
 }
 
 /** Stop, and leave the copy on Fistful as it is. Signing in again asks anew. */
@@ -115,7 +131,12 @@ export function turnOffSetupCopy(): void {
 
 /** Save what changed, and take in what is new. Without the key, only what Fistful can read. */
 export async function saveSetup(): Promise<boolean> {
-  return isFistfulEnabled() && isSetupCopyOn() && !isSetupMissing() && await run((personId) => updateSetupCopy(personId, lock).then(() => true)) !== null;
+  return (
+    isFistfulEnabled() &&
+    isSetupCopyOn() &&
+    !isSetupMissing() &&
+    (await run((personId) => updateSetupCopy(personId, lock).then(() => true))) !== null
+  );
 }
 
 /** What a sync needs to share its record of uploads with the user's other browsers */
@@ -178,7 +199,9 @@ export async function loadSetupForSync(accepted?: SyncQuestion): Promise<Loaded 
   if (loaded !== 'ready' || !next) return loaded;
   shared = null;
   // Without an answer the sync goes on, and says itself what is wrong with Monarch
-  if (!isAnyHouseholdFine && !await isFromThisHousehold(readAccountContents()).catch(() => true)) return 'otherHousehold';
+  if (!isAnyHouseholdFine && !(await isFromThisHousehold(readAccountContents()).catch(() => true))) {
+    return 'otherHousehold';
+  }
   if (accepted === 'newKey') acceptNewSetupKey();
   else if (hasNewSetupKey()) return 'newKey';
   shared = next;
@@ -192,7 +215,8 @@ export function dropSetupKey(): void {
 }
 
 /** Whether closing the page now loses something, because this browser stores none of the setup */
-const wouldLoseSetup = (): boolean => getSetupOnlyOnFistful() !== null && !isSetupMissing() && (hasUnsavedSetup(true) || hasUntoldRecords(getSetupOwner()));
+const wouldLoseSetup = (): boolean =>
+  getSetupOnlyOnFistful() !== null && !isSetupMissing() && (hasUnsavedSetup(true) || hasUntoldRecords(getSetupOwner()));
 
 /** From now on, save each change of the setup a moment after it was made */
 export function watchSetup(): void {
@@ -204,7 +228,13 @@ export function watchSetup(): void {
     const isSaved = await saveSetup();
     if (isSaved) isWarned = false;
     if (isSaved || !getSetupOnlyOnFistful()) return;
-    if (!isWarned) toast.show('Fistful can\'t be reached, so your last change is not saved yet. Please keep this page open', 'warning', 8000);
+    if (!isWarned) {
+      toast.show(
+        "Fistful can't be reached, so your last change is not saved yet. Please keep this page open",
+        'warning',
+        8000,
+      );
+    }
     isWarned = true;
     clearTimeout(timer);
     timer = setTimeout(save, RETRY_MS);
@@ -214,5 +244,7 @@ export function watchSetup(): void {
     clearTimeout(timer);
     if (isSetupCopyOn()) timer = setTimeout(save, SAVE_DELAY_MS);
   });
-  window.addEventListener('beforeunload', (event) => { if (wouldLoseSetup()) event.preventDefault(); });
+  window.addEventListener('beforeunload', (event) => {
+    if (wouldLoseSetup()) event.preventDefault();
+  });
 }

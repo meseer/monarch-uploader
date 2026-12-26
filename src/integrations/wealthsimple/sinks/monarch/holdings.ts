@@ -85,7 +85,8 @@ async function findCryptoSecurity(symbol: string | null): Promise<string | null>
 
 function askForSecurity(position: WealthsimplePosition): Promise<string | null> {
   const { security } = position;
-  const name = position.name || security?.stock?.name || security?.optionDetails?.osiSymbol || security?.id || 'Unknown';
+  const name =
+    position.name || security?.stock?.name || security?.optionDetails?.osiSymbol || security?.id || 'Unknown';
   return new Promise((resolve) => {
     showMonarchSecuritySelector(
       {
@@ -142,16 +143,17 @@ export const holdingsHooks: HoldingsSyncHooks = {
 
 async function loadCash(accountId: string): Promise<WealthsimplePosition[]> {
   const balances = (await wealthsimpleApi.fetchAccountsWithBalance([accountId]))[accountId];
-  const toPosition = (id: string, cashBalance: number | null | undefined): WealthsimplePosition[] => (
-    typeof cashBalance === 'number' ? [{ security: { id, securityType: 'CURRENCY' }, cashBalance }] : []
-  );
+  const toPosition = (id: string, cashBalance: number | null | undefined): WealthsimplePosition[] =>
+    typeof cashBalance === 'number' ? [{ security: { id, securityType: 'CURRENCY' }, cashBalance }] : [];
   return [...toPosition('sec-c-cad', balances?.cad), ...toPosition('sec-c-usd', balances?.usd)];
 }
 
 function loadPositions(accountId: string, accountType: string | undefined): Promise<WealthsimplePosition[]> {
-  return (isManagedType(accountType)
-    ? wealthsimpleApi.fetchAccountCurrentFinancialPositions(accountId)
-    : wealthsimpleApi.fetchIdentityPositions(accountId)) as Promise<WealthsimplePosition[]>;
+  return (
+    isManagedType(accountType)
+      ? wealthsimpleApi.fetchAccountCurrentFinancialPositions(accountId)
+      : wealthsimpleApi.fetchIdentityPositions(accountId)
+  ) as Promise<WealthsimplePosition[]>;
 }
 
 /**
@@ -160,11 +162,13 @@ function loadPositions(accountId: string, accountType: string | undefined): Prom
  * sold, so it removes no holdings either.
  */
 export async function fetchPositions(
-  accountId: string, accountType: string | undefined,
+  accountId: string,
+  accountType: string | undefined,
 ): Promise<Record<string, unknown>[] | PartialPositions> {
   const [positions, cash] = await Promise.allSettled([loadPositions(accountId, accountType), loadCash(accountId)]);
-  const failures = Object.entries({ Positions: positions, Cash: cash })
-    .flatMap(([name, result]) => (result.status === 'rejected' ? [`${name}: ${(result.reason as Error).message}`] : []));
+  const failures = Object.entries({ Positions: positions, Cash: cash }).flatMap(([name, result]) =>
+    result.status === 'rejected' ? [`${name}: ${(result.reason as Error).message}`] : [],
+  );
 
   const cashPositions = cash.status === 'fulfilled' ? cash.value : [];
   const cashCurrencies = new Set(cashPositions.map(getCurrency));

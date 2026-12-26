@@ -40,7 +40,10 @@ vi.mock('../../src/services/common/configStore', () => ({
 // src/index.ts registers the modular integrations at startup
 beforeAll(() => {
   registerIntegration({
-    manifest: canadalifeManifest, api: {}, auth: {}, injectionPoint: { selectors: [], containerId: 'x' },
+    manifest: canadalifeManifest,
+    api: {},
+    auth: {},
+    injectionPoint: { selectors: [], containerId: 'x' },
   });
 });
 

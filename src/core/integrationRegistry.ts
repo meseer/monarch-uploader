@@ -158,7 +158,8 @@ export function isRegistered(integrationId: string): boolean {
  */
 export function getIntegrationsWithCapability(capability: string): RegisteredIntegration[] {
   return [...registry.values()].filter(
-    ({ manifest }) => manifest.capabilities && (manifest.capabilities as unknown as Record<string, unknown>)[capability],
+    ({ manifest }) =>
+      manifest.capabilities && (manifest.capabilities as unknown as Record<string, unknown>)[capability],
   );
 }
 

@@ -56,10 +56,7 @@ function extractReportBody(responseData: any): Record<string, unknown> {
     return responseData.IPResult;
   }
 
-  throw new CanadaLifeApiError(
-    'No activity report data found in Canada Life API response',
-    responseData,
-  );
+  throw new CanadaLifeApiError('No activity report data found in Canada Life API response', responseData);
 }
 
 /**
@@ -92,8 +89,8 @@ function extractOpeningBalance(summary: ReportSummary): number {
   const details = Array.isArray(summary.Details) ? summary.Details : [];
 
   const openingEntry = details.find(
-    (detail) => typeof detail.Description === 'string'
-      && detail.Description.toLowerCase().includes(OPENING_BALANCE_DESCRIPTION),
+    (detail) =>
+      typeof detail.Description === 'string' && detail.Description.toLowerCase().includes(OPENING_BALANCE_DESCRIPTION),
   );
 
   if (openingEntry && typeof openingEntry.Value === 'number') {

@@ -16,11 +16,7 @@
 import { getForeignCurrencyTag } from '../../../../core/currency';
 import { generatePendingTransactionId } from '../../../../services/common/pendingReconciliation';
 import type { InvalidSourceTransaction } from '../../../types';
-import type {
-  WebullRawFundingTransfer,
-  WebullRawOrderItem,
-  WebullStatementActivity,
-} from '../../source/types';
+import type { WebullRawFundingTransfer, WebullRawOrderItem, WebullStatementActivity } from '../../source/types';
 
 export type WebullTradeAction = 'BUY' | 'SELL';
 export type WebullRowKind = 'trade' | 'transfer' | 'interest' | 'dividend' | 'fee';
@@ -102,7 +98,9 @@ function validateFilledOrder(item: WebullRawOrderItem): WebullOrderRow | { reaso
   const reasons: string[] = [];
   const id = typeof item.id === 'string' ? item.id.trim() : '';
   const date = epochMsToLocalDate(item.filledTime0 ?? item.updateTime0 ?? item.createTime0);
-  const actionRaw = String(item.action || '').trim().toUpperCase();
+  const actionRaw = String(item.action || '')
+    .trim()
+    .toUpperCase();
   const action: WebullTradeAction | null = actionRaw === 'BUY' || actionRaw === 'SELL' ? actionRaw : null;
   const filledAmount = toNumber(item.filledAmount);
   const quantity = toNumber(item.filledQuantity ?? item.totalQuantity);
@@ -118,12 +116,14 @@ function validateFilledOrder(item: WebullRawOrderItem): WebullOrderRow | { reaso
     return { reasons };
   }
 
-  const symbol = String(item.ticker?.symbol || item.ticker?.disSymbol || '').trim().toUpperCase();
+  const symbol = String(item.ticker?.symbol || item.ticker?.disSymbol || '')
+    .trim()
+    .toUpperCase();
   const name = String(item.ticker?.name || item.ticker?.tinyName || '').trim();
-  const currency = String(item.ticker?.currencyCode || 'CAD').trim().toUpperCase();
-  const signedAmount = action === 'BUY'
-    ? -round2(filledAmount + fee)
-    : round2(filledAmount - fee);
+  const currency = String(item.ticker?.currencyCode || 'CAD')
+    .trim()
+    .toUpperCase();
+  const signedAmount = action === 'BUY' ? -round2(filledAmount + fee) : round2(filledAmount - fee);
 
   return {
     kind: 'trade',
@@ -138,7 +138,9 @@ function validateFilledOrder(item: WebullRawOrderItem): WebullOrderRow | { reaso
     filledAmount,
     fee,
     amount: signedAmount,
-    orderType: String(item.orderType || '').trim().toUpperCase(),
+    orderType: String(item.orderType || '')
+      .trim()
+      .toUpperCase(),
     status: String(item.status || 'Filled').trim(),
   };
 }
@@ -160,7 +162,12 @@ export function buildOrderRows(
   const seenIds = new Set<string>();
 
   for (const item of items) {
-    if (!item || String(item.status || '').trim().toLowerCase() !== 'filled') {
+    if (
+      !item ||
+      String(item.status || '')
+        .trim()
+        .toLowerCase() !== 'filled'
+    ) {
       continue;
     }
     const result = validateFilledOrder(item);
@@ -200,9 +207,7 @@ function parseTransferDate(item: WebullRawFundingTransfer): string | null {
   return null;
 }
 
-const COMPLETED_TRANSFER_STATUSES = new Set([
-  'COMPLETED', 'COMPLETE', 'SUCCESS', 'SUCCEEDED', 'SETTLED', 'FINISHED',
-]);
+const COMPLETED_TRANSFER_STATUSES = new Set(['COMPLETED', 'COMPLETE', 'SUCCESS', 'SUCCEEDED', 'SETTLED', 'FINISHED']);
 
 /**
  * Normalize completed Webull funding transfers (deposits / withdrawals) into
@@ -212,16 +217,15 @@ const COMPLETED_TRANSFER_STATUSES = new Set([
  * @param fromDate - Optional `YYYY-MM-DD` inclusive start date filter
  * @returns Valid transfer rows sorted oldest-first
  */
-export function buildFundingRows(
-  items: WebullRawFundingTransfer[],
-  fromDate?: string,
-): WebullSettledRow[] {
+export function buildFundingRows(items: WebullRawFundingTransfer[], fromDate?: string): WebullSettledRow[] {
   const rows: WebullSettledRow[] = [];
   const seen = new Set<string>();
 
   for (const item of items) {
     if (!item) continue;
-    const status = String(item.status || '').trim().toUpperCase();
+    const status = String(item.status || '')
+      .trim()
+      .toUpperCase();
     if (status && !COMPLETED_TRANSFER_STATUSES.has(status)) continue;
 
     const id = String(item.transferId ?? item.id ?? '').trim();
@@ -234,11 +238,15 @@ export function buildFundingRows(
     seen.add(refId);
     if (fromDate && date < fromDate) continue;
 
-    const dir = String(item.direction || '').trim().toUpperCase();
+    const dir = String(item.direction || '')
+      .trim()
+      .toUpperCase();
     const isOut = dir === 'OUTGOING' || dir === 'OUT' || dir === 'WITHDRAW' || dir === 'WITHDRAWAL';
     const fee = Math.abs(toNumber(item.fee) ?? 0);
     const signedAmount = isOut ? -round2(Math.abs(amount)) : round2(Math.abs(amount));
-    const currency = String(item.currency || 'CAD').trim().toUpperCase();
+    const currency = String(item.currency || 'CAD')
+      .trim()
+      .toUpperCase();
     const label = isOut ? 'Withdrawal' : 'Deposit';
 
     rows.push({
@@ -291,10 +299,15 @@ function classifyStatementActivity(
     return { kind: 'fee', action: 'FEE', merchant: description.trim() || 'Webull Fee' };
   }
   if (
-    code === 'TFI' || code === 'TFR' || code === 'TFO' ||
-    code === 'TRANSFER IN' || code === 'TRANSFER OUT' ||
-    code === 'DEPOSIT' || code === 'WITHDRAWAL' ||
-    code === 'BONUS' || code === 'REWARD'
+    code === 'TFI' ||
+    code === 'TFR' ||
+    code === 'TFO' ||
+    code === 'TRANSFER IN' ||
+    code === 'TRANSFER OUT' ||
+    code === 'DEPOSIT' ||
+    code === 'WITHDRAWAL' ||
+    code === 'BONUS' ||
+    code === 'REWARD'
   ) {
     const isOut = amount < 0 || code === 'TFO' || code === 'TRANSFER OUT' || code === 'WITHDRAWAL';
     return {
@@ -423,13 +436,13 @@ export function processOrderRow(row: WebullOrderRow): ProcessedWebullTransaction
     const sharePart = row.quantity > 0 ? `${trimmed(row.quantity, 6)} shares` : '';
     const defaultLabel = row.action === 'WITHDRAWAL' ? 'Transfer Out' : 'Transfer In';
     const merchant = row.quantity > 0 && row.symbol ? row.symbol : defaultLabel;
-    const baseNote = row.quantity > 0
-      ? (row.name || merchant)
-      : (row.name && row.name !== row.symbol ? `${row.symbol} (${row.name})` : row.symbol);
-    const notes = [
-      sharePart ? `${baseNote} — ${sharePart}` : baseNote,
-      fxNote,
-    ].filter(Boolean).join('\n');
+    const baseNote =
+      row.quantity > 0
+        ? row.name || merchant
+        : row.name && row.name !== row.symbol
+          ? `${row.symbol} (${row.name})`
+          : row.symbol;
+    const notes = [sharePart ? `${baseNote} — ${sharePart}` : baseNote, fxNote].filter(Boolean).join('\n');
     return {
       date: row.date,
       merchant,

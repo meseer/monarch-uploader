@@ -61,13 +61,10 @@ describe('Progress Dialog status icons', () => {
     });
 
     // updateProgress drives the account icon directly while no steps exist.
-    it.each(['processing', 'success', 'error', 'pending'])(
-      'renders the expected glyph for %s',
-      (status) => {
-        dialog.updateProgress('acc1', status, 'working');
-        expect(accountIcon().textContent).toBe(EXPECTED_GLYPH[status]);
-      },
-    );
+    it.each(['processing', 'success', 'error', 'pending'])('renders the expected glyph for %s', (status) => {
+      dialog.updateProgress('acc1', status, 'working');
+      expect(accountIcon().textContent).toBe(EXPECTED_GLYPH[status]);
+    });
 
     it('uses the in-progress glyph that is present in the system UI font', () => {
       dialog.updateProgress('acc1', 'processing', 'working');
@@ -117,8 +114,8 @@ describe('Progress Dialog status icons', () => {
       for (const glyph of renderedGlyphs(dialog)) {
         expect([...glyph]).toHaveLength(1);
         const cps = [...glyph].map((c) => c.codePointAt(0));
-        expect(cps).not.toContain(0xFE0F); // emoji presentation selector
-        expect(cps).not.toContain(0xFE0E); // text presentation selector
+        expect(cps).not.toContain(0xfe0f); // emoji presentation selector
+        expect(cps).not.toContain(0xfe0e); // text presentation selector
       }
     });
 
@@ -128,9 +125,9 @@ describe('Progress Dialog status icons', () => {
       // from those would fall back to a symbol font with mismatched metrics.
       for (const glyph of renderedGlyphs(dialog)) {
         const cp = glyph.codePointAt(0);
-        const inArrows = cp >= 0x2190 && cp <= 0x21FF;
-        const inDingbats = cp >= 0x2700 && cp <= 0x27BF;
-        const inGeometric = cp >= 0x25A0 && cp <= 0x25FF;
+        const inArrows = cp >= 0x2190 && cp <= 0x21ff;
+        const inDingbats = cp >= 0x2700 && cp <= 0x27bf;
+        const inGeometric = cp >= 0x25a0 && cp <= 0x25ff;
         expect(inArrows || inDingbats || inGeometric).toBe(true);
       }
     });

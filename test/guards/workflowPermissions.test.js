@@ -97,7 +97,8 @@ function checkWorkflowPermissions(yamlText, file) {
 }
 
 function listWorkflowFiles() {
-  return fs.readdirSync(WORKFLOWS_DIR)
+  return fs
+    .readdirSync(WORKFLOWS_DIR)
     .filter((name) => name.endsWith('.yml') || name.endsWith('.yaml'))
     .map((name) => `.github/workflows/${name}`);
 }
@@ -107,23 +108,23 @@ describe('guard: GitHub Actions workflows declare explicit permissions', () => {
 
   it('scans all workflow files in .github/workflows/', () => {
     expect(workflowFiles.length).toBeGreaterThan(0);
-    expect(workflowFiles).toEqual(expect.arrayContaining([
-      '.github/workflows/ci.yml',
-      '.github/workflows/release.yml',
-      '.github/workflows/dependabot-auto-merge.yml',
-    ]));
+    expect(workflowFiles).toEqual(
+      expect.arrayContaining([
+        '.github/workflows/ci.yml',
+        '.github/workflows/release.yml',
+        '.github/workflows/dependabot-auto-merge.yml',
+      ]),
+    );
   });
 
   it('has explicit permissions on every workflow or job', () => {
-    const violations = workflowFiles.flatMap((file) => (
-      checkWorkflowPermissions(fs.readFileSync(path.join(ROOT, file), 'utf8'), file)
-    ));
+    const violations = workflowFiles.flatMap((file) =>
+      checkWorkflowPermissions(fs.readFileSync(path.join(ROOT, file), 'utf8'), file),
+    );
 
     if (violations.length > 0) {
       const details = violations.map((v) => `  ${v.file}: ${v.reason}`).join('\n');
-      throw new Error(
-        'GitHub Actions workflows must declare explicit GITHUB_TOKEN permissions:\n' + details,
-      );
+      throw new Error('GitHub Actions workflows must declare explicit GITHUB_TOKEN permissions:\n' + details);
     }
   });
 

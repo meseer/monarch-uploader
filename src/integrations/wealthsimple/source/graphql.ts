@@ -48,8 +48,13 @@ function readResponse({ status, responseText }: HttpResponse, operationName: str
  * @param variables - Query variables
  * @returns API response data
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function makeGraphQLQuery(operationName: string, query: string, variables: Record<string, any> = {}): Promise<any> {
+export async function makeGraphQLQuery(
+  operationName: string,
+  query: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  variables: Record<string, any> = {},
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): Promise<any> {
   const { cookieValue, status: auth } = readCookieAuth();
   if (!auth.authenticated) {
     throw new Error('Wealthsimple auth token not found. Please refresh the page.');

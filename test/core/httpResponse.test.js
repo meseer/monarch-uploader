@@ -34,8 +34,7 @@ describe('httpResponse', () => {
         errors: [{ message: 'generic', locations: [{ line: 1, column: 49 }] }],
       });
 
-      expect(extractResponseErrorDetail(body))
-        .toBe('[{"message":"generic","locations":[{"line":1,"column":49}]}]');
+      expect(extractResponseErrorDetail(body)).toBe('[{"message":"generic","locations":[{"line":1,"column":49}]}]');
     });
 
     it('falls back to a bounded excerpt when the body is not JSON', () => {
@@ -63,8 +62,11 @@ describe('httpResponse', () => {
     });
 
     it('names the source and quotes the body when the body is not JSON', () => {
-      expect(() => parseJsonBody('<html>Request blocked by CloudFront</html>', SOURCE))
-        .toThrow(new RegExp(`^${SOURCE} returned a success status with a body that is not JSON \\(.+\\) — <html>Request blocked by CloudFront</html>$`));
+      expect(() => parseJsonBody('<html>Request blocked by CloudFront</html>', SOURCE)).toThrow(
+        new RegExp(
+          `^${SOURCE} returned a success status with a body that is not JSON \\(.+\\) — <html>Request blocked by CloudFront</html>$`,
+        ),
+      );
     });
 
     it('keeps the parse error as the cause', () => {
@@ -79,10 +81,11 @@ describe('httpResponse', () => {
     });
 
     it('truncates a huge body rather than pasting a whole error page into the message', () => {
-      expect(() => parseJsonBody(`<html>${'x'.repeat(50000)}</html>`, SOURCE))
-        .toThrow(expect.objectContaining({
+      expect(() => parseJsonBody(`<html>${'x'.repeat(50000)}</html>`, SOURCE)).toThrow(
+        expect.objectContaining({
           message: expect.stringMatching(/^.{1,1000}$/s),
-        }));
+        }),
+      );
     });
 
     it.each([undefined, null, ''])('throws without a dangling separator for an empty body (%p)', (body) => {
@@ -98,18 +101,19 @@ describe('httpResponse', () => {
     it('serializes the whole errors array into the message', () => {
       const body = { errors: [{ message: 'field not accepted', path: ['user', 'accounts'] }] };
 
-      expect(() => unwrapGraphQLData(body, SOURCE))
-        .toThrow(`${SOURCE} returned GraphQL errors: [{"message":"field not accepted","path":["user","accounts"]}]`);
+      expect(() => unwrapGraphQLData(body, SOURCE)).toThrow(
+        `${SOURCE} returned GraphQL errors: [{"message":"field not accepted","path":["user","accounts"]}]`,
+      );
     });
 
     it('throws on errors even when partial data is present', () => {
-      expect(() => unwrapGraphQLData({ data: { user: null }, errors: [{ message: 'denied' }] }, SOURCE))
-        .toThrow('denied');
+      expect(() => unwrapGraphQLData({ data: { user: null }, errors: [{ message: 'denied' }] }, SOURCE)).toThrow(
+        'denied',
+      );
     });
 
     it('treats a non-array errors value as an error', () => {
-      expect(() => unwrapGraphQLData({ errors: { message: 'unexpected shape' } }, SOURCE))
-        .toThrow('unexpected shape');
+      expect(() => unwrapGraphQLData({ errors: { message: 'unexpected shape' } }, SOURCE)).toThrow('unexpected shape');
     });
 
     it('ignores an empty errors array', () => {

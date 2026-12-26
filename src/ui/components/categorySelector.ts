@@ -18,9 +18,6 @@ import {
 import { showManualCategorizationDialog } from './categorySelectorManual';
 
 // Re-export utilities for consumers
-;
-
-;
 
 import type {
   MonarchCategory,
@@ -31,7 +28,6 @@ import type {
 } from '../../types/monarch';
 
 // Re-export shared types for consumers
-;
 
 interface TransactionAmount {
   value?: number | string;
@@ -185,12 +181,11 @@ export async function showMonarchCategorySelector(
         }
       });
 
-      groupsWithCategories = (categoryGroups as unknown as Array<Record<string, unknown>>)
-        .map((group) => ({
-          ...group,
-          categories: categoriesByGroup[group.id as string] || [],
-          categoryCount: (categoriesByGroup[group.id as string] || []).length,
-        })) as CategoryGroup[];
+      groupsWithCategories = (categoryGroups as unknown as Array<Record<string, unknown>>).map((group) => ({
+        ...group,
+        categories: categoriesByGroup[group.id as string] || [],
+        categoryCount: (categoriesByGroup[group.id as string] || []).length,
+      })) as CategoryGroup[];
 
       groupsWithCategories = groupsWithCategories
         .filter((group) => group.categoryCount > 0)
@@ -246,7 +241,8 @@ function buildDetailRow(label: string, value: unknown, themed = false): string {
  * Build transaction details HTML for display in modals
  */
 function buildTransactionDetailsHtml(transactionDetails: TransactionDetails): string {
-  let html = '<div style="font-weight: bold; margin-bottom: 8px; color: var(--mu-text-primary, #333);">Transaction Details:</div>';
+  let html =
+    '<div style="font-weight: bold; margin-bottom: 8px; color: var(--mu-text-primary, #333);">Transaction Details:</div>';
 
   if (transactionDetails.merchant) {
     html += buildDetailRow('Merchant', transactionDetails.merchant, true);
@@ -256,7 +252,10 @@ function buildTransactionDetailsHtml(transactionDetails: TransactionDetails): st
     let formattedAmount: string;
     let amountValue = 0;
 
-    if (typeof transactionDetails.amount === 'object' && (transactionDetails.amount as TransactionAmount).value !== undefined) {
+    if (
+      typeof transactionDetails.amount === 'object' &&
+      (transactionDetails.amount as TransactionAmount).value !== undefined
+    ) {
       amountValue = parseFloat(String((transactionDetails.amount as TransactionAmount).value)) || 0;
       const currency = (transactionDetails.amount as TransactionAmount).currency || 'CAD';
       formattedAmount = `$${Math.abs(amountValue).toFixed(2)} ${currency}`;
@@ -392,8 +391,9 @@ function showCategoryGroupSelector(
     } else if (similarityInfo.score > 0.7) {
       scoreColor = '#f39c12';
     }
-    bankCategoryHtml += `<br><small style="color: ${scoreColor};">Best match: `
-      + `<b>${escapeHtml(similarityInfo.bestMatch)}</b> (${scorePercent}% similarity)</small>`;
+    bankCategoryHtml +=
+      `<br><small style="color: ${scoreColor};">Best match: ` +
+      `<b>${escapeHtml(similarityInfo.bestMatch)}</b> (${scorePercent}% similarity)</small>`;
   }
 
   bankCategoryRef.innerHTML = bankCategoryHtml;
@@ -407,7 +407,10 @@ function showCategoryGroupSelector(
       actionBarCleanup();
       overlay.remove();
       toast.show('Skipped categorization for this transaction', 'info');
-      setTimeout(() => callback({ name: 'Uncategorized', assignmentType: 'once', skipped: true } as CategoryCallbackResult), 0);
+      setTimeout(
+        () => callback({ name: 'Uncategorized', assignmentType: 'once', skipped: true } as CategoryCallbackResult),
+        0,
+      );
     },
     () => {
       debugLog('Skip All clicked - skipping remaining category selections for this sync');
@@ -424,7 +427,9 @@ function showCategoryGroupSelector(
       callback(null);
     },
   );
-  actionBarCleanup = () => { if (topActionBar.cleanupFn) topActionBar.cleanupFn(); };
+  actionBarCleanup = () => {
+    if (topActionBar.cleanupFn) topActionBar.cleanupFn();
+  };
   modal.appendChild(topActionBar);
 
   const searchPlaceholder = document.createElement('div');
@@ -480,12 +485,19 @@ function showCategoryGroupSelector(
     item.appendChild(infoDiv);
 
     const arrowContainer = document.createElement('div');
-    arrowContainer.style.cssText = 'margin-left: 15px; font-size: 1.5em; color: var(--mu-text-muted, #aaa); position: relative; z-index: 1;';
+    arrowContainer.style.cssText =
+      'margin-left: 15px; font-size: 1.5em; color: var(--mu-text-muted, #aaa); position: relative; z-index: 1;';
     arrowContainer.innerHTML = '&rsaquo;';
     item.appendChild(arrowContainer);
 
-    item.onmouseover = () => { item.style.backgroundColor = 'var(--mu-hover-bg, #f5f5f5)'; item.style.borderColor = 'var(--mu-border-color, #ddd)'; };
-    item.onmouseout = () => { item.style.backgroundColor = ''; item.style.borderColor = 'var(--mu-border-light, #eee)'; };
+    item.onmouseover = () => {
+      item.style.backgroundColor = 'var(--mu-hover-bg, #f5f5f5)';
+      item.style.borderColor = 'var(--mu-border-color, #ddd)';
+    };
+    item.onmouseout = () => {
+      item.style.backgroundColor = '';
+      item.style.borderColor = 'var(--mu-border-light, #eee)';
+    };
     item.onclick = onClick;
     return item;
   };
@@ -548,8 +560,18 @@ function showCategoryGroupSelector(
       item.appendChild(checkmark);
     }
 
-    item.onmouseover = () => { if (!isSelected) { item.style.backgroundColor = 'var(--mu-hover-bg, #f5f5f5)'; item.style.borderColor = 'var(--mu-border-color, #ddd)'; } };
-    item.onmouseout = () => { if (!isSelected) { item.style.backgroundColor = 'var(--mu-bg-primary, white)'; item.style.borderColor = 'var(--mu-border-light, #eee)'; } };
+    item.onmouseover = () => {
+      if (!isSelected) {
+        item.style.backgroundColor = 'var(--mu-hover-bg, #f5f5f5)';
+        item.style.borderColor = 'var(--mu-border-color, #ddd)';
+      }
+    };
+    item.onmouseout = () => {
+      if (!isSelected) {
+        item.style.backgroundColor = 'var(--mu-bg-primary, white)';
+        item.style.borderColor = 'var(--mu-border-light, #eee)';
+      }
+    };
     item.onclick = onSelect;
     return item;
   };
@@ -557,7 +579,8 @@ function showCategoryGroupSelector(
   // Create selection display section
   const selectionSection = document.createElement('div');
   selectionSection.id = 'category-selector-selection-section';
-  selectionSection.style.cssText = 'margin-top: 15px; padding: 12px; background: var(--mu-bg-secondary, #f8f9fa); border: 1px solid var(--mu-border, #ddd); border-radius: 6px;';
+  selectionSection.style.cssText =
+    'margin-top: 15px; padding: 12px; background: var(--mu-bg-secondary, #f8f9fa); border: 1px solid var(--mu-border, #ddd); border-radius: 6px;';
 
   const selectionLabel = document.createElement('div');
   selectionLabel.style.cssText = 'font-size: 0.85em; color: var(--mu-text-secondary, #666); margin-bottom: 5px;';
@@ -566,7 +589,8 @@ function showCategoryGroupSelector(
 
   const selectionDisplay = document.createElement('div');
   selectionDisplay.id = 'category-selector-selection-display';
-  selectionDisplay.style.cssText = 'padding: 10px; border: 1px solid var(--mu-border, #ddd); border-radius: 4px; background: var(--mu-bg-secondary, #f8f9fa);';
+  selectionDisplay.style.cssText =
+    'padding: 10px; border: 1px solid var(--mu-border, #ddd); border-radius: 4px; background: var(--mu-bg-secondary, #f8f9fa);';
 
   const selectionText = document.createElement('span');
   selectionText.id = 'category-selector-selection-text';
@@ -584,7 +608,8 @@ function showCategoryGroupSelector(
   saveRuleBtn.id = 'category-selector-save-rule-btn';
   saveRuleBtn.textContent = 'Save as Rule';
   saveRuleBtn.disabled = true;
-  saveRuleBtn.style.cssText = 'padding: 10px 16px; background-color: #cccccc; color: #666; border: none; border-radius: 4px; cursor: not-allowed; font-size: 14px;';
+  saveRuleBtn.style.cssText =
+    'padding: 10px 16px; background-color: #cccccc; color: #666; border: none; border-radius: 4px; cursor: not-allowed; font-size: 14px;';
   saveRuleBtn.onclick = () => {
     if (selectedCategory) {
       debugLog('Save as Rule clicked:', { name: selectedCategory.name, id: selectedCategory.id });
@@ -598,7 +623,8 @@ function showCategoryGroupSelector(
   assignOnceBtn.id = 'category-selector-assign-once-btn';
   assignOnceBtn.textContent = 'Assign Once';
   assignOnceBtn.disabled = true;
-  assignOnceBtn.style.cssText = 'padding: 10px 16px; background-color: #cccccc; color: #666; border: none; border-radius: 4px; cursor: not-allowed; font-size: 14px;';
+  assignOnceBtn.style.cssText =
+    'padding: 10px 16px; background-color: #cccccc; color: #666; border: none; border-radius: 4px; cursor: not-allowed; font-size: 14px;';
   assignOnceBtn.onclick = () => {
     if (selectedCategory) {
       debugLog('Assign Once clicked:', { name: selectedCategory.name, id: selectedCategory.id });
@@ -689,12 +715,16 @@ function showCategoryGroupSelector(
 
         filteredCategories.forEach((category) => {
           const isSelected = selectedCategory !== null && selectedCategory.id === category.id;
-          const item = createCategoryItem(category, () => {
-            debugLog('Selected category from search:', { name: category.name, id: category.id });
-            selectedCategory = category;
-            updateSelectionUI();
-            updateDisplay();
-          }, isSelected);
+          const item = createCategoryItem(
+            category,
+            () => {
+              debugLog('Selected category from search:', { name: category.name, id: category.id });
+              selectedCategory = category;
+              updateSelectionUI();
+              updateDisplay();
+            },
+            isSelected,
+          );
           contentContainer.appendChild(item);
           items.push(item);
         });
@@ -720,7 +750,13 @@ function showCategoryGroupSelector(
     }
 
     if (items.length > 0) {
-      const originalCleanup = makeItemsKeyboardNavigable(items, (item) => { item.click(); }, 0);
+      const originalCleanup = makeItemsKeyboardNavigable(
+        items,
+        (item) => {
+          item.click();
+        },
+        0,
+      );
       cleanupKeyboard = () => {
         if (document.activeElement === searchElements.input) return;
         originalCleanup();
@@ -746,9 +782,13 @@ function showCategoryGroupSelector(
     callback(null);
   });
 
-  document.addEventListener('keydown', (e) => {
-    if (document.activeElement === searchElements.input) e.stopPropagation();
-  }, true);
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (document.activeElement === searchElements.input) e.stopPropagation();
+    },
+    true,
+  );
 
   setTimeout(() => searchElements.input.focus(), 100);
 
@@ -813,7 +853,8 @@ function showCategorySelector(
   `;
 
   const backButton = document.createElement('div');
-  backButton.style.cssText = 'display: flex; align-items: center; font-size: 0.9em; color: var(--mu-link-color, #0066cc); cursor: pointer; margin-bottom: 20px;';
+  backButton.style.cssText =
+    'display: flex; align-items: center; font-size: 0.9em; color: var(--mu-link-color, #0066cc); cursor: pointer; margin-bottom: 20px;';
   backButton.innerHTML = '&lsaquo; Back to category groups';
   backButton.onclick = backAction;
   modal.appendChild(backButton);
@@ -829,7 +870,8 @@ function showCategorySelector(
 
   if (transactionDetails) {
     const transactionInfo = document.createElement('div');
-    transactionInfo.style.cssText = 'background: var(--mu-bg-secondary, #f8f9fa); border: 1px solid var(--mu-border, #dee2e6); border-radius: 6px; padding: 12px; margin-bottom: 15px;';
+    transactionInfo.style.cssText =
+      'background: var(--mu-bg-secondary, #f8f9fa); border: 1px solid var(--mu-border, #dee2e6); border-radius: 6px; padding: 12px; margin-bottom: 15px;';
     transactionInfo.innerHTML = buildTransactionDetailsHtml(transactionDetails);
     modal.appendChild(transactionInfo);
   }
@@ -846,7 +888,10 @@ function showCategorySelector(
       actionBarCleanup();
       overlay.remove();
       toast.show('Skipped categorization for this transaction', 'info');
-      setTimeout(() => callback({ name: 'Uncategorized', assignmentType: 'once', skipped: true } as CategoryCallbackResult), 0);
+      setTimeout(
+        () => callback({ name: 'Uncategorized', assignmentType: 'once', skipped: true } as CategoryCallbackResult),
+        0,
+      );
     },
     () => {
       debugLog('Skip All clicked (detail view) - skipping remaining category selections for this sync');
@@ -858,7 +903,9 @@ function showCategorySelector(
     },
     closeModal,
   );
-  actionBarCleanup = () => { if (topActionBar.cleanupFn) topActionBar.cleanupFn(); };
+  actionBarCleanup = () => {
+    if (topActionBar.cleanupFn) topActionBar.cleanupFn();
+  };
   modal.appendChild(topActionBar);
 
   const searchPlaceholder = document.createElement('div');
@@ -900,7 +947,8 @@ function showCategorySelector(
         const iconContainer = document.createElement('div');
         iconContainer.style.cssText = 'margin-right: 15px; flex-shrink: 0;';
         const iconDiv = document.createElement('div');
-        iconDiv.style.cssText = 'width: 32px; height: 32px; border-radius: 4px; background-color: var(--mu-bg-tertiary, #f0f0f0); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--mu-text-secondary, #666);';
+        iconDiv.style.cssText =
+          'width: 32px; height: 32px; border-radius: 4px; background-color: var(--mu-bg-tertiary, #f0f0f0); display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--mu-text-secondary, #666);';
         iconDiv.textContent = category.icon || '📁';
         iconContainer.appendChild(iconDiv);
         item.appendChild(iconContainer);
@@ -932,8 +980,14 @@ function showCategorySelector(
 
         item.appendChild(textContainer);
 
-        item.onmouseover = () => { item.style.backgroundColor = 'var(--mu-hover-bg, #f5f5f5)'; item.style.borderColor = 'var(--mu-border-color, #ddd)'; };
-        item.onmouseout = () => { item.style.backgroundColor = ''; item.style.borderColor = 'var(--mu-border-light, #eee)'; };
+        item.onmouseover = () => {
+          item.style.backgroundColor = 'var(--mu-hover-bg, #f5f5f5)';
+          item.style.borderColor = 'var(--mu-border-color, #ddd)';
+        };
+        item.onmouseout = () => {
+          item.style.backgroundColor = '';
+          item.style.borderColor = 'var(--mu-border-light, #eee)';
+        };
 
         item.onclick = () => {
           debugLog('Selected category:', { name: category.name, id: category.id });
@@ -978,9 +1032,13 @@ function showCategorySelector(
 
   const cleanupModalHandlers = addModalKeyboardHandlers(overlay, closeModal);
 
-  document.addEventListener('keydown', (e) => {
-    if (document.activeElement === searchElements.input) e.stopPropagation();
-  }, true);
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (document.activeElement === searchElements.input) e.stopPropagation();
+    },
+    true,
+  );
 
   backButton.setAttribute('tabindex', '0');
   backButton.addEventListener('keydown', (event) => {
@@ -1014,7 +1072,10 @@ export async function showManualTransactionCategorization(
   transaction: Record<string, unknown>,
   callback: (result: { category: unknown; merchant: string } | null) => void,
 ): Promise<void> {
-  debugLog('Starting manual transaction categorization for:', (transaction as { externalCanonicalId?: string }).externalCanonicalId);
+  debugLog(
+    'Starting manual transaction categorization for:',
+    (transaction as { externalCanonicalId?: string }).externalCanonicalId,
+  );
 
   try {
     debugLog('Fetching category data from Monarch');
@@ -1040,12 +1101,13 @@ export async function showManualTransactionCategorization(
       }
     });
 
-    const groupsWithCategories = ((categoryGroups as unknown as Array<Record<string, unknown>>)
-      .map((group) => ({
+    const groupsWithCategories = (
+      (categoryGroups as unknown as Array<Record<string, unknown>>).map((group) => ({
         ...group,
         categories: categoriesByGroup[group.id as string] || [],
         categoryCount: (categoriesByGroup[group.id as string] || []).length,
-      })) as CategoryGroup[])
+      })) as CategoryGroup[]
+    )
       .filter((group) => group.categoryCount > 0)
       .sort((a, b) => (a.order || 0) - (b.order || 0));
 

@@ -11,9 +11,7 @@ async function fetchTransactions(
 ): Promise<{ settled: NeoTransaction[]; pending: []; metadata: Record<string, unknown> }> {
   onProgress('Fetching Neo transactions...');
   const transactions = await api.getTransactions(accountId, fromDate, getTodayLocal());
-  const settled = transactions
-    .filter((transaction) => transaction.status === 'CONFIRMED')
-    .reverse();
+  const settled = transactions.filter((transaction) => transaction.status === 'CONFIRMED').reverse();
 
   return { settled, pending: [], metadata: {} };
 }
@@ -42,7 +40,7 @@ function buildTransactionNotes(
   transaction: Record<string, unknown>,
   { storeTransactionDetailsInNotes }: { storeTransactionDetailsInNotes: boolean },
 ): string {
-  return storeTransactionDetailsInNotes ? transaction.referenceNumber as string : '';
+  return storeTransactionDetailsInNotes ? (transaction.referenceNumber as string) : '';
 }
 
 function buildAccountEntry(account: NeoAccount): Record<string, unknown> {

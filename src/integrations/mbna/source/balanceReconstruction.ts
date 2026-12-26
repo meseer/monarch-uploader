@@ -64,7 +64,12 @@ export interface BalanceHistoryParams {
  * @param params - Balance reconstruction parameters
  * @returns Daily balance entries, oldest first
  */
-export function buildBalanceHistory({ currentBalance, statements, currentCycleSettled, startDate }: BalanceHistoryParams): BalanceEntry[] {
+export function buildBalanceHistory({
+  currentBalance,
+  statements,
+  currentCycleSettled,
+  startDate,
+}: BalanceHistoryParams): BalanceEntry[] {
   const balanceEntries = new Map<string, number>(); // date → balance
 
   // Sort statements oldest first for chronological processing
@@ -108,18 +113,10 @@ export function buildBalanceHistory({ currentBalance, statements, currentCycleSe
     const today = getTodayLocal();
     balanceEntries.set(today, currentBalance);
 
-    const lastStatementDate = sortedStatements.length > 0
-      ? sortedStatements[sortedStatements.length - 1].closingDate
-      : null;
+    const lastStatementDate =
+      sortedStatements.length > 0 ? sortedStatements[sortedStatements.length - 1].closingDate : null;
 
-    reconstructPeriodBalances(
-      balanceEntries,
-      currentCycleSettled,
-      currentBalance,
-      today,
-      lastStatementDate,
-      startDate,
-    );
+    reconstructPeriodBalances(balanceEntries, currentCycleSettled, currentBalance, today, lastStatementDate, startDate);
   }
 
   // Convert to sorted array (oldest first)
@@ -207,7 +204,11 @@ function reconstructPeriodBalances(
   if (dates.length > 0) {
     const earliestDate = dates[dates.length - 1];
     const dayBefore = getPreviousDate(earliestDate);
-    if (dayBefore && (!startBoundary || dayBefore > startBoundary) && (!filterStartDate || dayBefore >= filterStartDate)) {
+    if (
+      dayBefore &&
+      (!startBoundary || dayBefore > startBoundary) &&
+      (!filterStartDate || dayBefore >= filterStartDate)
+    ) {
       if (!balanceEntries.has(dayBefore)) {
         balanceEntries.set(dayBefore, roundBalance(runningBalance));
       }

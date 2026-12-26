@@ -63,9 +63,10 @@ describe('Transaction Upload Service', () => {
       });
 
       expect(result).toBe(true);
-      expect(monarchApi.uploadTransactions).toHaveBeenCalledWith(
-        'monarch-1', 'csv-content', { filename: 'test.csv', onProcessingUpdate: undefined },
-      );
+      expect(monarchApi.uploadTransactions).toHaveBeenCalledWith('monarch-1', 'csv-content', {
+        filename: 'test.csv',
+        onProcessingUpdate: undefined,
+      });
     });
 
     it('should pass the processing progress callback through to the upload', async () => {
@@ -83,9 +84,10 @@ describe('Transaction Upload Service', () => {
         onProcessingUpdate,
       });
 
-      expect(monarchApi.uploadTransactions).toHaveBeenCalledWith(
-        'monarch-1', 'csv-content', { filename: 'test.csv', onProcessingUpdate },
-      );
+      expect(monarchApi.uploadTransactions).toHaveBeenCalledWith('monarch-1', 'csv-content', {
+        filename: 'test.csv',
+        onProcessingUpdate,
+      });
     });
 
     it('should return false on upload failure', async () => {
@@ -129,7 +131,8 @@ describe('Transaction Upload Service', () => {
       );
 
       expect(accountService.updateAccountInList).toHaveBeenCalledWith(
-        'mbna', 'acc-1',
+        'mbna',
+        'acc-1',
         expect.objectContaining({ uploadedTransactions: expect.any(Array) }),
       );
     });
@@ -144,11 +147,7 @@ describe('Transaction Upload Service', () => {
         csvData: 'csv',
         filename: 'test.csv',
         transactionRefs: ['ref-1'],
-        transactions: [
-          { date: '2025-01-10' },
-          { date: '2025-01-20' },
-          { date: '2025-01-15' },
-        ],
+        transactions: [{ date: '2025-01-10' }, { date: '2025-01-20' }, { date: '2025-01-15' }],
       });
 
       // Should use the latest date (2025-01-20)
@@ -242,12 +241,7 @@ describe('Transaction Upload Service', () => {
         transactions: [{ date: '2025-01-15' }],
       });
 
-      expect(mergeAndRetainTransactions).toHaveBeenCalledWith(
-        [],
-        ['ref-1'],
-        expect.any(Object),
-        '2025-01-15',
-      );
+      expect(mergeAndRetainTransactions).toHaveBeenCalledWith([], ['ref-1'], expect.any(Object), '2025-01-15');
     });
   });
 
@@ -283,25 +277,30 @@ describe('Transaction Upload Service', () => {
 
   describe('formatMonarchProcessingMessage', () => {
     it('shows the elapsed time and check count while the wait is short', () => {
-      expect(formatMonarchProcessingMessage({ status: 'started', checks: 12, elapsedMs: 24_400 }))
-        .toBe('Waiting for Monarch to process... 0:24 (check 12)');
+      expect(formatMonarchProcessingMessage({ status: 'started', checks: 12, elapsedMs: 24_400 })).toBe(
+        'Waiting for Monarch to process... 0:24 (check 12)',
+      );
     });
 
     it('pads seconds and rolls over into minutes', () => {
-      expect(formatMonarchProcessingMessage({ status: 'started', checks: 1, elapsedMs: 5_000 }))
-        .toBe('Waiting for Monarch to process... 0:05 (check 1)');
+      expect(formatMonarchProcessingMessage({ status: 'started', checks: 1, elapsedMs: 5_000 })).toBe(
+        'Waiting for Monarch to process... 0:05 (check 1)',
+      );
     });
 
     it('says Monarch is slow and asks to keep the tab open after a minute', () => {
-      expect(formatMonarchProcessingMessage({ status: 'pending', checks: 38, elapsedMs: 125_000 }))
-        .toBe('Monarch is taking a while... 2:05 (check 38), keep this tab open');
+      expect(formatMonarchProcessingMessage({ status: 'pending', checks: 38, elapsedMs: 125_000 })).toBe(
+        'Monarch is taking a while... 2:05 (check 38), keep this tab open',
+      );
     });
 
     it('switches to the slow message exactly at one minute', () => {
-      expect(formatMonarchProcessingMessage({ status: 'started', checks: 30, elapsedMs: 59_999 }))
-        .toMatch(/^Waiting for Monarch/);
-      expect(formatMonarchProcessingMessage({ status: 'started', checks: 30, elapsedMs: 60_000 }))
-        .toMatch(/^Monarch is taking a while... 1:00/);
+      expect(formatMonarchProcessingMessage({ status: 'started', checks: 30, elapsedMs: 59_999 })).toMatch(
+        /^Waiting for Monarch/,
+      );
+      expect(formatMonarchProcessingMessage({ status: 'started', checks: 30, elapsedMs: 60_000 })).toMatch(
+        /^Monarch is taking a while... 1:00/,
+      );
     });
   });
 });

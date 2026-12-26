@@ -40,15 +40,23 @@ describe('iA Financial Group manifest', () => {
   it('declares storage keys and per-account settings', () => {
     expect(manifest.storageKeys).toEqual({ accountsList: 'ia_accounts_list', config: 'ia_config', cache: null });
     const keys = manifest.settings.map((s) => s.key);
-    expect(keys).toEqual(expect.arrayContaining([
-      'storeTransactionDetailsInNotes', 'transactionRetentionDays', 'transactionRetentionCount', 'invertBalance',
-    ]));
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'storeTransactionDetailsInNotes',
+        'transactionRetentionDays',
+        'transactionRetentionCount',
+        'invertBalance',
+      ]),
+    );
     manifest.settings.forEach((s) => expect(s.default).not.toBeUndefined());
   });
 
   it('creates RRSP brokerage accounts whose balance stays positive', () => {
     const defaults = {
-      defaultType: 'brokerage', defaultSubtype: 'rrsp', accountType: 'brokerage', balanceOnlyTracking: true,
+      defaultType: 'brokerage',
+      defaultSubtype: 'rrsp',
+      accountType: 'brokerage',
+      balanceOnlyTracking: true,
     };
     expect(manifest.accountCreateDefaults).toEqual(defaults);
     expect(manifest.accountDefaultsForAccount({})).toEqual({
@@ -90,12 +98,14 @@ describe('iA injection point', () => {
   });
 
   it('shows a bar at the top of the portal content on the dashboard for any person and page id', () => {
-    ['/RCMWPV18/Participant/1234567/10100/TableauBord', '/RCMWPV18/Participant/7654321/10105/TableauBord'].forEach((path) => {
-      const mode = modeFor(path);
-      expect(mode.id).toBe('portal-dashboard');
-      expect(mode.selectors).toEqual([{ selector: '#content', insertMethod: 'prepend' }]);
-      expect(mode.layout).toBe('bar');
-    });
+    ['/RCMWPV18/Participant/1234567/10100/TableauBord', '/RCMWPV18/Participant/7654321/10105/TableauBord'].forEach(
+      (path) => {
+        const mode = modeFor(path);
+        expect(mode.id).toBe('portal-dashboard');
+        expect(mode.selectors).toEqual([{ selector: '#content', insertMethod: 'prepend' }]);
+        expect(mode.layout).toBe('bar');
+      },
+    );
   });
 
   it('shows the same bar on both balance pages for any contract', () => {

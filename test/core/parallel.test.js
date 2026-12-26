@@ -4,13 +4,16 @@ import { mapInParallel } from '../../src/core/parallel';
 function manualWork() {
   const running = new Map();
   const started = [];
-  const work = (item) => new Promise((resolve, reject) => {
-    started.push(item);
-    running.set(item, { resolve, reject });
-  });
+  const work = (item) =>
+    new Promise((resolve, reject) => {
+      started.push(item);
+      running.set(item, { resolve, reject });
+    });
   const settle = async (item, how = 'resolve', value = `done ${item}`) => {
     running.get(item)[how](value);
-    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
   };
   return { work, started, settle };
 }

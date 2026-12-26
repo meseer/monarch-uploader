@@ -32,14 +32,16 @@ function buildEntry(id, api, modeOverrides = {}) {
       containerId: `monarch-uploader-${id}`,
       selectors: [],
       isSPA: true,
-      pageModes: [{
-        id: 'account',
-        urlPattern: /^#\/account/,
-        uiType: 'single-account',
-        selectors: [{ selector: '#content', insertMethod: 'prepend' }],
-        selectAccounts: (accounts, url) => accounts.filter((account) => account.page === pageOf(url)),
-        ...modeOverrides,
-      }],
+      pageModes: [
+        {
+          id: 'account',
+          urlPattern: /^#\/account/,
+          uiType: 'single-account',
+          selectors: [{ selector: '#content', insertMethod: 'prepend' }],
+          selectAccounts: (accounts, url) => accounts.filter((account) => account.page === pageOf(url)),
+          ...modeOverrides,
+        },
+      ],
       skipPatterns: [],
     },
     api,
@@ -64,7 +66,10 @@ afterEach(() => {
 describe('single-account pages', () => {
   it('syncs only the accounts the page shows', async () => {
     window.location.hash = '#/account?page=two';
-    const api = { getAccountsSummary: vi.fn().mockResolvedValue(ACCOUNTS), checkConnection: vi.fn().mockResolvedValue() };
+    const api = {
+      getAccountsSummary: vi.fn().mockResolvedValue(ACCOUNTS),
+      checkConnection: vi.fn().mockResolvedValue(),
+    };
     await initGenericUI(buildEntry('page-a', api));
 
     button().click();
@@ -75,9 +80,7 @@ describe('single-account pages', () => {
   it('refreshes the account list once when the page account is not in it', async () => {
     window.location.hash = '#/account?page=two';
     const api = {
-      getAccountsSummary: vi.fn()
-        .mockResolvedValueOnce([ACCOUNTS[0]])
-        .mockResolvedValue(ACCOUNTS),
+      getAccountsSummary: vi.fn().mockResolvedValueOnce([ACCOUNTS[0]]).mockResolvedValue(ACCOUNTS),
       checkConnection: vi.fn().mockResolvedValue(),
     };
     await initGenericUI(buildEntry('page-b', api));
@@ -90,19 +93,28 @@ describe('single-account pages', () => {
 
   it('refuses to sync when the page account cannot be found', async () => {
     window.location.hash = '#/account?page=three';
-    const api = { getAccountsSummary: vi.fn().mockResolvedValue(ACCOUNTS), checkConnection: vi.fn().mockResolvedValue() };
+    const api = {
+      getAccountsSummary: vi.fn().mockResolvedValue(ACCOUNTS),
+      checkConnection: vi.fn().mockResolvedValue(),
+    };
     await initGenericUI(buildEntry('page-c', api));
 
     button().click();
-    await vi.waitFor(() => expect(toast.show).toHaveBeenCalledWith(
-      'Could not tell which Page Test account this page shows. Please refresh the page.', 'error',
-    ));
+    await vi.waitFor(() =>
+      expect(toast.show).toHaveBeenCalledWith(
+        'Could not tell which Page Test account this page shows. Please refresh the page.',
+        'error',
+      ),
+    );
     expect(syncAccountsTogether).not.toHaveBeenCalled();
   });
 
   it('syncs every account on pages without a selection', async () => {
     window.location.hash = '#/account?page=two';
-    const api = { getAccountsSummary: vi.fn().mockResolvedValue(ACCOUNTS), checkConnection: vi.fn().mockResolvedValue() };
+    const api = {
+      getAccountsSummary: vi.fn().mockResolvedValue(ACCOUNTS),
+      checkConnection: vi.fn().mockResolvedValue(),
+    };
     await initGenericUI(buildEntry('page-d', api, { selectAccounts: undefined }));
 
     button().click();
@@ -114,7 +126,10 @@ describe('single-account pages', () => {
 describe('inline layout', () => {
   it('lays title, status and button out in one row sized to its content', async () => {
     window.location.hash = '#/account?page=one';
-    const api = { getAccountsSummary: vi.fn().mockResolvedValue(ACCOUNTS), checkConnection: vi.fn().mockResolvedValue() };
+    const api = {
+      getAccountsSummary: vi.fn().mockResolvedValue(ACCOUNTS),
+      checkConnection: vi.fn().mockResolvedValue(),
+    };
     await initGenericUI(buildEntry('page-e', api, { layout: 'inline' }));
 
     const container = document.getElementById('monarch-uploader-page-e');

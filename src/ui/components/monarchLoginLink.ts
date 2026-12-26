@@ -15,10 +15,7 @@ import toast from '../toast';
  * @param onSuccess - Callback function to execute after successful login
  * @returns Clickable link element
  */
-export function createMonarchLoginLink(
-  text = 'Monarch: Connect',
-  onSuccess: (() => void) | null = null,
-): HTMLElement {
+export function createMonarchLoginLink(text = 'Monarch: Connect', onSuccess: (() => void) | null = null): HTMLElement {
   const link = document.createElement('span');
   link.textContent = text;
   link.style.cssText = `
@@ -224,16 +221,19 @@ export async function ensureMonarchAuthentication(
   // Resolves false when the login does not complete, so a caller that disabled
   // its button before awaiting this can re-enable it instead of hanging forever.
   return new Promise((resolve) => {
-    openMonarchLoginPopup(() => {
-      debugLog('Monarch authentication successful, proceeding with callback');
-      if (onSuccess) {
-        onSuccess();
-      }
-      resolve(true);
-    }, () => {
-      debugLog(`Monarch login did not complete; not proceeding to ${context}`);
-      resolve(false);
-    });
+    openMonarchLoginPopup(
+      () => {
+        debugLog('Monarch authentication successful, proceeding with callback');
+        if (onSuccess) {
+          onSuccess();
+        }
+        resolve(true);
+      },
+      () => {
+        debugLog(`Monarch login did not complete; not proceeding to ${context}`);
+        resolve(false);
+      },
+    );
   });
 }
 

@@ -8,7 +8,9 @@ describe('PC Financial manifest', () => {
     expect(manifest.matchDomains).toEqual(['secure.pcfinancial.ca']);
     expect(manifest.matchUrls).toEqual(['https://secure.pcfinancial.ca/*']);
     expect(manifest.accountKeyName).toBe('pcfinancialAccount');
-    expect(manifest.logoCloudinaryId).toBe('production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/ohixis5wh4txefkq0amd');
+    expect(manifest.logoCloudinaryId).toBe(
+      'production/account_logos/7f697890-7cb5-4294-9354-faf58db54b69/ohixis5wh4txefkq0amd',
+    );
     expect(manifest.capabilities).toEqual({
       hasTransactions: true,
       hasDeduplication: true,
@@ -67,8 +69,12 @@ describe('PC Financial manifest', () => {
   it('defines a quick-actions-container insertAfter injection point and skips authentication routes', () => {
     expect(injectionPoint.containerId).toBe('monarch-uploader-pcfinancial');
     expect(injectionPoint.isSPA).toBe(true);
-    expect(injectionPoint.selectors).toEqual([{ selector: 'div.quick-actions-container', insertMethod: 'insertAfter' }]);
-    expect(injectionPoint.pageModes[0].selectors).toEqual([{ selector: 'div.quick-actions-container', insertMethod: 'insertAfter' }]);
+    expect(injectionPoint.selectors).toEqual([
+      { selector: 'div.quick-actions-container', insertMethod: 'insertAfter' },
+    ]);
+    expect(injectionPoint.pageModes[0].selectors).toEqual([
+      { selector: 'div.quick-actions-container', insertMethod: 'insertAfter' },
+    ]);
     expect(injectionPoint.containerStyle).toEqual({
       background: '#e0d9ff',
       border: '2px solid rgba(198, 185, 255, 0.2)',

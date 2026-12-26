@@ -43,7 +43,7 @@ describe('Balance Upload Service', () => {
 
   describe('generateBalanceCSV', () => {
     it('should generate CSV with provided date', () => {
-      const csv = generateBalanceCSV(-1500.50, 'My Card', '2025-01-15');
+      const csv = generateBalanceCSV(-1500.5, 'My Card', '2025-01-15');
 
       expect(csv).toContain('"Date","Total Equity","Account Name"');
       expect(csv).toContain('"2025-01-15","-1500.5","My Card"');
@@ -201,9 +201,7 @@ describe('Balance Upload Service', () => {
       expect(result.success).toBe(true);
       expect(result.message).toBe('Not available');
       expect(result.monarchBalance).toBeNull();
-      expect(mockProgressDialog.updateStepStatus).toHaveBeenCalledWith(
-        'acc-1', 'balance', 'skipped', 'Not available',
-      );
+      expect(mockProgressDialog.updateStepStatus).toHaveBeenCalledWith('acc-1', 'balance', 'skipped', 'Not available');
     });
 
     it('should upload single-day balance on regular sync', async () => {
@@ -235,7 +233,9 @@ describe('Balance Upload Service', () => {
 
       expect(saveLastUploadDate).not.toHaveBeenCalled();
       expect(accountService.updateAccountInList).not.toHaveBeenCalledWith(
-        'mbna', 'acc-1', expect.objectContaining({ lastSyncDate: expect.anything() }),
+        'mbna',
+        'acc-1',
+        expect.objectContaining({ lastSyncDate: expect.anything() }),
       );
     });
 
@@ -359,9 +359,7 @@ describe('Balance Upload Service', () => {
       expect(result.success).toBe(true);
       // Should be ~366 days (Jan 15 2025 → Jan 15 2026), NOT "5 days"
       expect(result.message).toBe('366 days');
-      expect(mockProgressDialog.updateStepStatus).toHaveBeenCalledWith(
-        'acc-1', 'balance', 'success', '366 days',
-      );
+      expect(mockProgressDialog.updateStepStatus).toHaveBeenCalledWith('acc-1', 'balance', 'success', '366 days');
     });
 
     it('should upload balance history on subsequent sync when reconstructBalance is true', async () => {
@@ -519,7 +517,9 @@ describe('Balance Upload Service', () => {
       store = { lastSyncBalance: -1000, lastSyncBalanceDate: '2025-02-10', lastSyncDate: '2025-02-10' };
 
       const result = await executeBalanceUploadStep({
-        ...baseParams(), currentBalance: 1100, summaryAccountType: 'credit',
+        ...baseParams(),
+        currentBalance: 1100,
+        summaryAccountType: 'credit',
       });
 
       const data = mockProgressDialog.updateBalanceChange.mock.calls[0][1];
@@ -544,14 +544,20 @@ describe('Balance Upload Service', () => {
         currentBalance: 9900,
         invertBalance: true,
         reconstructBalance: true,
-        balanceHistory: [{ date: '2025-02-01', amount: 9000 }, { date: '2025-02-17', amount: 9900 }],
+        balanceHistory: [
+          { date: '2025-02-01', amount: 9000 },
+          { date: '2025-02-17', amount: 9900 },
+        ],
         fromDate: '2025-02-01',
         summaryAccountType: 'investment',
       });
 
       const data = mockProgressDialog.updateBalanceChange.mock.calls[0][1];
       expect(data).toMatchObject({
-        oldBalance: 9000, newBalance: 9900, lastUploadDate: '2025-02-01', accountType: 'investment',
+        oldBalance: 9000,
+        newBalance: 9900,
+        lastUploadDate: '2025-02-01',
+        accountType: 'investment',
       });
       expect(data.changePercent).toBeCloseTo(10, 5);
     });

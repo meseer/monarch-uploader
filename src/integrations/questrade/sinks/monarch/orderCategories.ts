@@ -12,7 +12,11 @@ import { debugLog } from '../../../../core/utils';
 import monarchApi from '../../../../api/monarch';
 import accountService from '../../../../services/common/accountService';
 import { handleCategorySelection, resolveFromSession } from '../../../../services/common/categorySelection';
-import { applyCategoryMapping, saveUserCategorySelection, calculateAllCategorySimilarities } from '../../../../mappers/category';
+import {
+  applyCategoryMapping,
+  saveUserCategorySelection,
+  calculateAllCategorySimilarities,
+} from '../../../../mappers/category';
 import { showMonarchCategorySelector } from '../../../../ui/components/categorySelector';
 import type { ProcessedQuestradeTransaction } from './transactions';
 
@@ -45,7 +49,9 @@ async function askForCategory(
 ): Promise<Record<string, unknown>> {
   const selection = await new Promise<Record<string, unknown> | null>((resolve) => {
     showMonarchCategorySelector(action, resolve, calculateAllCategorySimilarities(action, categories), {
-      merchant: example.merchant, amount: Math.abs(example.amount), date: example.date,
+      merchant: example.merchant,
+      amount: Math.abs(example.amount),
+      date: example.date,
     });
   });
   if (!selection) throw new Error(`Category selection cancelled for "${action}".`);
@@ -80,9 +86,10 @@ async function resolveActions(orders: ProcessedQuestradeTransaction[]): Promise<
       });
       skipAll = Boolean(outcome.skipAll);
     }
-    resolved.set(sourceKey, known
-      ?? resolveFromSession({ sourceKey, oneTimeAssignments, sessionMappings })
-      ?? 'Uncategorized');
+    resolved.set(
+      sourceKey,
+      known ?? resolveFromSession({ sourceKey, oneTimeAssignments, sessionMappings }) ?? 'Uncategorized',
+    );
   }
   return resolved;
 }

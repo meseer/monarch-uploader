@@ -570,12 +570,9 @@ export function getTransactionId(transaction: WealthsimpleTransaction): string {
  * @param transaction - Raw transaction from Wealthsimple API
  * @returns True for either prepaid card purchase shape
  */
-export function isPrepaidCardSpend(
-  transaction: { type?: unknown; subType?: unknown },
-): boolean {
+export function isPrepaidCardSpend(transaction: { type?: unknown; subType?: unknown }): boolean {
   const { type, subType } = transaction;
-  return (type === 'SPEND' && subType === 'PREPAID')
-    || (type === 'PREPAID_CARD' && subType === 'PURCHASE');
+  return (type === 'SPEND' && subType === 'PREPAID') || (type === 'PREPAID_CARD' && subType === 'PURCHASE');
 }
 
 /**
@@ -747,7 +744,9 @@ export function extractInteracMemo(fundingIntent: FundingIntent | null | undefin
  * @param fundingIntent - Funding intent data from FetchFundingIntent API
  * @returns Object with { autoDeposit, networkPaymentRefId }
  */
-export function extractOutgoingETransferDetails(fundingIntent: FundingIntent | null | undefined): OutgoingETransferDetails {
+export function extractOutgoingETransferDetails(
+  fundingIntent: FundingIntent | null | undefined,
+): OutgoingETransferDetails {
   const result: OutgoingETransferDetails = {
     autoDeposit: null,
     networkPaymentRefId: null,

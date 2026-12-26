@@ -44,8 +44,9 @@ describe('syncLock', () => {
   it('refuses a second sync of the same account while the first holds the lock', () => {
     acquireSyncLock('rogersbank', 'acc-1');
 
-    expect(() => acquireSyncLock('rogersbank', 'acc-1'))
-      .toThrow('Another sync of this account is already running (started less than a minute ago), possibly in another tab.');
+    expect(() => acquireSyncLock('rogersbank', 'acc-1')).toThrow(
+      'Another sync of this account is already running (started less than a minute ago), possibly in another tab.',
+    );
   });
 
   it('says how long ago the running sync started', () => {
