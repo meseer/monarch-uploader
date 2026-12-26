@@ -25,6 +25,7 @@ import {
   type RecordState,
 } from './accountRecord';
 import { isSetupMissing } from './setupCopy';
+import { batchPlace } from './setupLock';
 import { dropSetupKey, getSharedSetup } from './setupSession';
 
 const RENEW_EVERY_MS = 60 * 1000;
@@ -113,7 +114,7 @@ export async function startAccountTurn(integrationId: string, accountId: string)
     recordBatch(account, batch, {
       turn,
       generation,
-      locked: await lock.lock(`${account} ${batch}`, contents),
+      locked: await lock.lock(batchPlace(account, batch), contents),
       keepUntil: keepUntil(integrationId, accountId, dates),
     });
 
@@ -124,7 +125,7 @@ export async function startAccountTurn(integrationId: string, accountId: string)
         batches.map(async ({ id, locked, uploaded }) => ({
           id,
           uploaded,
-          contents: (await lock.open(`${account} ${id}`, locked)) as BatchContents,
+          contents: (await lock.open(batchPlace(account, id), locked)) as BatchContents,
         })),
       );
     } catch (error) {

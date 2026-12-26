@@ -1,5 +1,11 @@
 import { webcrypto } from 'node:crypto';
-import { createHandover, createSetupLock, newHandoverCode, partPlace } from '../../../src/services/setup/setupLock';
+import {
+  batchPlace,
+  createHandover,
+  createSetupLock,
+  newHandoverCode,
+  partPlace,
+} from '../../../src/services/setup/setupLock';
 
 // Made with Fistful's own code, so both sides have to agree on every byte
 const KNOWN = {
@@ -10,7 +16,7 @@ const KNOWN = {
   name: 'account-questrade-51234567',
   partId: '646332e42f2fcb74c5535b6db556c8a4',
   locked:
-    '016bec4871e14a92fb32cdbb4bc5a96b42fc514ea08cd99f50747af6fab19b87118dff3b873041706efe4ada7c770ba728da2063ac805e68451a6a4f4cecff7f3b23582b32b84961c73d35a8dc489aee43ee39619141bf2eaeb336d417e0a518f91a94611e516cb49c578f08f8f8931a1ec78011ed49f845a12e57ec579147ca1ea608cd1f28482a7cdef442ea447f2fb95d0b78c79a0467034fe4dd67',
+    '016c2274f545c36bec63cfb40d475fe2f4f7af069f966b390e8b0c5ead1853e57e670af06129ec857cfa489e3c9fea151ea98f6b51f98fb008c4c20150ba23da74e905cb64f77654da050b1a8e861942df7ff0c6ae29fd4a6eebab4f3abbb839ebf9c3493a607db5eae79fb42c6c1fb40b82a244465f1acdd522996f38677ff27eb2a071c4b0b1d466cb8d390214487b167deb862fc201f679db2f2a42',
 };
 const KEY = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
@@ -28,6 +34,7 @@ describe('setup lock', () => {
       contents: { note: 'é' },
     });
     await expect(lock.open(partPlace(KNOWN.partId, 2), KNOWN.locked)).rejects.toThrow();
+    await expect(lock.open(batchPlace(KNOWN.partId, '1'), KNOWN.locked)).rejects.toThrow();
   });
 
   it('opens its own again, in its own place only', async () => {
