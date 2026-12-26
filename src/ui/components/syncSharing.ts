@@ -38,7 +38,7 @@ function createNote(): HTMLElement {
     setSyncSharing(false);
     note.textContent = 'Turned off. You can change this in the settings.';
   });
-  note.append(`New: from your next sync on, the uploader tells its maker how each sync went: ${WHAT} `, turnOff);
+  note.append(`New: from your next sync on, the uploader tells its maker how each sync went: ${WHAT} `, turnOff, ' It also counts this device once a day now, signed in or not.');
   return note;
 }
 
@@ -55,15 +55,16 @@ export function createSyncSharingSetting(): HTMLElement {
   description.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); line-height: 1.4;';
   description.textContent = `Helps to fix what breaks. Shared are ${WHAT}`;
   text.append(title, description);
-  const toggle = createToggleSwitch(isSyncSharingOn(), setSyncSharing, false);
+  const toggle = createToggleSwitch(isSyncSharingOn(), (isOn: boolean) => {
+    setSyncSharing(isOn);
+    markSyncSharingKnown();
+  }, false);
   toggle.style.flexShrink = '0';
   const input = toggle.querySelector('input');
   if (input) {
     input.id = 'sync-sharing-toggle';
     input.setAttribute('aria-label', 'Share how syncs go');
   }
-  // They have read it here, so the next sync is shared without a note
-  markSyncSharingKnown();
   row.append(text, toggle);
   return row;
 }

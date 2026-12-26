@@ -17,6 +17,7 @@ describe('sync sharing', () => {
     showSyncSharingNote(place);
     expect(byId('sync-sharing-note').textContent).toContain('from your next sync on');
     expect(byId('sync-sharing-note').textContent).toContain('Never names or amounts');
+    expect(byId('sync-sharing-note').textContent).toContain('once a day now, signed in or not');
     expect(isSyncSharingKnown()).toBe(true);
     showSyncSharingNote(place);
     expect(place).toHaveBeenCalledTimes(1);
@@ -39,13 +40,14 @@ describe('sync sharing', () => {
     expect(isSyncSharingKnown()).toBe(false);
   });
 
-  it('has a switch in the settings, which counts as having read it', () => {
+  it('has a switch in the settings, and only using it counts as having read about it', () => {
     document.body.appendChild(createSyncSharingSetting());
     const toggle = byId('sync-sharing-toggle');
     expect(toggle.checked).toBe(true);
-    expect(isSyncSharingKnown()).toBe(true);
+    expect(isSyncSharingKnown()).toBe(false);
     toggle.checked = false;
     toggle.dispatchEvent(new Event('change'));
     expect(isSyncSharingOn()).toBe(false);
+    expect(isSyncSharingKnown()).toBe(true);
   });
 });
