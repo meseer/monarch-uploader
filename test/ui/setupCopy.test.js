@@ -15,7 +15,7 @@ vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 
 const byId = (id) => document.getElementById(id);
 const press = (id) => byId(id).click();
-const CONNECTION = { person: { name: 'Sam Maple' }, browser: { id: 'browser', label: 'Firefox', expiresAt: '2099-01-01T00:00:00.000Z' }, setup: true };
+const CONNECTION = { person: { id: 'sam', name: 'Sam Maple' }, browser: { id: 'browser', label: 'Firefox', expiresAt: '2099-01-01T00:00:00.000Z' }, setup: true };
 
 describe('setup copy', () => {
   let fistful;
@@ -160,11 +160,13 @@ describe('setup copy', () => {
       expect(fistful.state.revision).toBe(before + 1);
     });
 
-    it('asks for the new key at the next sync after the user made one', async () => {
-      fistful.changeKey();
-      browser.questrade_accounts_list = '[]';
-      fistful.state.generation += 1;
-      fistful.state.before = (what) => { if (what === 'PUT setup') { fistful.state.before = null; fistful.state.generation += 1; } };
+    it.each([
+      ['before', () => fistful.changeKey()],
+      ['in the middle of the save', () => {
+        fistful.state.before = (what) => { if (what === 'PUT setup') { fistful.state.before = null; fistful.changeKey(); } };
+      }],
+    ])('asks for the new key at the next sync when the user made one %s', async (_when, makeKey) => {
+      makeKey();
       browser.questrade_config = '{"settings":{"lookbackDays":4}}';
       await saveSetupAfterSync();
       openSetupForSync();
@@ -173,6 +175,20 @@ describe('setup copy', () => {
       await saveSetupAfterSync();
       expect(fistful.parts.get('settings-questrade').open).toContain('4');
     });
+
+    it('sends nothing to somebody else who signs in here, and asks them first', async () => {
+      fistful.state.connection = { ...CONNECTION, person: { id: 'robin', name: 'Robin Birch' } };
+      browser.questrade_config = '{"settings":{"lookbackDays":4}}';
+      const before = fistful.state.revision;
+      await saveSetupAfterSync();
+      expect(fistful.state.revision).toBe(before);
+      expect(browser[STORAGE.FISTFUL_SETUP_COPY]).toBeUndefined();
+      const sync = offerSetupCopyBeforeSync();
+      await wait(() => byId('setup-copy-offer-skip'));
+      press('setup-copy-offer-skip');
+      await sync;
+    });
+
   });
 
   it('opens no window for a sync while it is off', async () => {

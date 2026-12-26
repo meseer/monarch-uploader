@@ -17,7 +17,7 @@ import { createSyncSharingSetting } from './syncSharing';
 function showSignedIn(body: HTMLElement, connection: FistfulConnection): void {
   body.replaceChildren(
     createAccountLine(connection, () => showSignedOut(body)),
-    ...(connection.canKeepSetup ? [createSetupCopySetting()] : []),
+    ...(connection.setupOwner ? [createSetupCopySetting()] : []),
   );
 }
 

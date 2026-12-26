@@ -71,6 +71,8 @@ async function open(key: CryptoKey, locked: string, place: string): Promise<unkn
 
 /** What locks and opens the user's setup */
 export interface SetupLock {
+  /** Which of the user's keys it is, once Fistful has said so. It goes up with a new one. */
+  generation?: number;
   /** The name Fistful sees for something it must not know. The same thing gets the same one in every browser. */
   nameFor(what: string): Promise<string>;
   lock(place: string, contents: unknown): Promise<string>;

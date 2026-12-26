@@ -54,7 +54,7 @@ async function turnOn(signal: AbortSignal): Promise<'on' | 'stopped' | 'failed'>
 async function canBeAsked(): Promise<boolean> {
   if (!isFistfulEnabled() || isSetupCopyOn() || browserStorage.get(STORAGE.FISTFUL_SETUP_OFFER_DONE, false) === true) return false;
   const tooLate = new Promise<false>((resolve) => { setTimeout(() => resolve(false), CHECK_TIMEOUT_MS); });
-  const answer = getFistfulConnection().then((connection) => connection?.canKeepSetup === true, () => false);
+  const answer = getFistfulConnection().then((connection) => connection?.setupOwner !== undefined, () => false);
   return Promise.race([answer, tooLate]);
 }
 

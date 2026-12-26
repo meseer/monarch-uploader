@@ -13,7 +13,7 @@ import { STORAGE } from '../../core/config';
 import { browserStorage } from '../../core/storageAdapter';
 import type { SetupLock } from './setupLock';
 import {
-  isKnownPart, isOnlyProgress, isSame, mergeContents, readParts, writePart, type Contents, type Part,
+  isKnownPart, isOnlyProgress, isPlaceIntact, isSame, mergeContents, readParts, writePart, type Contents, type Part,
 } from './setupParts';
 
 /** The shape of the contents that this version writes. It leaves parts in a newer one alone. */
@@ -31,8 +31,8 @@ interface AgreedPart {
 
 /** What this browser and Fistful agreed on last */
 interface Agreement {
-  /** Which connection it was made with. Another one may be somebody else's. */
-  browserId: string;
+  /** Whose copy it is. Somebody else who signs in here has their own. */
+  personId: string;
   revision: number;
   generation: number;
   /** By the id that Fistful has for them */
@@ -42,8 +42,24 @@ interface Agreement {
   savedAt?: string;
 }
 
-const startOver = (browserId: string): Agreement => ({
-  browserId, revision: 0, generation: 0, parts: {},
+/** Somebody else signed in to Fistful in this browser. Nothing was sent. */
+export class OtherPersonError extends Error {
+  constructor() {
+    super('Another person is signed in to Fistful');
+    this.name = 'OtherPersonError';
+  }
+}
+
+/** The key opens nothing on Fistful any more: the user made a new one */
+export class OldSetupKeyError extends Error {
+  constructor() {
+    super('The setup is locked with another key');
+    this.name = 'OldSetupKeyError';
+  }
+}
+
+const startOver = (personId: string): Agreement => ({
+  personId, revision: 0, generation: 0, parts: {},
 });
 
 function readAgreement(): Agreement | null {
@@ -91,6 +107,24 @@ export function hasUnsavedSetup(withLocked: boolean): boolean {
   return here.length !== agreed.length || agreed.some(({ name, contents }) => !isSame(contentsHere.get(name) ?? null, contents));
 }
 
+/**
+ * Forget what was agreed for parts whose place in this browser is gone, so that
+ * they come back from Fistful. Otherwise they would look removed, and would go
+ * in every browser.
+ */
+function dropLostParts(agreement: Agreement): boolean {
+  const lost = Object.keys(agreement.parts).filter((id) => agreement.parts[id].contents !== null && !isPlaceIntact(agreement.parts[id].name));
+  lost.forEach((id) => { delete agreement.parts[id]; });
+  if (lost.length > 0) agreement.revision = 0;
+  return lost.length > 0;
+}
+
+/** Look for lost values. To be called before anything else on the page writes, because that would hide them. */
+export function noticeLostSetup(): void {
+  const agreement = readAgreement();
+  if (agreement && dropLostParts(agreement)) writeAgreement(agreement);
+}
+
 /** Fistful's parts, opened. Those this version can't place or read are left out. */
 async function openParts(stored: StoredPart[], agreement: Agreement, lock: SetupLock | null): Promise<Array<AgreedPart & { id: string }>> {
   const opened: Array<AgreedPart & { id: string }> = [];
@@ -106,7 +140,7 @@ async function openParts(stored: StoredPart[], agreement: Agreement, lock: Setup
       const name = agreement.parts[id]?.name;
       if (name) opened.push({ id, name, version, contents: null });
     } else if (lock) {
-      const { name, contents } = await lock.open(id, locked) as { name: string; contents: Contents };
+      const { name, contents } = await lock.open(id, locked).catch(() => { throw new OldSetupKeyError(); }) as { name: string; contents: Contents };
       opened.push({ id, name, version, contents });
     }
   }
@@ -155,19 +189,25 @@ async function collectChanges(agreement: Agreement, here: Part[], lock: SetupLoc
   }
   for (const [id, before] of Object.entries(agreement.parts)) {
     const isReadable = id === before.name;
-    if (before.contents === null || seen.has(id) || newer.has(id) || (!isReadable && !lock)) continue;
+    if (before.contents === null || seen.has(id) || newer.has(id) || (!isReadable && !lock) || !isPlaceIntact(before.name)) continue;
     changes.push({ change: { id, replaces: before.version, format: FORMAT }, part: { ...before, contents: null } });
   }
   return changes.slice(0, MOST_CHANGES_PER_SAVE);
 }
 
-async function exchange(browserId: string, lock: SetupLock | null): Promise<void> {
+async function exchange(personId: string, lock: SetupLock | null): Promise<void> {
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
-    let agreement = readAgreement();
+    const agreement = readAgreement();
     if (!agreement) return;
-    if (agreement.browserId !== browserId) agreement = startOver(browserId);
+    if (agreement.personId !== personId) throw new OtherPersonError();
+    dropLostParts(agreement);
 
     const stored = await readStoredSetup(agreement.revision);
+    if (lock) {
+      // What an old key locks must not be saved beside what the new one locked
+      lock.generation ??= stored.generation;
+      if (lock.generation !== stored.generation) throw new OldSetupKeyError();
+    }
     if (stored.generation !== agreement.generation) {
       // The locked parts of the old key are gone from Fistful
       agreement.parts = Object.fromEntries(Object.entries(agreement.parts).filter(([id, { name }]) => id === name));
@@ -206,16 +246,16 @@ let working: Promise<void> = Promise.resolve();
 /**
  * Bring both to the same state: take in what is new on Fistful, then save what
  * is new here. Without the key, only what Fistful can read.
- * @throws When Fistful can't be reached or refuses. What was not saved is found again the next time.
+ * @throws When Fistful can't be reached or refuses, the key is an old one, or somebody else is signed in. What was not saved is found again the next time.
  */
-export function updateSetupCopy(browserId: string, lock: SetupLock | null): Promise<void> {
-  const next = working.catch(() => undefined).then(() => exchange(browserId, lock));
+export function updateSetupCopy(personId: string, lock: SetupLock | null): Promise<void> {
+  const next = working.catch(() => undefined).then(() => exchange(personId, lock));
   working = next;
   return next;
 }
 
 /** Turn it on. The setup of this browser and an earlier copy are put together. */
-export function startSetupCopy(browserId: string, lock: SetupLock): Promise<void> {
-  if (!readAgreement()) writeAgreement(startOver(browserId));
-  return updateSetupCopy(browserId, lock);
+export function startSetupCopy(personId: string, lock: SetupLock): Promise<void> {
+  if (readAgreement()?.personId !== personId) writeAgreement(startOver(personId));
+  return updateSetupCopy(personId, lock);
 }

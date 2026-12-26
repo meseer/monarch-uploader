@@ -24,14 +24,12 @@ export interface FistfulConnection {
   browserLabel: string;
   /** ISO timestamp after which the user has to connect again */
   expiresAt: string;
-  /** Stands for this connection. Signing in again gives a new one. */
-  browserId: string;
-  /** Whether Fistful keeps this person's setup */
-  canKeepSetup: boolean;
+  /** Stands for the person, if Fistful keeps a setup for them. It stays the same when they sign in again. */
+  setupOwner?: string;
 }
 
 interface ConnectionResponse {
-  person: { name: string; picture?: string };
+  person: { id?: string; name: string; picture?: string };
   browser: { id: string; label: string; expiresAt: string };
   setup?: boolean;
 }
@@ -95,14 +93,13 @@ export async function fetchFistfulConnection(): Promise<FistfulConnection | null
   if (!isConnection(body)) {
     throw new Error('Fistful connection check returned an unexpected answer');
   }
-  const { name, picture } = body.person;
+  const { id, name, picture } = body.person;
   return {
     personName: name,
     ...(typeof picture === 'string' && picture.startsWith('https://') ? { pictureUrl: picture } : {}),
     browserLabel: body.browser.label,
     expiresAt: body.browser.expiresAt,
-    browserId: body.browser.id,
-    canKeepSetup: body.setup === true,
+    ...(body.setup === true && typeof id === 'string' ? { setupOwner: id } : {}),
   };
 }
 

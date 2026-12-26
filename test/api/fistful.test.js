@@ -19,7 +19,7 @@ describe('Fistful API client', () => {
     it('returns who this browser is connected to', async () => {
       answerWith(200, CONNECTED);
       await expect(fetchFistfulConnection()).resolves.toEqual({
-        personName: 'Sam Maple', browserLabel: 'Firefox on Linux', expiresAt: '2026-06-30T00:00:00.000Z', browserId: 'u1', canKeepSetup: false,
+        personName: 'Sam Maple', browserLabel: 'Firefox on Linux', expiresAt: '2026-06-30T00:00:00.000Z',
       });
     });
 

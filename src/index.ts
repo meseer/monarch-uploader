@@ -100,7 +100,6 @@ import { initGenericUI } from './ui/generic/uiManager';
 
     // Run eager migration of all legacy storage keys to configStore
     migrateAllLegacyStorage();
-    watchSetup();
 
     // Register modular integrations in the runtime registry
     // This must happen before any UI renders so settings tabs and
@@ -117,6 +116,9 @@ import { initGenericUI } from './ui/generic/uiManager';
         syncHooks: integration.syncHooks || null,
       });
     });
+
+    // Needs the registry, and has to come before anything that changes the setup
+    watchSetup();
 
     // Initialize the application once the DOM is ready
 

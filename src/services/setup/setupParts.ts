@@ -8,6 +8,7 @@
  * locked. The record of uploaded transactions is not part of it.
  */
 
+import { STORAGE } from '../../core/config';
 import { getAllManifests } from '../../core/integrationRegistry';
 import { setupStorage } from '../../core/storageAdapter';
 import type { IntegrationManifest } from '../../integrations/types';
@@ -51,6 +52,14 @@ function accountIdOf(manifest: IntegrationManifest, account: Contents): string |
   return isRecord(source) && source.id !== undefined ? String(source.id) : null;
 }
 
+/** Settings that belong to no institution */
+const GENERAL_PART = 'settings-uploader';
+
+function readGeneral(): Contents {
+  const isSharingOff = setupStorage.get(STORAGE.SYNC_SHARING_OFF, null);
+  return typeof isSharingOff === 'boolean' ? { isSharingOff } : {};
+}
+
 const isEmpty = (contents: Contents): boolean => Object.keys(contents).length === 0;
 
 /** Everything of the setup that is stored in this browser */
@@ -72,6 +81,7 @@ export function readParts(): Part[] {
       if (id !== null) add(`account-${manifest.id}-${id}`, true, account);
     }
   }
+  add(GENERAL_PART, false, readGeneral());
   return parts;
 }
 
@@ -83,7 +93,21 @@ function ownerOf(name: string): { manifest: IntegrationManifest; kind: string; a
   return manifest && isKnown ? { manifest, kind, accountId: rest.join('-') } : null;
 }
 
-export const isKnownPart = (name: string): boolean => ownerOf(name) !== null;
+export const isKnownPart = (name: string): boolean => name === GENERAL_PART || ownerOf(name) !== null;
+
+/**
+ * Whether the value that holds this part is there and can be read. A part the
+ * user removed leaves one behind, such as an empty list. A storage that lost
+ * the value does not, and then nothing was removed.
+ */
+export function isPlaceIntact(name: string): boolean {
+  if (name === GENERAL_PART) return !isEmpty(readGeneral());
+  const owner = ownerOf(name);
+  if (!owner) return true;
+  const { config, accountsList } = owner.manifest.storageKeys ?? {};
+  if (owner.kind === 'account') return !!accountsList && Array.isArray(readJson(accountsList));
+  return !!config && isRecord(readJson(config));
+}
 
 function writeConfig(manifest: IntegrationManifest, kind: string, contents: Contents | null): void {
   const key = manifest.storageKeys?.config;
@@ -116,6 +140,10 @@ function writeAccount(manifest: IntegrationManifest, accountId: string, contents
 
 /** @param contents - null removes it */
 export function writePart(name: string, contents: Contents | null): void {
+  if (name === GENERAL_PART) {
+    if (typeof contents?.isSharingOff === 'boolean') setupStorage.set(STORAGE.SYNC_SHARING_OFF, contents.isSharingOff);
+    return;
+  }
   const owner = ownerOf(name);
   if (!owner) return;
   if (owner.kind === 'account') writeAccount(owner.manifest, owner.accountId, contents);
@@ -155,6 +183,8 @@ export function mergeContents(base: Contents | undefined, here: Contents, there:
 
 function mergeValue(key: string, base: Contents | undefined, here: unknown, there: unknown): unknown {
   if (isSame(here, there)) return here;
+  // A no to sharing counts, wherever it was said
+  if (!base && key === 'isSharingOff') return true;
   // Each mapping stands for itself. Anything else, such as a Monarch account, stays in one piece
   if (/mappings$/i.test(key) && isRecord(here) && isRecord(there)) {
     const before = base && (isRecord(base[key]) ? base[key] : {});

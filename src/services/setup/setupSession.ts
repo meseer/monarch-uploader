@@ -12,7 +12,7 @@ import { STORAGE } from '../../core/config';
 import { browserStorage, onSetupChange } from '../../core/storageAdapter';
 import { getFistfulConnection, isFistfulEnabled } from '../fistful';
 import {
-  forgetSetupCopy, hasUnsavedSetup, isSetupCopyOn, startSetupCopy, updateSetupCopy,
+  forgetSetupCopy, hasUnsavedSetup, isSetupCopyOn, noticeLostSetup, OldSetupKeyError, OtherPersonError, startSetupCopy, updateSetupCopy,
 } from './setupCopy';
 import { createHandover, type SetupLock } from './setupLock';
 
@@ -53,16 +53,18 @@ export async function waitForSetupKey(code: string, signal: AbortSignal): Promis
   return false;
 }
 
-async function run(update: (browserId: string) => Promise<void>): Promise<boolean> {
+async function run(update: (personId: string) => Promise<void>): Promise<boolean> {
   try {
     const connection = await getFistfulConnection();
-    if (!connection?.canKeepSetup) return false;
-    await update(connection.browserId);
+    if (!connection?.setupOwner) return false;
+    await update(connection.setupOwner);
     return true;
   } catch (error) {
     debugLog('Could not save the setup to Fistful:', error);
-    // The user started again with a new key, so this one opens nothing any more
-    if (error instanceof FistfulRefusedError && error.type === 'key_changed') lock = null;
+    // Their setup is not this one, so they are asked first, like anybody else
+    if (error instanceof OtherPersonError) turnOffSetupCopy();
+    // The user started again with a new key. The next sync asks for that one
+    if (error instanceof OldSetupKeyError || (error instanceof FistfulRefusedError && error.type === 'key_changed')) lock = null;
     return false;
   }
 }
@@ -70,7 +72,7 @@ async function run(update: (browserId: string) => Promise<void>): Promise<boolea
 /** Turn it on, with the key that has just come */
 export function turnOnSetupCopy(): Promise<boolean> {
   const key = lock;
-  return key ? run((browserId) => startSetupCopy(browserId, key)) : Promise.resolve(false);
+  return key ? run((personId) => startSetupCopy(personId, key)) : Promise.resolve(false);
 }
 
 /** Stop, and leave the copy on Fistful as it is. Signing in again asks anew. */
@@ -82,11 +84,12 @@ export function turnOffSetupCopy(): void {
 
 /** Save what changed, and take in what is new. Without the key, only what Fistful can read. */
 export function saveSetup(): Promise<boolean> {
-  return isFistfulEnabled() && isSetupCopyOn() ? run((browserId) => updateSetupCopy(browserId, lock)) : Promise.resolve(false);
+  return isFistfulEnabled() && isSetupCopyOn() ? run((personId) => updateSetupCopy(personId, lock)) : Promise.resolve(false);
 }
 
 /** From now on, save each change of the setup a moment after it was made */
 export function watchSetup(): void {
+  noticeLostSetup();
   let timer: ReturnType<typeof setTimeout> | undefined;
   onSetupChange(() => {
     clearTimeout(timer);

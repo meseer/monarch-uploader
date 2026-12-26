@@ -74,7 +74,7 @@ export function createFakeFistful() {
     },
     /** What happens in fistful.app's window: the person signs in if need be, and it hands over the key */
     finishInWindow(address, { setupKey = '11'.repeat(32), id = 'browser' } = {}) {
-      state.connection ??= { person: { name: 'Sam Maple' }, browser: { id, label: 'Firefox on Linux', expiresAt: '2099-06-30T00:00:00.000Z' }, setup: true };
+      state.connection ??= { person: { id: 'sam', name: 'Sam Maple' }, browser: { id, label: 'Firefox on Linux', expiresAt: '2099-06-30T00:00:00.000Z' }, setup: true };
       const handover = lockHandover(new URL(address).hash.slice(1), setupKey);
       handovers.set(handover.id, handover.locked);
     },

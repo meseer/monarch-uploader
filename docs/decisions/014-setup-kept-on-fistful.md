@@ -32,7 +32,16 @@ This follows ADR-010: nothing that opens something is ever stored.
 **Changes are merged setting by setting.** The script remembers what both sides
 agreed on last. That tells it which side changed what. When both changed the
 same setting, the later save wins. When two setups meet for the first time,
-gaps are filled from both sides, and Fistful's value wins where they differ.
+gaps are filled from both sides, and Fistful's value wins where they differ. The
+one exception is the choice not to share how syncs go: a no wins.
+
+**A lost value is not a removed one.** When the storage loses a value or can't
+be read, its parts come back from Fistful. A user who removes everything leaves
+an empty list behind, which tells the two apart. It is checked when the page
+opens, before anything can write over the gap.
+
+**The copy belongs to one person.** When somebody else signs in to Fistful in
+the same browser, nothing is sent, and they are asked first.
 
 **What never leaves the browser:** Monarch's request token, credentials that old
 versions left behind, and, for now, the record of uploaded transactions.
