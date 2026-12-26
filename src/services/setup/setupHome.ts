@@ -13,7 +13,7 @@ import { isSyncRunning } from '../common/syncLock';
 import { getFistfulConnection } from '../fistful';
 import { startAccountTurn } from './accountTurn';
 import {
-  getSetupCopyState, hasUnsavedSetup, isCopyTheSame, keepSetupOnlyOnFistful,
+  getSetupCopyState, getSetupOwner, hasUnsavedSetup, isCopyTheSame, keepSetupOnlyOnFistful,
 } from './setupCopy';
 import { hasUntoldRecords, listRecords } from './setupParts';
 import { getSharedSetup, loadSetup, type Loaded } from './setupSession';
@@ -25,12 +25,13 @@ const PROBLEMS: Record<Exclude<Loaded, 'ready'>, string> = {
 };
 const SYNC_RUNNING = 'A sync is running in this browser. Please try again when it is done';
 const NOT_THE_SAME = 'Your setup changed a moment ago. Please try again';
+const NOT_KEPT = 'This browser could not store that your setup is on Fistful, so nothing was removed';
 const UPDATE_NEEDED = 'Update Monarch Uploader first. Some of your setup was saved by a newer version';
 const NO_RECOVERY_CODE = 'Make a recovery code on fistful.app first. Without one, a lost passkey would lose your setup';
 
 /** Put this browser's record of uploads together with Fistful's */
 async function mergeRecords(isIncluded: (record: { isUntold: boolean }) => boolean): Promise<void> {
-  for (const record of listRecords().filter(isIncluded)) {
+  for (const record of listRecords(getSetupOwner()).filter(isIncluded)) {
     const turn = await startAccountTurn(record.institution, record.accountId);
     await turn?.finish();
   }
@@ -61,9 +62,9 @@ export function removeSetupHere(): Promise<string | null> {
     await mergeRecords(({ isUntold }) => isUntold);
     if (!await isCopyTheSame(lock)) return NOT_THE_SAME;
     // Nothing waits from here on, so no other tab can change anything in between
-    if (hasUnsavedSetup(true) || hasUntoldRecords()) return NOT_THE_SAME;
+    if (hasUnsavedSetup(true) || hasUntoldRecords(getSetupOwner())) return NOT_THE_SAME;
     if (isSyncRunning()) return SYNC_RUNNING;
-    keepSetupOnlyOnFistful();
+    if (!keepSetupOnlyOnFistful()) return NOT_KEPT;
     browserStorage.delete(STORAGE.FISTFUL_SETUP_PROOF);
     return null;
   });

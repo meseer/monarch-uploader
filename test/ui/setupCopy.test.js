@@ -85,6 +85,13 @@ describe('setup copy', () => {
       expect(byId('setup-copy-offer-overlay')).toBeNull();
     });
 
+    it('does not offer to save an empty setup to a user who has answered before', async () => {
+      Object.keys(browser).filter((key) => key.endsWith('accounts_list')).forEach((key) => { delete browser[key]; });
+      browser[STORAGE.FISTFUL_SETUP_OFFER_DONE] = true;
+      await offerSetupCopyBeforeSync();
+      expect(byId('setup-copy-offer-overlay')).toBeNull();
+    });
+
     it('goes on with the sync after Not now, and does not ask again', async () => {
       const sync = offerSetupCopyBeforeSync();
       await wait(() => byId('setup-copy-offer-skip'));

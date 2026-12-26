@@ -11,7 +11,7 @@
 import { readStoredSetup, saveStoredSetup, type PartChange, type StoredPart } from '../../api/fistfulSetup';
 import { STORAGE } from '../../core/config';
 import {
-  browserStorage, dropSetupInMemory, getSetupOnlyOnFistful, moveSetupToMemory, moveSetupToStorage,
+  browserStorage, dropSetupInMemory, getSetupOnlyOnFistful, moveSetupToMemory, moveSetupToStorage, type SetupOwner,
 } from '../../core/storageAdapter';
 import type { SetupLock } from './setupLock';
 import {
@@ -106,6 +106,12 @@ export function getSetupCopyState(): SetupCopyState | null {
   };
 }
 
+/** Whose setup this browser has, and which of their keys it was locked with last */
+export function getSetupOwner(): SetupOwner | null {
+  const agreement = readAgreement();
+  return agreement && { owner: agreement.personId, generation: agreement.generation };
+}
+
 /** The copy on Fistful stays, and this browser goes on alone */
 export function forgetSetupCopy(): void {
   browserStorage.delete(STORAGE.FISTFUL_SETUP_COPY);
@@ -117,13 +123,17 @@ export function forgetSetupCopy(): void {
 /** Whether the setup is only on Fistful, and this page has not loaded it yet */
 export const isSetupMissing = (): boolean => getSetupOnlyOnFistful() !== null && readAgreement()?.revision === 0;
 
-/** Remove the setup from this browser. Fistful has to have all of it, and this page goes on with what it has. */
-export function keepSetupOnlyOnFistful(): void {
+/**
+ * Remove the setup from this browser. Fistful has to have all of it, and this page goes on with what it has.
+ * @returns Whether it is removed. Not when this browser fails to store where the setup is.
+ */
+export function keepSetupOnlyOnFistful(): boolean {
   const agreement = readAgreement();
-  if (!agreement || getSetupOnlyOnFistful()) return;
+  if (!agreement || getSetupOnlyOnFistful()) return false;
+  if (!moveSetupToMemory({ owner: agreement.personId, generation: agreement.generation }, getSetupKeys())) return false;
   agreementInMemory = structuredClone(agreement);
-  moveSetupToMemory({ owner: agreement.personId, generation: agreement.generation }, getSetupKeys());
   browserStorage.delete(STORAGE.FISTFUL_SETUP_COPY);
+  return true;
 }
 
 /**

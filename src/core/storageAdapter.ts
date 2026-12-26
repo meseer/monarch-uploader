@@ -65,17 +65,17 @@ export function onSetupChange(listener: () => void): void {
 /** The setup's values while none of them are stored in this browser. Gone when the page closes. */
 const inMemory = new Map<string, unknown>();
 
-/** Whose setup this browser uses without storing any of it */
-export interface SetupOnlyOnFistful {
+/** Whose setup it is, and which of their keys it is locked with */
+export interface SetupOwner {
   owner: string;
   /** Goes up when the user makes a new key. The record of uploads is gone then. */
   generation: number;
 }
 
 /** null when the setup is stored here. Another tab can change it any time. */
-export function getSetupOnlyOnFistful(): SetupOnlyOnFistful | null {
-  const whose = GM_getValue(STORAGE.FISTFUL_SETUP_ONLY, null) as Partial<SetupOnlyOnFistful> | null;
-  return typeof whose?.owner === 'string' && typeof whose.generation === 'number' ? whose as SetupOnlyOnFistful : null;
+export function getSetupOnlyOnFistful(): SetupOwner | null {
+  const whose = GM_getValue(STORAGE.FISTFUL_SETUP_ONLY, null) as Partial<SetupOwner> | null;
+  return typeof whose?.owner === 'string' && typeof whose.generation === 'number' ? whose as SetupOwner : null;
 }
 
 function createSetupStorage(): StorageAdapter {
@@ -103,8 +103,9 @@ function createSetupStorage(): StorageAdapter {
 
 /**
  * Stop storing these values in this browser. They stay in this page's memory.
+ * @returns false when the browser did not store that it is so. Then nothing has changed.
  */
-export function moveSetupToMemory(whose: SetupOnlyOnFistful, keys: string[]): void {
+export function moveSetupToMemory(whose: SetupOwner, keys: string[]): boolean {
   const stored = createGMStorageAdapter();
   inMemory.clear();
   keys.forEach((key) => {
@@ -113,7 +114,14 @@ export function moveSetupToMemory(whose: SetupOnlyOnFistful, keys: string[]): vo
   });
   // First, so that a page closed right here finds a setup to load, and not a part of one
   stored.set(STORAGE.FISTFUL_SETUP_ONLY, whose);
+  // A storage that did not take it would leave a browser that looks like a new one
+  const kept = getSetupOnlyOnFistful();
+  if (kept?.owner !== whose.owner || kept.generation !== whose.generation) {
+    dropSetupInMemory();
+    return false;
+  }
   keys.forEach((key) => stored.delete(key));
+  return true;
 }
 
 /** Store the setup in this browser again */

@@ -11,7 +11,7 @@
 
 import { STORAGE } from '../../core/config';
 import { getAllManifests } from '../../core/integrationRegistry';
-import { setupStorage } from '../../core/storageAdapter';
+import { setupStorage, type SetupOwner } from '../../core/storageAdapter';
 import { UPLOAD_RECORD_FIELDS, type RecordState } from './accountRecord';
 import type { IntegrationManifest } from '../../integrations/types';
 
@@ -97,19 +97,26 @@ export interface AccountRecord {
   isUntold: boolean;
 }
 
-/** The record of uploads of every account */
-export function listRecords(): AccountRecord[] {
+/**
+ * The record of uploads of every account
+ * @param whose - The record that Fistful keeps now. What was told to another one,
+ * such as the one before the user made a new key, is not in it.
+ */
+export function listRecords(whose: SetupOwner | null): AccountRecord[] {
   return getAllManifests().flatMap((manifest) => readAccounts(manifest).flatMap((account) => {
     const accountId = accountIdOf(manifest, account);
     if (accountId === null) return [];
     const uploads = Array.isArray(account.uploadedTransactions) ? account.uploadedTransactions as unknown[] : [];
     const state = account.uploadRecord as RecordState | undefined;
-    const isUntold = uploads.some((upload) => !isRecord(upload) || !upload.isShared) || (state ? state.toSettle.length + state.toForget.length > 0 : false);
+    const isSameRecord = state !== undefined && state.owner === whose?.owner && state.generation === whose.generation;
+    const isUntold = isSameRecord
+      ? uploads.some((upload) => !isRecord(upload) || !upload.isShared) || state.toSettle.length + state.toForget.length > 0
+      : uploads.length > 0;
     return [{ institution: manifest.id, accountId, isUntold }];
   }));
 }
 
-export const hasUntoldRecords = (): boolean => listRecords().some(({ isUntold }) => isUntold);
+export const hasUntoldRecords = (whose: SetupOwner | null): boolean => listRecords(whose).some(({ isUntold }) => isUntold);
 
 /** What is stored about every account in this browser */
 export const readAccountContents = (): Contents[] => getAllManifests().flatMap(readAccounts);

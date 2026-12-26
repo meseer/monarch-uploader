@@ -10,6 +10,7 @@ import { debugLog } from '../../core/utils';
 import { getFistfulConnection, isFistfulEnabled } from '../../services/fistful';
 import { getSetupCopyState, isSetupCopyOn, isSetupOnFistful } from '../../services/setup/setupCopy';
 import { countProof } from '../../services/setup/setupHome';
+import { readAccountContents } from '../../services/setup/setupParts';
 import {
   loadSetupForSync, needsSetupKey, saveSetup, turnOffSetupCopy, turnOnSetupCopy, type TurnedOn,
 } from '../../services/setup/setupSession';
@@ -41,14 +42,21 @@ async function turnOn(signal: AbortSignal): Promise<TurnedOn | 'stopped'> {
 
 // ── Before a sync ───────────────────────────────────────────
 
-/** Whether there is a setup to get or to save, or null when there is nothing to ask */
+/**
+ * Whether there is a setup to get or to save, or null when there is nothing to ask.
+ * A browser with no accounts is asked again if there is one to get: its storage may
+ * have lost that the setup was on Fistful, and a sync would upload everything again.
+ */
 async function findOffer(): Promise<'restore' | 'save' | null> {
-  if (!isFistfulEnabled() || isSetupCopyOn() || browserStorage.get(STORAGE.FISTFUL_SETUP_OFFER_DONE, false) === true) return null;
+  if (!isFistfulEnabled() || isSetupCopyOn()) return null;
+  const isAnswered = browserStorage.get(STORAGE.FISTFUL_SETUP_OFFER_DONE, false) === true;
+  if (isAnswered && readAccountContents().length > 0) return null;
   const tooLate = new Promise<null>((resolve) => { setTimeout(() => resolve(null), CHECK_TIMEOUT_MS); });
   const find = async (): Promise<'restore' | 'save' | null> => {
     const connection = await getFistfulConnection();
     if (!connection?.setupOwner) return null;
-    return await isSetupOnFistful() ? 'restore' : 'save';
+    if (await isSetupOnFistful()) return 'restore';
+    return isAnswered ? null : 'save';
   };
   return Promise.race([find().catch(() => null), tooLate]);
 }

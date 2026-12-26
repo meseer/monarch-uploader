@@ -125,6 +125,31 @@ describe('a browser that stores none of the setup', () => {
       expect(other.accounts.getAccountData('questrade', '1').uploadedTransactions).toMatchObject([{ id: 't1' }]);
     });
 
+    // After a new key Fistful has no record, whatever this browser told it before
+    it.each([[[]], [['2']], [['1', '2']]])('tells Fistful all of it again after a new key, with %j synced since', async (ids) => {
+      await sync(page, ['1', '2']);
+      fistful.changeKey();
+      page = await openPage(laptop);
+      if (ids.length > 0) await sync(page, ids);
+      document.body.appendChild(page.createSetupCopySetting());
+      press('setup-home-remove');
+      if (page.needsSetupKey()) finishInWindow();
+      await wait(() => byId('setup-home-store'));
+      expect(fistful.batches.size).toBe(1);
+      page = await openPage(laptop);
+      await sync(page);
+      expect(page.accounts.getAccountData('questrade', '1').uploadedTransactions).toMatchObject([{ id: 't1' }]);
+    });
+
+    it('does not happen when the browser can\'t store where the setup is', async () => {
+      const setValue = globalThis.GM_setValue;
+      globalThis.GM_setValue = (key, value) => { if (key !== STORAGE.FISTFUL_SETUP_ONLY) setValue(key, value); };
+      expect(await page.removeSetupHere()).toContain('nothing was removed');
+      expect(stored(laptop)).toHaveLength(4);
+      expect(page.isSetupCopyOn()).toBe(true);
+      expect(page.accounts.getAccounts('questrade')).toHaveLength(2);
+    });
+
     it.each([
       ['there is no recovery code', () => { fistful.state.connection.recoveryCode = false; }, 'Make a recovery code'],
       ['a sync is running', () => page.acquireSyncLock('questrade', '1'), 'A sync is running'],
@@ -208,6 +233,21 @@ describe('a browser that stores none of the setup', () => {
       page = await openPage(laptop);
       await sync(page);
       expect(page.accounts.getAccountData('questrade', '1').lastSyncDate).toBe('2026-12-26');
+    });
+
+    it('offers to get it back when the storage lost that it is on Fistful', async () => {
+      delete laptop[STORAGE.FISTFUL_SETUP_ONLY];
+      laptop[STORAGE.FISTFUL_SETUP_OFFER_DONE] = true;
+      page = await openPage(laptop);
+      expect(page.accounts.getAccounts('questrade')).toEqual([]);
+      const isAsked = page.offerSetupCopyBeforeSync();
+      await wait(() => byId('setup-copy-offer-continue'));
+      expect(document.querySelector('[role=dialog]').textContent).toContain('Get your setup');
+      press('setup-copy-offer-continue');
+      finishInWindow();
+      await isAsked;
+      await sync(page);
+      expect(page.accounts.getAccountData('questrade', '1')).toMatchObject({ monarchAccount: { id: 'm1' }, uploadedTransactions: [{ id: 't1' }] });
     });
 
     it('sends nothing before it is there', async () => {

@@ -74,7 +74,13 @@ map every account again, and that would change it in every browser.
 **A lost value is not a removed one.** When the storage loses a value or can't
 be read, its parts come back from Fistful. A user who removes everything leaves
 an empty list behind, which tells the two apart. It is checked when the page
-opens, before anything can write over the gap.
+opens, before anything can write over the gap. A browser that stores none of the
+setup keeps one value, which says so. If that one is lost, it looks like a new
+browser: it has no accounts, so before a sync it offers to get the setup, even
+if the user answered that before.
+
+**A new key starts a new record of uploads.** What a browser told Fistful before
+counts as not told then. It tells it again before the setup is removed there.
 
 **The copy belongs to one person.** When somebody else signs in to Fistful in
 the same browser, nothing is sent, and they are asked first.

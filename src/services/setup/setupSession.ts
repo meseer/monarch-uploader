@@ -14,8 +14,8 @@ import toast from '../../ui/toast';
 import { getFistfulConnection, isFistfulEnabled } from '../fistful';
 import { isFromThisHousehold } from './household';
 import {
-  acceptNewSetupKey, forgetSetupCopy, hasNewSetupKey, hasUnsavedSetup, isSetupCopyOn, isSetupMissing, OldSetupKeyError, OtherPersonError,
-  readAccountsOnFistful, startSetupCopy, updateSetupCopy,
+  acceptNewSetupKey, forgetSetupCopy, getSetupOwner, hasNewSetupKey, hasUnsavedSetup, isSetupCopyOn, isSetupMissing, OldSetupKeyError,
+  OtherPersonError, readAccountsOnFistful, startSetupCopy, updateSetupCopy,
 } from './setupCopy';
 import { hasUntoldRecords, readAccountContents } from './setupParts';
 import { createHandover, type SetupLock } from './setupLock';
@@ -192,7 +192,7 @@ export function dropSetupKey(): void {
 }
 
 /** Whether closing the page now loses something, because this browser stores none of the setup */
-const wouldLoseSetup = (): boolean => getSetupOnlyOnFistful() !== null && !isSetupMissing() && (hasUnsavedSetup(true) || hasUntoldRecords());
+const wouldLoseSetup = (): boolean => getSetupOnlyOnFistful() !== null && !isSetupMissing() && (hasUnsavedSetup(true) || hasUntoldRecords(getSetupOwner()));
 
 /** From now on, save each change of the setup a moment after it was made */
 export function watchSetup(): void {
