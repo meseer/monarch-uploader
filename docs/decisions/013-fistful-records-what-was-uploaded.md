@@ -96,6 +96,25 @@ transactions, and that record decides what is uploaded.**
    signed-in users: their syncs depend on Fistful being up. Users who aren't
    signed in are unaffected.
 
+### Open before this ADR is accepted
+
+1. **Two browsers syncing at once.** Both can read the record, see the same
+   transaction missing, and both record and upload it. The sync lock lives in
+   one browser's storage and can't coordinate them (`syncLock.ts`). Proposed:
+   make step 2 a claim. Fistful accepts the intent only if the account's
+   record hasn't changed since the sync read it; otherwise the sync reads it
+   again and recomputes what to upload.
+2. **Where the key comes from.** Fistful locks data in the browser before it is
+   sent, but the script keeps only whether somebody is signed in (ADR-012) and
+   may not store a credential (ADR-010). A script on a bank's page has no key
+   to unlock the record or derive lookup keys. Decide where a key would come
+   from, or whether this record is kept unlocked, and what that would reveal
+   to the operator. This could change the whole design.
+3. **Privacy page.** It says today that Fistful holds no transactions. It needs
+   new wording before this ships, describing the record as separate from what
+   ADR-012 sends about use, so that "what it sends about its use never says who
+   the user is" stays true.
+
 ## Consequences
 
 ### Positive
@@ -109,7 +128,9 @@ transactions, and that record decides what is uploaded.**
 - A Fistful outage stops every signed-in user's syncs until it recovers.
 - Each sync makes two or three more requests to Fistful per account.
 - A transaction left *uploading* after a failure is not uploaded until the user
-  forgets it in the settings, or until the next sync confirms it.
+  forgets it in the settings. Nothing confirms it later, since Monarch is not
+  read back; only a pending one can be cleared by the existing pending-row
+  check.
 - Fistful's data is locked in the browser before it is sent, so the backend
   cannot look up IDs itself: the client either fetches the account's record
   and checks it locally, or sends lookup keys derived from the IDs with the
