@@ -6,6 +6,9 @@
   "categories": {
     "correctness": "off"
   },
+  "options": {
+    "typeAware": true
+  },
   "env": {
     "builtin": true,
     "es2021": true,
@@ -179,7 +182,9 @@
     "typescript/prefer-as-const": "error",
     "typescript/prefer-namespace-keyword": "error",
     "typescript/triple-slash-reference": "error",
-    "no-object-constructor": "error"
+    "no-object-constructor": "error",
+    "typescript/consistent-return": "error",
+    "typescript/dot-notation": "error"
   },
   "overrides": [
     {

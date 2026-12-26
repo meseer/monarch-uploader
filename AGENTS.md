@@ -81,7 +81,7 @@ If it fails, fix the root cause and re-run.
 
 | Command | Purpose |
 |---------|---------|
-| `npm run lint` | Oxlint checks, configured in `.oxlintrc.json` (`npm run lint:fix` for auto-fixable issues) |
+| `npm run lint` | Oxlint checks with type information (`oxlint-tsgolint`), configured in `.oxlintrc.json` (`npm run lint:fix` for auto-fixable issues) |
 | `npm run format:check` | oxfmt formatting check, configured in `.oxfmtrc.json` (`npm run format` rewrites files) |
 | `npm run typecheck` | TypeScript type checking (`tsc --noEmit`) |
 | `npm run knip` | Unused files, dependencies and unresolved imports |
