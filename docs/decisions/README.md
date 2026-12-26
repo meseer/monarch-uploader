@@ -31,6 +31,7 @@ ADRs are **immutable once accepted**. If a decision changes, a new ADR is writte
 | [010](010-credentials-are-never-stored.md) | Credentials Are Never Stored | Accepted | 2026-10-16 |
 | [012](012-fistful-sign-in.md) | Fistful Sign-In Leaves No Credential in the Script | Accepted | 2026-12-25 |
 | [013](013-fistful-records-what-was-uploaded.md) | Fistful Records What Was Uploaded | Draft | 2026-12-26 |
+| [015](015-oxlint-and-typescript-7.md) | Lint with Oxlint so TypeScript Can Move to 7 | Accepted | 2026-12-26 |
 
 ## Template
 

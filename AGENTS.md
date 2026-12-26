@@ -81,7 +81,7 @@ If it fails, fix the root cause and re-run.
 
 | Command | Purpose |
 |---------|---------|
-| `npm run lint` | ESLint checks (`npm run lint:fix` for auto-fixable issues) |
+| `npm run lint` | Oxlint checks, configured in `.oxlintrc.json` (`npm run lint:fix` for auto-fixable issues) |
 | `npm run typecheck` | TypeScript type checking (`tsc --noEmit`) |
 | `npm run knip` | Unused files, dependencies and unresolved imports |
 | `npm test` | Vitest test suite |

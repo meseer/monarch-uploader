@@ -7,8 +7,8 @@
  * never written to userscript (GM) storage, the configStore `auth` section,
  * the page's localStorage/sessionStorage/IndexedDB, or cookies.
  *
- * This suite parses every file under `src/` with the TypeScript compiler (so
- * comments and strings never count) and reports:
+ * This suite parses every file under `src/` (so comments and strings never
+ * count) and reports:
  * - any `setAuth` (the removed configStore auth writer), any
  *   `updateConfigSection(id, 'auth', ...)`, and any `saveConfig` call whose
  *   object literal has an `auth` property;
@@ -25,17 +25,15 @@
  * what it must and must not report.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
-
 import { STORAGE } from '../../src/core/config';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, '..', '..');
-const SRC_DIR = path.join(ROOT, 'src');
-const SOURCE_EXTENSIONS = new Set(['.ts', '.js', '.cjs', '.mjs']);
+import {
+  isPropertyAccess,
+  parseSource,
+  scanSourceTree,
+  stringLiteralValue,
+  walk,
+} from './sourceScanner';
 
 /** Storage key names and values that identify a credential */
 const CREDENTIAL_KEY_PATTERN = /token|csrf|bearer|auth|session_?(id|key)|device_?id|fingerprint|secret|password|credential|cookie|api_?key|(account|customer)_?id_?encoded/i;
@@ -69,26 +67,26 @@ const ALLOWLIST = [
  * Value of a `STORAGE.X` key expression, so a write is judged by the real key
  * as well as by the constant's name
  */
-function resolveStorageKey(node) {
-  if (node && ts.isPropertyAccessExpression(node) && node.expression.getText() === 'STORAGE') {
-    const value = STORAGE[node.name.text];
+function resolveStorageKey(node, text) {
+  if (isPropertyAccess(node) && text(node.object) === 'STORAGE') {
+    const value = STORAGE[node.property.name];
     return typeof value === 'string' ? value : null;
   }
   return null;
 }
 
 /** Property names of an object literal, including shorthand ones */
-function objectLiteralPropertyNames(node) {
-  if (!node || !ts.isObjectLiteralExpression(node)) return [];
+function objectLiteralPropertyNames(node, text) {
+  if (!node || node.type !== 'ObjectExpression') return [];
   return node.properties
-    .filter((prop) => (ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) && prop.name)
-    .map((prop) => prop.name.getText());
+    .filter((prop) => prop.type === 'Property')
+    .map((prop) => text(prop.key));
 }
 
-function looksLikeCredentialWrite(keyNode, valueNode) {
-  const keyText = keyNode ? keyNode.getText() : '';
-  const resolvedKey = resolveStorageKey(keyNode) || '';
-  const valueText = valueNode ? valueNode.getText() : '';
+function looksLikeCredentialWrite(keyNode, valueNode, text) {
+  const keyText = text(keyNode);
+  const resolvedKey = resolveStorageKey(keyNode, text) || '';
+  const valueText = text(valueNode);
   return CREDENTIAL_KEY_PATTERN.test(keyText)
     || CREDENTIAL_KEY_PATTERN.test(resolvedKey)
     || CREDENTIAL_VALUE_PATTERN.test(valueText);
@@ -97,58 +95,58 @@ function looksLikeCredentialWrite(keyNode, valueNode) {
 /**
  * Classify a call expression. Returns a finding without its location, or null.
  */
-function classifyCall(call) {
-  const callee = call.expression;
-  const calleeText = callee.getText();
+function classifyCall(call, text) {
+  const { callee } = call;
+  const calleeText = text(callee);
   const [first, second] = call.arguments;
-  const calleeName = ts.isPropertyAccessExpression(callee) ? callee.name.text : calleeText;
-  const receiver = ts.isPropertyAccessExpression(callee) ? callee.expression.getText() : '';
+  const calleeName = isPropertyAccess(callee) ? callee.property.name : calleeText;
+  const receiver = isPropertyAccess(callee) ? text(callee.object) : '';
 
   if (calleeText === 'GM_setValue' || calleeText === 'GM.setValue') {
-    return looksLikeCredentialWrite(first, second)
-      ? { sink: 'GM_setValue', key: first ? first.getText() : '', reason: 'stores a credential in GM storage' }
+    return looksLikeCredentialWrite(first, second, text)
+      ? { sink: 'GM_setValue', key: text(first), reason: 'stores a credential in GM storage' }
       : null;
   }
   if (calleeText === 'GM_setValues' || calleeText === 'GM.setValues') {
-    return looksLikeCredentialWrite(first, first)
-      ? { sink: 'GM_setValues', key: first ? first.getText() : '', reason: 'stores a credential in GM storage' }
+    return looksLikeCredentialWrite(first, first, text)
+      ? { sink: 'GM_setValues', key: text(first), reason: 'stores a credential in GM storage' }
       : null;
   }
   if (calleeName === 'set' && /storage(adapter)?$/i.test(receiver)) {
-    return looksLikeCredentialWrite(first, second)
-      ? { sink: 'storage.set', key: first ? first.getText() : '', reason: 'stores a credential through the storage adapter' }
+    return looksLikeCredentialWrite(first, second, text)
+      ? { sink: 'storage.set', key: text(first), reason: 'stores a credential through the storage adapter' }
       : null;
   }
   if (calleeName === 'setItem' && /(^|\.)(localStorage|sessionStorage)$/.test(receiver)) {
-    return { sink: `${receiver}.setItem`, key: first ? first.getText() : '', reason: 'writes to the page\'s storage, which is read-only to this script' };
+    return { sink: `${receiver}.setItem`, key: text(first), reason: 'writes to the page\'s storage, which is read-only to this script' };
   }
   if (calleeName === 'set' && /(^|\.)(cookieStore|GM_cookie|GM\.cookie)$/.test(receiver)) {
     return { sink: `${receiver}.set`, key: '', reason: 'sets a cookie' };
   }
-  if (calleeName === 'updateConfigSection' && second && ts.isStringLiteralLike(second) && second.text === 'auth') {
+  if (calleeName === 'updateConfigSection' && stringLiteralValue(second) === 'auth') {
     return { sink: 'updateConfigSection', key: 'auth', reason: 'writes the configStore auth section' };
   }
-  if (calleeName === 'saveConfig' && objectLiteralPropertyNames(second).includes('auth')) {
+  if (calleeName === 'saveConfig' && objectLiteralPropertyNames(second, text).includes('auth')) {
     return { sink: 'saveConfig', key: 'auth', reason: 'writes the configStore auth section' };
   }
   return null;
 }
 
 /** Classify a node that is not a call. Returns a finding without its location, or null. */
-function classifyNode(node) {
-  if (ts.isIdentifier(node) && node.text === 'setAuth') {
+function classifyNode(node, text) {
+  if (node.type === 'Identifier' && node.name === 'setAuth') {
     return { sink: 'setAuth', key: 'auth', reason: 'writes the configStore auth section' };
   }
-  if (ts.isIdentifier(node) && node.text === 'indexedDB') {
+  if (node.type === 'Identifier' && node.name === 'indexedDB') {
     return { sink: 'indexedDB', key: '', reason: 'uses the page\'s IndexedDB' };
   }
-  if (ts.isBinaryExpression(node)
-    && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
-    && /(^|\.)document\.cookie$/.test(node.left.getText())) {
+  if (node.type === 'AssignmentExpression'
+    && node.operator === '='
+    && /(^|\.)document\.cookie$/.test(text(node.left))) {
     return { sink: 'document.cookie', key: '', reason: 'sets a cookie' };
   }
-  if (ts.isCallExpression(node)) {
-    return classifyCall(node);
+  if (node.type === 'CallExpression') {
+    return classifyCall(node, text);
   }
   return null;
 }
@@ -160,35 +158,17 @@ function classifyNode(node) {
  * @returns {Array<{file, line, sink, key, reason, code}>}
  */
 function scanSource(sourceText, file) {
-  const scriptKind = file.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
-  const sourceFile = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, scriptKind);
+  const { program, text, lineOf } = parseSource(sourceText, file);
   const findings = [];
 
-  const visit = (node) => {
-    const finding = classifyNode(node);
+  walk(program, (node) => {
+    const finding = classifyNode(node, text);
     if (finding) {
-      const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
-      findings.push({ file, line: line + 1, ...finding, code: node.getText(sourceFile).split('\n')[0] });
+      findings.push({ file, line: lineOf(node), ...finding, code: text(node).split('\n')[0] });
     }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
+  });
 
   return findings;
-}
-
-function listSourceFiles(dir) {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) return listSourceFiles(fullPath);
-    return SOURCE_EXTENSIONS.has(path.extname(entry.name)) ? [fullPath] : [];
-  });
-}
-
-function scanSourceTree() {
-  const files = listSourceFiles(SRC_DIR).map((fullPath) => path.relative(ROOT, fullPath).split(path.sep).join('/'));
-  const findings = files.flatMap((file) => scanSource(fs.readFileSync(path.join(ROOT, file), 'utf8'), file));
-  return { files, findings };
 }
 
 const matchesEntry = (entry, finding) => (
@@ -202,7 +182,7 @@ const formatFindings = (findings) => findings
   .join('\n');
 
 describe('guard: credentials are never stored (ADR-010)', () => {
-  const { files, findings } = scanSourceTree();
+  const { files, findings } = scanSourceTree(scanSource);
 
   it('scans the whole source tree', () => {
     expect(files.length).toBeGreaterThan(100);

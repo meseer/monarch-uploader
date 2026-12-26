@@ -26,7 +26,7 @@ updates:
       # Keep major and minor updates separate for careful review
       development-dependencies:
         patterns:
-          - "eslint*"
+          - "oxlint*"
           - "vite*"
           - "@vitest/*"
         dependency-type: "development"
