@@ -42,6 +42,8 @@ const RESTORE_TEXT = 'Settings, accounts and category mappings from your other b
 const NOT_SAVED = 'Sync failed. Try again later.';
 const NO_MONARCH = 'Sign in to Monarch, then try again.';
 const PROBLEMS: Record<string, string> = { failed: NOT_SAVED, noMonarch: NO_MONARCH };
+const describeProblem = (outcome: TurnedOn | 'stopped'): string | undefined =>
+  typeof outcome === 'object' ? outcome.problem : PROBLEMS[outcome];
 const BLUE = '#0073b1';
 const GRAY = '#6c757d';
 /** How long a sync waits to hear whether there is something to ask */
@@ -125,7 +127,7 @@ export async function offerSetupCopyBeforeSync(): Promise<void> {
               showOutcome(await turnOnSetupCopy(true), wait);
             }),
           );
-        } else showChoice(PROBLEMS[outcome]);
+        } else showChoice(describeProblem(outcome));
       }
 
       if (first) showOutcome(first, nextWait());
@@ -264,7 +266,7 @@ export function createSetupCopySetting(): HTMLElement {
           createButton('setup-copy-cancel', 'Cancel', BLUE, () => showOff()),
         ),
       );
-    } else showOff(PROBLEMS[outcome]);
+    } else showOff(describeProblem(outcome));
   }
 
   if (isSetupCopyOn()) showOn();
