@@ -2,8 +2,8 @@
  * Setup Session
  *
  * When the setup is saved to Fistful: right after a change for what Fistful
- * can read, and after a sync for everything. Holds the key for as long as this
- * page is open. No error in here reaches a sync.
+ * can read, and after a sync for everything. Holds the key, and stores it for the
+ * pages of the other institutions. No error in here reaches a sync.
  */
 
 import { FistfulRefusedError, takeHandover } from '../../api/fistfulSetup';
@@ -29,7 +29,7 @@ import {
   updateSetupCopy,
 } from './setupCopy';
 import { hasUntoldRecords, listRecords, readAccountContents } from './setupParts';
-import { createHandover, type SetupLock } from './setupLock';
+import { createHandover, createSetupLock, type SetupLock } from './setupLock';
 
 /** The window is mostly done at once. Later the user is reading or signing in there. */
 const FAST_POLL_MS = 1000;
@@ -45,8 +45,43 @@ let lock: SetupLock | null = null;
 /** The user said that the setup is right for the Monarch household, so this page does not ask again */
 let isAnyHouseholdFine = false;
 
+/** What the next page opens the setup with, on whichever institution it is */
+interface StoredKey {
+  owner: string;
+  generation: number;
+  key: string;
+}
+const readStoredKey = (): StoredKey | null => browserStorage.get(STORAGE.FISTFUL_SETUP_KEY, null) as StoredKey | null;
+
+/** Only a key that has just opened this person's setup is stored */
+function storeKey(owner: string, { key, generation = 0 }: SetupLock): void {
+  const stored = readStoredKey();
+  if (stored?.key === key && stored.owner === owner && stored.generation === generation) return;
+  browserStorage.set(STORAGE.FISTFUL_SETUP_KEY, { owner, generation, key });
+}
+
+function forgetKey(): void {
+  // Another tab may have a newer one already
+  if (!lock || readStoredKey()?.key === lock.key) browserStorage.delete(STORAGE.FISTFUL_SETUP_KEY);
+  lock = null;
+}
+
+/** The key that a page of any institution has stored for this person */
+async function takeStoredKey(owner: string): Promise<SetupLock | null> {
+  const stored = readStoredKey();
+  if (!stored) return null;
+  if (stored.owner !== owner) {
+    forgetKey();
+    throw new OtherPersonError();
+  }
+  const taken = await createSetupLock(stored.key).catch(() => null);
+  if (taken) taken.generation = stored.generation;
+  else forgetKey();
+  return taken;
+}
+
 /** Whether the next sync should open the window that gives the key */
-export const needsSetupKey = (): boolean => isSetupCopyOn() && lock === null;
+export const needsSetupKey = (): boolean => isSetupCopyOn() && lock === null && readStoredKey() === null;
 
 /** Whether this page has the key, which can be before the copy is on: signing in brings it along */
 export const hasSetupKey = (): boolean => lock !== null;
@@ -83,7 +118,7 @@ function reactTo(error: unknown): void {
   if (error instanceof OtherPersonError && !getSetupOnlyOnFistful()) turnOffSetupCopy();
   // The user started again with a new key. The next sync asks for that one
   if (error instanceof OldSetupKeyError || (error instanceof FistfulRefusedError && error.type === 'key_changed')) {
-    lock = null;
+    forgetKey();
   }
 }
 
@@ -153,6 +188,7 @@ export async function turnOnSetupCopy(anyway = false): Promise<TurnedOn> {
       const problem = await shareRecords({ lock: key, owner: personId });
       if (problem) return { problem };
       await startSetupCopy(personId, key);
+      storeKey(personId, key);
       return 'on';
     })) ?? 'failed'
   );
@@ -163,6 +199,7 @@ export function turnOffSetupCopy(): void {
   forgetSetupCopy();
   browserStorage.delete(STORAGE.FISTFUL_SETUP_OFFER_DONE);
   lock = null;
+  forgetKey();
   isAnyHouseholdFine = false;
 }
 
@@ -207,12 +244,15 @@ export async function loadSetup(): Promise<Loaded> {
   if (!isSetupCopyOn()) return 'ready';
   try {
     const connection = await getFistfulConnection();
-    if (!connection) lock = null;
+    if (!connection) forgetKey();
     // Fistful has stopped keeping setups. A browser that has its own goes on with that
     else if (!connection.setupOwner) return getSetupOnlyOnFistful() ? 'unreachable' : 'ready';
-    if (!lock || !connection?.setupOwner) return 'locked';
+    if (!connection?.setupOwner) return 'locked';
+    lock ??= await takeStoredKey(connection.setupOwner);
+    if (!lock) return 'locked';
     const next = { lock, owner: connection.setupOwner };
     await updateSetupCopy(next.owner, next.lock);
+    storeKey(next.owner, next.lock);
     // Left by versions that told only of the account that synced, or because the user made a new key
     // An account that fails is tried again with the next sync
     await shareRecords(next);
@@ -250,7 +290,7 @@ export async function loadSetupForSync(accepted?: SyncQuestion): Promise<Loaded 
 
 /** The key opened nothing in the middle of a sync, or the user does not want the copy now */
 export function dropSetupKey(): void {
-  lock = null;
+  forgetKey();
   shared = null;
 }
 

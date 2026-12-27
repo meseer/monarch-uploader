@@ -30,6 +30,7 @@ export const STORAGE = {
   FISTFUL_FIRST_OFFER_DONE: 'fistful_first_offer_done', // The offer that the first sync waits for was answered
   FISTFUL_SETUP_OFFER_DONE: 'fistful_setup_offer_done', // The user answered whether to save the setup to Fistful
   FISTFUL_SETUP_ONLY: 'fistful_setup_only', // Whose setup this browser uses without storing any of it. Only there once the user removed it
+  FISTFUL_SETUP_KEY: 'fistful_setup_key', // Opens the copy of the setup on Fistful, for the pages of every institution. Gone after signing out
   FISTFUL_SETUP_PROOF: 'fistful_setup_proof', // Since when, and on how many days, the copy on Fistful was the same after a sync
   FISTFUL_SETUP_COPY: 'fistful_setup_copy', // What this browser's setup and its copy on Fistful agreed on last. Only there when it is on
   SYNC_SHARING_OFF: 'sync_sharing_off', // The user does not want to share how syncs went

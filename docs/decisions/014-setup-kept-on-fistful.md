@@ -31,12 +31,18 @@ browser, with a key that comes from a passkey only the user has. Category
 choices are locked because some institutions name no category, and then the
 choice is kept under the shop's name.
 
-**The key is held in memory only.** A window of fistful.app gives it to the
-page, locked with a one-time code that only the two know, and closes by itself.
+**The key is stored, so a browser is unlocked once.** A window of fistful.app
+gives it to the page, locked with a one-time code that only the two know, and
+closes by itself. The script stores it once it has opened the setup, because each
+institution's page would otherwise open the window again.
 The window that signs the user in gives it too, so in a new browser one use of
 the passkey signs in and brings the setup.
 Without the key, settings are still saved, and the rest waits for the next sync.
-This follows ADR-010: nothing that opens something is ever stored.
+This key opens the synced setup and nothing else: no institution, not Monarch,
+and not the user's passkeys. It is of no use without being signed in to Fistful,
+where the setup is. It is deleted when the user signs out, disconnects the
+browser, makes a new key or turns sync off. ADR-010 still holds for the
+credentials of institutions.
 
 **Changes are merged setting by setting.** The script remembers what both sides
 agreed on last. That tells it which side changed what. When both changed the
@@ -100,7 +106,9 @@ part of the setup: it has its own rules (ADR-013).
 
 ## Consequences
 
-- A window opens at the first sync after a page load, and the sync waits for it.
+- Whoever can read the script's storage and is signed in to Fistful in that browser
+  can read the synced setup. Before, the same storage held the setup itself.
+- A window opens at the first sync in a browser, and the sync waits for it.
 - A version that finds parts in a newer shape leaves them alone and asks for an
   update.
 - Until an account was synced on an open page, a browser that stores none of the

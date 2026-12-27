@@ -4,7 +4,7 @@
  * Locks the part of the user's setup that is about their accounts, so that
  * Fistful keeps it without being able to read it. The key comes from a window
  * of fistful.app, locked with a code that only this page and that window know.
- * It stays in this page's memory and is never stored (ADR-014).
+ * It opens the setup only, and only for whoever is signed in to Fistful (ADR-014).
  */
 
 /** Every locked value starts with it, so the method can change later without guessing */
@@ -92,6 +92,8 @@ async function open(key: CryptoKey, locked: string, place: string): Promise<unkn
 
 /** What locks and opens the user's setup */
 export interface SetupLock {
+  /** What it was created with, so that the next page needs no window */
+  key: string;
   /** Which of the user's keys it is, once Fistful has said so. It goes up with a new one. */
   generation?: number;
   /** The name Fistful sees for something it must not know. The same thing gets the same one in every browser. */
@@ -112,6 +114,7 @@ export async function createSetupLock(setupKey: string): Promise<SetupLock> {
     ['sign'],
   );
   return {
+    key: setupKey,
     nameFor: async (what) => toHex(new Uint8Array(await crypto.subtle.sign('HMAC', names, encode(what))).slice(0, 16)),
     lock: (place, contents) => lock(key, contents, `setup ${place}`),
     open: (place, locked) => open(key, locked, `setup ${place}`),
