@@ -101,6 +101,13 @@ describe('setup copy', () => {
       return other;
     }
 
+    /** Another browser syncs this account of Rogers */
+    async function getBusyAccount(id) {
+      const turn = { turn: 'other', endsAt: 99 };
+      fistful.turns.set(await getSharedSetup().lock.nameFor(`rogersbank/${id}`), turn);
+      return turn;
+    }
+
     beforeEach(() => {
       browser.rogersbank_accounts_list = rogers('a', 'b');
     });
@@ -144,8 +151,27 @@ describe('setup copy', () => {
       press('setup-copy-turn-on');
       finishInWindow();
       await wait(() => byId('setup-copy-turn-on'));
+      expect(byId('fistful-status').textContent).toContain("Rogers Bank, 9: Can't reach Fistful");
       expect(fistful.parts.size).toBe(0);
       expect(browser[STORAGE.FISTFUL_SETUP_COPY]).toBeUndefined();
+    });
+
+    it('of one account that another browser syncs holds up no other account', async () => {
+      const ids = Array.from({ length: 13 }, (_, i) => String(i));
+      delete browser.rogersbank_accounts_list;
+      await turnOnInSettings();
+      await loadSetupForSync();
+      browser.rogersbank_accounts_list = JSON.stringify(
+        ids.map((id) => ({ rogersbankAccount: { id }, syncEnabled: true, uploadedTransactions: uploads(`t${id}`) })),
+      );
+      const busy = await getBusyAccount('3');
+      expect(await loadSetupForSync()).toBe('ready');
+      const isHeld = [...fistful.turns.values()].filter(({ endsAt }) => endsAt > 0);
+      expect(isHeld).toEqual([busy]);
+      expect(fistful.batches.size).toBe(12);
+      fistful.turns.clear();
+      await loadSetupForSync();
+      expect(fistful.batches.size).toBe(13);
     });
   });
 

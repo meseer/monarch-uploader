@@ -103,26 +103,35 @@ async function run<T>(update: (personId: string) => Promise<T>): Promise<T | nul
  * Tell Fistful what this browser has uploaded so far, for every account and not
  * only the one that syncs. Another browser gets all accounts, so it would
  * upload the others again.
- * @throws When Fistful does not have all of it now
+ * @returns What went wrong with the first account that failed, in words for the user, or null when Fistful has all of it.
+ * The others are saved all the same, and none holds its turn any more.
  */
-async function shareRecords(next: SharedSetup): Promise<void> {
+async function shareRecords(next: SharedSetup): Promise<string | null> {
+  let problem: string | null = null;
   const untold = listRecords({ owner: next.owner, generation: next.lock.generation ?? 0 }).filter(
     ({ isUntold }) => isUntold,
   );
   async function shareNext(): Promise<void> {
     for (let record = untold.shift(); record; record = untold.shift()) {
-      const turn = await startAccountTurn(record.institution, record.accountId, next);
-      await turn?.finish();
+      try {
+        const turn = await startAccountTurn(record.institution, record.accountId, next);
+        await turn?.finish();
+      } catch (error) {
+        debugLog('Could not save what was uploaded for an account:', error);
+        problem ??= `${record.name}: ${error instanceof Error ? error.message : String(error)}`;
+      }
     }
   }
   await Promise.all(Array.from({ length: RECORDS_AT_ONCE }, shareNext));
+  return problem;
 }
 
 /**
  * Unless it is on, no setting was taken in or saved. otherHousehold: the user has
  * to say whether to go on. noMonarch: Monarch has to be open to find that out.
+ * problem: what is in the way, in words for the user.
  */
-export type TurnedOn = 'on' | 'otherHousehold' | 'noMonarch' | 'failed';
+export type TurnedOn = 'on' | 'otherHousehold' | 'noMonarch' | 'failed' | { problem: string };
 
 /**
  * Turn it on, with the key that has just come
@@ -141,7 +150,8 @@ export async function turnOnSetupCopy(anyway = false): Promise<TurnedOn> {
         if (!isKnown) return isKnown === null ? 'noMonarch' : 'otherHousehold';
       }
       // First, so that no browser ever gets an account without its record
-      await shareRecords({ lock: key, owner: personId });
+      const problem = await shareRecords({ lock: key, owner: personId });
+      if (problem) return { problem };
       await startSetupCopy(personId, key);
       return 'on';
     })) ?? 'failed'
@@ -204,7 +214,8 @@ export async function loadSetup(): Promise<Loaded> {
     const next = { lock, owner: connection.setupOwner };
     await updateSetupCopy(next.owner, next.lock);
     // Left by versions that told only of the account that synced, or because the user made a new key
-    await shareRecords(next).catch((error) => debugLog('Fistful will hear the rest with the next sync:', error));
+    // An account that fails is tried again with the next sync
+    await shareRecords(next);
     shared = next;
     return 'ready';
   } catch (error) {
