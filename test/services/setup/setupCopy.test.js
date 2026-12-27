@@ -495,6 +495,29 @@ describe('setup copy', () => {
     });
   });
 
+  it('adds an account again in a new browser after another one removed it', async () => {
+    await start(laptop);
+    changeAccounts(laptop, (list) => list.slice(0, 1));
+    await update(laptop);
+    await start(desktop);
+    changeAccounts(desktop, (list) => [...list, account('2')]);
+    await update(desktop);
+    await update(laptop);
+    expect(accounts(laptop)).toHaveLength(2);
+  });
+
+  it('turns sending on again in a new browser after another one turned it off', async () => {
+    laptop[STORAGE.FISTFUL_UPLOADS] = '{"uploads":{"household":"h"}}';
+    await start(laptop);
+    laptop[STORAGE.FISTFUL_UPLOADS] = '{}';
+    await update(laptop);
+    await start(desktop);
+    desktop[STORAGE.FISTFUL_UPLOADS] = '{"uploads":{"household":"h"}}';
+    await update(desktop);
+    await update(laptop);
+    expect(laptop[STORAGE.FISTFUL_UPLOADS]).toBe('{"uploads":{"household":"h"}}');
+  });
+
   it('takes no part for another version of itself', async () => {
     await start(laptop);
     const [id, part] = [...fistful.parts].find(([, { locked }]) => locked);

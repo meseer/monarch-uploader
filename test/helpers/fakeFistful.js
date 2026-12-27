@@ -41,6 +41,7 @@ export function createFakeFistful() {
     before: null,
     now: 0,
   };
+  const isRemoved = ({ open, locked }) => open === undefined && locked === undefined;
   const isRunning = (account, turn) => turns.get(account)?.turn === turn && turns.get(account).endsAt > state.now;
 
   const answers = {
@@ -59,7 +60,8 @@ export function createFakeFistful() {
       {
         revision: state.revision,
         generation: state.generation,
-        parts: [...parts.values()].filter(({ version }) => version > since),
+        // Removed parts are told only to somebody who may know them
+        parts: [...parts.values()].filter((part) => part.version > since && (since > 0 || !isRemoved(part))),
       },
     ],
     'PUT setup': (save, { generation, changes }) => {
@@ -70,7 +72,8 @@ export function createFakeFistful() {
       const changed = [];
       for (const { id, replaces, keepOld: _keepOld, ...contents } of changes) {
         const now = parts.get(id);
-        if ((now?.version ?? 0) === replaces) {
+        // One that was removed counts as none
+        if ((now?.version ?? 0) === replaces || (replaces === 0 && isRemoved(now))) {
           parts.set(id, { id, version: state.revision, ...contents });
           saved.push(id);
         } else changed.push(now);
