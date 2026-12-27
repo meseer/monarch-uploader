@@ -12,6 +12,8 @@ import { getSetupCopyState, isSetupCopyOn, isSetupOnFistful } from '../../servic
 import { countProof } from '../../services/setup/setupHome';
 import { readAccountContents } from '../../services/setup/setupParts';
 import {
+  dropSetupKey,
+  hasSetupKey,
   loadSetupForSync,
   needsSetupKey,
   saveSetup,
@@ -20,6 +22,7 @@ import {
   type TurnedOn,
 } from '../../services/setup/setupSession';
 import { createButton, createPlainButton, createStatus } from './fistfulSignIn';
+import { runAsync } from '../handleAsync';
 import { createDialogStatus, showOfferDialog } from './offerDialog';
 import {
   FINISH_IN_WINDOW,
@@ -74,11 +77,21 @@ async function findOffer(): Promise<'restore' | 'save' | null> {
   return Promise.race([find().catch(() => null), tooLate]);
 }
 
-/** Ask once whether Fistful should keep the setup, and wait for the answer. No error in here reaches the sync. */
+/**
+ * Ask once whether Fistful should keep the setup, and wait for the answer. Whoever
+ * has just signed in has answered with that, unless something is in the way. No
+ * error in here reaches the sync.
+ */
 export async function offerSetupCopyBeforeSync(): Promise<void> {
   try {
     const offer = await findOffer();
     if (!offer) return;
+    // Signing in brought the key
+    const first = hasSetupKey() ? await turnOnSetupCopy() : null;
+    if (first === 'on') {
+      browserStorage.set(STORAGE.FISTFUL_SETUP_OFFER_DONE, true);
+      return;
+    }
     const words = offer === 'restore' ? { title: RESTORE_TITLE, text: RESTORE_TEXT } : { title: TITLE, text: TEXT };
     await showOfferDialog({ id: 'setup-copy-offer', ...words }, ({ show, createSkip, finish, nextWait }) => {
       function showChoice(problem?: string): void {
@@ -116,8 +129,10 @@ export async function offerSetupCopyBeforeSync(): Promise<void> {
         } else showChoice(PROBLEMS[outcome]);
       }
 
-      showChoice();
+      if (first) showOutcome(first, nextWait());
+      else showChoice();
     });
+    if (!isSetupCopyOn()) dropSetupKey();
     browserStorage.set(STORAGE.FISTFUL_SETUP_OFFER_DONE, true);
   } catch (error) {
     debugLog('Could not ask about the setup before the sync:', error);
@@ -200,6 +215,7 @@ export function createSetupCopySetting(): HTMLElement {
   }
 
   function showOff(problem?: string): void {
+    dropSetupKey();
     body.replaceChildren(
       ...(problem ? [createStatus(problem, 'error')] : []),
       createLine(
@@ -244,6 +260,10 @@ export function createSetupCopySetting(): HTMLElement {
   }
 
   if (isSetupCopyOn()) showOn();
-  else showOff();
+  else if (hasSetupKey()) {
+    // Signing in brought the key
+    body.replaceChildren(createStatus(GETTING_SETUP, 'neutral'));
+    runAsync(turnOnSetupCopy().then(showOutcome), 'Could not get the setup');
+  } else showOff();
   return body;
 }

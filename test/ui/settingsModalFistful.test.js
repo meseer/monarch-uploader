@@ -78,8 +78,12 @@ describe('Fistful section of the settings', () => {
     });
 
     it('takes one click here, then names the person', async () => {
-      expect(window.open).toHaveBeenCalledWith('https://fistful.app/connect', 'fistfulConnect', expect.any(String));
-      expect(status()).toContain('Finish signing in');
+      expect(window.open).toHaveBeenCalledWith(
+        expect.stringMatching(/^https:\/\/fistful\.app\/connect#[0-9a-f]{64}$/),
+        'fistfulConnect',
+        expect.any(String),
+      );
+      expect(status()).toContain('Finish in the window');
       finish(CONNECTION);
       await settle();
       expect(popup.close).toHaveBeenCalled();

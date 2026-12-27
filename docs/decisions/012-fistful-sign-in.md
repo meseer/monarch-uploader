@@ -15,8 +15,8 @@ banks' pages, and ADR-010 forbids it to store a credential.
 
 ## Decision
 
-**The user signs in on fistful.app, never inside the script.** The script opens
-that page in its own window, and stores only whether somebody is signed in, and
+**The user signs in on fistful.app, never inside the script.** With Google, or
+with a passkey they made there before. The script opens that page in its own window, and stores only whether somebody is signed in, and
 that the user answered the first offer.
 
 **What it sends about its use never says who the user is.** Two things go to

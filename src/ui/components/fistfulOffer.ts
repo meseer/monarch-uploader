@@ -1,6 +1,6 @@
 /**
  * Fistful Offer
- * Offers to sign in with Google when the user syncs. The first sync waits for
+ * Offers to sign in when the user syncs, with Google or a passkey. The first sync waits for
  * an answer. Later ones never do: beside the title of the progress dialog they
  * show a small sign-in button, or the picture of who is signed in.
  */
@@ -14,10 +14,19 @@ import {
   isFistfulEnabled,
   type FistfulConnection,
 } from '../../services/fistful';
+import { hasSetupKey, turnOnSetupCopy } from '../../services/setup/setupSession';
 import toast from '../toast';
 import { createDialogStatus, showOfferDialog } from './offerDialog';
 import { createAccountMenu } from './fistfulAccount';
-import { createButton, createCountNote, createGoogleButton, signInWithGoogle } from './fistfulSignIn';
+import {
+  createButton,
+  createCountNote,
+  createGoogleButton,
+  createPasskeyButton,
+  signIn,
+  type SignInWay,
+} from './fistfulSignIn';
+import { FINISH_IN_WINDOW, GETTING_SETUP } from './setupDialog';
 
 const TITLE = 'Coming soon: your setup on all your devices';
 const TEXT = 'Sign in now to be ready for it. Your uploads to Monarch stay as they are.';
@@ -35,21 +44,31 @@ function askInDialog(): Promise<void> {
     { id: 'fistful-first-offer', title: TITLE, text: TEXT, footer: createCountNote() },
     ({ show, createSkip, finish, nextWait }) => {
       function showChoice(): void {
-        show(createGoogleButton('fistful-first-offer-sign-in', signIn), createSkip());
+        show(
+          createGoogleButton('fistful-first-offer-sign-in', () => start('google')),
+          createPasskeyButton('fistful-first-offer-passkey', () => start('passkey')),
+          createSkip(),
+        );
       }
 
-      async function signIn(): Promise<void> {
+      async function start(way: SignInWay): Promise<void> {
         const signal = nextWait();
-        const result = await signInWithGoogle(signal, () =>
+        const showWait = (): void =>
           show(
-            createDialogStatus('Finish signing in in the window that opened. Your sync starts after that', 'neutral'),
-            createButton('fistful-first-offer-again', 'Open the window again', BLUE, signIn),
+            createDialogStatus(`${FINISH_IN_WINDOW}. Your sync starts after that`, 'neutral'),
+            createButton('fistful-first-offer-again', 'Open the window again', BLUE, () => start(way)),
             createSkip(),
-          ),
-        );
+          );
+        const result = await signIn(signal, showWait, way);
         if (signal.aborted) return;
-        if (result.outcome === 'signedIn') finish();
-        else if (result.outcome === 'updateNeeded') {
+        if (result.outcome === 'signedIn') {
+          if (hasSetupKey()) {
+            show(createDialogStatus(GETTING_SETUP, 'neutral'));
+            // Anything but 'on' has its own question, which comes next (setupCopy.ts)
+            await turnOnSetupCopy();
+          }
+          finish();
+        } else if (result.outcome === 'updateNeeded') {
           show(createDialogStatus(UPDATE_NEEDED, 'error'), createSkip('Continue'));
         } else showChoice();
       }
@@ -103,11 +122,13 @@ function showAccount(corner: HTMLElement, connection: FistfulConnection): void {
 
 async function signInFromCorner(corner: HTMLElement): Promise<void> {
   const wait = new AbortController();
-  const result = await signInWithGoogle(wait.signal, () => {
+  const showCancel = (): void => {
     const cancel = createButton('fistful-offer-cancel', 'Cancel sign-in', GRAY, () => wait.abort());
     cancel.style.padding = '6px 12px';
     corner.replaceChildren(cancel);
-  });
+  };
+  // This sync runs already, so the setup is for the next one
+  const result = await signIn(wait.signal, showCancel, 'later');
 
   if (result.outcome === 'signedIn') {
     showAccount(corner, result.connection);
