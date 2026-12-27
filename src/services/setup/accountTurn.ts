@@ -26,7 +26,7 @@ import {
 } from './accountRecord';
 import { isSetupMissing } from './setupCopy';
 import { batchPlace } from './setupLock';
-import { dropSetupKey, getSharedSetup } from './setupSession';
+import { dropSetupKey, getSharedSetup, type SharedSetup } from './setupSession';
 
 const RENEW_EVERY_MS = 60 * 1000;
 /** Fistful takes 128 KB at a time */
@@ -86,15 +86,19 @@ const strip = ({ id, date, merchant }: StoredTransaction): StoredTransaction => 
 
 /**
  * Take the account's turn, and bring this browser's record of uploads up to date
+ * @param shared - Left out during a sync, which has it already
  * @returns null when the user keeps no setup on Fistful. Then this browser's record is all there is.
  * @throws When it is another browser's turn, or Fistful can't be reached
  */
-export async function startAccountTurn(integrationId: string, accountId: string): Promise<AccountTurn | null> {
+export async function startAccountTurn(
+  integrationId: string,
+  accountId: string,
+  shared: SharedSetup | null = getSharedSetup(),
+): Promise<AccountTurn | null> {
   // Another tab removed it after this sync had started. Without its settings a balance could get the wrong sign
   if (isSetupMissing()) {
     throw new Error('Settings were removed in another tab. Nothing was uploaded. Sync again.');
   }
-  const shared = getSharedSetup();
   if (!shared) return null;
   const { lock, owner } = shared;
   const generation = lock.generation ?? 0;

@@ -5,6 +5,8 @@ import { clearRegistry, registerIntegration } from '../../src/core/integrationRe
 import { setupStorage } from '../../src/core/storageAdapter';
 import questrade from '../../src/integrations/questrade/manifest';
 import rogersbank from '../../src/integrations/rogersbank/manifest';
+import { startAccountTurn } from '../../src/services/setup/accountTurn';
+import { formatDaysAgoLocal } from '../../src/core/utils';
 import { setSetting } from '../../src/services/common/configStore';
 import { getSharedSetup, loadSetupForSync, turnOffSetupCopy, watchSetup } from '../../src/services/setup/setupSession';
 import {
@@ -78,6 +80,74 @@ describe('setup copy', () => {
     finishInWindow();
     await wait(() => byId('setup-copy-turn-off'));
   }
+
+  describe('the record of uploads', () => {
+    const uploads = (...ids) => ids.map((id) => ({ id, date: formatDaysAgoLocal(0), merchant: null }));
+    const rogers = (...ids) =>
+      JSON.stringify([{ rogersbankAccount: { id: '9' }, syncEnabled: true, uploadedTransactions: uploads(...ids) }]);
+    const idsOf = (stored) => JSON.parse(stored.rogersbank_accounts_list)[0].uploadedTransactions.map(({ id }) => id);
+    const whatWasSaved = () => fistful.requests.map(({ what }) => what).filter((what) => what.startsWith('PUT'));
+
+    /** A browser with nothing in it gets the setup, and is about to sync Rogers */
+    async function getInAnotherBrowser() {
+      turnOffSetupCopy();
+      const other = { [STORAGE.FISTFUL_ENABLED]: true };
+      fistful.use(other);
+      document.body.innerHTML = '';
+      await turnOnInSettings();
+      await loadSetupForSync();
+      const turn = await startAccountTurn('rogersbank', '9');
+      await turn.finish();
+      return other;
+    }
+
+    beforeEach(() => {
+      browser.rogersbank_accounts_list = rogers('a', 'b');
+    });
+
+    it('of every account is on Fistful before the accounts are, whichever bank syncs', async () => {
+      await turnOnInSettings();
+      expect(whatWasSaved().indexOf('PUT setup')).toBeGreaterThan(whatWasSaved().lastIndexOf('PUT accounts/batches'));
+      expect(idsOf(await getInAnotherBrowser())).toEqual(['a', 'b']);
+    });
+
+    it('is completed with the next sync of any bank when it was left out before', async () => {
+      delete browser.rogersbank_accounts_list;
+      await turnOnInSettings();
+      browser.rogersbank_accounts_list = rogers('a');
+      fistful.requests.length = 0;
+      await loadSetupForSync();
+      expect(whatWasSaved()).toContain('PUT accounts/batches');
+      fistful.requests.length = 0;
+      await loadSetupForSync();
+      expect(whatWasSaved()).toEqual([]);
+      expect(idsOf(await getInAnotherBrowser())).toEqual(['a']);
+    });
+
+    it('is told again after the user made a new key', async () => {
+      await turnOnInSettings();
+      fistful.changeKey();
+      await loadSetupForSync();
+      fistful.requests.length = 0;
+      openSetupForSync();
+      const sync = openSetupBeforeSync();
+      fistful.finishInWindow(addresses.at(-1), { setupKey: '22'.repeat(32) });
+      expect(await sync).toBe(true);
+      expect(whatWasSaved()).toContain('PUT accounts/batches');
+    });
+
+    it('that can not be saved keeps cross-device sync off', async () => {
+      fistful.state.before = (what) => {
+        fistful.state.isDown ||= what === 'PUT accounts/turns';
+      };
+      document.body.appendChild(createSetupCopySetting());
+      press('setup-copy-turn-on');
+      finishInWindow();
+      await wait(() => byId('setup-copy-turn-on'));
+      expect(fistful.parts.size).toBe(0);
+      expect(browser[STORAGE.FISTFUL_SETUP_COPY]).toBeUndefined();
+    });
+  });
 
   describe('before a sync', () => {
     it('asks once, waits, and starts the sync after the setup is saved', async () => {

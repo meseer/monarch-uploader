@@ -12,6 +12,7 @@ import { STORAGE } from '../../core/config';
 import { browserStorage, getSetupOnlyOnFistful, onSetupChange } from '../../core/storageAdapter';
 import toast from '../../ui/toast';
 import { getFistfulConnection, isFistfulEnabled } from '../fistful';
+import { startAccountTurn } from './accountTurn';
 import { isFromThisHousehold } from './household';
 import {
   acceptNewSetupKey,
@@ -27,7 +28,7 @@ import {
   startSetupCopy,
   updateSetupCopy,
 } from './setupCopy';
-import { hasUntoldRecords, readAccountContents } from './setupParts';
+import { hasUntoldRecords, listRecords, readAccountContents } from './setupParts';
 import { createHandover, type SetupLock } from './setupLock';
 
 /** The window is mostly done at once. Later the user is reading or signing in there. */
@@ -38,6 +39,7 @@ const WINDOW_TIMEOUT_MS = 10 * 60 * 1000;
 /** Settings often change several at a time */
 const SAVE_DELAY_MS = 2000;
 const RETRY_MS = 30 * 1000;
+const RECORDS_AT_ONCE = 5;
 
 let lock: SetupLock | null = null;
 /** The user said that the setup is right for the Monarch household, so this page does not ask again */
@@ -98,7 +100,26 @@ async function run<T>(update: (personId: string) => Promise<T>): Promise<T | nul
 }
 
 /**
- * Unless it is on, nothing was taken in or saved. otherHousehold: the user has
+ * Tell Fistful what this browser has uploaded so far, for every account and not
+ * only the one that syncs. Another browser gets all accounts, so it would
+ * upload the others again.
+ * @throws When Fistful does not have all of it now
+ */
+async function shareRecords(next: SharedSetup): Promise<void> {
+  const untold = listRecords({ owner: next.owner, generation: next.lock.generation ?? 0 }).filter(
+    ({ isUntold }) => isUntold,
+  );
+  async function shareNext(): Promise<void> {
+    for (let record = untold.shift(); record; record = untold.shift()) {
+      const turn = await startAccountTurn(record.institution, record.accountId, next);
+      await turn?.finish();
+    }
+  }
+  await Promise.all(Array.from({ length: RECORDS_AT_ONCE }, shareNext));
+}
+
+/**
+ * Unless it is on, no setting was taken in or saved. otherHousehold: the user has
  * to say whether to go on. noMonarch: Monarch has to be open to find that out.
  */
 export type TurnedOn = 'on' | 'otherHousehold' | 'noMonarch' | 'failed';
@@ -113,11 +134,14 @@ export async function turnOnSetupCopy(anyway = false): Promise<TurnedOn> {
   isAnyHouseholdFine ||= anyway;
   return (
     (await run(async (personId): Promise<TurnedOn> => {
+      // Also says which of the user's keys this is
+      const accounts = await readAccountsOnFistful(key);
       if (!isAnyHouseholdFine) {
-        const accounts = await readAccountsOnFistful(key);
         const isKnown = await isFromThisHousehold(accounts).catch(() => null);
         if (!isKnown) return isKnown === null ? 'noMonarch' : 'otherHousehold';
       }
+      // First, so that no browser ever gets an account without its record
+      await shareRecords({ lock: key, owner: personId });
       await startSetupCopy(personId, key);
       return 'on';
     })) ?? 'failed'
@@ -179,6 +203,8 @@ export async function loadSetup(): Promise<Loaded> {
     if (!lock || !connection?.setupOwner) return 'locked';
     const next = { lock, owner: connection.setupOwner };
     await updateSetupCopy(next.owner, next.lock);
+    // Left by versions that told only of the account that synced, or because the user made a new key
+    await shareRecords(next).catch((error) => debugLog('Fistful will hear the rest with the next sync:', error));
     shared = next;
     return 'ready';
   } catch (error) {
