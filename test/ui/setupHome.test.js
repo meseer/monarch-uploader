@@ -41,7 +41,20 @@ describe('a browser that stores none of the setup', () => {
 
   beforeAll(() => vi.stubGlobal('crypto', webcrypto));
   afterAll(() => vi.unstubAllGlobals());
-  afterEach(() => vi.useRealTimers());
+  // The pages of an earlier test would answer when a later one closes its page
+  const listeners = [];
+  beforeEach(() => {
+    const add = window.addEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+      listeners.push([type, listener]);
+      add(type, listener, options);
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    window.addEventListener.mockRestore();
+    listeners.splice(0).forEach(([type, listener]) => window.removeEventListener(type, listener));
+  });
 
   beforeEach(() => {
     fistful = createFakeFistful();
@@ -97,6 +110,9 @@ describe('a browser that stores none of the setup', () => {
   };
   const stored = (browser) =>
     Object.keys(browser).filter((key) => /questrade|rogersbank|setup_copy/.test(key) && !key.includes('sync_lock'));
+
+  /** As after signing out, or in a browser that was never unlocked */
+  const forgetKey = (browser = laptop) => delete browser[STORAGE.FISTFUL_SETUP_KEY];
 
   const isOnlyThere = (browser) => STORAGE.FISTFUL_SETUP_ONLY in browser;
   /** Which removes it from the browser as well */
@@ -174,6 +190,7 @@ describe('a browser that stores none of the setup', () => {
     // After a new key Fistful has no record, whatever this browser told it before
     it('tells Fistful all of it again after a new key', async () => {
       fistful.changeKey();
+      forgetKey();
       page = await openPage(laptop);
       await sync(page, ['2']);
       expect(stored(laptop)).toEqual([]);
@@ -357,6 +374,11 @@ describe('a browser that stores none of the setup', () => {
       finishInWindow();
       expect(await isSyncedThere).toBe(true);
       page = await openPage(laptop);
+      const isAskedForNewOne = sync(page);
+      await wait(() => byId('setup-sync-unlock'));
+      press('setup-sync-skip');
+      expect(await isAskedForNewOne).toBe(false);
+      expect(laptop[STORAGE.FISTFUL_SETUP_KEY]).toBeUndefined();
       let isSynced = sync(page);
       await wait(() => status().includes('history was reset'));
       press('setup-sync-anyway');
@@ -366,7 +388,58 @@ describe('a browser that stores none of the setup', () => {
       expect(isSynced).toBe(true);
     });
 
+    describe('with the key that another page has stored', () => {
+      it('syncs and opens the settings with no window', async () => {
+        const before = addresses.length;
+        expect(page.needsSetupKey()).toBe(false);
+        expect(await sync(page)).toBe(true);
+        page = await openPage(laptop);
+        expect(await page.openSetupForSettings()).toBe(true);
+        expect(page.getSetting('questrade', 'lookbackDays')).toBe(3);
+        expect(addresses).toHaveLength(before);
+      });
+
+      it.each([
+        [
+          'the browser was disconnected from Fistful',
+          () => {
+            fistful.state.connection = null;
+          },
+        ],
+        [
+          'the stored value is broken',
+          () => {
+            laptop[STORAGE.FISTFUL_SETUP_KEY].key = 'x';
+          },
+        ],
+      ])('asks to unlock, and forgets it, when %s', async (_when, change) => {
+        change();
+        const isSynced = sync(page);
+        await wait(() => byId('setup-sync-unlock'));
+        press('setup-sync-skip');
+        expect(await isSynced).toBe(false);
+        expect(laptop[STORAGE.FISTFUL_SETUP_KEY]).toBeUndefined();
+        expect(page.needsSetupKey()).toBe(true);
+      });
+
+      it('forgets it when sync is turned off', async () => {
+        await sync(page);
+        page.turnOffSetupCopy();
+        expect(laptop[STORAGE.FISTFUL_SETUP_KEY]).toBeUndefined();
+      });
+
+      it('leaves a newer one alone that another tab has stored', async () => {
+        await sync(page);
+        const newer = { owner: 'sam', generation: 9, key: 'ab'.repeat(32) };
+        laptop[STORAGE.FISTFUL_SETUP_KEY] = newer;
+        page.dropSetupKey();
+        expect(laptop[STORAGE.FISTFUL_SETUP_KEY]).toEqual(newer);
+      });
+    });
+
     describe('the settings', () => {
+      beforeEach(() => forgetKey());
+
       it('open once it is there', async () => {
         const mayOpen = page.openSetupForSettings();
         expect(status()).toContain('Continue in the new window');
@@ -490,6 +563,7 @@ describe('a browser that stores none of the setup', () => {
 
     it('asks for the key for that, and goes on without only when the user says so', async () => {
       await turnOnDuringSync(await openPage(laptop));
+      forgetKey();
       const page = await openPage(laptop);
       document.body.appendChild(page.createSetupCopySetting());
       press('setup-copy-turn-off');
