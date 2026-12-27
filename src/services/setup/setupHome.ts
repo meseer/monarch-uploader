@@ -19,7 +19,7 @@ import { getSharedSetup, loadSetup, type Loaded } from './setupSession';
 const PROBLEMS: Record<Exclude<Loaded, 'ready'>, string> = {
   locked: 'Unlock your settings first.',
   unreachable: "Can't reach Fistful. Try again later.",
-  otherPerson: 'Another person is signed in to Fistful.',
+  otherPerson: 'Another person is signed in to Fistful. Sign in to your account first.',
 };
 const SYNC_RUNNING = 'An upload is running. Try again when it is done.';
 const NOT_THE_SAME = 'Settings just changed. Try again.';

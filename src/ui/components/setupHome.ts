@@ -197,7 +197,9 @@ export async function leaveSetupCopy(): Promise<boolean> {
     {
       id: 'setup-leave',
       title: isOnlyThere ? 'Keep a local copy?' : 'Get upload history?',
-      text: isOnlyThere ? 'Your settings and upload history are not stored in this browser.' : GO_ON_ALONE,
+      text: isOnlyThere
+        ? 'Your settings and upload history are not stored in this browser. The synced copy stays on Fistful.'
+        : GO_ON_ALONE,
     },
     ({ show, createSkip, finish, nextWait }) => {
       const cancel = (): HTMLElement => createSkip('Cancel');
@@ -247,7 +249,7 @@ export async function leaveSetupCopy(): Promise<boolean> {
       }
       show(
         createButton('setup-leave-keep', 'Keep copy', BLUE, () => (needsSetupKey() ? unlock() : complete())),
-        createPlainButton('setup-leave-nothing', 'Remove everything', leave),
+        createPlainButton('setup-leave-nothing', "Don't keep", leave),
         cancel(),
       );
     },

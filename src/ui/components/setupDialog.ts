@@ -15,7 +15,7 @@ export const FINISH_IN_WINDOW = 'Continue in the new window';
 export const GETTING_SETUP = 'Syncing your settings';
 export const OTHER_HOUSEHOLD = 'Your synced accounts are not in this Monarch household.';
 const POPUP_BLOCKED = 'Popup blocked. Allow popups and try again.';
-const OTHER_PERSON = 'Another person is signed in to Fistful in this browser.';
+const OTHER_PERSON = 'Another person is signed in to Fistful. Sign in to your account first.';
 const QUESTIONS: Record<SyncQuestion, string> = {
   otherHousehold: OTHER_HOUSEHOLD,
   newKey: 'Your upload history was reset. Past transactions may upload again.',
