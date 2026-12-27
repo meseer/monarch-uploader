@@ -46,6 +46,9 @@ let isAnyHouseholdFine = false;
 /** Whether the next sync should open the window that gives the key */
 export const needsSetupKey = (): boolean => isSetupCopyOn() && lock === null;
 
+/** Whether this page has the key, which can be before the copy is on: signing in brings it along */
+export const hasSetupKey = (): boolean => lock !== null;
+
 /**
  * Wait for the key that fistful.app's window leaves for this page
  * @param code - The one the window was opened with
@@ -208,7 +211,7 @@ export async function loadSetupForSync(accepted?: SyncQuestion): Promise<Loaded 
   return 'ready';
 }
 
-/** The key opened nothing in the middle of a sync */
+/** The key opened nothing in the middle of a sync, or the user does not want the copy now */
 export function dropSetupKey(): void {
   lock = null;
   shared = null;

@@ -33,6 +33,8 @@ choice is kept under the shop's name.
 
 **The key is held in memory only.** A window of fistful.app gives it to the
 page, locked with a one-time code that only the two know, and closes by itself.
+The window that signs the user in gives it too, so in a new browser one use of
+the passkey signs in and brings the setup.
 Without the key, settings are still saved, and the rest waits for the next sync.
 This follows ADR-010: nothing that opens something is ever stored.
 

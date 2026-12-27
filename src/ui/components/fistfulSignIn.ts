@@ -3,8 +3,12 @@
  * What the settings and the offer during a sync share: the window, the wait, and how they look
  */
 
-import { API } from '../../core/config';
+import { API, STORAGE } from '../../core/config';
+import { browserStorage } from '../../core/storageAdapter';
 import { debugLog } from '../../core/utils';
+import { newHandoverCode } from '../../services/setup/setupLock';
+import { isSetupCopyOn } from '../../services/setup/setupCopy';
+import { hasSetupKey, waitForSetupKey } from '../../services/setup/setupSession';
 import { countDevice, waitForFistfulConnection, type FistfulConnection } from '../../services/fistful';
 import toast from '../toast';
 
@@ -55,6 +59,13 @@ const GOOGLE_G = `<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="t
   <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
 </svg>`;
 
+/** For somebody who made a passkey in another browser */
+export function createPasskeyButton(id: string, onClick: () => unknown): HTMLButtonElement {
+  const button = createPlainButton(id, 'Use your passkey', onClick);
+  button.style.border = '1px solid var(--mu-border, #e0e0e0)';
+  return button;
+}
+
 /** @param isCompact - A lower button with Google's shorter text, for beside a title */
 export function createGoogleButton(id: string, onClick: () => unknown, isCompact = false): HTMLButtonElement {
   const button = document.createElement('button');
@@ -103,17 +114,20 @@ export function createPrivacyLink(id: string): HTMLAnchorElement {
   return link;
 }
 
+/** A passkey is quicker, for somebody who made one in another browser. Without one, the window offers Google. */
+export type SignInWay = 'google' | 'passkey';
+
 /**
  * Open fistful.app's connect page. Must run inside the click, or the browser blocks the window.
- * @param code - Asks for the key to the setup as well
+ * @param code - Asks for the key to the setup as well, if Fistful keeps setups for whoever signs in
  */
-export function openConnectWindow(code?: string): Window | null {
+export function openConnectWindow(code?: string, way: SignInWay = 'google'): Window | null {
   const width = 520;
   const height = 720;
   const left = Math.round((window.screen.width - width) / 2);
   const top = Math.round((window.screen.height - height) / 2);
   return window.open(
-    `${API.FISTFUL_URL}/connect${code ? `#${code}` : ''}`,
+    `${API.FISTFUL_URL}/connect${way === 'passkey' ? '?with=passkey' : ''}${code ? `#${code}` : ''}`,
     'fistfulConnect',
     `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`,
   );
@@ -132,14 +146,27 @@ export type SignInResult =
   | { outcome: 'notSignedIn' }
   | { outcome: 'updateNeeded' };
 
+/** The user said no to the copy of the setup, or turned it off. Then only "Turn on" in the settings changes that. */
+function hasRefusedSetupCopy(): boolean {
+  return browserStorage.get(STORAGE.FISTFUL_SETUP_OFFER_DONE, false) === true && !isSetupCopyOn();
+}
+
 /**
- * Open the sign-in window and wait until somebody has signed in there.
+ * Open the sign-in window and wait until somebody has signed in there. If
+ * Fistful keeps their setup, the same window gives this page the key to it,
+ * unless they said no to that here.
  * Must run inside the click, or the browser blocks the window.
  * @param signal - Stops the wait
  * @param onOpened - Runs once the window is open
+ * @param way - What the user pressed, or 'later' to sign in with Google and leave the setup for the next sync
  */
-export async function signInWithGoogle(signal: AbortSignal, onOpened: () => void): Promise<SignInResult> {
-  const signInWindow = openConnectWindow();
+export async function signIn(
+  signal: AbortSignal,
+  onOpened: () => void,
+  way: SignInWay | 'later' = 'google',
+): Promise<SignInResult> {
+  const code = way === 'later' || hasRefusedSetupCopy() ? undefined : newHandoverCode();
+  const signInWindow = openConnectWindow(code, way === 'passkey' ? way : 'google');
   if (!signInWindow) {
     toast.show('Popup blocked. Please allow popups for this site and try again.', 'error', 5000);
     return { outcome: 'notSignedIn' };
@@ -157,6 +184,8 @@ export async function signInWithGoogle(signal: AbortSignal, onOpened: () => void
   if (!connection) return { outcome: 'notSignedIn' };
   // countDevice logs its own failures; its promise never rejects
   void countDevice(true);
+  // Whoever closes the window here is signed in all the same
+  if (code && connection.setupOwner && !hasSetupKey()) await waitForSetupKey(code, signal);
   closeWindow(signInWindow);
   return { outcome: 'signedIn', connection };
 }
