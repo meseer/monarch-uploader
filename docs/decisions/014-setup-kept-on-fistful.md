@@ -45,11 +45,12 @@ gaps are filled from both sides, and Fistful's value wins where they differ. The
 one exception is the choice not to share how syncs go: a no wins. The user then
 sees what this browser had chosen differently, and can use that instead.
 
-**A browser can stop storing the setup.** The user removes it in the settings,
-or when a sync offers it. The script removes it only after it has read back all
-of it from Fistful, found it equal, and told Fistful every upload that only this
-browser knew. There has to be a recovery code, and no sync may be running. From
-then on the setup is in the memory of an open page and nowhere else here:
+**A browser stores none of the setup once Fistful has it.** There is no setting
+for that. After it was turned on, and after each sync, the script reads all of it
+back from Fistful and tells it every upload that only this browser knew. When
+both are the same, it removes the setup here. While a sync is running or the user
+still has to settle a conflict, it waits for the next time. From then on the
+setup is in the memory of an open page and nowhere else here:
 
 - A page that was just opened gets it before a sync or the settings. When it
   does not come, for whatever reason, nothing is synced: an empty setup would map
@@ -58,11 +59,9 @@ then on the setup is in the memory of an open page and nowhere else here:
   is closed.
 - When the user makes a new key, the record of uploads is gone with the old one,
   so the user is asked once before a sync.
-- "Store it here too" brings it back at any time.
-
-**It is offered once it is proven.** After each sync the script compares what
-another browser would get with what is stored here. When both were the same after
-at least 5 syncs in a row, over at least 14 days, a sync asks once.
+- Turning cross-device sync off can bring it back.
+- Whoever loses the passkey and has no recovery code loses the setup, because no
+  browser has another copy.
 
 **Every account's record is saved, not only the one that syncs.** Another
 browser gets all accounts at once. If the record of one of them is missing, it
@@ -87,7 +86,7 @@ browser: it has no accounts, so before a sync it offers to get the setup, even
 if the user answered that before.
 
 **A new key starts a new record of uploads.** What a browser told Fistful before
-counts as not told then. It tells it again before the setup is removed there.
+counts as not told then. It tells it again with its next sync, if it still stores the setup.
 
 **The copy belongs to one person.** When somebody else signs in to Fistful in
 the same browser, nothing is sent, and they are asked first.

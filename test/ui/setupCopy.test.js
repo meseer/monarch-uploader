@@ -8,6 +8,8 @@ import rogersbank from '../../src/integrations/rogersbank/manifest';
 import { startAccountTurn } from '../../src/services/setup/accountTurn';
 import { formatDaysAgoLocal } from '../../src/core/utils';
 import { setSetting } from '../../src/services/common/configStore';
+import { acquireSyncLock } from '../../src/services/common/syncLock';
+import { removeSetupOnceSaved } from '../../src/services/setup/setupHome';
 import { getSharedSetup, loadSetupForSync, turnOffSetupCopy, watchSetup } from '../../src/services/setup/setupSession';
 import {
   createSetupCopySetting,
@@ -73,12 +75,15 @@ describe('setup copy', () => {
       },
       { timeout: 5000 },
     );
-  /** Until the made-up window has handed over the key */
+  /** The browser stores the setup still, because a sync was running. setupHome.test.js has the rest. */
   async function turnOnInSettings() {
+    const syncLock = acquireSyncLock('questrade', 'x');
     document.body.appendChild(createSetupCopySetting());
     press('setup-copy-turn-on');
     finishInWindow();
     await wait(() => byId('setup-copy-turn-off'));
+    await removeSetupOnceSaved();
+    syncLock.release();
   }
 
   describe('the record of uploads', () => {

@@ -1,6 +1,7 @@
 import { webcrypto } from 'node:crypto';
 import { getFilteredAccounts } from '../../src/api/monarchAccounts';
 import { STORAGE } from '../../src/core/config';
+import { getSetupOnlyOnFistful } from '../../src/core/storageAdapter';
 import { clearRegistry, registerIntegration } from '../../src/core/integrationRegistry';
 import questrade from '../../src/integrations/questrade/manifest';
 import { hasSetupKey, turnOffSetupCopy } from '../../src/services/setup/setupSession';
@@ -186,7 +187,10 @@ describe('signing in with a setup on Fistful', () => {
       press('fistful-sign-in-button');
       finishInWindow();
       await wait(() => byId('setup-copy-turn-off'));
+      await wait(() => getSetupOnlyOnFistful());
       press('setup-copy-turn-off');
+      await wait(() => byId('setup-leave-keep'));
+      press('setup-leave-keep');
       await wait(() => byId('setup-copy-turn-on'));
 
       // The sign-in ends by itself, and the page is loaded again
