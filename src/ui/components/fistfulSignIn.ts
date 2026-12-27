@@ -3,9 +3,11 @@
  * What the settings and the offer during a sync share: the window, the wait, and how they look
  */
 
-import { API } from '../../core/config';
+import { API, STORAGE } from '../../core/config';
+import { browserStorage } from '../../core/storageAdapter';
 import { debugLog } from '../../core/utils';
 import { newHandoverCode } from '../../services/setup/setupLock';
+import { isSetupCopyOn } from '../../services/setup/setupCopy';
 import { hasSetupKey, waitForSetupKey } from '../../services/setup/setupSession';
 import { countDevice, waitForFistfulConnection, type FistfulConnection } from '../../services/fistful';
 import toast from '../toast';
@@ -144,9 +146,15 @@ export type SignInResult =
   | { outcome: 'notSignedIn' }
   | { outcome: 'updateNeeded' };
 
+/** The user said no to the copy of the setup, or turned it off. Then only "Turn on" in the settings changes that. */
+function hasRefusedSetupCopy(): boolean {
+  return browserStorage.get(STORAGE.FISTFUL_SETUP_OFFER_DONE, false) === true && !isSetupCopyOn();
+}
+
 /**
  * Open the sign-in window and wait until somebody has signed in there. If
- * Fistful keeps their setup, the same window gives this page the key to it.
+ * Fistful keeps their setup, the same window gives this page the key to it,
+ * unless they said no to that here.
  * Must run inside the click, or the browser blocks the window.
  * @param signal - Stops the wait
  * @param onOpened - Runs once the window is open
@@ -157,7 +165,7 @@ export async function signIn(
   onOpened: () => void,
   way: SignInWay | 'later' = 'google',
 ): Promise<SignInResult> {
-  const code = way === 'later' ? undefined : newHandoverCode();
+  const code = way === 'later' || hasRefusedSetupCopy() ? undefined : newHandoverCode();
   const signInWindow = openConnectWindow(code, way === 'passkey' ? way : 'google');
   if (!signInWindow) {
     toast.show('Popup blocked. Please allow popups for this site and try again.', 'error', 5000);

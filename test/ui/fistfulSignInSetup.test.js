@@ -179,6 +179,39 @@ describe('signing in with a setup on Fistful', () => {
     expect(fistful.parts.size).toBeGreaterThan(0);
   });
 
+  it.each(['fistful-sign-in-button', 'fistful-passkey-button'])(
+    'leaves the copy off for somebody who turned it off (%s)',
+    async (button) => {
+      renderFistfulSection(document.body);
+      press('fistful-sign-in-button');
+      finishInWindow();
+      await wait(() => byId('setup-copy-turn-off'));
+      press('setup-copy-turn-off');
+      await wait(() => byId('setup-copy-turn-on'));
+
+      // The sign-in ends by itself, and the page is loaded again
+      document.body.innerHTML = '';
+      fistful.state.connection = null;
+      renderFistfulSection(document.body);
+      await wait(() => byId(button));
+      press(button);
+      expect(addresses.at(-1)).not.toContain('#');
+      signedIn();
+      await wait(() => byId('setup-copy-turn-on'));
+      expect(hasSetupKey()).toBe(false);
+      expect(byId('setup-copy-turn-off')).toBeNull();
+    },
+  );
+
+  it('says before the sign-in what may be saved', async () => {
+    const sync = startSync();
+    await wait(() => byId('fistful-first-offer-sign-in'));
+    expect(document.body.textContent).toContain('save your settings, accounts and mappings');
+    press('fistful-first-offer-sign-in');
+    finishInWindow();
+    await sync;
+  });
+
   it('leaves the setup for the next sync when one is running already', async () => {
     await showFistfulDuringSync((corner) => document.body.appendChild(corner), false);
     press('fistful-offer-sign-in');

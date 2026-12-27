@@ -28,8 +28,10 @@ import {
 } from './fistfulSignIn';
 import { FINISH_IN_WINDOW, GETTING_SETUP } from './setupDialog';
 
-const TITLE = 'Coming soon: your setup on all your devices';
-const TEXT = 'Sign in now to be ready for it. Your uploads to Monarch stay as they are.';
+// Before the sign-in, nobody knows whether Fistful keeps this person's setup already
+const TITLE = 'Your setup on all your devices';
+const TEXT =
+  'Once you sign in, Fistful can save your settings, accounts and mappings for your other browsers. This is being switched on step by step. Your uploads to Monarch stay as they are.';
 const UPDATE_NEEDED = 'Update Monarch Uploader to use Fistful';
 const BLUE = '#0073b1';
 const GRAY = '#6c757d';

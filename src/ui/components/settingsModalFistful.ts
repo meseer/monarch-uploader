@@ -88,7 +88,11 @@ async function showWhoIsSignedIn(body: HTMLElement): Promise<void> {
 
 /** Render the Fistful section. Asks Fistful who is signed in only if somebody signed in here before. */
 export function renderFistfulSection(container: HTMLElement): void {
-  const section = createSection('Fistful', FISTFUL_LOGO, 'Optional. Your uploads to Monarch stay as they are');
+  const section = createSection(
+    'Fistful',
+    FISTFUL_LOGO,
+    'Optional. Once you sign in, it can save your settings, accounts and mappings for your other browsers. Your uploads to Monarch stay as they are',
+  );
   const body = document.createElement('div');
   body.id = 'settings-fistful-container';
   section.append(body, createSyncSharingSetting(), createCountNote());
