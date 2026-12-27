@@ -26,15 +26,12 @@ export interface FistfulConnection {
   expiresAt: string;
   /** Stands for the person, if Fistful keeps a setup for them. It stays the same when they sign in again. */
   setupOwner?: string;
-  /** Without one, losing the passkey loses the setup */
-  hasRecoveryCode?: boolean;
 }
 
 interface ConnectionResponse {
   person: { id?: string; name: string; picture?: string };
   browser: { id: string; label: string; expiresAt: string };
   setup?: boolean;
-  recoveryCode?: boolean;
 }
 
 /** Fistful no longer answers this version of the script. Only an update helps. */
@@ -104,9 +101,7 @@ export async function fetchFistfulConnection(): Promise<FistfulConnection | null
     ...(typeof picture === 'string' && picture.startsWith('https://') ? { pictureUrl: picture } : {}),
     browserLabel: body.browser.label,
     expiresAt: body.browser.expiresAt,
-    ...(body.setup === true && typeof id === 'string'
-      ? { setupOwner: id, hasRecoveryCode: body.recoveryCode === true }
-      : {}),
+    ...(body.setup === true && typeof id === 'string' ? { setupOwner: id } : {}),
   };
 }
 

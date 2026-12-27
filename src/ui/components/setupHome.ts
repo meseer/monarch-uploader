@@ -1,28 +1,19 @@
 /**
  * Setup Home
- * Where the user has this browser stop storing the setup, gets to the settings
- * after that, takes it back, and leaves Fistful without losing anything
+ * A browser stores none of the setup once Fistful has it. Here the user gets to
+ * the settings after that, and leaves Fistful without losing anything
  */
 
 import { getSetupOnlyOnFistful } from '../../core/storageAdapter';
 import { isSetupCopyOn, isSetupMissing, keepSetupHereToo } from '../../services/setup/setupCopy';
-import {
-  completeRecords,
-  finishRemovalOffer,
-  removeSetupHere,
-  shouldOfferRemoval,
-} from '../../services/setup/setupHome';
+import { completeRecords, withoutRemoval } from '../../services/setup/setupHome';
 import { loadSetup, needsSetupKey, turnOffSetupCopy } from '../../services/setup/setupSession';
-import { createButton, createPlainButton, createStatus } from './fistfulSignIn';
+import { createButton, createPlainButton } from './fistfulSignIn';
 import { createDialogStatus, showOfferDialog } from './offerDialog';
 import { FINISH_IN_WINDOW, getKeyFromWindow, waitForSetup, type SetupWait } from './setupDialog';
-import { askWhoseChoices } from './setupDifferences';
 import { createToggleSwitch } from './settingsModalHelpers';
-import { runAsync } from '../handleAsync';
 
 const BLUE = '#0073b1';
-const GRAY = '#6c757d';
-const CHECKING = 'Checking sync';
 
 // ── Lines of the settings ───────────────────────────────────
 
@@ -57,62 +48,6 @@ export function createSwitchLine(
   toggle.style.flexShrink = '0';
   toggle.querySelector('input')?.setAttribute('aria-label', title);
   return createLine(createText(textId, title, detail), toggle);
-}
-
-/** Whether this browser stores the setup too, and the way to change that */
-export function createSetupHomeLine(): HTMLElement {
-  const body = document.createElement('div');
-  body.id = 'setup-home-setting';
-  body.style.marginTop = '12px';
-
-  function show(problem?: string): void {
-    const isStored = !getSetupOnlyOnFistful();
-    const line = createSwitchLine(
-      {
-        id: isStored ? 'setup-home-remove' : 'setup-home-store',
-        textId: 'setup-home-status',
-        title: 'Keep local copy',
-        detail: 'Store settings in this browser',
-        isOn: isStored,
-      },
-      () => {
-        if (isStored) {
-          runAsync(remove(), 'Could not remove the local copy');
-          return;
-        }
-        keepSetupHereToo();
-        show();
-      },
-    );
-    body.replaceChildren(...(problem ? [createStatus(problem, 'error')] : []), line);
-  }
-
-  async function remove(): Promise<void> {
-    const wait = new AbortController();
-    // Stop asking once the settings are closed or another tab is shown
-    const watcher = setInterval(() => {
-      if (!body.isConnected) wait.abort();
-    }, 1000);
-    if (needsSetupKey()) {
-      const key = getKeyFromWindow(wait.signal);
-      body.replaceChildren(
-        createStatus(FINISH_IN_WINDOW, 'neutral'),
-        createButton('setup-home-cancel', 'Cancel', GRAY, () => wait.abort()),
-      );
-      if (!(await key)) {
-        clearInterval(watcher);
-        show();
-        return;
-      }
-    }
-    clearInterval(watcher);
-    body.replaceChildren(createStatus(CHECKING, 'neutral'));
-    await askWhoseChoices();
-    show((await removeSetupHere()) ?? undefined);
-  }
-
-  show();
-  return body;
 }
 
 // ── Before the settings ─────────────────────────────────────
@@ -154,30 +89,6 @@ export async function openSetupForSettings(): Promise<boolean> {
   return mayOpen;
 }
 
-// ── The offer, once it is proven ────────────────────────────
-
-/** Ask once whether this browser should stop storing the setup. The sync waits for the answer. */
-export async function offerSetupRemoval(): Promise<void> {
-  if (!(await shouldOfferRemoval())) return;
-  await showOfferDialog(
-    {
-      id: 'setup-removal',
-      title: 'Remove local copy?',
-      text: 'Your settings are fully synced. Without a local copy, you unlock them with your passkey on each new page.',
-    },
-    ({ show, createSkip, finish }) => {
-      async function remove(): Promise<void> {
-        show(createDialogStatus(CHECKING, 'neutral'));
-        const problem = await removeSetupHere();
-        if (problem) show(createDialogStatus(problem, 'error'), createSkip('Continue'));
-        else finish();
-      }
-      show(createButton('setup-removal-remove', 'Remove', BLUE, remove), createSkip('Not now'));
-    },
-  );
-  finishRemovalOffer();
-}
-
 // ── Before this browser goes on alone ───────────────────────
 
 const GO_ON_ALONE = 'Without the upload history from your other browsers, past transactions may upload again.';
@@ -187,7 +98,9 @@ const GO_ON_ALONE = 'Without the upload history from your other browsers, past t
  * browser needs to go on alone.
  * @returns Whether to go on. Not when the user cancelled.
  */
-export async function leaveSetupCopy(): Promise<boolean> {
+export const leaveSetupCopy = (): Promise<boolean> => withoutRemoval(prepareToLeave);
+
+async function prepareToLeave(): Promise<boolean> {
   if (!isSetupCopyOn() || isSetupMissing()) return true;
   const isOnlyThere = getSetupOnlyOnFistful() !== null;
   if (!isOnlyThere && !needsSetupKey() && (await completeRecords()) === null) return true;

@@ -9,7 +9,7 @@ import { browserStorage } from '../../core/storageAdapter';
 import { debugLog } from '../../core/utils';
 import { getFistfulConnection, isFistfulEnabled } from '../../services/fistful';
 import { getSetupCopyState, isSetupCopyOn, isSetupOnFistful } from '../../services/setup/setupCopy';
-import { countProof } from '../../services/setup/setupHome';
+import { removeSetupOnceSaved } from '../../services/setup/setupHome';
 import { readAccountContents } from '../../services/setup/setupParts';
 import {
   dropSetupKey,
@@ -33,7 +33,7 @@ import {
   type SetupWait,
 } from './setupDialog';
 import { askWhoseChoices } from './setupDifferences';
-import { createLine, createSetupHomeLine, createSwitchLine, leaveSetupCopy, offerSetupRemoval } from './setupHome';
+import { createLine, createSwitchLine, leaveSetupCopy } from './setupHome';
 
 const TITLE = 'Cross-device sync';
 const TEXT = 'Settings, accounts and category mappings. Account details are encrypted on your device.';
@@ -173,13 +173,12 @@ export async function openSetupBeforeSync(): Promise<boolean> {
   clicked = null;
   if (!mayStart) return false;
   await askWhoseChoices();
-  await offerSetupRemoval();
   return true;
 }
 
-/** Save what the sync changed. Not to be waited for. */
+/** Save what the sync changed, and store none of it here any more. Not to be waited for. */
 export async function saveSetupAfterSync(): Promise<void> {
-  if (await saveSetup()) await countProof();
+  if (await saveSetup()) await removeSetupOnceSaved();
 }
 
 // ── Settings ────────────────────────────────────────────────
@@ -225,7 +224,7 @@ export function createSetupCopySetting(): HTMLElement {
   }
 
   function showOn(): void {
-    body.replaceChildren(showSwitch(true, turnOff), createSetupHomeLine());
+    body.replaceChildren(showSwitch(true, turnOff));
   }
 
   function showOff(problem?: string): void {
@@ -253,6 +252,7 @@ export function createSetupCopySetting(): HTMLElement {
     if (outcome === 'on') {
       showOn();
       await askWhoseChoices();
+      await removeSetupOnceSaved();
     } else if (outcome === 'otherHousehold') {
       body.replaceChildren(
         createStatus(OTHER_HOUSEHOLD, 'error'),

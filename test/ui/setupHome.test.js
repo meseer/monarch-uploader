@@ -22,7 +22,6 @@ const CONNECTION = {
   person: { id: 'sam', name: 'Sam Maple' },
   browser: { id: 'browser', label: 'Firefox', expiresAt: '2099-01-01T00:00:00.000Z' },
   setup: true,
-  recoveryCode: true,
 };
 const DAY = 24 * 60 * 60 * 1000;
 const CONFIG = '{"settings":{"lookbackDays":3},"categoryMappings":{"Groceries":"Food"}}';
@@ -99,23 +98,30 @@ describe('a browser that stores none of the setup', () => {
   const stored = (browser) =>
     Object.keys(browser).filter((key) => /questrade|rogersbank|setup_copy/.test(key) && !key.includes('sync_lock'));
 
-  async function turnOn(page) {
+  const isOnlyThere = (browser) => STORAGE.FISTFUL_SETUP_ONLY in browser;
+  /** Which removes it from the browser as well */
+  async function turnOn(page, browser = laptop) {
     document.body.appendChild(page.createSetupCopySetting());
     press('setup-copy-turn-on');
     finishInWindow();
-    await wait(() => byId('setup-home-remove'));
+    await wait(() => isOnlyThere(browser));
   }
 
-  async function remove() {
-    press('setup-home-remove');
-    await wait(() => byId('setup-home-store') || (status().match(/./) && !status().includes('Checking')));
+  /** The browser stores the setup still, because a sync was running */
+  async function turnOnDuringSync(page) {
+    const syncLock = page.acquireSyncLock('questrade', '2');
+    document.body.appendChild(page.createSetupCopySetting());
+    press('setup-copy-turn-on');
+    finishInWindow();
+    await wait(() => byId('setup-copy-turn-off'));
+    await page.removeSetupOnceSaved();
+    syncLock.release();
   }
 
   /** The laptop, after the setup was removed from it, with a page that has just been opened */
   async function openWithoutSetup() {
     const page = await openPage(laptop);
     await turnOn(page);
-    await remove();
     return openPage(laptop);
   }
 
@@ -132,48 +138,50 @@ describe('a browser that stores none of the setup', () => {
     let page;
     beforeEach(async () => {
       page = await openPage(laptop);
-      await turnOn(page);
+      await turnOnDuringSync(page);
+      expect(stored(laptop)).toContain('questrade_accounts_list');
     });
 
-    it('leaves nothing here, and this page goes on with it', async () => {
-      await remove();
+    it('happens right after it was turned on', async () => {
+      page.turnOffSetupCopy();
+      document.body.innerHTML = '';
+      await turnOn(page);
+      expect(stored(laptop)).toEqual([]);
+      expect(byId('setup-copy-status').textContent).toContain('Last synced');
+    });
+
+    it('happens after a sync, and this page goes on with it', async () => {
+      await sync(page);
       expect(stored(laptop)).toEqual([]);
       expect(JSON.stringify(laptop)).not.toMatch(/Account 1|Groceries|t1/);
       expect(page.getSetting('questrade', 'lookbackDays')).toBe(3);
       expect(page.accounts.getAccounts('questrade')).toHaveLength(2);
-      expect(byId('setup-home-store').querySelector('input').checked).toBe(false);
     });
 
     it('first tells Fistful what only this browser knew of uploads', async () => {
       expect(fistful.batches.size).toBe(1);
       uploadUntold(laptop, 't2');
-      await remove();
+      await page.removeSetupOnceSaved();
+      expect(stored(laptop)).toEqual([]);
       expect(fistful.batches.size).toBe(2);
       const other = await openPage(desktop);
-      await turnOn(other);
+      await turnOn(other, desktop);
       await sync(other);
       const { uploadedTransactions } = other.accounts.getAccountData('questrade', '1');
       expect(uploadedTransactions.map(({ id }) => id).sort()).toEqual(['t1', 't2']);
     });
 
     // After a new key Fistful has no record, whatever this browser told it before
-    it.each([[[]], [['2']], [['1', '2']]])(
-      'tells Fistful all of it again after a new key, with %j synced since',
-      async (ids) => {
-        await sync(page, ['1', '2']);
-        fistful.changeKey();
-        page = await openPage(laptop);
-        if (ids.length > 0) await sync(page, ids);
-        document.body.appendChild(page.createSetupCopySetting());
-        press('setup-home-remove');
-        if (page.needsSetupKey()) finishInWindow();
-        await wait(() => byId('setup-home-store'));
-        expect(fistful.batches.size).toBe(1);
-        page = await openPage(laptop);
-        await sync(page);
-        expect(page.accounts.getAccountData('questrade', '1').uploadedTransactions).toMatchObject([{ id: 't1' }]);
-      },
-    );
+    it('tells Fistful all of it again after a new key', async () => {
+      fistful.changeKey();
+      page = await openPage(laptop);
+      await sync(page, ['2']);
+      expect(stored(laptop)).toEqual([]);
+      expect(fistful.batches.size).toBe(1);
+      page = await openPage(laptop);
+      await sync(page);
+      expect(page.accounts.getAccountData('questrade', '1').uploadedTransactions).toMatchObject([{ id: 't1' }]);
+    });
 
     it("does not happen when the browser can't store where the setup is", async () => {
       const setValue = globalThis.GM_setValue;
@@ -187,13 +195,6 @@ describe('a browser that stores none of the setup', () => {
     });
 
     it.each([
-      [
-        'there is no recovery code',
-        () => {
-          fistful.state.connection.recoveryCode = false;
-        },
-        'Create a recovery code',
-      ],
       ['a sync is running', () => page.acquireSyncLock('questrade', '1'), 'An upload is running'],
       [
         'Fistful is out of reach',
@@ -213,7 +214,7 @@ describe('a browser that stores none of the setup', () => {
         'another browser is syncing an account',
         async () => {
           const other = await openPage(desktop);
-          await turnOn(other);
+          await turnOn(other, desktop);
           await other.loadSetupForSync();
           await other.startAccountTurn('questrade', '1');
           fistful.use(laptop);
@@ -255,28 +256,21 @@ describe('a browser that stores none of the setup', () => {
       fistful.state.before = null;
     });
 
-    it('says in the settings what stands in the way', async () => {
-      fistful.state.connection.recoveryCode = false;
-      await remove();
-      expect(status()).toContain('Create a recovery code');
-      expect(byId('setup-home-remove')).not.toBeNull();
-    });
-
-    it('asks for the key when the page has none, and can be cancelled', async () => {
-      page = await openPage(laptop);
-      document.body.appendChild(page.createSetupHomeLine());
-      press('setup-home-remove');
-      expect(status()).toContain('Continue in the new window');
-      press('setup-home-cancel');
-      await wait(() => byId('setup-home-remove'));
-      press('setup-home-remove');
+    it('waits until the user has settled a conflict', async () => {
+      const other = await openPage(desktop);
+      desktop.questrade_config = JSON.stringify({ settings: { lookbackDays: 9 } });
+      document.body.appendChild(other.createSetupCopySetting());
+      press('setup-copy-turn-on');
       finishInWindow();
-      await wait(() => byId('setup-home-store'));
-      expect(stored(laptop)).toEqual([]);
+      await wait(() => byId('setup-differences-mine') ?? byId('setup-differences-keep'));
+      await other.removeSetupOnceSaved();
+      expect(isOnlyThere(desktop)).toBe(false);
+      press('setup-differences-keep');
+      await wait(() => isOnlyThere(desktop));
     });
 
     it('is finished at the next visit when the page was closed in the middle', async () => {
-      await remove();
+      await page.removeSetupOnceSaved();
       laptop.questrade_config = CONFIG;
       laptop[STORAGE.FISTFUL_SETUP_COPY] = { personId: 'sam' };
       await openPage(laptop);
@@ -284,21 +278,9 @@ describe('a browser that stores none of the setup', () => {
     });
 
     it('stops a sync in another tab before it uploads anything', async () => {
-      await sync(page);
+      await page.loadSetupForSync();
       laptop[STORAGE.FISTFUL_SETUP_ONLY] = { owner: 'sam', generation: 0 };
       await expect(page.startAccountTurn('questrade', '1')).rejects.toThrow('removed in another tab');
-    });
-
-    it('can be taken back', async () => {
-      const before = [page.getSetting('questrade', 'lookbackDays'), page.accounts.getAccounts('questrade').length];
-      await remove();
-      press('setup-home-store');
-      expect(stored(laptop)).toHaveLength(4);
-      expect(laptop[STORAGE.FISTFUL_SETUP_ONLY]).toBeUndefined();
-      page = await openPage(laptop);
-      expect([page.getSetting('questrade', 'lookbackDays'), page.accounts.getAccounts('questrade').length]).toEqual(
-        before,
-      );
     });
   });
 
@@ -367,7 +349,7 @@ describe('a browser that stores none of the setup', () => {
 
     it('asks once before a sync when the user made a new key', async () => {
       const other = await openPage(desktop);
-      await turnOn(other);
+      await turnOnDuringSync(other);
       fistful.changeKey();
       const isSyncedThere = sync(other, []);
       await wait(() => byId('setup-sync-unlock'));
@@ -452,83 +434,11 @@ describe('a browser that stores none of the setup', () => {
     });
   });
 
-  describe('the offer', () => {
-    /** Five syncs, and the first of them was long enough ago */
-    async function prove(page, { syncs = 5, days = 15 } = {}) {
-      for (let i = 0; i < syncs; i += 1) {
-        await sync(page);
-        await wait(() => laptop[STORAGE.FISTFUL_SETUP_PROOF]?.syncs === i + 1);
-      }
-      laptop[STORAGE.FISTFUL_SETUP_PROOF].since = new Date(Date.now() - days * DAY).toISOString();
-    }
-    let page;
-    beforeEach(async () => {
-      page = await openPage(laptop);
-      await turnOn(page);
-    });
-
-    it('comes once it is proven, removes it, and the sync goes on', async () => {
-      await prove(page);
-      const isSynced = sync(page);
-      await wait(() => byId('setup-removal-remove'));
-      press('setup-removal-remove');
-      expect(await isSynced).toBe(true);
-      expect(stored(laptop)).toEqual([]);
-      expect(laptop[STORAGE.FISTFUL_SETUP_PROOF]).toBeUndefined();
-    });
-
-    it('is not made again after Not now', async () => {
-      await prove(page);
-      const isSynced = sync(page);
-      await wait(() => byId('setup-removal-skip'));
-      press('setup-removal-skip');
-      await isSynced;
-      expect(await sync(page)).toBe(true);
-      expect(stored(laptop)).toHaveLength(4);
-    });
-
-    it('says what stands in the way, and lets the sync go on', async () => {
-      await prove(page);
-      const isSynced = sync(page);
-      await wait(() => byId('setup-removal-remove'));
-      page.acquireSyncLock('questrade', '2');
-      press('setup-removal-remove');
-      await wait(() => status().includes('An upload is running'));
-      press('setup-removal-skip');
-      expect(await isSynced).toBe(true);
-    });
-
-    it.each([
-      ['after four syncs', { syncs: 4 }, () => {}],
-      ['within two weeks', { days: 13 }, () => {}],
-      [
-        'without a recovery code',
-        {},
-        () => {
-          fistful.state.connection.recoveryCode = false;
-        },
-      ],
-    ])('is not made %s', async (_when, proof, change) => {
-      await prove(page, proof);
-      change();
-      expect(await sync(page)).toBe(true);
-    });
-
-    it('counts from the start when Fistful had something else', async () => {
-      await prove(page);
-      fistful.state.before = (what) => {
-        if (what === 'GET setup') fistful.parts.get('settings-questrade').open = '{"lookbackDays":7}';
-      };
-      await page.countProof();
-      expect(laptop[STORAGE.FISTFUL_SETUP_PROOF].syncs).toBe(0);
-    });
-  });
-
   describe('leaving Fistful', () => {
     /** The desktop uploads something that the laptop has not heard of */
     async function uploadOnDesktop() {
       const other = await openPage(desktop);
-      await turnOn(other);
+      await turnOn(other, desktop);
       await other.loadSetupForSync();
       const turn = await other.startAccountTurn('questrade', '2');
       await (await turn.recordUpload([upload('t2')])).arrived();
@@ -544,7 +454,7 @@ describe('a browser that stores none of the setup', () => {
 
     it('first gets what other browsers uploaded', async () => {
       const page = await openPage(laptop);
-      await turnOn(page);
+      await turnOnDuringSync(page);
       await uploadOnDesktop();
       fistful.use(laptop);
       document.body.innerHTML = '';
@@ -554,8 +464,19 @@ describe('a browser that stores none of the setup', () => {
       expect(uploads('1')).toMatchObject([{ id: 't1' }]);
     });
 
+    it('keeps the setup here when it was about to be removed', async () => {
+      const page = await openPage(laptop);
+      await turnOnDuringSync(page);
+      const removal = page.removeSetupOnceSaved();
+      signOut(page);
+      await removal;
+      await wait(isSignedOut);
+      expect(uploads('1')).toMatchObject([{ id: 't1' }]);
+      expect(isOnlyThere(laptop)).toBe(false);
+    });
+
     it('asks for the key for that, and goes on without only when the user says so', async () => {
-      await turnOn(await openPage(laptop));
+      await turnOnDuringSync(await openPage(laptop));
       const page = await openPage(laptop);
       document.body.appendChild(page.createSetupCopySetting());
       press('setup-copy-turn-off');
@@ -572,8 +493,8 @@ describe('a browser that stores none of the setup', () => {
 
     it('can be tried again while another browser is syncing', async () => {
       const page = await openPage(laptop);
-      await turnOn(page);
-      await sync(page, ['1']);
+      await turnOnDuringSync(page);
+      await page.loadSetupForSync();
       fistful.turns.forEach((_turn, id) => fistful.turns.set(id, { turn: 'other', endsAt: 99 }));
       signOut(page);
       await wait(() => byId('setup-leave-retry'));
