@@ -1,0 +1,35 @@
+# Auto-merges minor and patch Dependabot PRs once `review` and all CI checks are green.
+# Configure credentials with `gaffer auth dependabot` (1-click per-repo GitHub App, or --pat).
+
+name: Dependabot merge
+
+on:
+  workflow_run:
+    workflows: [Review, CI, Release]
+    types: [completed]
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: dependabot-merge
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+
+jobs:
+  merge:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/') ||
+      github.event.workflow_run.name == 'Review'
+    uses: meseer/gaffer/.github/workflows/dependabot-merge.yml@v0
+    secrets:
+      DEPENDABOT_MERGE_TOKEN: ${{ secrets.DEPENDABOT_MERGE_TOKEN }}
+      DEPENDABOT_APP_ID: ${{ secrets.DEPENDABOT_APP_ID }}
+      DEPENDABOT_APP_PRIVATE_KEY: ${{ secrets.DEPENDABOT_APP_PRIVATE_KEY }}

@@ -112,7 +112,10 @@ describe('guard: GitHub Actions workflows declare explicit permissions', () => {
       expect.arrayContaining([
         '.github/workflows/ci.yml',
         '.github/workflows/release.yml',
-        '.github/workflows/dependabot-auto-merge.yml',
+        '.github/workflows/dependabot-merge.yml',
+        '.github/workflows/review.yml',
+        '.github/workflows/review-retry.yml',
+        '.github/workflows/steward.yml',
       ]),
     );
   });
