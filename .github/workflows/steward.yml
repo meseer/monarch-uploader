@@ -1,0 +1,41 @@
+name: Steward
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      area:
+        description: Optional area name to deep-read instead of the weekly rotation
+        required: false
+        default: ''
+      tick:
+        description: Judge this manual dispatch as a scheduled tick (via due.py)
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: steward
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+  pull-requests: read
+  id-token: write
+
+jobs:
+  steward:
+    uses: meseer/gaffer/.github/workflows/steward.yml@v0
+    with:
+      area: ${{ inputs.area || '' }}
+      tick: ${{ inputs.tick || false }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      LINEAR_STEWARD_CLIENT_ID: ${{ secrets.LINEAR_STEWARD_CLIENT_ID }}
+      LINEAR_STEWARD_CLIENT_SECRET: ${{ secrets.LINEAR_STEWARD_CLIENT_SECRET }}
+      CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
+      GAFFER_APP_ID: ${{ secrets.GAFFER_APP_ID }}
+      GAFFER_APP_PRIVATE_KEY: ${{ secrets.GAFFER_APP_PRIVATE_KEY }}

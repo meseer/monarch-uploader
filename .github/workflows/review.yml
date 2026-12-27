@@ -1,0 +1,31 @@
+name: Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: >-
+    review-${{ github.event.pull_request.number || github.event.issue.number }}-${{
+    (github.event_name == 'pull_request' ||
+     (github.event.action == 'created' &&
+      github.event.comment.user.login == github.repository_owner &&
+      !contains(github.event.comment.body, '<!-- gaffer-review'))) && 'round' || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  statuses: write
+  id-token: write
+
+jobs:
+  review:
+    uses: meseer/gaffer/.github/workflows/review.yml@v0
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      GAFFER_APP_ID: ${{ secrets.GAFFER_APP_ID }}
+      GAFFER_APP_PRIVATE_KEY: ${{ secrets.GAFFER_APP_PRIVATE_KEY }}
