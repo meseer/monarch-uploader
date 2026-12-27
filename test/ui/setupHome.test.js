@@ -425,6 +425,19 @@ describe('a browser that stores none of the setup', () => {
       await wait(() => !closePage());
     });
 
+    it('asks to unlock a tab that was open while another one removed the setup', async () => {
+      page.turnOffSetupCopy();
+      const early = await openPage(laptop);
+      await turnOn(await openPage(laptop));
+      expect(early.accounts.getAccounts('questrade')).toEqual([]);
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      early.setSetting('questrade', 'lookbackDays', 9);
+      await vi.advanceTimersByTimeAsync(5000);
+      const texts = early.toast.show.mock.calls.map(([text]) => text);
+      expect(texts.filter((text) => text.includes('to unlock'))).toHaveLength(1);
+      expect(texts.join()).not.toContain("Can't reach");
+    });
+
     it('counts uploads that the user wants again', async () => {
       const { forgetUploads } = await import('../../src/services/setup/accountRecord');
       forgetUploads('questrade', '1');

@@ -269,7 +269,11 @@ export function watchSetup(): void {
     if (isSaved) isWarned = false;
     if (isSaved || !getSetupOnlyOnFistful()) return;
     if (!isWarned) {
-      toast.show("Can't reach Fistful. Your last change isn't synced yet. Keep this page open.", 'warning', 8000);
+      // This page was open when another tab removed the setup, and has not got it back yet
+      const text = isSetupMissing()
+        ? "Your last change isn't synced yet. Start a sync or reopen the settings to unlock."
+        : "Can't reach Fistful. Your last change isn't synced yet. Keep this page open.";
+      toast.show(text, 'warning', 8000);
     }
     isWarned = true;
     clearTimeout(timer);

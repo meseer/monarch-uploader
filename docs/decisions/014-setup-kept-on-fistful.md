@@ -68,6 +68,11 @@ browser gets all accounts at once. If the record of one of them is missing, it
 uploads that account's transactions again. So turning the copy on saves the
 records first and the accounts after them, and each sync saves what is left.
 
+**Every account's record is saved, not only the one that syncs.** Another
+browser gets all accounts at once. If the record of one of them is missing, it
+uploads that account's transactions again. So turning the copy on saves the
+records first and the accounts after them, and each sync saves what is left.
+
 **A browser that leaves takes the record along.** Before the copy is turned off
 or the user signs out, the browser gets what the others uploaded. Otherwise its
 next sync would upload that again.
