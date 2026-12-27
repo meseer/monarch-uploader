@@ -162,7 +162,7 @@ describe('signing in with a setup on Fistful', () => {
     press('fistful-first-offer-passkey');
     finishInWindow();
     await wait(() => byId('setup-copy-offer-skip'));
-    expect(byId('fistful-status').textContent).toContain('another household');
+    expect(byId('fistful-status').textContent).toContain('not in this Monarch household');
     press('setup-copy-offer-skip');
     expect(await second).toBe(true);
     expect(browser.questrade_accounts_list).toBeUndefined();
@@ -206,7 +206,7 @@ describe('signing in with a setup on Fistful', () => {
   it('says before the sign-in what may be saved', async () => {
     const sync = startSync();
     await wait(() => byId('fistful-first-offer-sign-in'));
-    expect(document.body.textContent).toContain('save your settings, accounts and mappings');
+    expect(document.body.textContent).toContain('sync your settings, accounts and category mappings');
     press('fistful-first-offer-sign-in');
     finishInWindow();
     await sync;

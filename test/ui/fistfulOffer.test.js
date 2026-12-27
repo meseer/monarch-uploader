@@ -160,7 +160,7 @@ describe('Fistful offer during a sync', () => {
         byId('fistful-sign-out-button').click();
         await settle();
         expect(byId('fistful-sign-out-button').disabled).toBe(false);
-        expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('still signed in'), 'error');
+        expect(toast.show).toHaveBeenCalledWith(expect.stringContaining("Couldn't sign out"), 'error');
       });
     });
   });
@@ -275,9 +275,7 @@ describe('Fistful offer before the first sync', () => {
     await ask();
     expect(byId('fistful-first-offer-overlay')).not.toBeNull();
     expect(byId('fistful-first-offer-overlay').querySelector('a').href).toBe('https://fistful.app/privacy');
-    expect(byId('fistful-first-offer-overlay').textContent).toContain(
-      'Once a day, this device sends Fistful a random number',
-    );
+    expect(byId('fistful-first-offer-overlay').textContent).toContain('Privacy');
     expect(answered).not.toHaveBeenCalled();
     expect(fistful.finishFirstFistfulOffer).not.toHaveBeenCalled();
     await press('fistful-first-offer-skip');

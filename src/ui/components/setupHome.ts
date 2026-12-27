@@ -17,11 +17,12 @@ import { createButton, createPlainButton, createStatus } from './fistfulSignIn';
 import { createDialogStatus, showOfferDialog } from './offerDialog';
 import { FINISH_IN_WINDOW, getKeyFromWindow, waitForSetup, type SetupWait } from './setupDialog';
 import { askWhoseChoices } from './setupDifferences';
+import { createToggleSwitch } from './settingsModalHelpers';
+import { runAsync } from '../handleAsync';
 
 const BLUE = '#0073b1';
 const GRAY = '#6c757d';
-const AFTER_REMOVAL = 'After that, a page you have just opened asks for your passkey before a sync or the settings.';
-const CHECKING = 'Checking that Fistful has all of it';
+const CHECKING = 'Checking sync';
 
 // ── Lines of the settings ───────────────────────────────────
 
@@ -40,10 +41,22 @@ export function createText(id: string, title: string, detail: string): HTMLEleme
   strong.style.fontWeight = '500';
   strong.textContent = title;
   const small = document.createElement('div');
-  small.style.cssText = 'font-size: 0.9em; color: var(--mu-text-secondary, #666);';
+  small.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666);';
   small.textContent = detail;
   text.append(strong, small);
   return text;
+}
+
+/** A setting with its name, a few words about it, and a switch */
+export function createSwitchLine(
+  { id, textId, title, detail, isOn }: { id: string; textId: string; title: string; detail: string; isOn: boolean },
+  onChange: (isOn: boolean) => void,
+): HTMLElement {
+  const toggle = createToggleSwitch(isOn, onChange, false);
+  toggle.id = id;
+  toggle.style.flexShrink = '0';
+  toggle.querySelector('input')?.setAttribute('aria-label', title);
+  return createLine(createText(textId, title, detail), toggle);
 }
 
 /** Whether this browser stores the setup too, and the way to change that */
@@ -53,22 +66,24 @@ export function createSetupHomeLine(): HTMLElement {
   body.style.marginTop = '12px';
 
   function show(problem?: string): void {
-    const line = getSetupOnlyOnFistful()
-      ? createLine(
-          createText(
-            'setup-home-status',
-            'This browser stores none of it',
-            'It comes from Fistful each time you open a page.',
-          ),
-          createButton('setup-home-store', 'Store it here too', GRAY, () => {
-            keepSetupHereToo();
-            show();
-          }),
-        )
-      : createLine(
-          createText('setup-home-status', 'This browser stores it too', `You can remove it here. ${AFTER_REMOVAL}`),
-          createButton('setup-home-remove', 'Remove it here', GRAY, remove),
-        );
+    const isStored = !getSetupOnlyOnFistful();
+    const line = createSwitchLine(
+      {
+        id: isStored ? 'setup-home-remove' : 'setup-home-store',
+        textId: 'setup-home-status',
+        title: 'Keep local copy',
+        detail: 'Store settings in this browser',
+        isOn: isStored,
+      },
+      () => {
+        if (isStored) {
+          runAsync(remove(), 'Could not remove the local copy');
+          return;
+        }
+        keepSetupHereToo();
+        show();
+      },
+    );
     body.replaceChildren(...(problem ? [createStatus(problem, 'error')] : []), line);
   }
 
@@ -102,22 +117,22 @@ export function createSetupHomeLine(): HTMLElement {
 
 // ── Before the settings ─────────────────────────────────────
 
-const START_EMPTY = 'This browser would start with an empty setup, and your next sync could upload transactions again';
+const START_EMPTY = 'This browser will start empty. Past transactions may upload again.';
 
 const BEFORE_SETTINGS: SetupWait = {
   id: 'setup-settings',
-  title: 'Your setup is on Fistful',
-  text: 'This browser stores none of it, so it has to come from there first.',
+  title: 'Unlock your settings',
+  text: 'They are not stored in this browser.',
   finishInWindow: FINISH_IN_WINDOW,
-  outOfReach: "Fistful can't be reached",
+  outOfReach: "Can't reach Fistful.",
   cancel: 'Cancel',
   load: loadSetup,
   createWayOut: ({ show, goOn, back, createCancel }) =>
-    createPlainButton('setup-settings-leave', 'Use this browser without it', () =>
+    createPlainButton('setup-settings-leave', 'Turn off sync here', () =>
       show(
         createDialogStatus(START_EMPTY, 'error'),
-        createButton('setup-settings-back', 'Go back', BLUE, back),
-        createPlainButton('setup-settings-empty', 'Start with an empty setup', () => {
+        createButton('setup-settings-back', 'Back', BLUE, back),
+        createPlainButton('setup-settings-empty', 'Start empty', () => {
           turnOffSetupCopy();
           goOn();
         }),
@@ -147,17 +162,17 @@ export async function offerSetupRemoval(): Promise<void> {
   await showOfferDialog(
     {
       id: 'setup-removal',
-      title: 'Fistful has your whole setup',
-      text: `After each of your last syncs it was the same there as in this browser, so this browser can stop storing it. ${AFTER_REMOVAL}`,
+      title: 'Remove local copy?',
+      text: 'Your settings are fully synced. Without a local copy, you unlock them with your passkey on each new page.',
     },
     ({ show, createSkip, finish }) => {
       async function remove(): Promise<void> {
         show(createDialogStatus(CHECKING, 'neutral'));
         const problem = await removeSetupHere();
-        if (problem) show(createDialogStatus(problem, 'error'), createSkip('Continue with the sync'));
+        if (problem) show(createDialogStatus(problem, 'error'), createSkip('Continue'));
         else finish();
       }
-      show(createButton('setup-removal-remove', 'Remove it here', BLUE, remove), createSkip('Not now'));
+      show(createButton('setup-removal-remove', 'Remove', BLUE, remove), createSkip('Not now'));
     },
   );
   finishRemovalOffer();
@@ -165,8 +180,7 @@ export async function offerSetupRemoval(): Promise<void> {
 
 // ── Before this browser goes on alone ───────────────────────
 
-const GO_ON_ALONE =
-  'This browser first gets the record of what your other browsers uploaded. Without it, your next sync could upload some of that again.';
+const GO_ON_ALONE = 'Without the upload history from your other browsers, past transactions may upload again.';
 
 /**
  * Before the copy is turned off here, or the user signs out: get what this
@@ -182,10 +196,8 @@ export async function leaveSetupCopy(): Promise<boolean> {
   await showOfferDialog(
     {
       id: 'setup-leave',
-      title: isOnlyThere ? 'Keep your setup in this browser?' : 'Before this browser goes on alone',
-      text: isOnlyThere
-        ? 'It is only on Fistful now. If you keep it, it comes with the record of what all your browsers uploaded, so nothing reaches Monarch twice.'
-        : GO_ON_ALONE,
+      title: isOnlyThere ? 'Keep a local copy?' : 'Get upload history?',
+      text: isOnlyThere ? 'Your settings and upload history are not stored in this browser.' : GO_ON_ALONE,
     },
     ({ show, createSkip, finish, nextWait }) => {
       const cancel = (): HTMLElement => createSkip('Cancel');
@@ -200,7 +212,7 @@ export async function leaveSetupCopy(): Promise<boolean> {
 
       async function complete(): Promise<void> {
         const signal = nextWait();
-        show(createDialogStatus('Getting the record', 'neutral'), cancel());
+        show(createDialogStatus('Getting upload history', 'neutral'), cancel());
         const problem = await completeRecords();
         if (signal.aborted) return;
         if (problem) showNext(problem);
@@ -224,7 +236,7 @@ export async function leaveSetupCopy(): Promise<boolean> {
           isLocked
             ? createButton('setup-leave-unlock', 'Unlock', BLUE, unlock)
             : createButton('setup-leave-retry', 'Try again', BLUE, complete),
-          createPlainButton('setup-leave-without', 'Go on without the record', keep),
+          createPlainButton('setup-leave-without', 'Skip', keep),
           cancel(),
         );
       }
@@ -234,8 +246,8 @@ export async function leaveSetupCopy(): Promise<boolean> {
         return;
       }
       show(
-        createButton('setup-leave-keep', 'Keep it here', BLUE, () => (needsSetupKey() ? unlock() : complete())),
-        createPlainButton('setup-leave-nothing', 'Leave nothing here', leave),
+        createButton('setup-leave-keep', 'Keep copy', BLUE, () => (needsSetupKey() ? unlock() : complete())),
+        createPlainButton('setup-leave-nothing', 'Remove everything', leave),
         cancel(),
       );
     },

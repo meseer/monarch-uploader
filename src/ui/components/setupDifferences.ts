@@ -21,11 +21,11 @@ function describe({ name, theirs, mine }: Difference): string | null {
   const part = describePart(name, theirs);
   if (!part) return null;
   if (part.kind === 'settings') return `${part.institution}: settings`;
-  if (part.kind === 'categories') return `${part.institution}: category choices`;
+  if (part.kind === 'categories') return `${part.institution}: category mappings`;
   if (part.kind === 'others') return `${part.institution}: other mappings`;
   const [now, before] = [nameOfMonarchAccount(theirs), nameOfMonarchAccount(mine)];
   const account = `${part.institution}, ${part.account}`;
-  return now === before ? `${account}: its settings` : `${account}: goes to ${now} now, here it went to ${before}`;
+  return now === before ? `${account}: settings` : `${account}: ${now} (synced), ${before} (this browser)`;
 }
 
 /**
@@ -39,8 +39,8 @@ async function askAboutDifferences(differences: Difference[]): Promise<boolean> 
   await showOfferDialog(
     {
       id: 'setup-differences',
-      title: 'Your browsers had different choices',
-      text: 'The ones from your other browser are used now. This one had something else for:',
+      title: 'Settings conflict',
+      text: 'Your synced settings differ from this browser:',
     },
     ({ show, finish }) => {
       const list = document.createElement('ul');
@@ -56,8 +56,8 @@ async function askAboutDifferences(differences: Difference[]): Promise<boolean> 
       );
       show(
         list,
-        createButton('setup-differences-keep', 'Keep them', BLUE, finish),
-        createPlainButton('setup-differences-use-mine', "Use this browser's instead", () => {
+        createButton('setup-differences-keep', 'Use synced', BLUE, finish),
+        createPlainButton('setup-differences-use-mine', "Use this browser's", () => {
           useMine = true;
           finish();
         }),

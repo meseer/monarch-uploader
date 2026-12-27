@@ -232,11 +232,7 @@ export function watchSetup(): void {
     if (isSaved) isWarned = false;
     if (isSaved || !getSetupOnlyOnFistful()) return;
     if (!isWarned) {
-      toast.show(
-        "Fistful can't be reached, so your last change is not saved yet. Please keep this page open",
-        'warning',
-        8000,
-      );
+      toast.show("Can't reach Fistful. Your last change isn't synced yet. Keep this page open.", 'warning', 8000);
     }
     isWarned = true;
     clearTimeout(timer);

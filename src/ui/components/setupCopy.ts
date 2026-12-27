@@ -33,15 +33,14 @@ import {
   type SetupWait,
 } from './setupDialog';
 import { askWhoseChoices } from './setupDifferences';
-import { createLine, createSetupHomeLine, createText, leaveSetupCopy, offerSetupRemoval } from './setupHome';
+import { createLine, createSetupHomeLine, createSwitchLine, leaveSetupCopy, offerSetupRemoval } from './setupHome';
 
-const TITLE = 'Use your setup in all your browsers';
-const TEXT =
-  'Fistful can keep your settings, accounts and mappings. What is about your accounts is locked with a passkey, so only you can read it. Turn it on in every browser you sync with.';
-const RESTORE_TITLE = 'Get your setup from your other browser';
-const RESTORE_TEXT = 'Your settings, accounts and mappings are on Fistful. Your passkey unlocks them here.';
-const NOT_SAVED = 'Your setup could not be saved to Fistful. Please try again later';
-const NO_MONARCH = "Monarch can't be reached. Sign in there first, then try again";
+const TITLE = 'Cross-device sync';
+const TEXT = 'Settings, accounts and category mappings. Account details are encrypted on your device.';
+const RESTORE_TITLE = 'Restore your settings';
+const RESTORE_TEXT = 'Settings, accounts and category mappings from your other browser.';
+const NOT_SAVED = 'Sync failed. Try again later.';
+const NO_MONARCH = 'Sign in to Monarch, then try again.';
 const PROBLEMS: Record<string, string> = { failed: NOT_SAVED, noMonarch: NO_MONARCH };
 const BLUE = '#0073b1';
 const GRAY = '#6c757d';
@@ -97,7 +96,7 @@ export async function offerSetupCopyBeforeSync(): Promise<void> {
       function showChoice(problem?: string): void {
         show(
           ...(problem ? [createDialogStatus(problem, 'error')] : []),
-          createButton('setup-copy-offer-continue', 'Continue', BLUE, start),
+          createButton('setup-copy-offer-continue', offer === 'restore' ? 'Restore' : 'Turn on', BLUE, start),
           createSkip('Not now'),
         );
       }
@@ -106,8 +105,8 @@ export async function offerSetupCopyBeforeSync(): Promise<void> {
         const signal = nextWait();
         const result = turnOn(signal);
         show(
-          createDialogStatus(`${FINISH_IN_WINDOW}. Your sync starts after that`, 'neutral'),
-          createButton('setup-copy-offer-again', 'Open the window again', BLUE, start),
+          createDialogStatus(FINISH_IN_WINDOW, 'neutral'),
+          createButton('setup-copy-offer-again', 'Reopen window', BLUE, start),
           createSkip('Not now'),
         );
         showOutcome(await result, signal);
@@ -120,7 +119,7 @@ export async function offerSetupCopyBeforeSync(): Promise<void> {
           show(
             createDialogStatus(OTHER_HOUSEHOLD, 'error'),
             createButton('setup-copy-offer-skip', 'Not now', BLUE, finish),
-            createPlainButton('setup-copy-offer-anyway', 'Use it anyway', async () => {
+            createPlainButton('setup-copy-offer-anyway', 'Use anyway', async () => {
               const wait = nextWait();
               show(createDialogStatus(GETTING_SETUP, 'neutral'), createSkip('Not now'));
               showOutcome(await turnOnSetupCopy(true), wait);
@@ -153,11 +152,11 @@ export function openSetupForSync(): void {
 
 const BEFORE_SYNC: SetupWait = {
   id: 'setup-sync',
-  title: 'Your setup is on Fistful',
-  text: 'It also knows what your other browsers have uploaded, so nothing reaches Monarch twice. A sync needs it to start.',
-  finishInWindow: `${FINISH_IN_WINDOW}. Your sync starts after that`,
-  outOfReach: "Fistful can't be reached. Nothing was synced",
-  cancel: 'Cancel the sync',
+  title: 'Unlock to continue',
+  text: 'Loads your latest settings and upload history.',
+  finishInWindow: FINISH_IN_WINDOW,
+  outOfReach: "Can't reach Fistful. Nothing was uploaded.",
+  cancel: 'Cancel upload',
   load: loadSetupForSync,
 };
 
@@ -187,8 +186,8 @@ export async function saveSetupAfterSync(): Promise<void> {
 
 function describeState(): string {
   const state = getSetupCopyState();
-  if (state?.needsUpdate) return 'Update Monarch Uploader. Some of it was saved by a newer version';
-  return state?.savedAt ? `Last saved ${new Date(state.savedAt).toLocaleString()}` : 'Not saved yet';
+  if (state?.needsUpdate) return 'Update Monarch Uploader to sync everything';
+  return state?.savedAt ? `Last synced ${new Date(state.savedAt).toLocaleString()}` : 'Not synced yet';
 }
 
 /** Whether Fistful keeps the setup, and the way to change that */
@@ -197,32 +196,41 @@ export function createSetupCopySetting(): HTMLElement {
   body.id = 'setup-copy-setting';
   body.style.cssText = 'margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--mu-border, #e0e0e0);';
 
-  function showOn(): void {
-    const turnOffButton = createButton('setup-copy-turn-off', 'Turn off', GRAY, async () => {
-      turnOffButton.disabled = true;
-      if (!(await leaveSetupCopy())) {
-        turnOffButton.disabled = false;
-        return;
-      }
-      turnOffSetupCopy();
-      browserStorage.set(STORAGE.FISTFUL_SETUP_OFFER_DONE, true);
-      showOff();
-    });
-    body.replaceChildren(
-      createLine(createText('setup-copy-status', 'Fistful keeps your setup', describeState()), turnOffButton),
-      createSetupHomeLine(),
+  function showSwitch(isOn: boolean, onChange: () => Promise<void>): HTMLElement {
+    const line = createSwitchLine(
+      {
+        id: isOn ? 'setup-copy-turn-off' : 'setup-copy-turn-on',
+        textId: 'setup-copy-status',
+        title: TITLE,
+        detail: isOn ? describeState() : TEXT,
+        isOn,
+      },
+      () => {
+        // What comes next draws the switch again
+        line.querySelector('input')?.setAttribute('disabled', '');
+        runAsync(onChange(), 'Could not change cross-device sync');
+      },
     );
+    return line;
+  }
+
+  async function turnOff(): Promise<void> {
+    if (!(await leaveSetupCopy())) {
+      showOn();
+      return;
+    }
+    turnOffSetupCopy();
+    browserStorage.set(STORAGE.FISTFUL_SETUP_OFFER_DONE, true);
+    showOff();
+  }
+
+  function showOn(): void {
+    body.replaceChildren(showSwitch(true, turnOff), createSetupHomeLine());
   }
 
   function showOff(problem?: string): void {
     dropSetupKey();
-    body.replaceChildren(
-      ...(problem ? [createStatus(problem, 'error')] : []),
-      createLine(
-        createText('setup-copy-status', TITLE, TEXT),
-        createButton('setup-copy-turn-on', 'Turn on', BLUE, start),
-      ),
-    );
+    body.replaceChildren(...(problem ? [createStatus(problem, 'error')] : []), showSwitch(false, start));
   }
 
   async function start(): Promise<void> {
@@ -249,7 +257,7 @@ export function createSetupCopySetting(): HTMLElement {
       body.replaceChildren(
         createStatus(OTHER_HOUSEHOLD, 'error'),
         createLine(
-          createButton('setup-copy-anyway', 'Use it anyway', GRAY, async () => {
+          createButton('setup-copy-anyway', 'Use anyway', GRAY, async () => {
             body.replaceChildren(createStatus(GETTING_SETUP, 'neutral'));
             await showOutcome(await turnOnSetupCopy(true));
           }),

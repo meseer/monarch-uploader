@@ -161,7 +161,7 @@ describe('account turn', () => {
     it('says who has it and for how long', async () => {
       await start(laptop);
       await expect(start(desktop)).rejects.toThrow(
-        'Another browser (Firefox on Linux) is syncing this account. Wait for it to finish, or try again in 3 minutes if it has stopped.',
+        'Another browser (Firefox on Linux) is uploading this account. Try again in 3 minutes.',
       );
     });
 
@@ -177,7 +177,7 @@ describe('account turn', () => {
       waitOutTurn();
       await sync(desktop, [upload('a')]);
       fistful.use(laptop);
-      await expect(slept.recordUpload([upload('a')])).rejects.toThrow('Another browser took over this account');
+      await expect(slept.recordUpload([upload('a')])).rejects.toThrow('Another browser is uploading this account');
       expect([...fistful.batches.values()]).toHaveLength(1);
     });
 
@@ -188,7 +188,7 @@ describe('account turn', () => {
         fistful.state.before = null;
         fistful.turns.set([...fistful.turns.keys()][0], { turn: 'other', endsAt: fistful.state.now + 180 });
       };
-      await expect(turn.recordUpload([upload('a')])).rejects.toThrow('nothing was uploaded');
+      await expect(turn.recordUpload([upload('a')])).rejects.toThrow('Nothing was uploaded');
       expect(fistful.batches.size).toBe(0);
     });
 
@@ -214,14 +214,14 @@ describe('account turn', () => {
   describe('when Fistful can not be used', () => {
     it('does not start', async () => {
       fistful.state.isDown = true;
-      await expect(start(laptop)).rejects.toThrow("Fistful can't be reached");
+      await expect(start(laptop)).rejects.toThrow("Can't reach Fistful");
     });
 
     it('gives the turn back when the record can not be read', async () => {
       fistful.state.before = (what) => {
         if (what === 'GET accounts/batches') throw new Error('broken');
       };
-      await expect(start(laptop)).rejects.toThrow("Fistful can't be reached");
+      await expect(start(laptop)).rejects.toThrow("Can't reach Fistful");
       fistful.state.before = null;
       await expect(start(desktop)).resolves.not.toBeNull();
     });
@@ -229,7 +229,7 @@ describe('account turn', () => {
     it('uploads nothing that it could not write down', async () => {
       const turn = await start(laptop);
       fistful.state.isDown = true;
-      await expect(turn.recordUpload([upload('a')])).rejects.toThrow('nothing was uploaded');
+      await expect(turn.recordUpload([upload('a')])).rejects.toThrow('Nothing was uploaded');
       expect(monarch).toEqual([]);
     });
 
@@ -238,7 +238,7 @@ describe('account turn', () => {
       shared = { ...shared, lock: await createSetupLock('22'.repeat(32)) };
       shared.lock.nameFor = async () => [...fistful.batches.values()][0].account;
       const drop = vi.spyOn(setupSession, 'dropSetupKey').mockImplementation(() => undefined);
-      await expect(start(desktop)).rejects.toThrow('sync again to unlock it');
+      await expect(start(desktop)).rejects.toThrow('Sync again to unlock');
       expect(drop).toHaveBeenCalled();
     });
   });

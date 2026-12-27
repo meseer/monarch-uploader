@@ -92,14 +92,11 @@ export function createStatus(text: string, kind: 'success' | 'error' | 'neutral'
   return status;
 }
 
-/** What is always sent */
-export function createCountNote(): HTMLElement {
+/** What is shared is on that page */
+export function createPrivacyNote(): HTMLElement {
   const note = document.createElement('p');
   note.style.cssText = 'font-size: 13px; color: var(--mu-text-secondary, #666); margin: 12px 0 0 0; line-height: 1.4;';
-  note.append(
-    "Once a day, this device sends Fistful a random number and the uploader's version, so it can be counted. ",
-    createPrivacyLink('fistful-privacy-link'),
-  );
+  note.append(createPrivacyLink('fistful-privacy-link'));
   return note;
 }
 
@@ -168,7 +165,7 @@ export async function signIn(
   const code = way === 'later' || hasRefusedSetupCopy() ? undefined : newHandoverCode();
   const signInWindow = openConnectWindow(code, way === 'passkey' ? way : 'google');
   if (!signInWindow) {
-    toast.show('Popup blocked. Please allow popups for this site and try again.', 'error', 5000);
+    toast.show('Popup blocked. Allow popups and try again.', 'error', 5000);
     return { outcome: 'notSignedIn' };
   }
   onOpened();

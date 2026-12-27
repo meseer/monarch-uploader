@@ -1,11 +1,4 @@
-import {
-  describeProblem,
-  isSyncSharingKnown,
-  isSyncSharingOn,
-  markSyncSharingKnown,
-  setSyncSharing,
-  shareSyncOutcome,
-} from '../../src/services/syncReport';
+import { describeProblem, isSyncSharingOn, setSyncSharing, shareSyncOutcome } from '../../src/services/syncReport';
 import { sendSyncOutcome } from '../../src/api/fistful';
 
 vi.mock('../../src/api/fistful', () => ({ sendSyncOutcome: vi.fn() }));
@@ -32,11 +25,7 @@ describe('sync report', () => {
     expect(isSyncSharingOn()).toBe(true);
   });
 
-  it('sends nothing before the user could read about it, or once it is off', async () => {
-    await shareSyncOutcome(OUTCOME);
-    expect(sendSyncOutcome).not.toHaveBeenCalled();
-    markSyncSharingKnown();
-    expect(isSyncSharingKnown()).toBe(true);
+  it('sends nothing once it is off', async () => {
     await shareSyncOutcome(OUTCOME);
     expect(sendSyncOutcome).toHaveBeenCalledWith(OUTCOME);
     setSyncSharing(false);
@@ -45,7 +34,6 @@ describe('sync report', () => {
   });
 
   it('never throws', async () => {
-    markSyncSharingKnown();
     sendSyncOutcome.mockRejectedValue(new Error('offline'));
     await expect(shareSyncOutcome(OUTCOME)).resolves.toBeUndefined();
   });
