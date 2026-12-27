@@ -2,11 +2,11 @@ import { createCipheriv, hkdfSync, randomBytes } from 'node:crypto';
 
 const derive = (secret, purpose) => Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(32), `v1 ${purpose}`, 32));
 
-/** What fistful.app's window leaves: the setup key, locked with the code it was opened with */
-function lockHandover(code, setupKey) {
+/** What fistful.app's window leaves: the setup key and more, locked with the code it was opened with */
+function lockHandover(code, handedOver) {
   const secret = Buffer.from(code, 'hex');
   const id = derive(secret, 'handover id').subarray(0, 16).toString('hex');
-  const contents = Buffer.from(JSON.stringify({ setupKey }));
+  const contents = Buffer.from(JSON.stringify(handedOver));
   const padded = Buffer.alloc(Math.ceil((contents.length + 4) / 64) * 64);
   padded.writeUInt32BE(contents.length);
   contents.copy(padded, 4);
@@ -30,7 +30,17 @@ export function createFakeFistful() {
   const saves = new Set();
   const turns = new Map();
   const batches = new Map();
-  const state = { revision: 0, generation: 0, connection: null, isDown: false, before: null, now: 0 };
+  const sent = [];
+  const state = {
+    fetchFrom: undefined,
+    mayUpload: false,
+    revision: 0,
+    generation: 0,
+    connection: null,
+    isDown: false,
+    before: null,
+    now: 0,
+  };
   const isRunning = (account, turn) => turns.get(account)?.turn === turn && turns.get(account).endsAt > state.now;
 
   const answers = {
@@ -38,6 +48,10 @@ export function createFakeFistful() {
     'DELETE connection': () => {
       state.connection = null;
       return [204];
+    },
+    'PUT uploads': (_id, { household }) => {
+      state.mayUpload = household;
+      return [200, {}];
     },
     'GET handovers': (id) => (handovers.has(id) ? [200, { locked: handovers.get(id) }] : [404, { type: 'not_found' }]),
     'GET setup': (_id, _body, since) => [
@@ -107,9 +121,23 @@ export function createFakeFistful() {
     },
   };
 
+  /** What takes transactions: a browser needs a permission of its own first */
+  const answerUpload = (method, path, body) => {
+    if (method === 'DELETE') {
+      state.mayUpload = false;
+      return [204];
+    }
+    if (!state.mayUpload) return [401, { type: 'signed_out' }];
+    if (state.refuses) return state.refuses;
+    sent.push({ step: path.split('/').slice(2).join('/') || 'start', ...body });
+    if (path.endsWith('/finish')) return [200, { removed: 0 }];
+    if (path.includes('/parts/')) return [200, { added: body.transactions?.length ?? 0, changed: 0 }];
+    return [200, state.fetchFrom ? { fetchFrom: state.fetchFrom } : {}];
+  };
+
   const answer = ({ method, url, data, onload, onerror }) => {
     const { pathname, searchParams } = new URL(url);
-    const [, , , first, ...rest] = pathname.split('/');
+    const [, service, , first, ...rest] = pathname.split('/');
     // accounts/{account}/batches/{id}/outcome
     const [account, kind, id, outcome] = rest;
     const what = first === 'accounts' ? `accounts/${outcome ?? kind}` : first;
@@ -120,6 +148,11 @@ export function createFakeFistful() {
       return;
     }
     state.before?.(`${method} ${what}`);
+    if (service === 'upload') {
+      const [status, result] = answerUpload(method, [first, ...rest].join('/'), body);
+      onload({ status, responseText: result ? JSON.stringify(result) : '', responseHeaders: '' });
+      return;
+    }
     const [status, result] = answers[`${method} ${what}`]?.(
       first === 'accounts' ? { account, id } : rest.at(-1),
       body,
@@ -132,6 +165,7 @@ export function createFakeFistful() {
     state,
     parts,
     requests,
+    sent,
     handovers,
     batches,
     turns,
@@ -147,13 +181,14 @@ export function createFakeFistful() {
       global.GM_xmlhttpRequest = answer;
     },
     /** What happens in fistful.app's window: the person signs in if need be, and it hands over the key */
-    finishInWindow(address, { setupKey = '11'.repeat(32), id = 'browser' } = {}) {
+    finishInWindow(address, { setupKey = '11'.repeat(32), id = 'browser', uploads } = {}) {
       state.connection ??= {
         person: { id: 'sam', name: 'Sam Maple' },
         browser: { id, label: 'Firefox on Linux', expiresAt: '2099-06-30T00:00:00.000Z' },
         setup: true,
+        uploads: true,
       };
-      const handover = lockHandover(new URL(address).hash.slice(1), setupKey);
+      const handover = lockHandover(new URL(address).hash.slice(1), { setupKey, uploads });
       handovers.set(handover.id, handover.locked);
     },
     /** The person makes a new key: what was locked with the old one is gone */

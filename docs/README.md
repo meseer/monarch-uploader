@@ -67,6 +67,7 @@ Immutable records of significant architectural decisions and the reasoning behin
 | [ADR-014](decisions/014-setup-kept-on-fistful.md) | The Setup Is Kept on Fistful in Parts, and Locked Where It Is About Accounts | Accepted | 2026-12-26 |
 | [ADR-015](decisions/015-oxlint-and-typescript-7.md) | Lint with Oxlint so TypeScript Can Move to 7 | Accepted | 2026-12-26 |
 | [ADR-016](decisions/016-format-with-oxfmt.md) | Format with oxfmt | Accepted | 2026-12-26 |
+| [ADR-017](decisions/017-transactions-to-fistful-as-well.md) | Transactions Can Go to Fistful as Well, Locked in the Browser | Accepted | 2026-12-27 |
 
 See [`decisions/README.md`](decisions/README.md) for ADR conventions and the template.
 

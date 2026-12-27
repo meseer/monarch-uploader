@@ -62,6 +62,14 @@ function accountIdOf(manifest: IntegrationManifest, account: Contents): string |
 /** Settings that belong to no institution */
 const GENERAL_PART = 'settings-uploader';
 
+/** What transactions for Fistful are locked with. Once it was turned on, the value stays, and is empty when it is off. */
+const UPLOADS_PART = 'uploads';
+
+function readUploads(): Contents {
+  const stored = readJson(STORAGE.FISTFUL_UPLOADS);
+  return isRecord(stored) ? stored : {};
+}
+
 function readGeneral(): Contents {
   const isSharingOff = setupStorage.get(STORAGE.SYNC_SHARING_OFF, null);
   return typeof isSharingOff === 'boolean' ? { isSharingOff } : {};
@@ -91,14 +99,17 @@ export function readParts(): Part[] {
     }
   }
   add(GENERAL_PART, false, readGeneral());
+  add(UPLOADS_PART, true, readUploads());
   return parts;
 }
 
 /** Where the setup is stored, but for the settings that belong to no institution */
-export const getSetupKeys = (): string[] =>
-  getAllManifests()
+export const getSetupKeys = (): string[] => [
+  ...getAllManifests()
     .flatMap(({ storageKeys }) => [storageKeys?.config, storageKeys?.accountsList])
-    .filter((key) => typeof key === 'string');
+    .filter((key) => typeof key === 'string'),
+  STORAGE.FISTFUL_UPLOADS,
+];
 
 const nameOf = ({ displayName, accountKeyName }: IntegrationManifest, account: Contents, id: string): string => {
   // Only for an account with an id, which is kept in here
@@ -153,7 +164,8 @@ function ownerOf(name: string): { manifest: IntegrationManifest; kind: string; a
 
 export const isAccountPart = (name: string): boolean => ownerOf(name)?.kind === 'account';
 
-export const isKnownPart = (name: string): boolean => name === GENERAL_PART || ownerOf(name) !== null;
+export const isKnownPart = (name: string): boolean =>
+  name === GENERAL_PART || name === UPLOADS_PART || ownerOf(name) !== null;
 
 /**
  * Whether the value that holds this part is there and can be read. A part the
@@ -162,6 +174,7 @@ export const isKnownPart = (name: string): boolean => name === GENERAL_PART || o
  */
 export function isPlaceIntact(name: string): boolean {
   if (name === GENERAL_PART) return !isEmpty(readGeneral());
+  if (name === UPLOADS_PART) return isRecord(readJson(STORAGE.FISTFUL_UPLOADS));
   const owner = ownerOf(name);
   if (!owner) return true;
   const { config, accountsList } = owner.manifest.storageKeys ?? {};
@@ -208,6 +221,10 @@ function writeAccount(manifest: IntegrationManifest, accountId: string, contents
 export function writePart(name: string, contents: Contents | null): void {
   if (name === GENERAL_PART) {
     if (typeof contents?.isSharingOff === 'boolean') setupStorage.set(STORAGE.SYNC_SHARING_OFF, contents.isSharingOff);
+    return;
+  }
+  if (name === UPLOADS_PART) {
+    setupStorage.set(STORAGE.FISTFUL_UPLOADS, JSON.stringify(contents ?? {}));
     return;
   }
   const owner = ownerOf(name);

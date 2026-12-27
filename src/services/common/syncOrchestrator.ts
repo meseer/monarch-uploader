@@ -37,6 +37,7 @@ import stateManager from '../../core/state';
 import accountService from './accountService';
 import { resolveAccountMapping } from './accountMappingResolver';
 import { syncCreditLimit } from './creditLimitSync';
+import { FISTFUL_STEP } from '../fistfulUploads/sendStep';
 import { CLOSE_STEP } from './accountClosure';
 import { executeBalanceStep } from './balanceStep';
 import type { BalanceUploadResult } from './balanceUpload';
@@ -85,6 +86,7 @@ import type { IntegrationCapabilities, IntegrationManifest, InvalidSourceTransac
  * @param {boolean} options.includePending - Whether to include pending reconciliation step
  * @param {boolean} options.includeOwnerSync - Whether to include the post-upload owner sync step
  * @param {boolean} options.includeHoldings - Whether to include the holdings step
+ * @param {boolean} options.includeFistful - Whether its transactions go to Fistful as well
  * @param {boolean} options.includeClose - Whether the account is closed after this sync
  * @param {boolean} options.transactionsUnavailable - Whether to say that there are no transactions
  * @returns {Array<{key: string, name: string}>} Step definitions
@@ -95,6 +97,7 @@ function buildSyncSteps({
   includePending = true,
   includeOwnerSync = false,
   includeHoldings = false,
+  includeFistful = false,
   includeClose = false,
   transactionsUnavailable = false,
 }) {
@@ -126,7 +129,9 @@ function buildSyncSteps({
     steps.push({ key: HOLDINGS_STEP_KEY, name: 'Holdings sync' });
   }
 
-  // Run by the caller, once the final sync worked
+  // Both are run by the caller: what goes to Fistful once this sync is over,
+  // and the closing once the final sync worked
+  if (includeFistful) steps.push(FISTFUL_STEP);
   if (includeClose) steps.push(CLOSE_STEP);
 
   return steps;
@@ -851,6 +856,7 @@ function manifestForAccount<T extends Pick<IntegrationManifest, 'capabilitiesFor
  * @param {string} params.fromDate - Start date
  * @param {boolean} [params.reconstructBalance=false] - Whether to reconstruct balance history
  * @param {boolean} [params.firstSync=false] - Whether this is the first sync
+ * @param {boolean} [params.sendsToFistful=false] - Show the step for what the caller sends to Fistful
  * @param {boolean} [params.finalSync=false] - Last sync of a closed account: a source that
  *   has nothing left for it (`SourceNoDataError`) is not a failure
  * @param {Object} params.progressDialog - Progress dialog instance
@@ -870,6 +876,7 @@ export async function syncAccount({
   reconstructBalance = false,
   firstSync = false,
   finalSync = false,
+  sendsToFistful = false,
   progressDialog,
   finalize = true,
 }) {
@@ -908,6 +915,7 @@ export async function syncAccount({
       includePending: pendingEnabled,
       includeOwnerSync: ownerSyncEnabled,
       includeHoldings: holdingsEnabled,
+      includeFistful: sendsToFistful,
       includeClose: finalSync,
       transactionsUnavailable: Boolean(capabilities.transactionsUnavailable),
     }),

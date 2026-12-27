@@ -1,0 +1,41 @@
+import { toDecimal, toWords, withIds } from '../../../src/services/fistfulUploads/bankFacts';
+
+describe('bank facts', () => {
+  it.each([
+    [12.3, '12.3'],
+    ['12.30', '12.3'],
+    ['-0.00', '0'],
+    ['1,234.50', '1234.5'],
+    [0.0000001, '0.0000001'],
+    ['007', '7'],
+    [-5, '-5'],
+    ['', undefined],
+    [null, undefined],
+    ['n/a', undefined],
+    [NaN, undefined],
+  ])('spells %s as %s', (value, text) => expect(toDecimal(value)).toBe(text));
+
+  it('keeps words as they are, and knows empty ones', () => {
+    expect([' A  B ', '', '  ', null, 5].map(toWords)).toEqual(['A  B', undefined, undefined, undefined, '5']);
+    expect(toWords('x'.repeat(600))).toHaveLength(500);
+  });
+
+  const row = (over = {}) => ({ status: 'posted', date: '2026-03-01', kind: 'purchase', description: 'Cafe', ...over });
+
+  it("keeps the institution's ids, and tells two rows with the same one apart", async () => {
+    const rows = await withIds([row({ id: 'a' }), row({ id: 'a' }), row({ id: 'b' })]);
+    expect(rows.map(({ id, idFrom }) => [id, idFrom])).toEqual([
+      ['a', 'bank'],
+      ['a#2', 'bank'],
+      ['b', 'bank'],
+    ]);
+  });
+
+  it('makes the same id every time, whether or not the row has settled, and two for two equal rows', async () => {
+    const [first, second] = await withIds([row(), row()]);
+    const [again] = await withIds([row({ status: 'pending', description: ' cafe ' })]);
+    expect(first.idFrom).toBe('made');
+    expect(again.id).toBe(first.id);
+    expect(second.id).not.toBe(first.id);
+  });
+});

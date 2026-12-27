@@ -34,6 +34,7 @@ import {
 } from './setupDialog';
 import { askWhoseChoices } from './setupDifferences';
 import { createLine, createSwitchLine, leaveSetupCopy } from './setupHome';
+import { createUploadsSetting } from './fistfulUploads';
 
 const TITLE = 'Cross-device sync';
 const TEXT = 'Settings, accounts and category mappings. Account details are encrypted on your device.';
@@ -191,8 +192,11 @@ function describeState(): string {
   return state?.savedAt ? `Last synced ${new Date(state.savedAt).toLocaleString()}` : 'Not synced yet';
 }
 
-/** Whether Fistful keeps the setup, and the way to change that */
-export function createSetupCopySetting(): HTMLElement {
+/**
+ * Whether Fistful keeps the setup, and the way to change that
+ * @param withUploads - Offer to send transactions as well, once it is on
+ */
+export function createSetupCopySetting(withUploads = false): HTMLElement {
   const body = document.createElement('div');
   body.id = 'setup-copy-setting';
   body.style.cssText = 'margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--mu-border, #e0e0e0);';
@@ -226,7 +230,7 @@ export function createSetupCopySetting(): HTMLElement {
   }
 
   function showOn(): void {
-    body.replaceChildren(showSwitch(true, turnOff));
+    body.replaceChildren(showSwitch(true, turnOff), ...(withUploads ? [createUploadsSetting()] : []));
   }
 
   function showOff(problem?: string): void {

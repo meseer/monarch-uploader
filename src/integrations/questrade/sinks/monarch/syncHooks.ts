@@ -4,6 +4,7 @@
  * @module integrations/questrade/sinks/monarch/syncHooks
  */
 
+import bankFacts from '../fistful/bankFacts';
 import { mapInParallel } from '../../../../core/parallel';
 import { SourceNoDataError } from '../../../../core/sourceErrors';
 import { debugLog, getTodayLocal } from '../../../../core/utils';
@@ -175,6 +176,7 @@ const syncHooks: SyncHooks = {
 
   fetchPositions: (api, accountId) => (api as unknown as QuestradeApi).getPositions(accountId),
   holdingsHooks,
+  bankFacts,
 };
 
 export default syncHooks;

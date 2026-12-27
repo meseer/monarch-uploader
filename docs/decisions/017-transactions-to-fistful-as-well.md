@@ -1,0 +1,44 @@
+# ADR-017: Transactions Can Go to Fistful as Well, Locked in the Browser
+
+> **Status:** Accepted  
+> **Date:** 2026-12-27  
+> **Author:** @meseer  
+> **Supersedes:** —  
+> **Superseded by:** —  
+
+## Context
+
+A user who keeps the setup on Fistful (ADR-014) can want the transactions there
+too. Fistful should not be able to read them.
+
+## Decision
+
+**It is optional, and in addition to Monarch.** A sync to Monarch goes exactly as
+before. What goes to Fistful is sent after it, account by account, whatever became
+of the sync to Monarch. A failure shows as a step of its own, and the next sync
+makes up for it.
+
+**Only what the institution says is sent.** No Monarch category, no Monarch
+account and no mapping. An integration offers it with a `BankFactsReader`: a
+description of the account, and a function that reads whole months. Everything
+else is shared. Money in is plus, whatever sign the institution uses. A row that
+can't be read is reported and left out, never guessed.
+
+**Rows are locked in the browser before they are sent.** The script gets the half
+of a key that locks, and never the half that opens. So neither Fistful nor
+whoever reads the script's storage can open a transaction once it was sent.
+
+**The keys are part of the synced setup.** Every browser of the user sends
+transactions once it was turned on in one, and stops once it was turned off.
+
+**Every sync sends the recent months whole.** It needs no record of its own of
+what was sent: a row has the same id in every sync, so a repeated one changes
+nothing, and one that the institution took back goes away.
+
+## Consequences
+
+- A sync reads recent transactions from the institution a second time.
+- An institution without a `BankFactsReader` sends nothing. The setting names the
+  ones that do.
+- `@noble/post-quantum` is a new dependency, because browsers don't have the
+  algorithm yet.

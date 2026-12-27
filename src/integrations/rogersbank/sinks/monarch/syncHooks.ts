@@ -6,6 +6,7 @@
  * @module integrations/rogersbank/sinks/monarch/syncHooks
  */
 
+import bankFacts from '../fistful/bankFacts';
 import { debugLog, formatDate, getTodayLocal } from '../../../../core/utils';
 import toast from '../../../../ui/toast';
 import { separateActivities, type RogersRawTransaction } from '../../source/transactions';
@@ -132,6 +133,7 @@ const rogersbankSyncHooks: SyncHooks = {
   buildBalanceHistory,
   suggestStartDate: suggestStartDate as unknown as SyncHooks['suggestStartDate'],
   buildAccountEntry,
+  bankFacts,
 };
 
 export default rogersbankSyncHooks;

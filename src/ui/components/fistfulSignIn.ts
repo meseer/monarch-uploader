@@ -114,17 +114,20 @@ export function createPrivacyLink(id: string): HTMLAnchorElement {
 /** A passkey is quicker, for somebody who made one in another browser. Without one, the window offers Google. */
 export type SignInWay = 'google' | 'passkey';
 
+const PURPOSES = { google: '', passkey: '?with=passkey', uploads: '?for=uploads' };
+
 /**
  * Open fistful.app's connect page. Must run inside the click, or the browser blocks the window.
  * @param code - Asks for the key to the setup as well, if Fistful keeps setups for whoever signs in
+ * @param purpose - What the user pressed, or 'uploads' for what transactions are locked with
  */
-export function openConnectWindow(code?: string, way: SignInWay = 'google'): Window | null {
+export function openConnectWindow(code?: string, purpose: SignInWay | 'uploads' = 'google'): Window | null {
   const width = 520;
   const height = 720;
   const left = Math.round((window.screen.width - width) / 2);
   const top = Math.round((window.screen.height - height) / 2);
   return window.open(
-    `${API.FISTFUL_URL}/connect${way === 'passkey' ? '?with=passkey' : ''}${code ? `#${code}` : ''}`,
+    `${API.FISTFUL_URL}/connect${PURPOSES[purpose]}${code ? `#${code}` : ''}`,
     'fistfulConnect',
     `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`,
   );

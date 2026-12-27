@@ -20,6 +20,7 @@ import {
 } from '../../src/ui/components/setupCopy';
 import toast from '../../src/ui/toast';
 import { createFakeFistful } from '../helpers/fakeFistful';
+import { UPLOAD_KEYS } from '../helpers/uploadKeys';
 
 vi.mock('../../src/api/monarchAccounts', () => ({ getFilteredAccounts: vi.fn() }));
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
@@ -652,6 +653,105 @@ describe('setup copy', () => {
         finishInWindow();
         expect(await sync).toBe(true);
       });
+    });
+  });
+
+  describe('transactions to Fistful as well', () => {
+    const stored = () => JSON.parse(browser[STORAGE.FISTFUL_UPLOADS] ?? '{}').uploads;
+    const isOn = () => byId('fistful-uploads-switch').querySelector('input').checked;
+
+    beforeEach(async () => {
+      await turnOnInSettings();
+      document.body.innerHTML = '';
+      document.body.appendChild(createSetupCopySetting(true));
+      watchSetup();
+    });
+
+    async function turnOn(uploads = UPLOAD_KEYS) {
+      press('fistful-uploads-switch');
+      fistful.finishInWindow(addresses.at(-1), { uploads });
+      await wait(() => byId('fistful-uploads-switch'));
+    }
+
+    it('are offered only to a user who may send them', () => {
+      expect(byId('fistful-uploads-text').textContent).toBe(
+        'Send transactions to FistfulIn addition to Monarch. Encrypted on your device. Questrade and Rogers Bank only.',
+      );
+      document.body.innerHTML = '';
+      document.body.appendChild(createSetupCopySetting());
+      expect(byId('fistful-uploads-switch')).toBeNull();
+    });
+
+    it('start with the keys from the window, which is told what it is for', async () => {
+      await turnOn();
+      expect(new URL(addresses.at(-1)).searchParams.get('for')).toBe('uploads');
+      expect(stored()).toEqual(UPLOAD_KEYS);
+      expect(fistful.state.mayUpload).toBe(UPLOAD_KEYS.household);
+      expect(isOn()).toBe(true);
+      expect(byId('fistful-uploads-setting').textContent).not.toContain("Couldn't");
+    });
+
+    it("reach the user's other browsers, locked", async () => {
+      await turnOn();
+      await saveSetupAfterSync();
+      expect(JSON.stringify([...fistful.parts.values()])).not.toContain(UPLOAD_KEYS.tagSecret);
+
+      document.body.innerHTML = '';
+      browser = { [STORAGE.FISTFUL_ENABLED]: true };
+      fistful.use(browser);
+      turnOffSetupCopy();
+      const start = offerSetupCopyBeforeSync().then(openSetupBeforeSync);
+      await wait(() => byId('setup-copy-offer-continue'));
+      press('setup-copy-offer-continue');
+      finishInWindow();
+      expect(await start).toBe(true);
+      expect(stored()).toEqual(UPLOAD_KEYS);
+    });
+
+    it('end here and in the other browsers', async () => {
+      await turnOn();
+      press('fistful-uploads-switch');
+      expect(isOn()).toBe(false);
+      expect(stored()).toBeUndefined();
+      await wait(() => fistful.state.mayUpload === false);
+    });
+
+    it('end when cross-device sync is turned off', async () => {
+      await turnOn();
+      turnOffSetupCopy();
+      expect(stored()).toBeUndefined();
+      await wait(() => fistful.state.mayUpload === false);
+    });
+
+    it.each([
+      ['the window leaves no keys', () => {}, null],
+      ['Fistful refuses', () => (fistful.state.isDown = true), UPLOAD_KEYS],
+      [
+        'somebody else is signed in',
+        () => (fistful.state.connection = { ...CONNECTION, person: { id: 'robin', name: 'Robin Birch' } }),
+        UPLOAD_KEYS,
+      ],
+    ])('stay off when %s, and say so', async (_when, change, uploads) => {
+      press('fistful-uploads-switch');
+      fistful.finishInWindow(addresses.at(-1), { uploads });
+      const leave = fistful.state.before;
+      fistful.state.before = (what) => what.startsWith('GET handovers') && queueMicrotask(change);
+      await wait(() => byId('fistful-uploads-switch'));
+      fistful.state.before = leave;
+      expect(byId('fistful-uploads-setting').textContent).toContain("Couldn't turn it on. Try again.");
+      expect(stored()).toBeUndefined();
+    });
+
+    it('can be cancelled, and say when the browser blocks the window', async () => {
+      press('fistful-uploads-switch');
+      press('fistful-uploads-cancel');
+      await wait(() => byId('fistful-uploads-switch'));
+      expect(byId('fistful-uploads-setting').textContent).not.toContain("Couldn't");
+      window.open.mockReturnValueOnce(null);
+      press('fistful-uploads-switch');
+      await wait(() => toast.show.mock.calls.length > 0);
+      expect(byId('fistful-uploads-switch')).not.toBeNull();
+      expect(stored()).toBeUndefined();
     });
   });
 

@@ -1,0 +1,59 @@
+/**
+ * Send Step
+ *
+ * The step of a sync that sends an account's transactions to Fistful, in
+ * addition to Monarch. Nothing in here ever reaches the sync to Monarch.
+ */
+
+import { FistfulRefusedError } from '../../api/fistfulSetup';
+import { debugLog } from '../../core/utils';
+import type { BankFactsReader } from './bankFacts';
+import { sendAccount } from './sendAccount';
+import { getUploadKeys } from './uploadKeys';
+
+export const FISTFUL_STEP = { key: 'fistful', name: 'Fistful upload' };
+
+type UpdateStep = (
+  accountId: string,
+  step: string,
+  status: 'processing' | 'success' | 'error',
+  message: string,
+) => void;
+
+/** Whether the user turned it on, and this institution can do it */
+export const isSentToFistful = (reader: BankFactsReader | undefined): boolean =>
+  reader !== undefined && getUploadKeys() !== null;
+
+const PROBLEMS: Record<string, string> = {
+  key_changed: 'Your encryption key has changed. Turn sending transactions off and on in the settings.',
+  not_allowed: 'Sending transactions is not available for your account.',
+  signed_out: 'Sign in to Fistful in the settings.',
+  version_retired: 'Update Monarch Uploader to use Fistful.',
+};
+
+const describeProblem = (error: Error): string =>
+  (error instanceof FistfulRefusedError && PROBLEMS[error.type]) || `${error.message}\nWill retry on the next sync`;
+
+/** Send one account, and show how it goes. Never throws. */
+export async function sendAccountWithProgress(
+  reader: BankFactsReader,
+  api: unknown,
+  accountId: string,
+  displayName: string,
+  updateStep: UpdateStep,
+): Promise<void> {
+  const keys = getUploadKeys();
+  if (!keys) return;
+  const update = (status: 'processing' | 'success' | 'error', message: string): void =>
+    updateStep(accountId, FISTFUL_STEP.key, status, message);
+  update('processing', 'Sending transactions...');
+  try {
+    const account = await reader.describeAccount(api as never, accountId, displayName);
+    const { added, changed } = await sendAccount(keys, account, (from) => reader.read(api as never, accountId, from));
+    const parts = [...(added > 0 ? [`${added} new`] : []), ...(changed > 0 ? [`${changed} updated`] : [])];
+    update('success', parts.join(', ') || 'Up to date');
+  } catch (error) {
+    debugLog('Could not send an account to Fistful:', error);
+    update('error', describeProblem(error as Error));
+  }
+}

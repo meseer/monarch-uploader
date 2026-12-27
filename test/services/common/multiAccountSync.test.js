@@ -4,6 +4,7 @@ import { syncAccountsTogether } from '../../../src/services/common/multiAccountS
 import { prepareAccountForSync, syncAccount } from '../../../src/services/common/syncOrchestrator';
 import { closeAccountWithProgress, reportClosures } from '../../../src/services/common/accountClosure';
 import { showProgressDialog } from '../../../src/ui/components/progressDialog';
+import { isSentToFistful, sendAccountWithProgress } from '../../../src/services/fistfulUploads/sendStep';
 import { shareSyncOutcome } from '../../../src/services/syncReport';
 import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../../src/ui/components/fistfulOffer';
 
@@ -24,6 +25,10 @@ vi.mock('../../../src/ui/components/setupCopy', () => ({
   offerSetupCopyBeforeSync: vi.fn(),
   openSetupBeforeSync: vi.fn(() => Promise.resolve(true)),
   saveSetupAfterSync: vi.fn(async () => {}),
+}));
+vi.mock('../../../src/services/fistfulUploads/sendStep', () => ({
+  isSentToFistful: vi.fn(() => false),
+  sendAccountWithProgress: vi.fn(async () => {}),
 }));
 vi.mock('../../../src/services/syncReport', () => ({
   shareSyncOutcome: vi.fn(async () => {}),
@@ -61,11 +66,11 @@ function mockDialog() {
   return dialog;
 }
 
-const run = (accounts, closures) =>
+const run = (accounts, closures, hooks = {}) =>
   syncAccountsTogether({
     integrationId: 'test',
     manifest,
-    hooks: {},
+    hooks,
     api: {},
     accounts,
     closures,
@@ -88,6 +93,27 @@ describe('syncAccountsTogether', () => {
     expect([prepareAccountForSync, syncAccount, showProgressDialog].map((mock) => mock.mock.calls.length)).toEqual([
       0, 0, 0,
     ]);
+  });
+
+  describe('transactions to Fistful as well', () => {
+    const bankFacts = { describeAccount: vi.fn(), read: vi.fn() };
+    const sent = () => sendAccountWithProgress.mock.calls.map(([, , accountId]) => accountId);
+
+    it('are sent after each account, whatever became of it at Monarch', async () => {
+      isSentToFistful.mockReturnValueOnce(true);
+      syncAccount.mockResolvedValueOnce({ success: false, message: 'no', uploadedCount: 0 });
+      await run(accountsToSync('a', 'b'), undefined, { bankFacts });
+      expect(sent()).toEqual(['a', 'b']);
+      expect(syncAccount.mock.calls.every(([params]) => params.sendsToFistful)).toBe(true);
+    });
+
+    it('stay where they are when it is off, or the sync was cancelled', async () => {
+      await run(accountsToSync('a'), undefined, { bankFacts });
+      isSentToFistful.mockReturnValueOnce(true);
+      dialog.isCancelled.mockReturnValueOnce(false).mockReturnValue(true);
+      await run(accountsToSync('a'), undefined, { bankFacts });
+      expect(sent()).toEqual([]);
+    });
   });
 
   describe('sharing how it went', () => {

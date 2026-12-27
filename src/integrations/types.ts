@@ -18,6 +18,7 @@
 
 import type { HttpClient } from '../core/httpClient';
 import type { StorageAdapter } from '../core/storageAdapter';
+import type { BankFactsReader } from '../services/fistfulUploads/bankFacts';
 
 export type { HttpClient };
 export type { StorageAdapter };
@@ -175,6 +176,8 @@ export interface IntegrationCapabilities {
   hasCardholders?: boolean;
   /** False when an account has no pending transactions to reconcile (default true) */
   hasPendingTransactions?: boolean;
+  /** Transactions can go to Fistful as well. Requires a `bankFacts` sync hook. */
+  hasBankFacts?: boolean;
   /** Why an account has no transactions, shown as a skipped step */
   transactionsUnavailable?: string;
 }
@@ -546,6 +549,8 @@ export interface SyncHooks {
   fetchPositions?: FetchPositionsHook;
   /** Position extraction and security mapping for the holdings step */
   holdingsHooks?: HoldingsSyncHooks;
+  /** What the institution says, for Fistful (requires `capabilities.hasBankFacts`) */
+  bankFacts?: BankFactsReader;
 }
 
 /**
