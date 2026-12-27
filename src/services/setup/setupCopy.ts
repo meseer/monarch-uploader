@@ -251,6 +251,18 @@ async function openParts(
   return opened.filter(({ name }) => isKnownPart(name));
 }
 
+/** An answer with everything doesn't mention what was removed, so what was agreed on and is not in there is gone */
+function findRemoved(
+  stored: StoredPart[],
+  agreement: Agreement,
+  lock: SetupLock | null,
+): Array<AgreedPart & { id: string }> {
+  const there = new Set(stored.map(({ id }) => id));
+  return Object.entries(agreement.parts)
+    .filter(([id, { name, contents }]) => contents !== null && !there.has(id) && (lock || id === name))
+    .map(([id, { name }]) => ({ id, name, version: 0, contents: null }));
+}
+
 /**
  * Take in what is new on Fistful. Nothing in here waits, so nobody can change the setup meanwhile.
  * @returns Where this browser had chosen something else, for parts that were never the same before
@@ -337,7 +349,8 @@ async function exchange(personId: string, lock: SetupLock | null): Promise<void>
     // Without the key the new part stays closed, so it is asked for again then
     const isUpToDate = agreement.partsVersion === PARTS_VERSION;
 
-    const stored = await readStoredSetup(isUpToDate ? agreement.revision : 0);
+    const since = isUpToDate ? agreement.revision : 0;
+    const stored = await readStoredSetup(since);
     if (lock) checkGeneration(lock, stored.generation);
     if (stored.generation !== agreement.generation) {
       // The locked parts of the old key are gone from Fistful
@@ -345,6 +358,7 @@ async function exchange(personId: string, lock: SetupLock | null): Promise<void>
       agreement.generation = stored.generation;
     }
     const incoming = await openParts(stored.parts, agreement, lock);
+    if (since === 0) incoming.push(...findRemoved(stored.parts, agreement, lock));
     // Turned off meanwhile
     if (!readAgreement()) return;
     const known = agreement.differences ?? [];

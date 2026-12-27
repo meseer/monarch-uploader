@@ -495,6 +495,27 @@ describe('setup copy', () => {
     });
   });
 
+  it('takes in what was removed meanwhile when it reads everything again', async () => {
+    await start(laptop);
+    await start(desktop);
+    changeAccounts(laptop, (list) => list.slice(0, 1));
+    change(laptop, (now) => delete now.categoryMappings.Groceries);
+    await update(laptop);
+    delete desktop[STORAGE.FISTFUL_SETUP_COPY].partsVersion;
+    await update(desktop);
+    expect(accounts(desktop)).toHaveLength(1);
+    expect(config(desktop).categoryMappings).toEqual({});
+
+    // One that changed here since stays, and goes to the other
+    changeAccounts(laptop, () => []);
+    await update(laptop);
+    delete desktop[STORAGE.FISTFUL_SETUP_COPY].partsVersion;
+    changeAccounts(desktop, ([one]) => [{ ...one, syncEnabled: false }]);
+    await update(desktop);
+    await update(laptop);
+    expect(accounts(laptop)).toEqual([account('1', { syncEnabled: false })]);
+  });
+
   it('adds an account again in a new browser after another one removed it', async () => {
     await start(laptop);
     changeAccounts(laptop, (list) => list.slice(0, 1));
