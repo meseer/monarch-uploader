@@ -7,6 +7,7 @@
  */
 
 import { mapInParallel } from '../../../../core/parallel';
+import { SourceNoDataError } from '../../../../core/sourceErrors';
 import { debugLog, getTodayLocal } from '../../../../core/utils';
 import {
   isMinus,
@@ -23,7 +24,7 @@ import {
   type TransactionKind,
 } from '../../../../services/fistfulUploads/bankFacts';
 import { QuestradeAuthError, type QuestradeApi } from '../../source/api';
-import type { QuestradeActivity, QuestradeMoney, QuestradeOrder } from '../../source/types';
+import type { QuestradeActivity, QuestradeMoney, QuestradeOrder, QuestradeRawAccount } from '../../source/types';
 import { cleanString } from '../monarch/transactionRules';
 
 /** When Questrade does not say when the account was opened. It opened in 1999. */
@@ -157,12 +158,22 @@ function readOrder(order: QuestradeOrder) {
   });
 }
 
+/** Questrade has nothing any more for an account that is closed. What is left is still sent. */
+async function loadIfAny<T>(load: Promise<T>): Promise<T | null> {
+  try {
+    return await load;
+  } catch (error) {
+    if (error instanceof SourceNoDataError) return null;
+    throw error;
+  }
+}
+
 /** Whole months of daily equity, with today's from the balance because the history lacks it */
 async function readBalances(api: QuestradeApi, accountId: string, fromDate: string): Promise<Balances[]> {
   const today = getTodayLocal();
-  const [history, { currentBalance }] = await Promise.all([
-    api.getEquityHistory(accountId, fromDate, today),
-    api.getBalance(accountId),
+  const [history, balance] = await Promise.all([
+    loadIfAny(api.getEquityHistory(accountId, fromDate, today)),
+    loadIfAny(api.getBalance(accountId)),
   ]);
   const months = new Map<string, Balances>();
   const add = (date: string, value: unknown): void => {
@@ -173,11 +184,11 @@ async function readBalances(api: QuestradeApi, accountId: string, fromDate: stri
     month.points.push({ date, amount });
     months.set(period, month);
   };
-  [...history]
+  (history ?? [])
     .filter(({ date }) => date && date < today && date >= fromDate)
     .sort((a, b) => String(a.date).localeCompare(String(b.date)))
     .forEach(({ date, totalEquity }) => add((date as string).slice(0, 10), totalEquity));
-  add(today, currentBalance);
+  add(today, balance?.currentBalance);
   return [...months.values()];
 }
 
@@ -186,8 +197,9 @@ async function findAccount(api: QuestradeApi, accountId: string) {
 }
 
 const bankFacts: BankFactsReader<QuestradeApi> = {
-  async describeAccount(api, accountId, displayName) {
-    const account = await findAccount(api, accountId);
+  async describeAccount(api, accountId, displayName, known) {
+    // An account that was closed is not listed any more
+    const account = (await findAccount(api, accountId)) ?? (known as Partial<QuestradeRawAccount> | undefined);
     const type = [account?.accountDetailType, account?.accountType].map(cleanString).filter(Boolean).join(', ');
     const plan = PLANS.exec([type, account?.name].join(' '))?.[1].toLowerCase();
     return withoutGaps({
@@ -207,11 +219,15 @@ const bankFacts: BankFactsReader<QuestradeApi> = {
     const firstMonth = from ?? (await findAccount(api, accountId))?.createdOn?.slice(0, 7) ?? FIRST_MONTH;
     const fromDate = `${firstMonth}-01`;
     const recently = new Date(Date.now() - ORDER_DAYS * DAY_MS).toISOString().slice(0, 10);
-    const [activity, orders, balances] = await Promise.all([
-      api.getActivity(accountId, fromDate),
-      api.getOrders(accountId, recently),
+    // Of the last days in any case, to know which orders are done
+    const activityFrom = [fromDate, recently].sort()[0];
+    const [allActivity, orders, balances] = await Promise.all([
+      loadIfAny(api.getActivity(accountId, activityFrom)),
+      loadIfAny(api.getOrders(accountId, recently)),
       readBalances(api, accountId, fromDate),
     ]);
+
+    const activity = (allActivity ?? []).filter(({ transactionDate }) => (transactionDate ?? '') >= fromDate);
 
     const skipped: SkippedRow[] = [];
     const posted = await mapInParallel(activity, async (row) => {
@@ -220,6 +236,8 @@ const bankFacts: BankFactsReader<QuestradeApi> = {
         return readActivity({ ...row, ...(await api.getActivityDetails(row.transactionUrl)) });
       } catch (error) {
         if (error instanceof QuestradeAuthError) throw error;
+        // It will never have any. The row says enough without them
+        if (error instanceof SourceNoDataError) return readActivity(row);
         debugLog('[Questrade] Transaction details unavailable:', (error as Error).message);
         // Without them the row would lose what an earlier sync sent. The next sync tries again
         skipped.push(
@@ -232,8 +250,8 @@ const bankFacts: BankFactsReader<QuestradeApi> = {
         return null;
       }
     });
-    const trades = new Set(posted.flatMap((row) => row?.matchKeys ?? []));
-    const waiting = orders
+    const trades = new Set((allActivity ?? []).flatMap((row) => readActivity(row).matchKeys ?? []));
+    const waiting = (orders ?? [])
       .filter(({ status, updatedDateTime }) => status === 'Executed' && updatedDateTime)
       .map(readOrder)
       .filter(({ date, matchKeys }) => date >= recently && !matchKeys.some((key) => trades.has(key)));
@@ -242,7 +260,14 @@ const bankFacts: BankFactsReader<QuestradeApi> = {
       ...posted.filter((row) => row !== null),
       ...waiting,
     ];
-    return { from: firstMonth, complete: true, transactions: await withIds(rows), balances, skipped };
+    return {
+      from: firstMonth,
+      // Without one of the lists, what is missing in it did not go away
+      complete: allActivity !== null && orders !== null,
+      transactions: await withIds(rows),
+      balances,
+      skipped,
+    };
   },
 };
 

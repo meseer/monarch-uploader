@@ -231,7 +231,13 @@ async function runTasks(
       details.transactions += outcome.uploadedCount;
       // Whatever became of the sync to Monarch, and without any effect on it
       if (bankFacts && sendsToFistful && !progressDialog.isCancelled()) {
-        await sendAccountWithProgress(bankFacts, api, accountId, accountDisplayName, progressDialog.updateStepStatus);
+        await sendAccountWithProgress(
+          bankFacts,
+          api,
+          { ...prepared.account, accountId },
+          accountDisplayName,
+          progressDialog.updateStepStatus,
+        );
       }
 
       if (!outcome.success) {

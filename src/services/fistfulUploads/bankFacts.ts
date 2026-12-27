@@ -118,7 +118,13 @@ export interface AccountFacts {
 
 /** What an institution has to give so that its transactions can go to Fistful as well */
 export interface BankFactsReader<Api = never> {
-  describeAccount(api: Api, accountId: string, displayName: string): Promise<BankAccount>;
+  /** @param known - What the sync knows of the account, for one that is not listed any more */
+  describeAccount(
+    api: Api,
+    accountId: string,
+    displayName: string,
+    known?: Record<string, unknown>,
+  ): Promise<BankAccount>;
   /** @param from - The first month (YYYY-MM) to read. Without it, everything there is. */
   read(api: Api, accountId: string, from?: string): Promise<AccountFacts>;
 }

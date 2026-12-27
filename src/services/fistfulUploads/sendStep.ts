@@ -34,11 +34,14 @@ const PROBLEMS: Record<string, string> = {
 const describeProblem = (error: Error): string =>
   (error instanceof FistfulRefusedError && PROBLEMS[error.type]) || `${error.message}\nWill retry on the next sync`;
 
-/** Send one account, and show how it goes. Never throws. */
+/**
+ * Send one account, and show how it goes. Never throws.
+ * @param account - With what the sync knows of it
+ */
 export async function sendAccountWithProgress(
   reader: BankFactsReader,
   api: unknown,
-  accountId: string,
+  { accountId, ...known }: { accountId: string; [field: string]: unknown },
   displayName: string,
   updateStep: UpdateStep,
 ): Promise<void> {
@@ -48,7 +51,7 @@ export async function sendAccountWithProgress(
     updateStep(accountId, FISTFUL_STEP.key, status, message);
   update('processing', 'Sending transactions...');
   try {
-    const account = await reader.describeAccount(api as never, accountId, displayName);
+    const account = await reader.describeAccount(api as never, accountId, displayName, known);
     const { added, changed } = await sendAccount(keys, account, (from) => reader.read(api as never, accountId, from));
     const parts = [...(added > 0 ? [`${added} new`] : []), ...(changed > 0 ? [`${changed} updated`] : [])];
     update('success', parts.join(', ') || 'Up to date');

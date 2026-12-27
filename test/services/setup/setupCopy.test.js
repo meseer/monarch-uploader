@@ -456,6 +456,45 @@ describe('setup copy', () => {
     expect(getSetupCopyState().needsUpdate).toBe(true);
   });
 
+  describe('a part that an earlier version left out', () => {
+    const uploads = (browser) => browser[STORAGE.FISTFUL_UPLOADS];
+    const KEYS = '{"uploads":{"household":"h"}}';
+    /** The browser synced with an earlier version after another one had turned sending on */
+    async function skipPart(edit) {
+      await start(laptop);
+      await start(desktop);
+      laptop[STORAGE.FISTFUL_UPLOADS] = KEYS;
+      await update(laptop);
+      edit(desktop[STORAGE.FISTFUL_SETUP_COPY]);
+      desktop[STORAGE.FISTFUL_SETUP_COPY].revision = fistful.state.revision;
+    }
+
+    it('arrives after the update, once', async () => {
+      await skipPart((agreement) => delete agreement.partsVersion);
+      await update(desktop);
+      expect(uploads(desktop)).toBe(KEYS);
+      const { revision } = fistful.state;
+      await update(desktop);
+      expect(fistful.state.revision).toBe(revision);
+    });
+
+    it('stays closed without the key, and arrives with it', async () => {
+      await skipPart((agreement) => delete agreement.partsVersion);
+      await update(desktop, null);
+      expect(uploads(desktop)).toBeUndefined();
+      await update(desktop);
+      expect(uploads(desktop)).toBe(KEYS);
+    });
+
+    it('does not stop the browser that saves its own', async () => {
+      await skipPart(() => {});
+      desktop[STORAGE.FISTFUL_UPLOADS] = '{"uploads":{"household":"h","generation":2}}';
+      await update(desktop);
+      await update(laptop);
+      expect(uploads(desktop)).toBe(uploads(laptop));
+    });
+  });
+
   it('takes no part for another version of itself', async () => {
     await start(laptop);
     const [id, part] = [...fistful.parts].find(([, { locked }]) => locked);

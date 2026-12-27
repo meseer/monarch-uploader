@@ -1,6 +1,7 @@
 import { webcrypto } from 'node:crypto';
 import bankFacts from '../../../src/integrations/questrade/sinks/fistful/bankFacts';
 import { QuestradeAuthError } from '../../../src/integrations/questrade/source/api';
+import { SourceNoDataError } from '../../../src/core/sourceErrors';
 import { activity, order } from './helpers';
 
 describe('Questrade for Fistful', () => {
@@ -47,6 +48,37 @@ describe('Questrade for Fistful', () => {
       currency: 'CAD',
       last4: '4567',
       opened: '2025-04-05',
+    });
+  });
+
+  describe('a closed account', () => {
+    beforeEach(() => api.getAccounts.mockResolvedValue([]));
+
+    it('is described with what was known of it', async () => {
+      const known = { name: 'My RRSP', number: '88', nickname: 'Old', accountDetailType: 'Margin', createdOn: '' };
+      expect(await bankFacts.describeAccount(api, 'k', 'Mine', known)).toMatchObject({
+        name: 'Old',
+        plan: 'rrsp',
+        bankType: 'Margin',
+      });
+      expect(await bankFacts.describeAccount(api, 'k', 'Mine')).toMatchObject({ name: 'Mine', currency: 'CAD' });
+    });
+
+    it('sends what Questrade still has', async () => {
+      const gone = async () => {
+        throw new SourceNoDataError('gone');
+      };
+      api.getActivity.mockResolvedValue([activity()]);
+      api.getOrders.mockImplementation(gone);
+      api.getEquityHistory.mockImplementation(gone);
+      api.getBalance.mockImplementation(gone);
+      const facts = await bankFacts.read(api, 'k');
+      expect(facts).toMatchObject({ from: '1999-01', complete: false, balances: [] });
+      expect(facts.transactions).toHaveLength(1);
+      api.getActivity.mockImplementation(gone);
+      expect(await read()).toMatchObject({ complete: false, transactions: [] });
+      api.getOrders.mockRejectedValue(new Error('500'));
+      await expect(read()).rejects.toThrow('500');
     });
   });
 
@@ -145,6 +177,42 @@ describe('Questrade for Fistful', () => {
     }
   });
 
+  it('knows that an order is done when its trade was in the month before', async () => {
+    api.getOrders.mockResolvedValue([order({ updatedDateTime: '2026-02-28T15:00:00.000Z' })]);
+    const trade = { transactionType: 'Trades', action: 'Buy', symbol: 'AAA', transactionDate: '2026-02-28' };
+    api.getActivity.mockResolvedValue([activity(trade)]);
+    expect((await read('2026-03')).transactions).toEqual([]);
+    expect(api.getActivity).toHaveBeenLastCalledWith('k', '2026-02-27');
+  });
+
+  it('reads orders and activity that say little', async () => {
+    api.getOrders.mockResolvedValue([
+      order({ security: undefined, orderStatement: '', action: 'Sell', filledQuantity: 3 }),
+      order({ orderUuid: 'o2', orderStatement: '', security: { displayName: 'Fund' }, filledQuantity: undefined }),
+      order({ orderUuid: 'o3', orderStatement: '', security: { symbol: 'S' }, action: undefined }),
+      order({ orderUuid: 'o4', updatedDateTime: undefined }),
+    ]);
+    api.getActivity.mockResolvedValue([
+      { transactionDate: '2026-03-04', transactionType: 'Other' },
+      { transactionDate: '2026-03-04' },
+      activity({ net: undefined, commission: 1, action: undefined, symbol: undefined }),
+    ]);
+    expect((await read()).transactions.map(({ description, kind }) => [description, kind])).toEqual([
+      ['Other', 'other'],
+      ['Activity', 'other'],
+      ['Example dividend', 'dividend'],
+      ['Order', 'sell'],
+      ['Fund', 'buy'],
+      ['S', 'buy'],
+    ]);
+  });
+
+  it('gives the other side of a conversion the sign of the amount', async () => {
+    api.getActivityDetails.mockResolvedValueOnce({ fx: { baseCurrency: { currencyCode: 'CAD', amount: -136 } } });
+    const row = await readOne({ transactionType: 'FX conversion', net: { currencyCode: 'USD', amount: 100 } });
+    expect(row.original.amount).toBe('136');
+  });
+
   it("sends whole months of balances, with today's from the account", async () => {
     api.getEquityHistory.mockResolvedValueOnce([
       { date: '2026-03-05', totalEquity: 104 },
@@ -171,6 +239,8 @@ describe('Questrade for Fistful', () => {
     const { transactions, skipped } = await read();
     expect(transactions).toEqual([]);
     expect(skipped).toEqual([{ date: '2026-03-04', description: 'Example dividend', reason: expect.any(String) }]);
+    api.getActivityDetails.mockRejectedValueOnce(new SourceNoDataError('404'));
+    expect((await read()).transactions).toHaveLength(1);
     api.getActivityDetails.mockRejectedValueOnce(new QuestradeAuthError('expired'));
     await expect(read()).rejects.toThrow('expired');
   });

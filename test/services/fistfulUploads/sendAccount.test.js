@@ -110,6 +110,12 @@ describe('sending an account', () => {
     expect(sync).toBe('finish');
   });
 
+  it('goes back to the oldest row that could not be read, however many there are', async () => {
+    const skipped = Array.from({ length: 501 }, (_, index) => ({ date: index === 500 ? '2025-01-31' : '2026-03-01' }));
+    await send({ skipped });
+    expect(fistful.sent.at(-1).skippedFrom).toBe('2025-01');
+  });
+
   it('says why when Fistful refuses, and does not ask again and again', async () => {
     fistful.state.refuses = [409, { type: 'key_changed' }];
     await expect(send()).rejects.toMatchObject({ type: 'key_changed' });

@@ -20,13 +20,19 @@ describe('the Fistful step of a sync', () => {
     storeUploadKeys(UPLOAD_KEYS);
   });
 
-  const run = () => sendAccountWithProgress(reader, {}, '9', 'My card', updateStep);
+  const run = () => sendAccountWithProgress(reader, {}, { accountId: '9', number: '51' }, 'My card', updateStep);
   const lastStep = () => updateStep.mock.lastCall;
 
   it('is there only when the user turned it on and the institution can do it', () => {
     expect([isSentToFistful(reader), isSentToFistful(undefined)]).toEqual([true, false]);
     storeUploadKeys(null);
     expect(isSentToFistful(reader)).toBe(false);
+  });
+
+  it('does nothing when it was turned off meanwhile', async () => {
+    storeUploadKeys(null);
+    await run();
+    expect(updateStep).not.toHaveBeenCalled();
   });
 
   it.each(['no JSON', '{}', '{"uploads":{"household":"h","generation":1,"publicKey":"00","tagSecret":"00"}}'])(
@@ -55,6 +61,7 @@ describe('the Fistful step of a sync', () => {
     });
     await run();
     expect(reader.read).toHaveBeenCalledWith({}, '9', '2026-02');
+    expect(reader.describeAccount).toHaveBeenCalledWith({}, '9', 'My card', { number: '51' });
   });
 
   it.each([

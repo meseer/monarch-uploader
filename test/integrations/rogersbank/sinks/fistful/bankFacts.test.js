@@ -139,6 +139,53 @@ describe('Rogers Bank for Fistful', () => {
     expect((await bankFacts.read(api, '9', '2026-01')).complete).toBe(false);
   });
 
+  it('reads rows that say little', async () => {
+    api.getAccountDetails.mockResolvedValue({ balance: null });
+    answers = [
+      {
+        transactions: [
+          { date: '2026-03-02', amount: { value: '3' }, activityStatus: 'APPROVED', activityType: 'TRANS' },
+          {
+            date: '2026-03-03',
+            amount: { value: '4' },
+            activityStatus: 'APPROVED',
+            description: 'Shop',
+            merchant: { category: 'Shops' },
+            foreign: { originalAmount: { value: '-3', currency: 'USD' }, conversionRate: 0, exchangeFee: { value: 1 } },
+          },
+          { amount: { value: '1' }, activityStatus: 'APPROVED' },
+        ],
+        truncated: false,
+      },
+    ];
+    const { from, transactions, balances, skipped } = await bankFacts.read(api, '9');
+    expect(from).toBe('2013-01');
+    expect(transactions.map(({ raw: _raw, id: _id, matchKeys: _keys, ...row }) => row)).toEqual([
+      {
+        idFrom: 'made',
+        status: 'posted',
+        date: '2026-03-03',
+        kind: 'purchase',
+        amount: { amount: '-4', currency: 'CAD' },
+        original: { amount: '-3', currency: 'USD' },
+        details: [{ name: 'Exchange fee', value: '1 CAD' }],
+        description: 'Shop',
+        bankCategory: { name: 'Shops' },
+      },
+      {
+        idFrom: 'made',
+        status: 'posted',
+        date: '2026-03-02',
+        kind: 'purchase',
+        bankType: 'TRANS',
+        amount: { amount: '-3', currency: 'CAD' },
+        description: 'TRANS',
+      },
+    ]);
+    expect(balances).toEqual([]);
+    expect(skipped).toHaveLength(1);
+  });
+
   it('reports a row without an amount, and reads the others', async () => {
     answers = [{ transactions: [activity(), activity({ amount: {} })], truncated: false }];
     const { transactions, skipped } = await bankFacts.read(api, '9', '2026-03');

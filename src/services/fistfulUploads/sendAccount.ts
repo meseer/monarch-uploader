@@ -74,6 +74,7 @@ export async function sendAccount(
     result.changed += Number(answer.changed) || 0;
   }
 
+  // The report is cut, but not how far back the next sync goes
   const skipped = facts.skipped.slice(0, MOST_SKIPPED);
   await send(`${sync}/finish`, {
     from: facts.from,
@@ -83,7 +84,7 @@ export async function sendAccount(
     ...(skipped.length > 0
       ? {
           // A row without a date could be from any month
-          skippedFrom: skipped.map(({ date }) => date?.slice(0, 7) ?? facts.from).sort()[0],
+          skippedFrom: facts.skipped.map(({ date }) => date?.slice(0, 7) ?? facts.from).sort()[0],
           report: { envelope, lock: await sealer.sealReport(sealedAccount.tag, sync, skipped) },
         }
       : {}),

@@ -1,4 +1,4 @@
-import { toDecimal, toWords, withIds } from '../../../src/services/fistfulUploads/bankFacts';
+import { negate, toDecimal, toWords, withIds } from '../../../src/services/fistfulUploads/bankFacts';
 
 describe('bank facts', () => {
   it.each([
@@ -15,6 +15,8 @@ describe('bank facts', () => {
     [NaN, undefined],
   ])('spells %s as %s', (value, text) => expect(toDecimal(value)).toBe(text));
 
+  it('turns an amount around', () => expect(['5', '-5', '0'].map(negate)).toEqual(['-5', '5', '0']));
+
   it('keeps words as they are, and knows empty ones', () => {
     expect([' A  B ', '', '  ', null, 5].map(toWords)).toEqual(['A  B', undefined, undefined, undefined, '5']);
     expect(toWords('x'.repeat(600))).toHaveLength(500);
@@ -29,6 +31,19 @@ describe('bank facts', () => {
       ['a#2', 'bank'],
       ['b', 'bank'],
     ]);
+  });
+
+  it('tells rows apart by the security they are about', async () => {
+    const about = (security, quantity) => row({ securities: [{ security, ...(quantity ? { quantity } : {}) }] });
+    const rows = await withIds([
+      about({ id: 'x' }),
+      about({ symbol: 'A' }, '1'),
+      about({ symbol: 'A' }, '2'),
+      about({ name: 'Fund' }),
+      about({}),
+      row({ amount: { amount: '1', currency: 'CAD' } }),
+    ]);
+    expect(new Set(rows.map(({ id }) => id)).size).toBe(6);
   });
 
   it('makes the same id every time, whether or not the row has settled, and two for two equal rows', async () => {

@@ -97,7 +97,7 @@ describe('syncAccountsTogether', () => {
 
   describe('transactions to Fistful as well', () => {
     const bankFacts = { describeAccount: vi.fn(), read: vi.fn() };
-    const sent = () => sendAccountWithProgress.mock.calls.map(([, , accountId]) => accountId);
+    const sent = () => sendAccountWithProgress.mock.calls.map(([, , { accountId }]) => accountId);
 
     it('are sent after each account, whatever became of it at Monarch', async () => {
       isSentToFistful.mockReturnValueOnce(true);

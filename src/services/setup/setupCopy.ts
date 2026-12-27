@@ -36,6 +36,8 @@ import {
 /** The shape of the contents that this version writes. It leaves parts in a newer one alone. */
 const FORMAT = 1;
 const MOST_CHANGES_PER_SAVE = 100;
+/** Raised when this version keeps a part that earlier ones left out, so that a browser asks for everything once more */
+const PARTS_VERSION = 2;
 /** Each round takes in what somebody else saved in between */
 const MOST_ROUNDS = 5;
 
@@ -51,6 +53,8 @@ interface Agreement {
   /** Whose copy it is. Somebody else who signs in here has their own. */
   personId: string;
   revision: number;
+  /** Which `PARTS_VERSION` took in everything up to the revision */
+  partsVersion?: number;
   generation: number;
   /** By the id that Fistful has for them */
   parts: Record<string, AgreedPart>;
@@ -89,6 +93,7 @@ export class OldSetupKeyError extends Error {
 const startOver = (personId: string): Agreement => ({
   personId,
   revision: 0,
+  partsVersion: PARTS_VERSION,
   generation: 0,
   parts: {},
 });
@@ -329,8 +334,10 @@ async function exchange(personId: string, lock: SetupLock | null): Promise<void>
     if (!agreement) return;
     if (agreement.personId !== personId) throw new OtherPersonError();
     dropLostParts(agreement);
+    // Without the key the new part stays closed, so it is asked for again then
+    const isUpToDate = agreement.partsVersion === PARTS_VERSION;
 
-    const stored = await readStoredSetup(agreement.revision);
+    const stored = await readStoredSetup(isUpToDate ? agreement.revision : 0);
     if (lock) checkGeneration(lock, stored.generation);
     if (stored.generation !== agreement.generation) {
       // The locked parts of the old key are gone from Fistful
@@ -346,7 +353,7 @@ async function exchange(personId: string, lock: SetupLock | null): Promise<void>
       ...takeIn(agreement, incoming).filter(({ name }) => !known.some((one) => one.name === name)),
     ];
     // Without the key some of it was left out, so it has to be asked for again
-    if (lock) agreement.revision = stored.revision;
+    if (lock) Object.assign(agreement, { revision: stored.revision, partsVersion: PARTS_VERSION });
     // Before anything waits: what was taken in has replaced this browser's choices
     writeAgreement(agreement);
 
@@ -370,6 +377,8 @@ async function exchange(personId: string, lock: SetupLock | null): Promise<void>
     }
     // Otherwise somebody else saved in between, and the next round takes that in
     if (lock && result.revision === stored.revision + 1) agreement.revision = result.revision;
+    // It should have been taken in already. Asking for everything ends the disagreement
+    if (result.changed.some(({ version }) => version <= stored.revision)) agreement.revision = 0;
     writeAgreement(agreement);
   }
   throw new Error('The setup kept changing on both sides');
