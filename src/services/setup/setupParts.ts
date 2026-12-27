@@ -100,9 +100,17 @@ export const getSetupKeys = (): string[] =>
     .flatMap(({ storageKeys }) => [storageKeys?.config, storageKeys?.accountsList])
     .filter((key) => typeof key === 'string');
 
+const nameOf = ({ displayName, accountKeyName }: IntegrationManifest, account: Contents, id: string): string => {
+  // Only for an account with an id, which is kept in here
+  const source = account[accountKeyName] as Contents;
+  return `${displayName}, ${String(source.nickname ?? source.displayName ?? source.name ?? id)}`;
+};
+
 export interface AccountRecord {
   institution: string;
   accountId: string;
+  /** In words for the user */
+  name: string;
   /** Whether this browser knows something about its uploads that Fistful does not */
   isUntold: boolean;
 }
@@ -124,7 +132,7 @@ export function listRecords(whose: SetupOwner | null): AccountRecord[] {
         ? uploads.some((upload) => !isRecord(upload) || !upload.isShared) ||
           state.toSettle.length + state.toForget.length > 0
         : uploads.length > 0;
-      return [{ institution: manifest.id, accountId, isUntold }];
+      return [{ institution: manifest.id, accountId, name: nameOf(manifest, account, accountId), isUntold }];
     }),
   );
 }

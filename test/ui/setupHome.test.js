@@ -90,6 +90,12 @@ describe('a browser that stores none of the setup', () => {
   }
 
   const finishInWindow = () => fistful.finishInWindow(addresses.at(-1));
+  /** Something that Fistful has not heard of yet */
+  const uploadUntold = (browser, id) => {
+    const accounts = JSON.parse(browser.questrade_accounts_list);
+    accounts[0].uploadedTransactions.unshift(upload(id));
+    browser.questrade_accounts_list = JSON.stringify(accounts);
+  };
   const stored = (browser) =>
     Object.keys(browser).filter((key) => /questrade|rogersbank|setup_copy/.test(key) && !key.includes('sync_lock'));
 
@@ -139,13 +145,15 @@ describe('a browser that stores none of the setup', () => {
     });
 
     it('first tells Fistful what only this browser knew of uploads', async () => {
-      expect(fistful.batches.size).toBe(0);
-      await remove();
       expect(fistful.batches.size).toBe(1);
+      uploadUntold(laptop, 't2');
+      await remove();
+      expect(fistful.batches.size).toBe(2);
       const other = await openPage(desktop);
       await turnOn(other);
       await sync(other);
-      expect(other.accounts.getAccountData('questrade', '1').uploadedTransactions).toMatchObject([{ id: 't1' }]);
+      const { uploadedTransactions } = other.accounts.getAccountData('questrade', '1');
+      expect(uploadedTransactions.map(({ id }) => id).sort()).toEqual(['t1', 't2']);
     });
 
     // After a new key Fistful has no record, whatever this browser told it before
@@ -209,6 +217,7 @@ describe('a browser that stores none of the setup', () => {
           await other.loadSetupForSync();
           await other.startAccountTurn('questrade', '1');
           fistful.use(laptop);
+          uploadUntold(laptop, 't2');
         },
         'Another browser',
       ],
@@ -227,6 +236,7 @@ describe('a browser that stores none of the setup', () => {
       [
         'Fistful gives something else back',
         () => {
+          uploadUntold(laptop, 't2');
           fistful.state.before = (what) => {
             if (what === 'PUT accounts/turns')
               fistful.parts.set('settings-questrade', {

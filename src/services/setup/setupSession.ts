@@ -12,6 +12,7 @@ import { STORAGE } from '../../core/config';
 import { browserStorage, getSetupOnlyOnFistful, onSetupChange } from '../../core/storageAdapter';
 import toast from '../../ui/toast';
 import { getFistfulConnection, isFistfulEnabled } from '../fistful';
+import { startAccountTurn } from './accountTurn';
 import { isFromThisHousehold } from './household';
 import {
   acceptNewSetupKey,
@@ -27,7 +28,7 @@ import {
   startSetupCopy,
   updateSetupCopy,
 } from './setupCopy';
-import { hasUntoldRecords, readAccountContents } from './setupParts';
+import { hasUntoldRecords, listRecords, readAccountContents } from './setupParts';
 import { createHandover, type SetupLock } from './setupLock';
 
 /** The window is mostly done at once. Later the user is reading or signing in there. */
@@ -38,6 +39,7 @@ const WINDOW_TIMEOUT_MS = 10 * 60 * 1000;
 /** Settings often change several at a time */
 const SAVE_DELAY_MS = 2000;
 const RETRY_MS = 30 * 1000;
+const RECORDS_AT_ONCE = 5;
 
 let lock: SetupLock | null = null;
 /** The user said that the setup is right for the Monarch household, so this page does not ask again */
@@ -98,10 +100,38 @@ async function run<T>(update: (personId: string) => Promise<T>): Promise<T | nul
 }
 
 /**
- * Unless it is on, nothing was taken in or saved. otherHousehold: the user has
- * to say whether to go on. noMonarch: Monarch has to be open to find that out.
+ * Tell Fistful what this browser has uploaded so far, for every account and not
+ * only the one that syncs. Another browser gets all accounts, so it would
+ * upload the others again.
+ * @returns What went wrong with the first account that failed, in words for the user, or null when Fistful has all of it.
+ * The others are saved all the same, and none holds its turn any more.
  */
-export type TurnedOn = 'on' | 'otherHousehold' | 'noMonarch' | 'failed';
+async function shareRecords(next: SharedSetup): Promise<string | null> {
+  let problem: string | null = null;
+  const untold = listRecords({ owner: next.owner, generation: next.lock.generation ?? 0 }).filter(
+    ({ isUntold }) => isUntold,
+  );
+  async function shareNext(): Promise<void> {
+    for (let record = untold.shift(); record; record = untold.shift()) {
+      try {
+        const turn = await startAccountTurn(record.institution, record.accountId, next);
+        await turn?.finish();
+      } catch (error) {
+        debugLog('Could not save what was uploaded for an account:', error);
+        problem ??= `${record.name}: ${(error as Error).message}`;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: RECORDS_AT_ONCE }, shareNext));
+  return problem;
+}
+
+/**
+ * Unless it is on, no setting was taken in or saved. otherHousehold: the user has
+ * to say whether to go on. noMonarch: Monarch has to be open to find that out.
+ * problem: what is in the way, in words for the user.
+ */
+export type TurnedOn = 'on' | 'otherHousehold' | 'noMonarch' | 'failed' | { problem: string };
 
 /**
  * Turn it on, with the key that has just come
@@ -113,11 +143,15 @@ export async function turnOnSetupCopy(anyway = false): Promise<TurnedOn> {
   isAnyHouseholdFine ||= anyway;
   return (
     (await run(async (personId): Promise<TurnedOn> => {
+      // Also says which of the user's keys this is
+      const accounts = await readAccountsOnFistful(key);
       if (!isAnyHouseholdFine) {
-        const accounts = await readAccountsOnFistful(key);
         const isKnown = await isFromThisHousehold(accounts).catch(() => null);
         if (!isKnown) return isKnown === null ? 'noMonarch' : 'otherHousehold';
       }
+      // First, so that no browser ever gets an account without its record
+      const problem = await shareRecords({ lock: key, owner: personId });
+      if (problem) return { problem };
       await startSetupCopy(personId, key);
       return 'on';
     })) ?? 'failed'
@@ -179,6 +213,9 @@ export async function loadSetup(): Promise<Loaded> {
     if (!lock || !connection?.setupOwner) return 'locked';
     const next = { lock, owner: connection.setupOwner };
     await updateSetupCopy(next.owner, next.lock);
+    // Left by versions that told only of the account that synced, or because the user made a new key
+    // An account that fails is tried again with the next sync
+    await shareRecords(next);
     shared = next;
     return 'ready';
   } catch (error) {
