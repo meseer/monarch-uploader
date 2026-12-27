@@ -23,12 +23,11 @@ that the user answered the first offer.
 fistful.app, both without cookies and never in one message:
 
 - Once a day a random number, the script's version, and whether somebody is
-  signed in, so that devices can be counted. The first offer and the settings
-  say so.
+  signed in, so that devices can be counted. The privacy page, linked from the
+  first offer and the settings, says so.
 - After a sync the bank, the result, the time, how many accounts and
   transactions, and a word for where it failed. Never a name, an amount or an
-  error message. It starts with the sync after the one that shows a note about
-  it, and a switch in the settings turns it off.
+  error message. "Share diagnostics" in the settings turns it off.
 
 ## Consequences
 

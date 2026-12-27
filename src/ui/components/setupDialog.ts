@@ -11,16 +11,14 @@ import { closeWindow, createButton, createPlainButton, openConnectWindow } from 
 import { createDialogStatus, showOfferDialog } from './offerDialog';
 import { runAsync } from '../handleAsync';
 
-export const FINISH_IN_WINDOW = 'Finish in the window that opened';
-export const GETTING_SETUP = 'Getting your setup';
-export const OTHER_HOUSEHOLD =
-  'None of the accounts in your setup are in this Monarch. Is another household signed in there?';
-const POPUP_BLOCKED = 'Popup blocked. Please allow popups for this site and try again.';
-const OTHER_PERSON = 'Somebody else is signed in to Fistful in this browser. Sign in there as yourself first';
+export const FINISH_IN_WINDOW = 'Continue in the new window';
+export const GETTING_SETUP = 'Syncing your settings';
+export const OTHER_HOUSEHOLD = 'Your synced accounts are not in this Monarch household.';
+const POPUP_BLOCKED = 'Popup blocked. Allow popups and try again.';
+const OTHER_PERSON = 'Another person is signed in to Fistful. Sign in to your account first.';
 const QUESTIONS: Record<SyncQuestion, string> = {
   otherHousehold: OTHER_HOUSEHOLD,
-  newKey:
-    'Your setup has a new key, so the record of what was uploaded is gone. This sync could send some transactions to Monarch again',
+  newKey: 'Your upload history was reset. Past transactions may upload again.',
 };
 const BLUE = '#0073b1';
 
@@ -110,7 +108,7 @@ export async function waitForSetup(
     async function waitFor(key: Promise<boolean>, signal: AbortSignal): Promise<void> {
       show(
         createDialogStatus(finishInWindow, 'neutral'),
-        createButton(`${id}-again`, 'Open the window again', BLUE, unlock),
+        createButton(`${id}-again`, 'Reopen window', BLUE, unlock),
         createCancel(),
       );
       const hasCome = await key;

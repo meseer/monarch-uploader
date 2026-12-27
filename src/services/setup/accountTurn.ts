@@ -60,19 +60,16 @@ function describeWait(seconds: number): string {
 function explain(error: unknown): Error {
   const type = error instanceof FistfulRefusedError ? error.type : null;
   const messages: Record<string, string> = {
-    changed_elsewhere:
-      'Another browser took over this account in the meantime, so nothing was uploaded. Please sync again.',
-    key_changed: 'Your setup has a new key, so nothing was uploaded. Please sync again to unlock it.',
-    signed_out: 'You are signed out of Fistful, so nothing was uploaded. Please sync again to sign in.',
-    slow_down: 'Fistful takes no more changes today, so nothing was uploaded. Please try again tomorrow.',
-    version_retired:
-      'Please update Monarch Uploader. Fistful does not work with this version any more, so nothing was uploaded.',
-    too_large: "Fistful has no room left for this account's record of uploads, so nothing was uploaded.",
+    changed_elsewhere: 'Another browser is uploading this account. Nothing was uploaded here.',
+    key_changed: 'Settings are locked. Nothing was uploaded. Sync again to unlock.',
+    signed_out: 'Signed out of Fistful. Nothing was uploaded. Sync again to sign in.',
+    slow_down: 'Daily limit reached. Nothing was uploaded. Try again tomorrow.',
+    version_retired: 'Update Monarch Uploader to continue. Nothing was uploaded.',
+    too_large: 'Upload history is full for this account. Nothing was uploaded.',
   };
-  return new Error(
-    messages[type ?? ''] ?? "Fistful can't be reached, so nothing was uploaded. Please try again later.",
-    { cause: error },
-  );
+  return new Error(messages[type ?? ''] ?? "Can't reach Fistful. Nothing was uploaded. Try again later.", {
+    cause: error,
+  });
 }
 
 const toChunks = <T>(list: T[]): T[][] =>
@@ -95,9 +92,7 @@ const strip = ({ id, date, merchant }: StoredTransaction): StoredTransaction => 
 export async function startAccountTurn(integrationId: string, accountId: string): Promise<AccountTurn | null> {
   // Another tab removed it after this sync had started. Without its settings a balance could get the wrong sign
   if (isSetupMissing()) {
-    throw new Error(
-      'Your setup was removed from this browser in another tab, so nothing was uploaded. Please sync again.',
-    );
+    throw new Error('Settings were removed in another tab. Nothing was uploaded. Sync again.');
   }
   const shared = getSharedSetup();
   if (!shared) return null;
@@ -209,8 +204,8 @@ export async function startAccountTurn(integrationId: string, accountId: string)
   });
   if (!answer.yours) {
     throw new Error(
-      `Another browser${answer.browser ? ` (${answer.browser})` : ''} is syncing this account. ` +
-        `Wait for it to finish, or try again ${describeWait(answer.secondsLeft)} if it has stopped.`,
+      `Another browser${answer.browser ? ` (${answer.browser})` : ''} is uploading this account. ` +
+        `Try again ${describeWait(answer.secondsLeft)}.`,
     );
   }
 

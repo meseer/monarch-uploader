@@ -24,6 +24,10 @@ import { describeOutcome, setUpWorld } from './parityWorld';
 
 vi.mock('../../../src/api/monarch');
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
+vi.mock('../../../src/api/fistful', async (importOriginal) => ({
+  ...(await importOriginal()),
+  sendSyncOutcome: vi.fn(),
+}));
 vi.mock('../../../src/ui/components/fistfulOffer', () => ({
   offerFistfulBeforeFirstSync: vi.fn(),
   showFistfulDuringSync: vi.fn(async () => {}),

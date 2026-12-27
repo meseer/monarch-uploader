@@ -85,7 +85,7 @@ describe('setup copy', () => {
       await wait(() => byId('setup-copy-offer-continue'));
       press('setup-copy-offer-continue');
       expect(addresses[0]).toMatch(/^https:\/\/fistful\.app\/connect#[0-9a-f]{64}$/);
-      expect(byId('fistful-status').textContent).toContain('Your sync starts after that');
+      expect(byId('fistful-status').textContent).toContain('Continue in the new window');
       finishInWindow();
       await sync;
       expect(isSaved()).toBe(true);
@@ -153,7 +153,7 @@ describe('setup copy', () => {
       fistful.state.before = (what) => {
         if (what === 'GET setup') throw new Error('broken');
       };
-      await wait(() => byId('fistful-status')?.textContent.includes('could not be saved'));
+      await wait(() => byId('fistful-status')?.textContent.includes('Sync failed'));
       press('setup-copy-offer-skip');
       await sync;
     });
@@ -174,7 +174,7 @@ describe('setup copy', () => {
     it('is turned on and off there', async () => {
       await turnOnInSettings();
       expect(isSaved()).toBe(true);
-      expect(byId('setup-copy-status').textContent).toMatch(/Fistful keeps your setup.*Last saved/);
+      expect(byId('setup-copy-status').textContent).toMatch(/Cross-device sync.*Last synced/);
       press('setup-copy-turn-off');
       await wait(() => byId('setup-copy-turn-on'));
       expect(browser[STORAGE.FISTFUL_SETUP_COPY]).toBeUndefined();
@@ -238,7 +238,7 @@ describe('setup copy', () => {
       open({});
       const sync = offerSetupCopyBeforeSync();
       await wait(() => byId('setup-copy-offer-title'));
-      expect(byId('setup-copy-offer-title').textContent).toContain('Get your setup from your other browser');
+      expect(byId('setup-copy-offer-title').textContent).toContain('Restore your settings');
       press('setup-copy-offer-continue');
       finishInWindow();
       await sync;
@@ -258,9 +258,9 @@ describe('setup copy', () => {
       await wait(() => byId('setup-differences-keep'));
       expect(lines()).toEqual([
         'Questrade: settings',
-        'Questrade: category choices',
+        'Questrade: category mappings',
         'Questrade: other mappings',
-        'Questrade, TFSA: goes to Account m1 now, here it went to Account m2',
+        'Questrade, TFSA: Account m1 (synced), Account m2 (this browser)',
       ]);
       press('setup-differences-keep');
       await sync;
@@ -284,7 +284,7 @@ describe('setup copy', () => {
       [
         'the save fails',
         async (sync) => {
-          await wait(() => byId('fistful-status')?.textContent.includes('could not be saved'));
+          await wait(() => byId('fistful-status')?.textContent.includes('Sync failed'));
           fistful.state.before = null;
           press('setup-copy-offer-continue');
           finishInWindow();
@@ -331,7 +331,7 @@ describe('setup copy', () => {
       open({ questrade_config: settings(3), questrade_accounts_list: accounts('m1', { syncEnabled: false }) });
       await turnOnInSettings();
       await wait(() => byId('setup-differences-list'));
-      expect(lines()).toEqual(['Questrade, TFSA: its settings']);
+      expect(lines()).toEqual(['Questrade, TFSA: settings']);
     });
 
     describe('and another Monarch household', () => {
@@ -376,7 +376,7 @@ describe('setup copy', () => {
       getFilteredAccounts.mockRejectedValue(new Error('signed out'));
       open({});
       join();
-      await wait(() => byId('fistful-status')?.textContent.includes("Monarch can't be reached"));
+      await wait(() => byId('fistful-status')?.textContent.includes('Sign in to Monarch'));
       expect(browser.questrade_accounts_list).toBeUndefined();
       press('setup-copy-offer-skip');
     });
@@ -472,7 +472,7 @@ describe('setup copy', () => {
         await lockAgain();
         openSetupForSync();
         const sync = openSetupBeforeSync();
-        await wait(() => byId('fistful-status')?.textContent.includes('Your sync starts after that'));
+        await wait(() => byId('fistful-status')?.textContent.includes('Continue in the new window'));
         press('setup-sync-again');
         expect(window.open).toHaveBeenCalledTimes(3);
         finishInWindow();
@@ -494,7 +494,7 @@ describe('setup copy', () => {
       it('does not start while Fistful is out of reach, and can be tried again', async () => {
         fistful.state.isDown = true;
         const sync = openSetupBeforeSync();
-        await wait(() => byId('fistful-status')?.textContent.includes('Nothing was synced'));
+        await wait(() => byId('fistful-status')?.textContent.includes('Nothing was uploaded'));
         expect(getSharedSetup()).toBeNull();
         fistful.state.isDown = false;
         press('setup-sync-retry');

@@ -13,7 +13,7 @@ import {
 import { createAccountLine } from './fistfulAccount';
 import {
   createButton,
-  createCountNote,
+  createPrivacyNote,
   createGoogleButton,
   createPasskeyButton,
   createStatus,
@@ -80,7 +80,7 @@ async function showWhoIsSignedIn(body: HTMLElement): Promise<void> {
       return;
     }
     body.replaceChildren(
-      createStatus('Fistful could not be reached', 'error'),
+      createStatus("Can't reach Fistful.", 'error'),
       createButton('fistful-retry-button', 'Try again', '#0073b1', () => showWhoIsSignedIn(body)),
     );
   }
@@ -88,14 +88,10 @@ async function showWhoIsSignedIn(body: HTMLElement): Promise<void> {
 
 /** Render the Fistful section. Asks Fistful who is signed in only if somebody signed in here before. */
 export function renderFistfulSection(container: HTMLElement): void {
-  const section = createSection(
-    'Fistful',
-    FISTFUL_LOGO,
-    'Optional. Once you sign in, it can save your settings, accounts and mappings for your other browsers. Your uploads to Monarch stay as they are',
-  );
+  const section = createSection('Fistful', FISTFUL_LOGO, 'Optional account for cross-device sync');
   const body = document.createElement('div');
   body.id = 'settings-fistful-container';
-  section.append(body, createSyncSharingSetting(), createCountNote());
+  section.append(body, createSyncSharingSetting(), createPrivacyNote());
   container.appendChild(section);
   if (isFistfulEnabled()) runAsync(showWhoIsSignedIn(body), 'Could not tell who is signed in to Fistful');
   else showSignedOut(body);

@@ -4,8 +4,7 @@ import { syncAccountsTogether } from '../../../src/services/common/multiAccountS
 import { prepareAccountForSync, syncAccount } from '../../../src/services/common/syncOrchestrator';
 import { closeAccountWithProgress, reportClosures } from '../../../src/services/common/accountClosure';
 import { showProgressDialog } from '../../../src/ui/components/progressDialog';
-import { isSyncSharingKnown, shareSyncOutcome } from '../../../src/services/syncReport';
-import { showSyncSharingNote } from '../../../src/ui/components/syncSharing';
+import { shareSyncOutcome } from '../../../src/services/syncReport';
 import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../../src/ui/components/fistfulOffer';
 
 vi.mock('../../../src/core/utils', async (importOriginal) => ({
@@ -26,9 +25,7 @@ vi.mock('../../../src/ui/components/setupCopy', () => ({
   openSetupBeforeSync: vi.fn(() => Promise.resolve(true)),
   saveSetupAfterSync: vi.fn(async () => {}),
 }));
-vi.mock('../../../src/ui/components/syncSharing', () => ({ showSyncSharingNote: vi.fn() }));
 vi.mock('../../../src/services/syncReport', () => ({
-  isSyncSharingKnown: vi.fn(),
   shareSyncOutcome: vi.fn(async () => {}),
 }));
 vi.mock('../../../src/services/common/accountClosure', () => ({
@@ -53,7 +50,6 @@ const prepared = (id) => ({
 function mockDialog() {
   const dialog = {
     addCorner: vi.fn(),
-    addNote: vi.fn(),
     isCancelled: vi.fn(() => false),
     hideCancel: vi.fn(),
     showSummary: vi.fn(),
@@ -84,7 +80,6 @@ describe('syncAccountsTogether', () => {
     showFistfulDuringSync.mockResolvedValue(undefined);
     prepareAccountForSync.mockImplementation(async ({ account }) => prepared(account.accountId));
     syncAccount.mockResolvedValue({ success: true, message: 'ok', uploadedCount: 2 });
-    isSyncSharingKnown.mockReturnValue(true);
   });
 
   it('does nothing when the setup on Fistful was not opened', async () => {
@@ -132,11 +127,7 @@ describe('syncAccountsTogether', () => {
       expect(shared()).toEqual([expect.objectContaining({ result: 'cancelled', accounts: 1 })]);
     });
 
-    it('is quiet during the sync that shows the note, and when nothing was synced', async () => {
-      isSyncSharingKnown.mockReturnValue(false);
-      showSyncSharingNote.mockImplementation(() => isSyncSharingKnown.mockReturnValue(true));
-      await run(accountsToSync('a'));
-      expect(showSyncSharingNote).toHaveBeenCalledWith(dialog.addNote);
+    it('is quiet when nothing was synced', async () => {
       prepareAccountForSync.mockResolvedValue({ skipped: true });
       await run(accountsToSync('a'));
       expect(shared()).toEqual([]);

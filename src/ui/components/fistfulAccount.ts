@@ -50,7 +50,7 @@ function createSignOutButton(onSignedOut: () => void): HTMLButtonElement {
       onSignedOut();
     } catch (error) {
       debugLog('Error signing out of Fistful:', error);
-      toast.show('Could not reach Fistful. You are still signed in', 'error');
+      toast.show("Couldn't sign out. Try again.", 'error');
       button.disabled = false;
     }
   });

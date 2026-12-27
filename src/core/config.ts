@@ -33,7 +33,6 @@ export const STORAGE = {
   FISTFUL_SETUP_PROOF: 'fistful_setup_proof', // Since when, and on how many days, the copy on Fistful was the same after a sync
   FISTFUL_SETUP_COPY: 'fistful_setup_copy', // What this browser's setup and its copy on Fistful agreed on last. Only there when it is on
   SYNC_SHARING_OFF: 'sync_sharing_off', // The user does not want to share how syncs went
-  SYNC_SHARING_KNOWN: 'sync_sharing_known', // The user could read that it is shared
   // Experimental: override the columnMapping key used for the Owner CSV column.
   // Set to '' to omit the Owner column from the mapping entirely.
   MONARCH_CSV_OWNER_KEY: 'monarch_csv_owner_key',

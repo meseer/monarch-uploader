@@ -20,7 +20,7 @@ import { createDialogStatus, showOfferDialog } from './offerDialog';
 import { createAccountMenu } from './fistfulAccount';
 import {
   createButton,
-  createCountNote,
+  createPrivacyNote,
   createGoogleButton,
   createPasskeyButton,
   signIn,
@@ -28,10 +28,9 @@ import {
 } from './fistfulSignIn';
 import { FINISH_IN_WINDOW, GETTING_SETUP } from './setupDialog';
 
-// Before the sign-in, nobody knows whether Fistful keeps this person's setup already
-const TITLE = 'Your setup on all your devices';
-const TEXT =
-  'Once you sign in, Fistful can save your settings, accounts and mappings for your other browsers. This is being switched on step by step. Your uploads to Monarch stay as they are.';
+// Before the sign-in, nobody knows whether this person has it already
+const TITLE = 'Sync across devices';
+const TEXT = 'Sign in to sync your settings, accounts and category mappings. Rolling out gradually.';
 const UPDATE_NEEDED = 'Update Monarch Uploader to use Fistful';
 const BLUE = '#0073b1';
 const GRAY = '#6c757d';
@@ -43,7 +42,7 @@ const CHECK_TIMEOUT_MS = 3000;
 /** Show the offer, and wait until the user has signed in or skips it */
 function askInDialog(): Promise<void> {
   return showOfferDialog(
-    { id: 'fistful-first-offer', title: TITLE, text: TEXT, footer: createCountNote() },
+    { id: 'fistful-first-offer', title: TITLE, text: TEXT, footer: createPrivacyNote() },
     ({ show, createSkip, finish, nextWait }) => {
       function showChoice(): void {
         show(
@@ -57,8 +56,8 @@ function askInDialog(): Promise<void> {
         const signal = nextWait();
         const showWait = (): void =>
           show(
-            createDialogStatus(`${FINISH_IN_WINDOW}. Your sync starts after that`, 'neutral'),
-            createButton('fistful-first-offer-again', 'Open the window again', BLUE, () => start(way)),
+            createDialogStatus(FINISH_IN_WINDOW, 'neutral'),
+            createButton('fistful-first-offer-again', 'Reopen window', BLUE, () => start(way)),
             createSkip(),
           );
         const result = await signIn(signal, showWait, way);
@@ -125,7 +124,7 @@ function showAccount(corner: HTMLElement, connection: FistfulConnection): void {
 async function signInFromCorner(corner: HTMLElement): Promise<void> {
   const wait = new AbortController();
   const showCancel = (): void => {
-    const cancel = createButton('fistful-offer-cancel', 'Cancel sign-in', GRAY, () => wait.abort());
+    const cancel = createButton('fistful-offer-cancel', 'Cancel', GRAY, () => wait.abort());
     cancel.style.padding = '6px 12px';
     corner.replaceChildren(cancel);
   };

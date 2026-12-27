@@ -17,15 +17,15 @@ import { hasUntoldRecords, listRecords } from './setupParts';
 import { getSharedSetup, loadSetup, type Loaded } from './setupSession';
 
 const PROBLEMS: Record<Exclude<Loaded, 'ready'>, string> = {
-  locked: 'Your setup is locked. Please unlock it first',
-  unreachable: "Fistful can't be reached. Please try again later",
-  otherPerson: 'Somebody else is signed in to Fistful',
+  locked: 'Unlock your settings first.',
+  unreachable: "Can't reach Fistful. Try again later.",
+  otherPerson: 'Another person is signed in to Fistful. Sign in to your account first.',
 };
-const SYNC_RUNNING = 'A sync is running in this browser. Please try again when it is done';
-const NOT_THE_SAME = 'Your setup changed a moment ago. Please try again';
-const NOT_KEPT = 'This browser could not store that your setup is on Fistful, so nothing was removed';
-const UPDATE_NEEDED = 'Update Monarch Uploader first. Some of your setup was saved by a newer version';
-const NO_RECOVERY_CODE = 'Make a recovery code on fistful.app first. Without one, a lost passkey would lose your setup';
+const SYNC_RUNNING = 'An upload is running. Try again when it is done.';
+const NOT_THE_SAME = 'Settings just changed. Try again.';
+const NOT_KEPT = "Couldn't remove the local copy.";
+const UPDATE_NEEDED = 'Update Monarch Uploader first.';
+const NO_RECOVERY_CODE = 'Create a recovery code on fistful.app first.';
 
 /** Put this browser's record of uploads together with Fistful's */
 async function mergeRecords(isIncluded: (record: { isUntold: boolean }) => boolean): Promise<void> {

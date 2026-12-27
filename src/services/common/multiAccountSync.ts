@@ -14,9 +14,8 @@ import { withReadCache } from '../../core/readCache';
 import { showProgressDialog } from '../../ui/components/progressDialog';
 import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../ui/components/fistfulOffer';
 import { offerSetupCopyBeforeSync, openSetupBeforeSync, saveSetupAfterSync } from '../../ui/components/setupCopy';
-import { showSyncSharingNote } from '../../ui/components/syncSharing';
 import { ACCOUNT_STATUS } from '../../core/config';
-import { isSyncSharingKnown, shareSyncOutcome, type SyncProblem } from '../syncReport';
+import { shareSyncOutcome, type SyncProblem } from '../syncReport';
 import {
   CLOSE_STEP,
   closeAccountWithProgress,
@@ -195,7 +194,6 @@ async function runTasks(
   showFistfulDuringSync(progressDialog.addCorner, askedAboutFistful).catch((error) =>
     debugLog('Could not offer Fistful during the sync:', error),
   );
-  showSyncSharingNote(progressDialog.addNote);
   shownSkipped.forEach(({ accountId }) => progressDialog.updateProgress(accountId, 'skipped', 'Sync turned off'));
   closures.keptOpen.forEach(({ accountId }) =>
     progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'),
@@ -316,22 +314,17 @@ export async function syncAccountsTogether({
   const prepared = await prepareTasks(params, result);
   // Data is shared only from here on: the dialogs before can stay open for long
   if (prepared.tasks.length === 0) return result;
-  // A sync during which the user first reads about it is not shared yet
-  const isShared = isSyncSharingKnown();
   const startedAt = Date.now();
   const details = await withReadCache(() => runTasks({ ...params, askedAboutFistful }, prepared, result));
-  // Not awaited: the sync is over whatever becomes of this
+  // Neither is awaited: the sync is over whatever becomes of them
   saveSetupAfterSync().catch((error) => debugLog('Could not save the setup after the sync:', error));
-  if (isShared) {
-    // Not awaited: the sync is over whatever becomes of this
-    shareSyncOutcome({
-      institution: integrationId,
-      result: describeResult(result),
-      seconds: Math.round((Date.now() - startedAt) / 1000),
-      accounts: result.success + result.closed,
-      ...details,
-    }).catch((error) => debugLog('Could not share how the sync went:', error));
-  }
+  shareSyncOutcome({
+    institution: integrationId,
+    result: describeResult(result),
+    seconds: Math.round((Date.now() - startedAt) / 1000),
+    accounts: result.success + result.closed,
+    ...details,
+  }).catch((error) => debugLog('Could not share how the sync went:', error));
   return result;
 }
 

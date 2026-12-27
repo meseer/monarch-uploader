@@ -40,9 +40,7 @@ describe('Fistful section of the settings', () => {
     await settle();
     const button = byId('fistful-sign-in-button');
     expect(button.textContent.trim()).toBe('Sign in with Google');
-    expect(byId('settings-fistful-container').parentElement.textContent).toContain(
-      'Once a day, this device sends Fistful a random number',
-    );
+    expect(byId('settings-fistful-container').parentElement.textContent).toContain('Privacy');
     expect(
       button.compareDocumentPosition(byId('settings-log-level-select')) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -83,7 +81,7 @@ describe('Fistful section of the settings', () => {
         'fistfulConnect',
         expect.any(String),
       );
-      expect(status()).toContain('Finish in the window');
+      expect(status()).toContain('Continue in the new window');
       finish(CONNECTION);
       await settle();
       expect(popup.close).toHaveBeenCalled();
@@ -168,7 +166,7 @@ describe('Fistful section of the settings', () => {
       await settle();
       expect(status()).toBe('Signed in as Sam Maple');
       expect(byId('fistful-sign-out-button').disabled).toBe(false);
-      expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('still signed in'), 'error');
+      expect(toast.show).toHaveBeenCalledWith(expect.stringContaining("Couldn't sign out"), 'error');
     });
 
     it('asks for an update when Fistful has retired this version', async () => {
@@ -183,7 +181,7 @@ describe('Fistful section of the settings', () => {
       fistful.getFistfulConnection.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(CONNECTION);
       renderFistfulSection(container);
       await settle();
-      expect(status()).toBe('Fistful could not be reached');
+      expect(status()).toBe("Can't reach Fistful.");
       byId('fistful-retry-button').click();
       await settle();
       expect(status()).toBe('Signed in as Sam Maple');
