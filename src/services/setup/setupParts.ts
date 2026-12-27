@@ -101,8 +101,9 @@ export const getSetupKeys = (): string[] =>
     .filter((key) => typeof key === 'string');
 
 const nameOf = ({ displayName, accountKeyName }: IntegrationManifest, account: Contents, id: string): string => {
-  const source = account[accountKeyName];
-  return `${displayName}, ${isRecord(source) ? String(source.nickname ?? source.displayName ?? source.name ?? id) : id}`;
+  // Only for an account with an id, which is kept in here
+  const source = account[accountKeyName] as Contents;
+  return `${displayName}, ${String(source.nickname ?? source.displayName ?? source.name ?? id)}`;
 };
 
 export interface AccountRecord {
