@@ -1,0 +1,10 @@
+# gaffer reads this from main.
+review:
+  # Always get the strict review. gaffer goes by file names, and these don't show what is at stake:
+  # who is signed in to Fistful, what was uploaded already, and removing the browser's own copy.
+  high_risk:
+    - src/api/fistful*
+    - src/core/storageAdapter.ts
+    - src/services/common/transactionUpload.ts
+    - src/services/fistful.ts
+    - src/services/setup/*
