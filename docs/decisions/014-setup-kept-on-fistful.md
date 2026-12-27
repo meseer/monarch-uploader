@@ -108,6 +108,9 @@ part of the setup: it has its own rules (ADR-013).
 
 - Whoever can read the script's storage and is signed in to Fistful in that browser
   can read the synced setup. Before, the same storage held the setup itself.
+- A browser that was unlocked stays so when the user removes the passkey or recovery
+  code it was unlocked with. Disconnecting it, or signing out of all other browsers,
+  locks it: the script forgets the key as soon as Fistful no longer knows the browser.
 - A window opens at the first sync in a browser, and the sync waits for it.
 - A version that finds parts in a newer shape leaves them alone and asks for an
   update.
