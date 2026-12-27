@@ -118,7 +118,7 @@ async function shareRecords(next: SharedSetup): Promise<string | null> {
         await turn?.finish();
       } catch (error) {
         debugLog('Could not save what was uploaded for an account:', error);
-        problem ??= `${record.name}: ${error instanceof Error ? error.message : String(error)}`;
+        problem ??= `${record.name}: ${(error as Error).message}`;
       }
     }
   }

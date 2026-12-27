@@ -143,7 +143,15 @@ describe('setup copy', () => {
       expect(whatWasSaved()).toContain('PUT accounts/batches');
     });
 
-    it('that can not be saved keeps cross-device sync off', async () => {
+    it.each([
+      [{ nickname: 'World Elite' }, 'World Elite'],
+      [{ displayName: 'Rogers Mastercard' }, 'Rogers Mastercard'],
+      [{ name: 'Card' }, 'Card'],
+      [{}, '9'],
+    ])('that can not be saved keeps cross-device sync off, and names the account %j', async (names, shown) => {
+      const [stored] = JSON.parse(browser.rogersbank_accounts_list);
+      Object.assign(stored.rogersbankAccount, names);
+      browser.rogersbank_accounts_list = JSON.stringify([stored]);
       fistful.state.before = (what) => {
         fistful.state.isDown ||= what === 'PUT accounts/turns';
       };
@@ -151,7 +159,7 @@ describe('setup copy', () => {
       press('setup-copy-turn-on');
       finishInWindow();
       await wait(() => byId('setup-copy-turn-on'));
-      expect(byId('fistful-status').textContent).toContain("Rogers Bank, 9: Can't reach Fistful");
+      expect(byId('fistful-status').textContent).toContain(`Rogers Bank, ${shown}: Can't reach Fistful`);
       expect(fistful.parts.size).toBe(0);
       expect(browser[STORAGE.FISTFUL_SETUP_COPY]).toBeUndefined();
     });
