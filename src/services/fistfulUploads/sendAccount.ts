@@ -19,8 +19,8 @@ export interface SendResult {
   changed: number;
 }
 
-/** Split by count and by size. No row is cut. */
-function split<T>(rows: T[], most: number): T[][] {
+/** Split into steps by count and by size. No row is cut. */
+export function split<T>(rows: T[], most: number): T[][] {
   const steps: T[][] = [];
   let size = 0;
   for (const row of rows) {

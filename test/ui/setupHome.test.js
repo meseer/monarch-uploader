@@ -2,7 +2,8 @@ import { webcrypto } from 'node:crypto';
 import { STORAGE } from '../../src/core/config';
 import { createFakeFistful } from '../helpers/fakeFistful';
 
-vi.mock('../../src/api/monarchAccounts', () => ({
+vi.mock('../../src/api/monarchAccounts', async (load) => ({
+  ...(await load()),
   getFilteredAccounts: vi.fn(async () => [{ id: 'm1' }, { id: 'm2' }]),
 }));
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));

@@ -120,9 +120,10 @@ export async function createSealer(keys: UploadKeys): Promise<Sealer> {
       sealedKey: toHex(joinBytes(new Uint8Array([KEY_FORMAT]), cipherText)),
     },
 
-    async sealAccount({ number, ...shown }) {
+    async sealAccount({ number, continues, ...shown }) {
       const account = await tag(`account|${shown.institution}|${number}`);
-      return { tag: account, lock: await seal(shown, `account|${account}`) };
+      const earlier = continues && (await tag(`account|${continues.institution}|${continues.number}`));
+      return { tag: account, lock: await seal({ ...shown, continues: earlier }, `account|${account}`) };
     },
 
     sealTransactions: (account, rows) =>

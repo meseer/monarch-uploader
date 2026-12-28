@@ -154,6 +154,32 @@ export const hasUntoldRecords = (whose: SetupOwner | null): boolean =>
 /** What is stored about every account in this browser */
 export const readAccountContents = (): Contents[] => getAllManifests().flatMap(readAccounts);
 
+export interface Mapping {
+  /** In words for the user */
+  institution: string;
+  monarchId: string;
+  /** If the institution says so */
+  currency?: string;
+}
+
+/** Which accounts in Monarch this script uploads to */
+export const listMappings = (): Mapping[] =>
+  getAllManifests().flatMap((manifest) =>
+    readAccounts(manifest).flatMap((account) => {
+      const { monarchAccount } = account;
+      if (!isRecord(monarchAccount) || typeof monarchAccount.id !== 'string') return [];
+      const source = account[manifest.accountKeyName];
+      const currency = isRecord(source) ? source.currency : undefined;
+      return [
+        {
+          institution: manifest.displayName,
+          monarchId: monarchAccount.id,
+          ...(typeof currency === 'string' && /^[A-Z]{3}$/.test(currency) ? { currency } : {}),
+        },
+      ];
+    }),
+  );
+
 /** The institution a part belongs to, if this version knows it. A newer one may keep parts for others. */
 function ownerOf(name: string): { manifest: IntegrationManifest; kind: string; accountId: string } | null {
   const [kind, institution, ...rest] = name.split('-');

@@ -9,7 +9,10 @@ import { FistfulRefusedError } from '../../api/fistfulSetup';
 import { debugLog } from '../../core/utils';
 import type { BankFactsReader } from './bankFacts';
 import { sendAccount } from './sendAccount';
-import { getUploadKeys } from './uploadKeys';
+import { getFirstMonth, getMigrated, getUploadKeys } from './uploadKeys';
+
+/** What the history from there goes under */
+export const MONARCH = 'monarch';
 
 export const FISTFUL_STEP = { key: 'fistful', name: 'Fistful upload' };
 
@@ -25,8 +28,8 @@ export const isSentToFistful = (reader: BankFactsReader | null | undefined): boo
   Boolean(reader) && getUploadKeys() !== null;
 
 const PROBLEMS: Record<string, string> = {
-  key_changed: 'Your encryption key has changed. Turn sending transactions off and on in the settings.',
-  not_allowed: 'Sending transactions is not available for your account.',
+  key_changed: 'Your encryption key has changed. Turn transaction sync off and on in the settings.',
+  not_allowed: 'Transaction sync is not available for your account.',
   signed_out: 'Sign in to Fistful in the settings.',
   version_retired: 'Update Monarch Uploader to use Fistful.',
 };
@@ -37,6 +40,7 @@ const describeProblem = (error: Error): string =>
 /**
  * Send one account, and show how it goes. Never throws.
  * @param account - With what the sync knows of it
+ * @param monarchId - Where the sync uploads it to
  */
 export async function sendAccountWithProgress(
   reader: BankFactsReader,
@@ -44,6 +48,7 @@ export async function sendAccountWithProgress(
   { accountId, ...known }: { accountId: string; [field: string]: unknown },
   displayName: string,
   updateStep: UpdateStep,
+  monarchId?: string,
 ): Promise<void> {
   const keys = getUploadKeys();
   if (!keys) return;
@@ -51,8 +56,12 @@ export async function sendAccountWithProgress(
     updateStep(accountId, FISTFUL_STEP.key, status, message);
   update('processing', 'Sending transactions...');
   try {
-    const account = await reader.describeAccount(api as never, accountId, displayName, known);
-    const { added, changed } = await sendAccount(keys, account, (from) => reader.read(api as never, accountId, from));
+    const described = await reader.describeAccount(api as never, accountId, displayName, known);
+    const hasHistory = monarchId !== undefined && getMigrated().get(monarchId)?.finished !== undefined;
+    const account = hasHistory ? { ...described, continues: { institution: MONARCH, number: monarchId } } : described;
+    const { added, changed } = await sendAccount(keys, account, (from) =>
+      reader.read(api as never, accountId, from ?? getFirstMonth(monarchId)),
+    );
     const parts = [...(added > 0 ? [`${added} new`] : []), ...(changed > 0 ? [`${changed} updated`] : [])];
     update('success', parts.join(', ') || 'Up to date');
   } catch (error) {

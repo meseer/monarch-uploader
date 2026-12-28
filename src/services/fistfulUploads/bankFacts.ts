@@ -32,6 +32,10 @@ export interface BankAccount {
   currency: string;
   last4?: string;
   opened?: Day;
+  /** Who holds the account, when the history comes from another app */
+  heldAt?: string;
+  /** The account with its history from another app. The two are shown as one. */
+  continues?: { institution: string; number: string };
 }
 
 export type TransactionKind =
@@ -60,6 +64,24 @@ export interface Security {
   name?: string;
   market?: string;
   currency?: string;
+}
+
+/** What the user had made of a transaction in another app */
+export interface Carried {
+  from: 'monarch';
+  category?: { id: string; name: string; group?: string; type?: 'income' | 'expense' | 'transfer'; icon?: string };
+  tags?: Array<{ id: string; name: string; color?: string }>;
+  notes?: string;
+  hidden?: true;
+  needsReview?: true;
+  recurring?: true;
+  goal?: string;
+  /** Whose it is, if somebody chose that */
+  member?: string;
+  /** The transaction that this is one part of. All parts add up to it. */
+  partOf?: string;
+  /** How many files stayed there */
+  attachments?: number;
 }
 
 export interface BankTransaction {
@@ -92,6 +114,8 @@ export interface BankTransaction {
   bankCategory?: { code?: string; name?: string };
   card?: { holder?: string; last4?: string };
   securities?: Array<{ security: Security; quantity?: Decimal; price?: Money }>;
+  /** Only for history from another app */
+  carried?: Carried;
   /** Extra lines to show */
   details?: Array<{ name: string; value: string }>;
   /** The institution's own record */

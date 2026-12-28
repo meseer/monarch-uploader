@@ -1,0 +1,242 @@
+import { webcrypto } from 'node:crypto';
+import { CompressionStream } from 'node:stream/web';
+import { callMonarchGraphQL } from '../../../src/api/monarch';
+import { registerIntegration } from '../../../src/core/integrationRegistry';
+import { sendAccountWithProgress } from '../../../src/services/fistfulUploads/sendStep';
+import {
+  answerMigration,
+  getFirstMonth,
+  getMigrated,
+  isMigrationAnswered,
+  storeMigrated,
+  storeUploadKeys,
+} from '../../../src/services/fistfulUploads/uploadKeys';
+import { getProgress, migrate } from '../../../src/services/migration/migrate';
+import { listMonarchAccounts } from '../../../src/services/migration/monarchAccounts';
+import { manifest as questrade } from '../../../src/integrations/questrade';
+import { createFakeFistful } from '../../helpers/fakeFistful';
+import { createFakeMonarch, monarchAccount, monarchRow } from '../../helpers/monarchHistory';
+import { openSent, UPLOAD_KEYS } from '../../helpers/uploadKeys';
+
+vi.mock('../../../src/api/monarch', () => ({ callMonarchGraphQL: vi.fn() }));
+
+const day = (index) => new Date(Date.UTC(2026, 2, 10) - Math.floor(index / 3) * 86_400_000).toISOString().slice(0, 10);
+/** Three on each day */
+const manyRows = (count) =>
+  Array.from({ length: count }, (_, index) => monarchRow(`t${String(index).padStart(4, '0')}`, { date: day(index) }));
+
+describe('migrating from Monarch', () => {
+  let fistful;
+  let monarch;
+  const never = new AbortController().signal;
+  const saved = vi.fn(async () => true);
+
+  function use(...accounts) {
+    monarch = createFakeMonarch(accounts);
+    callMonarchGraphQL.mockImplementation(monarch.answer);
+  }
+  const start = async (signal = never, onProgress = () => {}) =>
+    migrate(await listMonarchAccounts(), signal, onProgress, saved);
+  /** The rows that arrived, opened */
+  function openRows() {
+    const tag = fistful.sent[0].account.tag;
+    return fistful.sent.flatMap((step) =>
+      (step.transactions ?? []).map((row) => openSent(step.envelope, row.lock, `transaction|${tag}|${row.tag}`)),
+    );
+  }
+  const finishes = () => fistful.sent.filter(({ step }) => step === 'finish');
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-03-15T12:00:00'), shouldAdvanceTime: true, advanceTimeDelta: 500 });
+    vi.stubGlobal('crypto', webcrypto);
+    vi.stubGlobal('CompressionStream', CompressionStream);
+    fistful = createFakeFistful();
+    fistful.use({});
+    storeUploadKeys(UPLOAD_KEYS);
+    saved.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('lists every account that has transactions, and which ones will get no new ones', async () => {
+    registerIntegration({ manifest: questrade });
+    GM_setValue(
+      questrade.storageKeys.accountsList,
+      JSON.stringify([
+        { [questrade.accountKeyName]: { id: 'q', currency: 'USD' }, monarchAccount: { id: 'm2' } },
+        { [questrade.accountKeyName]: { id: 'r' }, monarchAccount: null },
+      ]),
+    );
+    const rows = [monarchRow('a')];
+    use(
+      monarchAccount({ rows }),
+      monarchAccount({ id: 'm2', displayName: 'TFSA', mask: null, type: { name: 'brokerage' }, subtype: null, rows }),
+      monarchAccount({ id: 'm3', displayName: 'House' }),
+      monarchAccount({
+        id: 'm4',
+        displayName: 'Card USD',
+        deactivatedAt: '2025-01-01',
+        type: { name: 'credit' },
+        institution: null,
+        rows,
+      }),
+      monarchAccount({ id: 'm5', type: { name: 'loan' }, subtype: { name: 'line_of_credit' }, rows }),
+      monarchAccount({ id: 'm6', type: { name: 'depository' }, subtype: { name: 'savings' }, rows }),
+      monarchAccount({ id: 'm7', type: null, signedBalance: null, rows }),
+    );
+    const accounts = await listMonarchAccounts();
+    expect(accounts.map(({ id, institution, type, currency }) => [id, institution, type, currency])).toEqual([
+      ['m1', 'Tangerine', 'chequing', 'CAD'],
+      ['m2', 'Questrade', 'investment', 'USD'],
+      ['m4', 'Manual accounts', 'credit_card', 'USD'],
+      ['m5', 'Tangerine', 'line_of_credit', 'CAD'],
+      ['m6', 'Tangerine', 'savings', 'CAD'],
+      ['m7', 'Tangerine', 'other', 'CAD'],
+    ]);
+    expect(accounts[0]).toMatchObject({ last4: '6612', transactions: 1, isHistoryOnly: true, isClosed: false });
+    expect(accounts[1]).toMatchObject({ isHistoryOnly: false });
+    expect(accounts[2].isClosed).toBe(true);
+  });
+
+  it('copies every transaction once, however many pages they fill', async () => {
+    use(monarchAccount({ rows: manyRows(250), days: [{ date: '2026-02-28', signedBalance: -3 }] }));
+    const seen = [];
+    expect(await start(never, ([{ copied }]) => seen.push(copied))).toBe('done');
+    const ids = openRows().map(({ id }) => id);
+    expect(ids).toHaveLength(250);
+    expect(new Set(ids).size).toBe(250);
+    expect(seen.at(0)).toBe(100);
+    expect(seen.at(-1)).toBe(250);
+    expect(finishes()).toEqual([expect.objectContaining({ from: day(249).slice(0, 7), complete: true, rows: 250 })]);
+    const { envelope, account } = fistful.sent[0];
+    expect(openSent(envelope, account.lock, `account|${account.tag}`)).toEqual({
+      institution: 'monarch',
+      name: 'Everyday',
+      heldAt: 'Tangerine',
+      type: 'chequing',
+      currency: 'CAD',
+      last4: '6612',
+    });
+    expect(getMigrated().get('m1')).toEqual({ household: 'house', total: 250, copied: 250, finished: '2026-03-15' });
+    expect(saved).toHaveBeenCalled();
+  });
+
+  it('stops after a page, and goes on there without leaving anything out', async () => {
+    const files = { attachments: [{ id: 'f' }] };
+    const rows = manyRows(250);
+    Object.assign(rows[0], files);
+    use(monarchAccount({ rows }));
+    const pause = new AbortController();
+    expect(await start(pause.signal, () => pause.abort())).toBe('paused');
+    expect(getMigrated().get('m1')).toMatchObject({ copied: 100, total: 250, until: day(99), attachments: 1 });
+    const accounts = await listMonarchAccounts();
+    expect(getProgress(accounts)[0]).toMatchObject({ copied: 100, isFinished: false });
+
+    // Meanwhile the user adds one from long ago, and one from today
+    rows.push(monarchRow('old', { date: '2020-01-01' }), monarchRow('new', { date: '2026-03-15' }));
+    expect(await start()).toBe('done');
+    const ids = new Set(openRowsOfAll());
+    expect(ids.size).toBe(251);
+    expect(ids.has('old')).toBe(true);
+    expect(finishes()[0].complete).toBe(false);
+    expect(getProgress(accounts)[0].isFinished).toBe(true);
+    monarch.calls.length = 0;
+    expect(await start()).toBe('done');
+    expect(monarch.calls.some(({ operation }) => operation === 'Common_GetHistoryPage')).toBe(false);
+  });
+
+  function openRowsOfAll() {
+    return fistful.sent.flatMap((step) => {
+      const { tag } = fistful.sent[0].account;
+      return (step.transactions ?? []).map(
+        (row) => openSent(step.envelope, row.lock, `transaction|${tag}|${row.tag}`).id,
+      );
+    });
+  }
+
+  it('copies more than a page of the same day', async () => {
+    use(monarchAccount({ rows: Array.from({ length: 230 }, (_, index) => monarchRow(`t${index}`)) }));
+    expect(await start()).toBe('done');
+    expect(new Set(openRows().map(({ id }) => id)).size).toBe(230);
+  });
+
+  it('says who did not answer, and keeps what is copied', async () => {
+    use(monarchAccount({ rows: manyRows(250) }));
+    const accounts = await listMonarchAccounts();
+    monarch.state.failAfter = monarch.calls.length + 1;
+    expect(await migrate(accounts, never, () => {}, saved)).toBe('monarch');
+    expect(getMigrated().get('m1')).toMatchObject({ copied: 100 });
+    monarch.state.failAfter = Infinity;
+    fistful.state.refuses = [400, { type: 'invalid_request' }];
+    expect(await migrate(accounts, never, () => {}, saved)).toBe('fistful');
+    fistful.state.refuses = [403, { type: 'not_allowed' }];
+    expect(await migrate(accounts, never, () => {}, saved)).toBe('refused');
+    storeUploadKeys(null);
+    expect(await migrate(accounts, never, () => {}, saved)).toBe('refused');
+  });
+
+  it('goes on without balances, and tells what it could not read', async () => {
+    use(
+      monarchAccount({
+        rows: [monarchRow('a'), monarchRow('b', { amount: null }), monarchRow('c', { pending: true })],
+      }),
+    );
+    expect(await start()).toBe('done');
+    const [finish] = finishes();
+    expect(finish.openTags).toHaveLength(1);
+    expect(finish.skippedFrom).toBe('2026-03');
+    expect(finish.report).toBeDefined();
+    expect(fistful.sent.filter(({ snapshots }) => snapshots)).toHaveLength(1);
+  });
+
+  describe('what the institution sends afterwards', () => {
+    const reader = {
+      describeAccount: async () => ({
+        institution: 'mbna',
+        number: '9',
+        name: 'Card',
+        type: 'credit_card',
+        currency: 'CAD',
+      }),
+      read: vi.fn(async () => ({ from: '2026-03', complete: true, transactions: [], balances: [], skipped: [] })),
+    };
+    const send = (monarchId) => sendAccountWithProgress(reader, {}, { accountId: '9' }, 'Card', () => {}, monarchId);
+
+    it('continues the history, from the month before it was copied', async () => {
+      use(monarchAccount({ rows: [monarchRow('a')] }));
+      await start();
+      const history = fistful.sent[0].account.tag;
+      fistful.sent.length = 0;
+      await send('m1');
+      expect(reader.read).toHaveBeenLastCalledWith({}, '9', '2026-02');
+      const { envelope, account } = fistful.sent[0];
+      expect(openSent(envelope, account.lock, `account|${account.tag}`).continues).toBe(history);
+    });
+
+    it('starts with this month when nothing was migrated', async () => {
+      await send('m1');
+      expect(reader.read).toHaveBeenLastCalledWith({}, '9', '2026-03');
+      const { envelope, account } = fistful.sent[0];
+      expect(openSent(envelope, account.lock, `account|${account.tag}`)).not.toHaveProperty('continues');
+    });
+
+    it('knows the month before January', () => {
+      storeMigrated('m1', { household: 'house', total: 1, copied: 1, finished: '2026-01-31' });
+      expect(getFirstMonth('m1')).toBe('2025-12');
+      expect(getFirstMonth(undefined)).toBe('2026-03');
+    });
+  });
+
+  it('remembers what was migrated while sending is off, but not for another household', () => {
+    storeMigrated('m1', { household: 'house', total: 1, copied: 1, finished: '2026-01-31' });
+    answerMigration();
+    storeUploadKeys(null);
+    expect(getMigrated().size).toBe(1);
+    expect(isMigrationAnswered()).toBe(true);
+    storeUploadKeys({ ...UPLOAD_KEYS, household: 'other' });
+    expect(getMigrated().size).toBe(0);
+  });
+});

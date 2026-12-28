@@ -22,7 +22,7 @@ import toast from '../../src/ui/toast';
 import { createFakeFistful } from '../helpers/fakeFistful';
 import { UPLOAD_KEYS } from '../helpers/uploadKeys';
 
-vi.mock('../../src/api/monarchAccounts', () => ({ getFilteredAccounts: vi.fn() }));
+vi.mock('../../src/api/monarchAccounts', async (load) => ({ ...(await load()), getFilteredAccounts: vi.fn() }));
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 
 const byId = (id) => document.getElementById(id);
@@ -675,7 +675,7 @@ describe('setup copy', () => {
 
     it('are offered only to a user who may send them', () => {
       expect(byId('fistful-uploads-text').textContent).toBe(
-        'Send transactions to FistfulIn addition to Monarch. Encrypted on your device.',
+        'Transaction syncIn addition to Monarch. Encrypted on your device.',
       );
       document.body.innerHTML = '';
       document.body.appendChild(createSetupCopySetting());

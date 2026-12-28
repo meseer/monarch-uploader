@@ -18,7 +18,7 @@ before. What goes to Fistful is sent after it, account by account, whatever beca
 of the sync to Monarch. A failure shows as a step of its own, and the next sync
 makes up for it.
 
-**Only what the institution says is sent.** No Monarch category, no Monarch
+**A sync sends only what the institution says.** No Monarch category, no Monarch
 account and no mapping. Every integration has a `BankFactsReader` for it: a
 description of the account, and a function that reads whole months. Everything
 else is shared. `SyncHooks.bankFacts` is required, so an integration that sends
@@ -36,8 +36,21 @@ transactions once it was turned on in one, and stops once it was turned off.
 what was sent: a row has the same id in every sync, so a repeated one changes
 nothing, and one that the institution took back goes away.
 
+**The history comes from Monarch.** It goes back further than most institutions
+do, and has the user's categories, tags, notes and splits. So the user is asked
+once whether to bring it, for all accounts or some, and the settings have it at
+any time. It is copied page by page with Monarch's own API, which is only read,
+and goes on where it stopped. A split transaction arrives as its parts.
+
+An account whose history came from there starts at the month before that day, so
+that the user's devices can pair both records of the same transaction. An account
+without it starts at the month in which sending was turned on. After that, both
+go on the same way.
+
 ## Consequences
 
+- Monarch's comments and files are not copied. Neither is a currency, which
+  Monarch does not keep: the institution's counts, or what the account's name says.
 - A sync reads recent transactions from the institution a second time.
 - A new integration needs a `BankFactsReader`, about 100 to 300 lines.
 - Investment accounts send their activity and balance, not what they hold.

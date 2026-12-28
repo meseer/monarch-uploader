@@ -13,6 +13,7 @@ import { debugLog } from '../../core/utils';
 import { withReadCache } from '../../core/readCache';
 import { showProgressDialog } from '../../ui/components/progressDialog';
 import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../ui/components/fistfulOffer';
+import { offerMigrationBeforeSync } from '../../ui/components/migrationDialog';
 import { offerSetupCopyBeforeSync, openSetupBeforeSync, saveSetupAfterSync } from '../../ui/components/setupCopy';
 import { ACCOUNT_STATUS } from '../../core/config';
 import type { SyncHooks } from '../../integrations/types';
@@ -237,6 +238,7 @@ async function runTasks(
           { ...prepared.account, accountId },
           accountDisplayName,
           progressDialog.updateStepStatus,
+          prepared.monarchAccount?.id as string | undefined,
         );
       }
 
@@ -326,6 +328,7 @@ export async function syncAccountsTogether({
     result.cancelled = true;
     return result;
   }
+  await offerMigrationBeforeSync();
   const prepared = await prepareTasks(params, result);
   // Data is shared only from here on: the dialogs before can stay open for long
   if (prepared.tasks.length === 0) return result;
