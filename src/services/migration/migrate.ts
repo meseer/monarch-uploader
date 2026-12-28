@@ -206,7 +206,8 @@ class AccountCopy {
     }
     if (rows.length === 0) return;
     const sealed = await this.sealer.sealTransactions(this.accountTag, rows);
-    await this.sendPart({ transactions: sealed });
+    // Long notes can make a page too big for one request
+    for (const transactions of split(sealed, PAGE_SIZE)) await this.sendPart({ transactions });
     rows.forEach((row) => this.count(row));
     this.oldest = [this.oldest, ...rows.map(({ date }) => date)].sort()[0];
     this.rowCount += sealed.length;

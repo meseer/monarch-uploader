@@ -177,6 +177,17 @@ describe('migrating from Monarch', () => {
     expect(getMigrated().get('m1')).toMatchObject({ copied: 400, finished: '2026-04-20' });
   });
 
+  it('sends a page in smaller parts when its notes are long', async () => {
+    // What does not get shorter when it is packed
+    const long = () => webcrypto.getRandomValues(Buffer.alloc(14_000)).toString('base64');
+    use(monarchAccount({ rows: manyRows(60).map((row) => ({ ...row, notes: long() })) }));
+    expect(await start()).toBe('done');
+    const parts = fistful.sent.filter(({ transactions }) => transactions);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((part) => JSON.stringify(part).length < 1_000_000)).toBe(true);
+    expect(new Set(openRows().map(({ id }) => id)).size).toBe(60);
+  });
+
   it('reports what it left out before it stops', async () => {
     use(monarchAccount({ rows: [monarchRow('odd', { amount: null, date: '2026-03-14' }), ...manyRows(250)] }));
     const pause = new AbortController();
