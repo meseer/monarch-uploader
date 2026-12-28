@@ -161,6 +161,10 @@ describe('Wealthsimple for Fistful', () => {
       securities: [{ security: { type: 'other', id: 'sec-1', symbol: 'XEQT' }, quantity: '3' }],
     });
     expect((await readOne({ ...trade, type: 'DIY_SELL', amountSign: 'positive' })).securities[0].quantity).toBe('-3');
+    // Wealthsimple lists both as positive
+    const bought = await readOne({ ...trade, type: 'MANAGED_BUY', amount: '40', amountSign: 'positive' });
+    expect(bought.amount.amount).toBe('-40');
+    expect((await readOne({ ...trade, type: 'MANAGED_SELL', amount: '40' })).amount.amount).toBe('40');
     const option = await readOne({ ...trade, type: 'OPTIONS_BUY', strikePrice: '50', contractType: 'CALL' });
     expect(option.securities[0].security.type).toBe('option');
     expect(option.details).toEqual([

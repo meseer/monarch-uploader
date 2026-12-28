@@ -187,7 +187,9 @@ function readRow(row: WealthsimpleTransaction, accountType?: string): RowWithout
   const kind = KINDS[`${type}:${subType}`] ?? KINDS[type ?? ''] ?? 'other';
   const id = getTransactionId(row);
   const listed = toDecimal(row.amount);
-  const amount = listed && (row.amountSign === 'negative' ? negate(absolute(listed)) : absolute(listed));
+  // Wealthsimple lists a purchase of a security as positive
+  const isOut = kind === 'buy' || (kind !== 'sell' && row.amountSign === 'negative');
+  const amount = listed && (isOut ? negate(absolute(listed)) : absolute(listed));
   const currency = toWords(row.currency) ?? 'CAD';
   const swaps = subType === 'SWAP_MARKET_ORDER';
   const otherAmount = toDecimal(row.counterPartyCurrencyAmount);

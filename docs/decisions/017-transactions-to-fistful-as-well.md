@@ -49,8 +49,12 @@ go on the same way.
 
 ## Consequences
 
-- Monarch's comments and files are not copied. Neither is a currency, which
-  Monarch does not keep: the institution's counts, or what the account's name says.
+- Monarch's comments and files are not copied.
+- Monarch keeps no currency. In an investment account, the notes or the currency
+  tag of a transaction say what its amount is in. Any other account has amounts in
+  its own currency, and the notes add what the shop charged. An account's currency
+  is the one its institution gives, or what its name says.
+- A purchase of a security takes money out, also where Monarch has it as positive.
 - A sync reads recent transactions from the institution a second time.
 - A new integration needs a `BankFactsReader`, about 100 to 300 lines.
 - Investment accounts send their activity and balance, not what they hold.

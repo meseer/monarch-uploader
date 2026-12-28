@@ -9,11 +9,13 @@ import {
   toDecimal,
   toWords,
   withoutGaps,
+  type BankAccount,
   type BankTransaction,
   type Carried,
   type SkippedRow,
   type TransactionKind,
 } from '../fistfulUploads/bankFacts';
+import { readMoney } from './monarchMoney';
 
 const MOST_NOTES = 20_000;
 const MOST_TAGS = 100;
@@ -54,7 +56,7 @@ const toTags = (tags: HistoryTransaction['tags']): Carried['tags'] =>
 /** @returns The row, or why it can't be read. A row can come with a remark about what is missing in it. */
 export function toMonarchRow(
   transaction: HistoryTransaction,
-  currency: string,
+  account: Pick<BankAccount, 'type'> & { currency: string },
 ): { row?: BankTransaction; skipped?: SkippedRow } {
   const { id, date, category, merchant, attachments, goal, savingsGoalEvent, ownedByUser } = transaction;
   const amount = toDecimal(transaction.amount);
@@ -64,6 +66,7 @@ export function toMonarchRow(
   if (!amount || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return { skipped: { description, reason: 'It has no date or amount.' } };
   }
+  const { kind, ...money } = readMoney(transaction, amount, description, account);
   const notes = transaction.notes?.trim() ?? '';
   const files = attachments?.length ?? 0;
   const carried: Carried = withoutGaps({
@@ -85,8 +88,8 @@ export function toMonarchRow(
       idFrom: 'bank',
       status: transaction.pending ? 'pending' : 'posted',
       date,
-      kind: toKind(category?.group?.type, isMinus(amount)),
-      amount: { amount, currency },
+      kind: kind ?? toKind(category?.group?.type, isMinus(amount)),
+      ...money,
       description,
       ...(party ? { party: { name: party } } : {}),
       carried,

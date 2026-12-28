@@ -1,11 +1,13 @@
 import { toMonarchRow } from '../../../src/services/migration/monarchRows';
 import { monarchRow } from '../../helpers/monarchHistory';
 
-const carriedOf = (over) => toMonarchRow(monarchRow('t', over), 'CAD').row.carried;
+const CAD = { type: 'chequing', currency: 'CAD' };
+const USD = { type: 'chequing', currency: 'USD' };
+const carriedOf = (over) => toMonarchRow(monarchRow('t', over), CAD).row.carried;
 
 describe('one transaction of Monarch', () => {
   it('has the wording of the bank, and the name that Monarch made of it', () => {
-    expect(toMonarchRow(monarchRow('t'), 'CAD')).toEqual({
+    expect(toMonarchRow(monarchRow('t'), CAD)).toEqual({
       row: {
         id: 't',
         idFrom: 'bank',
@@ -19,7 +21,7 @@ describe('one transaction of Monarch', () => {
       },
     });
     const bare = monarchRow('t', { plaidName: null, merchant: null, pending: true });
-    expect(toMonarchRow(bare, 'USD').row).toMatchObject({ description: 'Transaction', status: 'pending' });
+    expect(toMonarchRow(bare, USD).row).toMatchObject({ description: 'Transaction', status: 'pending' });
   });
 
   it('brings everything along that the user made of it', () => {
@@ -75,14 +77,14 @@ describe('one transaction of Monarch', () => {
     ['income', 5, 'other'],
   ])('knows from the category what it is: %s of %d', (type, amount, kind) => {
     const category = { id: '1', name: 'X', icon: null, group: { name: 'G', type } };
-    expect(toMonarchRow(monarchRow('t', { amount, category }), 'CAD').row.kind).toBe(kind);
+    expect(toMonarchRow(monarchRow('t', { amount, category }), CAD).row.kind).toBe(kind);
   });
 
   it('tells what is missing', () => {
-    expect(toMonarchRow(monarchRow('t', { amount: null }), 'CAD')).toEqual({
+    expect(toMonarchRow(monarchRow('t', { amount: null }), CAD)).toEqual({
       skipped: { description: 'BISTRO 12', reason: 'It has no date or amount.' },
     });
-    const long = toMonarchRow(monarchRow('t', { notes: 'x'.repeat(20_001) }), 'CAD');
+    const long = toMonarchRow(monarchRow('t', { notes: 'x'.repeat(20_001) }), CAD);
     expect(long.row.carried.notes).toHaveLength(20_000);
     expect(long.skipped.reason).toContain('too long');
   });

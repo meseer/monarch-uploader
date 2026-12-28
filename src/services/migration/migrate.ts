@@ -200,7 +200,7 @@ class AccountCopy {
     for (const transaction of results) {
       if (this.seen.has(transaction.id)) continue;
       this.seen.add(transaction.id);
-      const { row, skipped } = toMonarchRow(transaction, this.account.currency);
+      const { row, skipped } = toMonarchRow(transaction, this.account);
       if (skipped) this.skipped.push(skipped);
       if (row) rows.push(row);
     }
