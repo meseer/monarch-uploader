@@ -176,8 +176,6 @@ export interface IntegrationCapabilities {
   hasCardholders?: boolean;
   /** False when an account has no pending transactions to reconcile (default true) */
   hasPendingTransactions?: boolean;
-  /** Transactions can go to Fistful as well. Requires a `bankFacts` sync hook. */
-  hasBankFacts?: boolean;
   /** Why an account has no transactions, shown as a skipped step */
   transactionsUnavailable?: string;
 }
@@ -415,7 +413,9 @@ export interface IntegrationEnrichment {
    */
   fetchEnrichmentData(
     transactions: Record<string, unknown>[],
-    options?: { onProgress?: (stepName: string, current: number, total: number) => void },
+    options?: {
+      onProgress?: (stepName: string, current: number, total: number) => void;
+    },
   ): Promise<Map<string, unknown>>;
 }
 
@@ -549,8 +549,11 @@ export interface SyncHooks {
   fetchPositions?: FetchPositionsHook;
   /** Position extraction and security mapping for the holdings step */
   holdingsHooks?: HoldingsSyncHooks;
-  /** What the institution says, for Fistful (requires `capabilities.hasBankFacts`) */
-  bankFacts?: BankFactsReader;
+  /**
+   * What the institution says, for Fistful. Every institution needs one, so
+   * that a new one is not forgotten. `null` leaves it out on purpose.
+   */
+  bankFacts: BankFactsReader | null;
 }
 
 /**

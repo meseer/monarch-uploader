@@ -21,8 +21,8 @@ type UpdateStep = (
 ) => void;
 
 /** Whether the user turned it on, and this institution can do it */
-export const isSentToFistful = (reader: BankFactsReader | undefined): boolean =>
-  reader !== undefined && getUploadKeys() !== null;
+export const isSentToFistful = (reader: BankFactsReader | null | undefined): boolean =>
+  Boolean(reader) && getUploadKeys() !== null;
 
 const PROBLEMS: Record<string, string> = {
   key_changed: 'Your encryption key has changed. Turn sending transactions off and on in the settings.',

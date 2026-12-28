@@ -3,7 +3,6 @@
  * The switch for sending transactions to Fistful in addition to Monarch
  */
 
-import { getAllManifests } from '../../core/integrationRegistry';
 import { getUploadKeys } from '../../services/fistfulUploads/uploadKeys';
 import { newHandoverCode } from '../../services/setup/setupLock';
 import { turnOffUploads, turnOnUploads } from '../../services/setup/setupSession';
@@ -14,15 +13,9 @@ import { FINISH_IN_WINDOW, POPUP_BLOCKED } from './setupDialog';
 import { createSwitchLine } from './setupHome';
 
 const TITLE = 'Send transactions to Fistful';
+const DETAIL = 'In addition to Monarch. Encrypted on your device.';
 const FAILED = "Couldn't turn it on. Try again.";
 const GRAY = '#6c757d';
-
-function describe(): string {
-  const names = getAllManifests()
-    .filter(({ capabilities }) => capabilities?.hasBankFacts)
-    .map(({ displayName }) => displayName);
-  return `In addition to Monarch. Encrypted on your device. ${names.join(' and ')} only.`;
-}
 
 /** Whether transactions go to Fistful as well, and the way to change that */
 export function createUploadsSetting(): HTMLElement {
@@ -33,7 +26,13 @@ export function createUploadsSetting(): HTMLElement {
   function show(problem?: string): void {
     const isOn = getUploadKeys() !== null;
     const line = createSwitchLine(
-      { id: 'fistful-uploads-switch', textId: 'fistful-uploads-text', title: TITLE, detail: describe(), isOn },
+      {
+        id: 'fistful-uploads-switch',
+        textId: 'fistful-uploads-text',
+        title: TITLE,
+        detail: DETAIL,
+        isOn,
+      },
       () => {
         if (!isOn) {
           runAsync(start(), 'Could not start sending transactions');

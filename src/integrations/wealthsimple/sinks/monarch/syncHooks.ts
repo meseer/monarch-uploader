@@ -4,12 +4,12 @@
  * @module integrations/wealthsimple/sinks/monarch/syncHooks
  */
 
-import { formatDate, getLookbackForInstitution, getTodayLocal } from '../../../../core/utils';
-import { readOnce } from '../../../../core/readCache';
+import bankFacts from '../fistful/bankFacts';
+import { getLookbackForInstitution, getTodayLocal } from '../../../../core/utils';
 import accountService from '../../../../services/common/accountService';
 import type { IntegrationApi, SyncHooks } from '../../../types';
 import { needsBalanceReconstruction } from '../../accountTypes';
-import wealthsimpleApi from '../../source/api';
+import { loadFeed } from '../../source/feed';
 import type { WealthsimpleClient } from '../../source/client';
 import type { ConsolidatedAccountBase } from '../../types';
 import {
@@ -66,23 +66,6 @@ function toUploadedTransaction(tx: ProcessedTransaction): Record<string, unknown
     memo: tx.notes,
     technicalDetails: tx.technicalDetails,
   };
-}
-
-/**
- * The activity feed since `fromDate`, newest first. The transactions and the
- * rebuilt balances both need it, so one that goes back far enough is reused.
- */
-async function loadFeed(accountId: string, fromDate: string): Promise<WealthsimpleTransaction[]> {
-  const { since, feed } = await readOnce(
-    `wealthsimple-feed:${accountId}`,
-    async () => ({
-      since: fromDate,
-      feed: (await wealthsimpleApi.fetchTransactions(accountId, fromDate)) as unknown as WealthsimpleTransaction[],
-    }),
-    (earlier) => earlier.since <= fromDate,
-  );
-  if (since === fromDate) return feed;
-  return feed.filter(({ occurredAt }) => formatDate(new Date(occurredAt as string)) >= fromDate);
 }
 
 /** Dates and signed amounts of a credit card's or line of credit's transactions */
@@ -196,6 +179,7 @@ const syncHooks: SyncHooks = {
 
   fetchPositions: (_api, accountId) => fetchPositions(accountId, getStoredAccount(accountId).wealthsimpleAccount.type),
   holdingsHooks,
+  bankFacts,
 };
 
 export default syncHooks;

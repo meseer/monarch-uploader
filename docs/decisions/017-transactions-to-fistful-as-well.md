@@ -19,9 +19,10 @@ of the sync to Monarch. A failure shows as a step of its own, and the next sync
 makes up for it.
 
 **Only what the institution says is sent.** No Monarch category, no Monarch
-account and no mapping. An integration offers it with a `BankFactsReader`: a
+account and no mapping. Every integration has a `BankFactsReader` for it: a
 description of the account, and a function that reads whole months. Everything
-else is shared. Money in is plus, whatever sign the institution uses. A row that
+else is shared. `SyncHooks.bankFacts` is required, so an integration that sends
+nothing has to say so with `null`. Money in is plus, whatever sign the institution uses. A row that
 can't be read is reported and left out, never guessed.
 
 **Rows are locked in the browser before they are sent.** The script gets the half
@@ -38,7 +39,7 @@ nothing, and one that the institution took back goes away.
 ## Consequences
 
 - A sync reads recent transactions from the institution a second time.
-- An institution without a `BankFactsReader` sends nothing. The setting names the
-  ones that do.
+- A new integration needs a `BankFactsReader`, about 100 to 300 lines.
+- Investment accounts send their activity and balance, not what they hold.
 - `@noble/post-quantum` is a new dependency, because browsers don't have the
   algorithm yet.

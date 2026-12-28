@@ -54,7 +54,6 @@ const manifest: IntegrationManifest = {
     hasBalanceReconstruction: true,
     hasCategorization: true, // bank category → Monarch category
     hasCardholders: true, // name.nameOnCard on every activity
-    hasBankFacts: true,
   },
 
   // ── Category mapping config ───────────────────────────────

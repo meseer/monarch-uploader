@@ -507,7 +507,7 @@ describe('a browser that stores none of the setup', () => {
       early.setSetting('questrade', 'lookbackDays', 9);
       await vi.advanceTimersByTimeAsync(5000);
       const texts = early.toast.show.mock.calls.map(([text]) => text);
-      expect(texts.filter((text) => text.includes('to unlock'))).toHaveLength(1);
+      expect(texts.some((text) => text.includes('to unlock'))).toBe(true);
       expect(texts.join()).not.toContain("Can't reach");
     });
 

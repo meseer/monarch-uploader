@@ -10,6 +10,7 @@ import { mapInParallel } from '../../../../core/parallel';
 import { SourceNoDataError } from '../../../../core/sourceErrors';
 import { debugLog, getTodayLocal } from '../../../../core/utils';
 import {
+  balancesByMonth,
   isMinus,
   negate,
   toDecimal,
@@ -175,21 +176,12 @@ async function readBalances(api: QuestradeApi, accountId: string, fromDate: stri
     loadIfAny(api.getEquityHistory(accountId, fromDate, today)),
     loadIfAny(api.getBalance(accountId)),
   ]);
-  const months = new Map<string, Balances>();
-  const add = (date: string, value: unknown): void => {
-    const amount = toDecimal(value);
-    if (!amount) return;
-    const period = date.slice(0, 7);
-    const month = months.get(period) ?? { what: 'balances', period, currency: 'CAD', points: [] };
-    month.points.push({ date, amount });
-    months.set(period, month);
-  };
-  (history ?? [])
-    .filter(({ date }) => date && date < today && date >= fromDate)
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-    .forEach(({ date, totalEquity }) => add((date as string).slice(0, 10), totalEquity));
-  add(today, balance?.currentBalance);
-  return [...months.values()];
+  return balancesByMonth([
+    ...(history ?? [])
+      .filter(({ date }) => date && date < today && date >= fromDate)
+      .map(({ date, totalEquity }) => ({ date: (date as string).slice(0, 10), amount: toDecimal(totalEquity) })),
+    { date: today, amount: toDecimal(balance?.currentBalance) },
+  ]);
 }
 
 async function findAccount(api: QuestradeApi, accountId: string) {

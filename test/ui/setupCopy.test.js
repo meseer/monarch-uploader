@@ -675,7 +675,7 @@ describe('setup copy', () => {
 
     it('are offered only to a user who may send them', () => {
       expect(byId('fistful-uploads-text').textContent).toBe(
-        'Send transactions to FistfulIn addition to Monarch. Encrypted on your device. Questrade and Rogers Bank only.',
+        'Send transactions to FistfulIn addition to Monarch. Encrypted on your device.',
       );
       document.body.innerHTML = '';
       document.body.appendChild(createSetupCopySetting());

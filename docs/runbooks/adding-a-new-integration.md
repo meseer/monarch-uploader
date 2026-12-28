@@ -362,7 +362,7 @@ export function createAuth(_storage?: StorageAdapter): IntegrationAuth {
 }
 ```
 
-**`src/integrations/{name}/sinks/monarch/syncHooks.ts`** — all six required hooks must exist even as stubs:
+**`src/integrations/{name}/sinks/monarch/syncHooks.ts`** — all required hooks must exist even as stubs:
 ```ts
 import type { SyncHooks } from '../../../types';
 
@@ -378,6 +378,7 @@ const syncHooks: SyncHooks = {
   getPendingRefId(_tx) { return ''; },
   async resolveCategories(transactions, _accountId) { return transactions; },
   buildTransactionNotes(_tx, _options) { return ''; },
+  bankFacts: null, // until stage 6
 };
 export default syncHooks;
 ```
@@ -897,6 +898,10 @@ export default syncHooks;
 **Choosing `getSettledRefId`:** It is called with processed transactions here and, if you add pending support (Stage 8), with raw ones by reconciliation, so read the ID from a field both shapes have. The returned ID is stored in `uploadedTransactions` and compared on every subsequent upload. It must be unique per transaction and stable across fetches **and login sessions** (see [0.5](#05-confirm-ids-are-stable-across-login-sessions)). Use the institution's reference number, transaction ID, or confirmation number; if none is stable, generate one from language-independent fields. Only if that is impossible, set `hasDeduplication: false` in the manifest.
 
 **Invalid rows:** validate each source transaction on its own. Return the ones you can't trust (missing ID, unreadable date or amount, unknown direction) in the optional `invalid` field of `fetchTransactions` instead of throwing: they are skipped, listed in the progress dialog, never marked as uploaded, and `lastSyncDate` is held back so the next sync fetches them again (PC Financial `source/transactionValidation.ts`, iA `rowClassifier.ts`). Never guess a direction.
+
+### 6.5 Describe the same data without Monarch
+
+Write a `BankFactsReader` in `sinks/fistful/bankFacts.ts` and set it as `bankFacts` in `syncHooks`. `describeAccount()` says what the account is, and `read(api, accountId, from)` returns every transaction since the first of a month as the institution has it: money in is plus, no Monarch category, and a row that can't be read goes into `skipped`. Shared helpers are in `src/services/fistfulUploads/bankFacts.ts`, and the MBNA one is a short example. To leave the institution out on purpose, set `bankFacts: null`.
 
 ### ✅ Milestone 6 validation
 

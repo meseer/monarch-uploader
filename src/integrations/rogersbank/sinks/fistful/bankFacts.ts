@@ -4,8 +4,9 @@
  * @module integrations/rogersbank/sinks/fistful/bankFacts
  */
 
-import { formatDate, getTodayLocal } from '../../../../core/utils';
+import { formatDate } from '../../../../core/utils';
 import {
+  balanceToday,
   isMinus,
   negate,
   toDecimal,
@@ -158,21 +159,11 @@ const bankFacts: BankFactsReader<RogersBankApi> = {
 
     const owed = toDecimal(details.balance);
     const limit = toDecimal(details.creditLimit);
-    const today = getTodayLocal();
     return {
       from: firstMonth,
       complete,
       transactions: await withIds(rows),
-      balances: owed
-        ? [
-            {
-              what: 'balances',
-              period: today,
-              currency: 'CAD',
-              points: [withoutGaps({ date: today, amount: negate(owed), limit })],
-            },
-          ]
-        : [],
+      balances: balanceToday(owed && negate(owed), limit),
       skipped,
     };
   },

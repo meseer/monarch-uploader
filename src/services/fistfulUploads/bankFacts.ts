@@ -6,6 +6,7 @@
  */
 
 import { encodeText, toHex } from '../../core/locking';
+import { getTodayLocal } from '../../core/utils';
 
 /** Exact decimal text, such as -12.5. Minus is money that left the account. */
 export type Decimal = string;
@@ -57,6 +58,7 @@ export interface Security {
   id?: string;
   symbol?: string;
   name?: string;
+  market?: string;
   currency?: string;
 }
 
@@ -66,13 +68,18 @@ export interface BankTransaction {
   idFrom: 'bank' | 'made';
   /** What the pending and the posted version of one row have in common, best guess first */
   matchKeys?: string[];
-  status: 'pending' | 'posted';
+  /** expected: nothing happened yet, as with an open order */
+  status: 'pending' | 'posted' | 'expected';
   date: Day;
   settled?: Day;
+  /** The exact time, as an ISO timestamp */
+  at?: string;
   kind: TransactionKind;
   bankType?: string;
   /** The change in the account's cash, fees included. Left out when no money moves. */
   amount?: Money;
+  /** The amount is the institution's estimate */
+  estimated?: true;
   /** The same money, with the same sign, in another currency */
   original?: Money & { rate?: Decimal };
   /** Already inside the amount. Minus is what the user paid. */
@@ -80,6 +87,8 @@ export interface BankTransaction {
   /** The institution's wording, unedited */
   description: string;
   party?: { name: string };
+  /** A message that somebody typed */
+  memo?: string;
   bankCategory?: { code?: string; name?: string };
   card?: { holder?: string; last4?: string };
   securities?: Array<{ security: Security; quantity?: Decimal; price?: Money }>;
@@ -169,10 +178,47 @@ export function withoutGaps<T extends object>(value: T): { [K in keyof T]: Exclu
   };
 }
 
-type WithoutId = Omit<BankTransaction, 'id' | 'idFrom'> & { id?: string };
+export type RowWithoutId = Omit<BankTransaction, 'id' | 'idFrom'> & {
+  id?: string;
+  /** What stays the same the next time, for a row without an id whose wording can change */
+  looks?: string;
+};
+
+/** The balance as the institution shows it now. Minus is money owed. */
+export function balanceToday(amount: Decimal | undefined, limit?: Decimal, currency = 'CAD'): Balances[] {
+  if (!amount) return [];
+  const date = getTodayLocal();
+  return [
+    {
+      what: 'balances',
+      period: date,
+      currency,
+      points: [withoutGaps({ date, amount, limit })],
+    },
+  ];
+}
+
+/** Daily balances as whole months. The days have to start on the 1st of the first month. */
+export function balancesByMonth(days: Array<{ date: Day; amount?: Decimal }>, currency = 'CAD'): Balances[] {
+  const months = new Map<string, Balances>();
+  for (const { date, amount } of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (!amount) continue;
+    const period = date.slice(0, 7);
+    const month: Balances = months.get(period) ?? {
+      what: 'balances',
+      period,
+      currency,
+      points: [],
+    };
+    // The later one of two for the same day is the newer one
+    month.points = [...month.points.filter((point) => point.date !== date), { date, amount }];
+    months.set(period, month);
+  }
+  return [...months.values()];
+}
 
 /** Day, money, wording and securities. Not what can change while a row settles, such as its status. */
-const describeRow = ({ date, kind, amount, description, securities = [] }: WithoutId): string =>
+const describeRow = ({ date, kind, amount, description, securities = [] }: RowWithoutId): string =>
   JSON.stringify([
     date,
     kind,
@@ -194,7 +240,7 @@ async function shortHash(text: string): Promise<string> {
  * so two equal coffees on one day stay two. Needs everything the institution
  * listed for these days at once.
  */
-export async function withIds(rows: WithoutId[]): Promise<BankTransaction[]> {
+export async function withIds(rows: RowWithoutId[]): Promise<BankTransaction[]> {
   const counts = new Map<string, number>();
   const next = (key: string): number => {
     const count = (counts.get(key) ?? 0) + 1;
@@ -202,13 +248,21 @@ export async function withIds(rows: WithoutId[]): Promise<BankTransaction[]> {
     return count;
   };
   return Promise.all(
-    rows.map(async (row): Promise<BankTransaction> => {
+    rows.map(async ({ looks: ownLooks, ...row }): Promise<BankTransaction> => {
       if (row.id) {
         const count = next(`id ${row.id}`);
-        return { ...row, id: count === 1 ? row.id : `${row.id}#${count}`, idFrom: 'bank' };
+        return {
+          ...row,
+          id: count === 1 ? row.id : `${row.id}#${count}`,
+          idFrom: 'bank',
+        };
       }
-      const looks = describeRow(row);
-      return { ...row, id: `made:${await shortHash(`${looks}|${next(looks)}`)}`, idFrom: 'made' };
+      const looks = ownLooks ?? describeRow(row);
+      return {
+        ...row,
+        id: `made:${await shortHash(`${looks}|${next(looks)}`)}`,
+        idFrom: 'made',
+      };
     }),
   );
 }

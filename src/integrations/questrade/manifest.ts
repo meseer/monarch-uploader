@@ -32,7 +32,6 @@ const manifest: IntegrationManifest = {
     // Only order actions (Buy, Sell...) are mapped, on first use; there is no
     // list of bank categories to manage in settings.
     hasCategorization: false,
-    hasBankFacts: true,
   },
   categoryConfig: null,
   accountKeyName: 'questradeAccount',

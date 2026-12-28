@@ -1,3 +1,4 @@
+import bankFacts from '../fistful/bankFacts';
 import { debugLog, getTodayLocal } from '../../../../core/utils';
 import type { SyncCallbacks, SyncHooks } from '../../../types';
 import { parseAccountId, type IaApiClient } from '../../source/api';
@@ -110,6 +111,7 @@ const syncHooks: SyncHooks = {
       displayName: ia.displayName,
     };
   },
+  bankFacts,
 };
 
 export default syncHooks;

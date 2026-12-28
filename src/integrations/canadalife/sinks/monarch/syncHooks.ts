@@ -4,6 +4,7 @@
  * @module integrations/canadalife/sinks/monarch/syncHooks
  */
 
+import bankFacts from '../fistful/bankFacts';
 import { debugLog, getTodayLocal } from '../../../../core/utils';
 import type { SyncHooks } from '../../../types';
 import type { CanadaLifeApi } from '../../source/api';
@@ -95,6 +96,7 @@ const syncHooks: SyncHooks = {
   async describeMissingAccounts(api: unknown, listed) {
     return buildMissingAccountsPrompt(await (api as CanadaLifeApi).getSponsorInfo(), listed as CanadaLifeAccount[]);
   },
+  bankFacts,
 };
 
 export default syncHooks;

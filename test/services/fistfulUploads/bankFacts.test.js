@@ -1,4 +1,11 @@
-import { negate, toDecimal, toWords, withIds } from '../../../src/services/fistfulUploads/bankFacts';
+import {
+  balancesByMonth,
+  balanceToday,
+  negate,
+  toDecimal,
+  toWords,
+  withIds,
+} from '../../../src/services/fistfulUploads/bankFacts';
 
 describe('bank facts', () => {
   it.each([
@@ -52,5 +59,27 @@ describe('bank facts', () => {
     expect(first.idFrom).toBe('made');
     expect(again.id).toBe(first.id);
     expect(second.id).not.toBe(first.id);
+  });
+
+  it('goes by what stays the same, where the wording can change', async () => {
+    const [first, second] = await withIds([row({ looks: 'x' }), row({ looks: 'x', description: 'Other' })]);
+    const [again] = await withIds([row({ looks: 'x', description: 'Final' })]);
+    expect(again.id).toBe(first.id);
+    expect(second.id).not.toBe(first.id);
+    expect(first).not.toHaveProperty('looks');
+  });
+
+  it('puts daily balances into whole months, the later one of a day', () => {
+    const days = [
+      { date: '2026-04-01', amount: '3' },
+      { date: '2026-03-01', amount: '1' },
+      { date: '2026-03-02' },
+      { date: '2026-03-01', amount: '2' },
+    ];
+    expect(balancesByMonth(days, 'USD')).toEqual([
+      { what: 'balances', period: '2026-03', currency: 'USD', points: [{ date: '2026-03-01', amount: '2' }] },
+      { what: 'balances', period: '2026-04', currency: 'USD', points: [{ date: '2026-04-01', amount: '3' }] },
+    ]);
+    expect(balanceToday(undefined)).toEqual([]);
   });
 });
