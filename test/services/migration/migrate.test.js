@@ -25,7 +25,8 @@ const day = (index) => new Date(Date.UTC(2026, 2, 10) - Math.floor(index / 3) * 
 const manyRows = (count) =>
   Array.from({ length: count }, (_, index) => monarchRow(`t${String(index).padStart(4, '0')}`, { date: day(index) }));
 
-describe('migrating from Monarch', () => {
+// Hundreds of rows are locked for real, which takes a slow computer more than 5 seconds
+describe('migrating from Monarch', { timeout: 30_000 }, () => {
   let fistful;
   let monarch;
   const never = new AbortController().signal;
