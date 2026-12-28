@@ -13,8 +13,11 @@ import { debugLog } from '../../core/utils';
 import { withReadCache } from '../../core/readCache';
 import { showProgressDialog } from '../../ui/components/progressDialog';
 import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../ui/components/fistfulOffer';
+import { offerMigrationBeforeSync } from '../../ui/components/migrationDialog';
 import { offerSetupCopyBeforeSync, openSetupBeforeSync, saveSetupAfterSync } from '../../ui/components/setupCopy';
 import { ACCOUNT_STATUS } from '../../core/config';
+import type { SyncHooks } from '../../integrations/types';
+import { isSentToFistful, sendAccountWithProgress } from '../fistfulUploads/sendStep';
 import { shareSyncOutcome, type SyncProblem } from '../syncReport';
 import {
   CLOSE_STEP,
@@ -199,6 +202,8 @@ async function runTasks(
     progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'),
   );
 
+  const { bankFacts } = hooks as SyncHooks;
+  const sendsToFistful = isSentToFistful(bankFacts);
   const closeOutcomes: CloseOutcome[] = [];
   for (const { accountId, accountDisplayName, prepared, closing } of tasks) {
     if (progressDialog.isCancelled()) {
@@ -219,11 +224,23 @@ async function runTasks(
         reconstructBalance: prepared.reconstructBalance,
         firstSync: prepared.firstSync,
         finalSync: closing !== undefined,
+        sendsToFistful,
         progressDialog,
         finalize: false,
       } as Parameters<typeof syncAccount>[0]);
       debugLog(`[${integrationId}] Sync result for ${accountDisplayName}:`, outcome);
       details.transactions += outcome.uploadedCount;
+      // Whatever became of the sync to Monarch, and without any effect on it
+      if (bankFacts && sendsToFistful && !progressDialog.isCancelled()) {
+        await sendAccountWithProgress(
+          bankFacts,
+          api,
+          { ...prepared.account, accountId },
+          accountDisplayName,
+          progressDialog.updateStepStatus,
+          prepared.monarchAccount?.id as string | undefined,
+        );
+      }
 
       if (!outcome.success) {
         if (progressDialog.isCancelled()) {
@@ -311,6 +328,7 @@ export async function syncAccountsTogether({
     result.cancelled = true;
     return result;
   }
+  await offerMigrationBeforeSync();
   const prepared = await prepareTasks(params, result);
   // Data is shared only from here on: the dialogs before can stay open for long
   if (prepared.tasks.length === 0) return result;

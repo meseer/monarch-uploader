@@ -1,0 +1,195 @@
+import { webcrypto } from 'node:crypto';
+import bankFacts from '../../../../../src/integrations/rogersbank/sinks/fistful/bankFacts';
+
+const activity = (over = {}) => ({
+  date: '2026-03-02',
+  activityStatus: 'APPROVED',
+  activityType: 'TRANS',
+  activityClassification: 'PURCHASE',
+  referenceNumber: 'ref-1',
+  cardNumber: '************1234',
+  name: { nameOnCard: 'SAM MAPLE' },
+  amount: { value: '12.30', currency: 'CAD' },
+  merchant: { name: 'CAFE', categoryCode: '5814', categoryDescription: 'Fast food' },
+  ...over,
+});
+
+describe('Rogers Bank for Fistful', () => {
+  let answers;
+  let api;
+
+  beforeAll(() => vi.stubGlobal('crypto', webcrypto));
+  afterAll(() => vi.unstubAllGlobals());
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2026-03-15T12:00:00'), toFake: ['Date'] });
+    answers = [{ transactions: [activity()], truncated: false }];
+    api = {
+      getAccountDetails: vi.fn(async () => ({ balance: 50.5, creditLimit: 1000, openedDate: '2024-05-06' })),
+      getTransactions: vi.fn(async () => answers.shift()),
+    };
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const readOne = async (over) => {
+    answers = [{ transactions: [activity(over)], truncated: false }];
+    return (await bankFacts.read(api, '9', '2026-02')).transactions[0];
+  };
+
+  it('describes the card', async () => {
+    expect(await bankFacts.describeAccount(api, '9', 'Red')).toEqual({
+      institution: 'rogersbank',
+      number: '9',
+      name: 'Red',
+      type: 'credit_card',
+      currency: 'CAD',
+      opened: '2024-05-06',
+    });
+  });
+
+  it('reads whole months, or everything since the account was opened', async () => {
+    expect(await bankFacts.read(api, '9', '2026-02')).toMatchObject({ from: '2026-02', complete: true });
+    expect(api.getTransactions).toHaveBeenLastCalledWith('9', '2026-02-01', '2026-03-31');
+    answers = [{ transactions: [], truncated: false }];
+    expect(await bankFacts.read(api, '9')).toMatchObject({ from: '2024-05' });
+    expect(api.getTransactions).toHaveBeenLastCalledWith('9', '2024-05-01', '2026-03-31');
+  });
+
+  it('says what the bank says, with money spent as minus', async () => {
+    const { raw, matchKeys, ...row } = await readOne();
+    expect(row).toEqual({
+      id: 'ref-1',
+      idFrom: 'bank',
+      status: 'posted',
+      date: '2026-03-02',
+      kind: 'purchase',
+      bankType: 'TRANS',
+      amount: { amount: '-12.3', currency: 'CAD' },
+      description: 'CAFE',
+      party: { name: 'CAFE' },
+      bankCategory: { code: '5814', name: 'Fast food' },
+      card: { holder: 'SAM MAPLE', last4: '1234' },
+    });
+    expect(raw).toEqual(activity());
+    expect(matchKeys).toHaveLength(1);
+  });
+
+  it('gives a pending purchase and the settled one something in common', async () => {
+    const settled = await readOne();
+    const pending = await readOne({ activityStatus: 'PENDING', referenceNumber: undefined });
+    expect(pending).toMatchObject({ status: 'pending', idFrom: 'made' });
+    expect(pending.matchKeys).toEqual(settled.matchKeys);
+  });
+
+  it.each([
+    ['fee', { activityClassification: 'FEES' }],
+    ['cash', { activityClassification: 'CASH', activityCategory: 'CASH' }],
+    ['interest', { activityClassification: 'INTEREST' }],
+    ['card_payment', { activityClassification: 'PAYMENT', amount: { value: '-100' } }],
+    ['reward', { activityCategory: 'CASH BACK', amount: { value: '-5' } }],
+    ['refund', { amount: { value: '-5', currency: 'CAD' } }],
+  ])('knows a %s', async (kind, over) => expect((await readOne(over)).kind).toBe(kind));
+
+  it('tells a fee from the purchase with the same reference number', async () => {
+    expect((await readOne({ activityClassification: 'FEES' })).id).toBe('ref-1:fee');
+  });
+
+  it('keeps the foreign amount with its rate and fee', async () => {
+    const foreign = {
+      originalAmount: { value: '10.00', currency: 'USD' },
+      conversionMarkupRate: 1.4,
+      conversionRate: { parsedValue: 1.36 },
+      exchangeFee: { value: '0.35', currency: 'CAD' },
+    };
+    expect(await readOne({ foreign })).toMatchObject({
+      original: { amount: '-10', currency: 'USD', rate: '1.4' },
+      details: [{ name: 'Exchange fee', value: '0.35 CAD' }],
+    });
+    const back = await readOne({ foreign: { ...foreign, exchangeFee: undefined }, amount: { value: '-14' } });
+    expect(back.original.amount).toBe('10');
+    expect(back.details).toBeUndefined();
+  });
+
+  it('sends what is owed as minus, with the limit', async () => {
+    expect((await bankFacts.read(api, '9', '2026-03')).balances).toEqual([
+      {
+        what: 'balances',
+        period: '2026-03-15',
+        currency: 'CAD',
+        points: [{ date: '2026-03-15', amount: '-50.5', limit: '1000' }],
+      },
+    ]);
+  });
+
+  it('goes on where the bank cuts the list off, without a day in part or twice', async () => {
+    answers = [
+      {
+        transactions: [activity({ date: '2026-03-03', referenceNumber: 'c' }), activity({ referenceNumber: 'b' })],
+        truncated: true,
+      },
+      { transactions: [activity({ referenceNumber: 'b' }), activity({ referenceNumber: 'a' })], truncated: false },
+    ];
+    const { transactions, complete } = await bankFacts.read(api, '9', '2026-01');
+    expect(transactions.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
+    expect(complete).toBe(true);
+    expect(api.getTransactions).toHaveBeenLastCalledWith('9', '2026-01-01', '2026-03-02');
+  });
+
+  it('says so when one day alone is more than the bank gives', async () => {
+    answers = [{ transactions: [activity()], truncated: true }];
+    expect((await bankFacts.read(api, '9', '2026-01')).complete).toBe(false);
+  });
+
+  it('reads rows that say little', async () => {
+    api.getAccountDetails.mockResolvedValue({ balance: null });
+    answers = [
+      {
+        transactions: [
+          { date: '2026-03-02', amount: { value: '3' }, activityStatus: 'APPROVED', activityType: 'TRANS' },
+          {
+            date: '2026-03-03',
+            amount: { value: '4' },
+            activityStatus: 'APPROVED',
+            description: 'Shop',
+            merchant: { category: 'Shops' },
+            foreign: { originalAmount: { value: '-3', currency: 'USD' }, conversionRate: 0, exchangeFee: { value: 1 } },
+          },
+          { amount: { value: '1' }, activityStatus: 'APPROVED' },
+        ],
+        truncated: false,
+      },
+    ];
+    const { from, transactions, balances, skipped } = await bankFacts.read(api, '9');
+    expect(from).toBe('2013-01');
+    expect(transactions.map(({ raw: _raw, id: _id, matchKeys: _keys, ...row }) => row)).toEqual([
+      {
+        idFrom: 'made',
+        status: 'posted',
+        date: '2026-03-03',
+        kind: 'purchase',
+        amount: { amount: '-4', currency: 'CAD' },
+        original: { amount: '-3', currency: 'USD' },
+        details: [{ name: 'Exchange fee', value: '1 CAD' }],
+        description: 'Shop',
+        bankCategory: { name: 'Shops' },
+      },
+      {
+        idFrom: 'made',
+        status: 'posted',
+        date: '2026-03-02',
+        kind: 'purchase',
+        bankType: 'TRANS',
+        amount: { amount: '-3', currency: 'CAD' },
+        description: 'TRANS',
+      },
+    ]);
+    expect(balances).toEqual([]);
+    expect(skipped).toHaveLength(1);
+  });
+
+  it('reports a row without an amount, and reads the others', async () => {
+    answers = [{ transactions: [activity(), activity({ amount: {} })], truncated: false }];
+    const { transactions, skipped } = await bankFacts.read(api, '9', '2026-03');
+    expect(transactions).toHaveLength(1);
+    expect(skipped).toEqual([{ date: '2026-03-02', description: 'CAFE', reason: expect.any(String) }]);
+  });
+});

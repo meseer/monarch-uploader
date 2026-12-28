@@ -8,6 +8,7 @@
  * @module integrations/mbna/sinks/monarch/syncHooks
  */
 
+import bankFacts from '../fistful/bankFacts';
 import { debugLog, formatDate } from '../../../../core/utils';
 import { processMbnaTransactions, resolveMbnaCategories, type ProcessedMbnaTransaction } from './transactions';
 import {
@@ -316,6 +317,7 @@ const mbnaSyncHooks: SyncHooks = {
   buildBalanceHistory: buildBalanceHistoryHook as SyncHooks['buildBalanceHistory'],
   suggestStartDate: suggestStartDate as unknown as SyncHooks['suggestStartDate'],
   buildAccountEntry,
+  bankFacts,
 };
 
 export default mbnaSyncHooks;

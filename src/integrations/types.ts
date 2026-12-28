@@ -18,6 +18,7 @@
 
 import type { HttpClient } from '../core/httpClient';
 import type { StorageAdapter } from '../core/storageAdapter';
+import type { BankFactsReader } from '../services/fistfulUploads/bankFacts';
 
 export type { HttpClient };
 export type { StorageAdapter };
@@ -412,7 +413,9 @@ export interface IntegrationEnrichment {
    */
   fetchEnrichmentData(
     transactions: Record<string, unknown>[],
-    options?: { onProgress?: (stepName: string, current: number, total: number) => void },
+    options?: {
+      onProgress?: (stepName: string, current: number, total: number) => void;
+    },
   ): Promise<Map<string, unknown>>;
 }
 
@@ -546,6 +549,11 @@ export interface SyncHooks {
   fetchPositions?: FetchPositionsHook;
   /** Position extraction and security mapping for the holdings step */
   holdingsHooks?: HoldingsSyncHooks;
+  /**
+   * What the institution says, for Fistful. Every institution needs one, so
+   * that a new one is not forgotten. `null` leaves it out on purpose.
+   */
+  bankFacts: BankFactsReader | null;
 }
 
 /**

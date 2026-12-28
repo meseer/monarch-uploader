@@ -27,7 +27,8 @@ describe('setup lock', () => {
   it('opens what fistful.app left, and what it locked', async () => {
     const handover = await createHandover(KNOWN.code);
     expect(handover.id).toBe(KNOWN.id);
-    const lock = await handover.open(KNOWN.handedOver);
+    const { lock, uploads } = await handover.open(KNOWN.handedOver);
+    expect(uploads).toBeUndefined();
     expect(await lock.nameFor(KNOWN.name)).toBe(KNOWN.partId);
     expect(await lock.open(partPlace(KNOWN.partId, 1), KNOWN.locked)).toEqual({
       name: KNOWN.name,

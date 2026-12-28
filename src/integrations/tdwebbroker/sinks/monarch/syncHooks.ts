@@ -1,9 +1,11 @@
+import bankFacts from '../fistful/bankFacts';
 import { debugLog, getTodayLocal } from '../../../../core/utils';
 import { applyBalanceSign } from '../../../../services/common/balanceUpload';
 import type { SyncCallbacks, SyncHooks } from '../../../types';
 import type { TdApiClient } from '../../source/api';
+import { fetchActivity } from '../../source/activity';
 import { earliestActivityDate, tdDate } from '../../source/dates';
-import type { TdAccount, TdActivityRecord, TdBalanceTrendPoint } from '../../source/types';
+import type { TdAccount, TdBalanceTrendPoint } from '../../source/types';
 import {
   buildActivityRows,
   enrichSecuritySymbols,
@@ -39,27 +41,6 @@ async function fetchTrend(client: TdApiClient, accountId: string): Promise<Trend
     debugLog('[TD WebBroker] Balance trend unavailable:', (error as Error).message);
     return { trendPoints: [], trendRate: 1 };
   }
-}
-
-/**
- * Activity of the window: a dated search (posted history, at most two years
- * back) plus an undated one (adds today's rows).
- */
-async function fetchActivity(
-  client: TdApiClient,
-  accountId: string,
-  fromDate: string,
-  today: string,
-): Promise<TdActivityRecord[][]> {
-  const earliest = earliestActivityDate(today);
-  const startDate = fromDate < earliest ? earliest : fromDate;
-  if (startDate !== fromDate) {
-    debugLog(`[TD WebBroker] Activity before ${earliest} is not available; starting there instead of ${fromDate}`);
-  }
-  return Promise.all([
-    startDate <= today ? client.searchActivity(accountId, { startDate, endDate: today }) : [],
-    client.searchActivity(accountId),
-  ]);
 }
 
 /** Open orders; without them the pending list is incomplete, which is not a failure. */
@@ -287,6 +268,7 @@ const syncHooks: SyncHooks = {
 
   fetchPositions: fetchTdPositions as SyncHooks['fetchPositions'],
   holdingsHooks,
+  bankFacts,
 };
 
 export default syncHooks;

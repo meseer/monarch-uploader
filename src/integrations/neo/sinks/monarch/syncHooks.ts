@@ -1,3 +1,4 @@
+import bankFacts from '../fistful/bankFacts';
 import { getTodayLocal } from '../../../../core/utils';
 import type { SyncCallbacks, SyncHooks } from '../../../types';
 import type { NeoAccount, NeoApiClient, NeoTransaction } from '../../source/api';
@@ -62,6 +63,7 @@ const syncHooks: SyncHooks = {
   resolveCategories,
   buildTransactionNotes,
   buildAccountEntry,
+  bankFacts,
 };
 
 export default syncHooks;

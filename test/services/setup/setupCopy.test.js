@@ -456,6 +456,89 @@ describe('setup copy', () => {
     expect(getSetupCopyState().needsUpdate).toBe(true);
   });
 
+  describe('a part that an earlier version left out', () => {
+    const uploads = (browser) => browser[STORAGE.FISTFUL_UPLOADS];
+    const KEYS = '{"uploads":{"household":"h"}}';
+    /** The browser synced with an earlier version after another one had turned sending on */
+    async function skipPart(edit) {
+      await start(laptop);
+      await start(desktop);
+      laptop[STORAGE.FISTFUL_UPLOADS] = KEYS;
+      await update(laptop);
+      edit(desktop[STORAGE.FISTFUL_SETUP_COPY]);
+      desktop[STORAGE.FISTFUL_SETUP_COPY].revision = fistful.state.revision;
+    }
+
+    it('arrives after the update, once', async () => {
+      await skipPart((agreement) => delete agreement.partsVersion);
+      await update(desktop);
+      expect(uploads(desktop)).toBe(KEYS);
+      const { revision } = fistful.state;
+      await update(desktop);
+      expect(fistful.state.revision).toBe(revision);
+    });
+
+    it('stays closed without the key, and arrives with it', async () => {
+      await skipPart((agreement) => delete agreement.partsVersion);
+      await update(desktop, null);
+      expect(uploads(desktop)).toBeUndefined();
+      await update(desktop);
+      expect(uploads(desktop)).toBe(KEYS);
+    });
+
+    it('does not stop the browser that saves its own', async () => {
+      await skipPart(() => {});
+      desktop[STORAGE.FISTFUL_UPLOADS] = '{"uploads":{"household":"h","generation":2}}';
+      await update(desktop);
+      await update(laptop);
+      expect(uploads(desktop)).toBe(uploads(laptop));
+    });
+  });
+
+  it('takes in what was removed meanwhile when it reads everything again', async () => {
+    await start(laptop);
+    await start(desktop);
+    changeAccounts(laptop, (list) => list.slice(0, 1));
+    change(laptop, (now) => delete now.categoryMappings.Groceries);
+    await update(laptop);
+    delete desktop[STORAGE.FISTFUL_SETUP_COPY].partsVersion;
+    await update(desktop);
+    expect(accounts(desktop)).toHaveLength(1);
+    expect(config(desktop).categoryMappings).toEqual({});
+
+    // One that changed here since stays, and goes to the other
+    changeAccounts(laptop, () => []);
+    await update(laptop);
+    delete desktop[STORAGE.FISTFUL_SETUP_COPY].partsVersion;
+    changeAccounts(desktop, ([one]) => [{ ...one, syncEnabled: false }]);
+    await update(desktop);
+    await update(laptop);
+    expect(accounts(laptop)).toEqual([account('1', { syncEnabled: false })]);
+  });
+
+  it('adds an account again in a new browser after another one removed it', async () => {
+    await start(laptop);
+    changeAccounts(laptop, (list) => list.slice(0, 1));
+    await update(laptop);
+    await start(desktop);
+    changeAccounts(desktop, (list) => [...list, account('2')]);
+    await update(desktop);
+    await update(laptop);
+    expect(accounts(laptop)).toHaveLength(2);
+  });
+
+  it('turns sending on again in a new browser after another one turned it off', async () => {
+    laptop[STORAGE.FISTFUL_UPLOADS] = '{"uploads":{"household":"h"}}';
+    await start(laptop);
+    laptop[STORAGE.FISTFUL_UPLOADS] = '{}';
+    await update(laptop);
+    await start(desktop);
+    desktop[STORAGE.FISTFUL_UPLOADS] = '{"uploads":{"household":"h"}}';
+    await update(desktop);
+    await update(laptop);
+    expect(laptop[STORAGE.FISTFUL_UPLOADS]).toBe('{"uploads":{"household":"h"}}');
+  });
+
   it('takes no part for another version of itself', async () => {
     await start(laptop);
     const [id, part] = [...fistful.parts].find(([, { locked }]) => locked);

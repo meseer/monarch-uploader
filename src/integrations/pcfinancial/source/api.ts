@@ -138,6 +138,7 @@ export interface PcFinancialApiClient {
   getAccountOpenedDate(accountId: string): Promise<string | null>;
   getBalance(accountId: string): Promise<{ currentBalance: number; currency: string }>;
   getCreditLimit(accountId: string): Promise<number | null>;
+  isCreditCard(accountId: string): Promise<boolean>;
   getPostedTransactions(accountId: string, fromDate: string): Promise<PostedTransactionsResult>;
   getPendingTransactions(accountId: string): Promise<PendingTransactionsResult>;
 }
@@ -476,6 +477,10 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
         currentBalance: details.balance,
         currency: details.currency || 'CAD',
       };
+    },
+
+    async isCreditCard(accountId: string): Promise<boolean> {
+      return (await readCurrentDetails(accountId)).productType === 'CREDIT-CARD';
     },
 
     async getCreditLimit(accountId: string): Promise<number | null> {

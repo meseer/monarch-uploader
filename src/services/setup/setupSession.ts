@@ -11,7 +11,9 @@ import { debugLog } from '../../core/utils';
 import { STORAGE } from '../../core/config';
 import { browserStorage, getSetupOnlyOnFistful, onSetupChange } from '../../core/storageAdapter';
 import toast from '../../ui/toast';
+import { allowUploads, endUploads } from '../../api/fistfulUploads';
 import { getFistfulConnection, isFistfulEnabled } from '../fistful';
+import { forgetUploadKeys, getUploadKeys, isUploadKeys, storeUploadKeys } from '../fistfulUploads/uploadKeys';
 import { startAccountTurn } from './accountTurn';
 import { isFromThisHousehold } from './household';
 import {
@@ -29,7 +31,7 @@ import {
   updateSetupCopy,
 } from './setupCopy';
 import { hasUntoldRecords, listRecords, readAccountContents } from './setupParts';
-import { createHandover, createSetupLock, type SetupLock } from './setupLock';
+import { createHandover, createSetupLock, type HandedOver, type SetupLock } from './setupLock';
 
 /** The window is mostly done at once. Later the user is reading or signing in there. */
 const FAST_POLL_MS = 1000;
@@ -87,20 +89,16 @@ export const needsSetupKey = (): boolean => isSetupCopyOn() && lock === null && 
 export const hasSetupKey = (): boolean => lock !== null;
 
 /**
- * Wait for the key that fistful.app's window leaves for this page
- * @param code - The one the window was opened with
- * @returns Whether it came. Not when stopped, or after 10 minutes.
+ * Wait for what fistful.app's window leaves for this page
+ * @returns null when stopped, or after 10 minutes
  */
-export async function waitForSetupKey(code: string, signal: AbortSignal): Promise<boolean> {
+async function waitForHandover(code: string, signal: AbortSignal): Promise<HandedOver | null> {
   const handover = await createHandover(code);
   const giveUpAt = Date.now() + WINDOW_TIMEOUT_MS;
   for (let polls = 0; !signal.aborted && Date.now() < giveUpAt; polls += 1) {
     try {
       const locked = await takeHandover(handover.id);
-      if (locked) {
-        lock = await handover.open(locked);
-        return true;
-      }
+      if (locked) return await handover.open(locked);
     } catch (error) {
       // Signed out until the user has finished in the window, or out of reach for a moment
       debugLog('No key from Fistful yet:', error);
@@ -109,7 +107,19 @@ export async function waitForSetupKey(code: string, signal: AbortSignal): Promis
       setTimeout(resolve, polls < FAST_POLLS ? FAST_POLL_MS : SLOW_POLL_MS);
     });
   }
-  return false;
+  return null;
+}
+
+/**
+ * Wait for the key that fistful.app's window leaves for this page
+ * @param code - The one the window was opened with
+ * @returns Whether it came. Not when stopped, or after 10 minutes.
+ */
+export async function waitForSetupKey(code: string, signal: AbortSignal): Promise<boolean> {
+  const handedOver = await waitForHandover(code, signal);
+  if (!handedOver) return false;
+  lock = handedOver.lock;
+  return true;
 }
 
 /** What an error means for the key and the copy */
@@ -194,9 +204,43 @@ export async function turnOnSetupCopy(anyway = false): Promise<TurnedOn> {
   );
 }
 
+/** This browser sends no more transactions. What it sent stays on Fistful. */
+function endUploadsHere(): void {
+  endUploads().catch((error) => debugLog('Could not end sending transactions:', error));
+}
+
+/**
+ * Send transactions to Fistful from now on, with the keys that its window leaves
+ * for this page. They are part of the setup, so every browser of the user sends them.
+ * @param code - The one the window was opened with
+ * @returns Whether it is on. Not when stopped, or when the window signed in somebody else.
+ */
+export async function turnOnUploads(code: string, signal: AbortSignal): Promise<boolean> {
+  const handedOver = await waitForHandover(code, signal);
+  if (!handedOver || !isUploadKeys(handedOver.uploads)) return false;
+  const connection = await getFistfulConnection().catch(() => null);
+  if (!connection?.setupOwner || connection.setupOwner !== getSetupOwner()?.owner) return false;
+  try {
+    await allowUploads(handedOver.uploads.household);
+  } catch (error) {
+    debugLog('Could not start sending transactions:', error);
+    return false;
+  }
+  storeUploadKeys(handedOver.uploads);
+  return true;
+}
+
+/** Send no more transactions, from any browser */
+export function turnOffUploads(): void {
+  storeUploadKeys(null);
+  endUploadsHere();
+}
+
 /** Stop, and leave the copy on Fistful as it is. Signing in again asks anew. */
 export function turnOffSetupCopy(): void {
+  if (getUploadKeys()) endUploadsHere();
   forgetSetupCopy();
+  forgetUploadKeys();
   browserStorage.delete(STORAGE.FISTFUL_SETUP_OFFER_DONE);
   lock = null;
   forgetKey();

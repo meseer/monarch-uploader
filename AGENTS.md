@@ -679,6 +679,7 @@ Follow the `add-integration` procedure in `.agents/skills/add-integration/SKILL.
 - [ ] Get credentials in order of preference: page `sessionStorage`/`localStorage`, then cookies (readable, or `HttpOnly` sent by the browser), then in-memory capture; never store them ([ADR-010](docs/decisions/010-credentials-are-never-stored.md))
 - [ ] Minimize required request headers by elimination
 - [ ] Create `src/integrations/{name}/` (`manifest.ts`, `source/auth.ts`, `source/api.ts`, `source/injectionPoint.ts`, `sinks/monarch/syncHooks.ts`, `sinks/monarch/index.ts`, `index.ts`)
+- [ ] Add `sinks/fistful/bankFacts.ts` with a `BankFactsReader` and its tests (`bankFacts.test.js`), or set `bankFacts: null` in `syncHooks` to leave the institution out on purpose ([ADR-017](docs/decisions/017-transactions-to-fistful-as-well.md))
 - [ ] Register in `src/integrations/index.ts` (and do **NOT** touch `src/core/config.ts`, `src/core/integrationCapabilities.ts`, or `src/ui/components/settingsModal.ts`)
 - [ ] Add `@match`, `@connect`, and `@description` in `src/userscript-metadata.cjs`
 - [ ] Add unit tests under `test/integrations/{name}/` (`manifest.test.js`, `auth.test.js`, `api.test.js`, `syncHooks.test.js`)

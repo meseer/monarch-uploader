@@ -1,3 +1,4 @@
+import bankFacts from '../fistful/bankFacts';
 import { debugLog } from '../../../../core/utils';
 import { applyMerchantMapping } from '../../../../mappers/merchant';
 import type { SyncCallbacks, SyncHooks } from '../../../types';
@@ -197,6 +198,7 @@ const syncHooks: SyncHooks = {
       displayName: pcAccount.displayName,
     };
   },
+  bankFacts,
 };
 
 export default syncHooks;

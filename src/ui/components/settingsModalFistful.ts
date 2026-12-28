@@ -31,7 +31,7 @@ import { runAsync } from '../handleAsync';
 function showSignedIn(body: HTMLElement, connection: FistfulConnection): void {
   body.replaceChildren(
     createAccountLine(connection, () => showSignedOut(body)),
-    ...(connection.setupOwner ? [createSetupCopySetting()] : []),
+    ...(connection.setupOwner ? [createSetupCopySetting(connection.maySendTransactions)] : []),
   );
 }
 

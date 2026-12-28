@@ -10,7 +10,7 @@ import { renderFistfulSection } from '../../src/ui/components/settingsModalFistf
 import { offerSetupCopyBeforeSync, openSetupBeforeSync } from '../../src/ui/components/setupCopy';
 import { createFakeFistful } from '../helpers/fakeFistful';
 
-vi.mock('../../src/api/monarchAccounts', () => ({ getFilteredAccounts: vi.fn() }));
+vi.mock('../../src/api/monarchAccounts', async (load) => ({ ...(await load()), getFilteredAccounts: vi.fn() }));
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 
 const byId = (id) => document.getElementById(id);
