@@ -87,13 +87,13 @@ const bankFacts: BankFactsReader<PcFinancialApiClient> = {
 
   async read(api, accountId, from) {
     const firstMonth = from ?? (await api.getAccountOpenedDate(accountId))?.slice(0, 7) ?? FIRST_MONTH;
-    const [posted, pending, { currentBalance }, creditLimit] = await Promise.all([
+    const [posted, pending, { currentBalance }, creditLimit, isCard] = await Promise.all([
       api.getPostedTransactions(accountId, `${firstMonth}-01`),
       api.getPendingTransactions(accountId),
       api.getBalance(accountId),
       api.getCreditLimit(accountId),
+      api.isCreditCard(accountId),
     ]);
-    const isCard = creditLimit !== null;
     // One purchase can be in both lists while it is being posted
     const freshlyPosted = new Set(posted.unsettled.map(({ authorizationCode }) => authorizationCode));
     const waiting = [

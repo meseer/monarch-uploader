@@ -32,6 +32,7 @@ describe('PC Financial for Fistful', () => {
       getPendingTransactions: vi.fn(async () => pending),
       getBalance: vi.fn(async () => ({ currentBalance: 69 })),
       getCreditLimit: vi.fn(async () => 3000),
+      isCreditCard: vi.fn(async () => true),
     };
   });
   const read = () => bankFacts.read(api, 'p1', '2026-03');
@@ -99,6 +100,7 @@ describe('PC Financial for Fistful', () => {
     [{ merchantCategoryCode: '1', debitCredit: 'CREDIT', signedFinalAmount: -5 }, 'refund'],
   ])('and one of a cash account: %j', async (over, kind) => {
     api.getCreditLimit.mockResolvedValue(null);
+    api.isCreditCard.mockResolvedValue(false);
     const row = await readOne({ ...plain, ...over });
     expect(row.kind).toBe(kind);
     expect(row.amount.amount.startsWith('-')).toBe(over.debitCredit !== 'CREDIT');
@@ -117,7 +119,10 @@ describe('PC Financial for Fistful', () => {
 
   it('gives what is owed as minus, and money that is there as plus', async () => {
     expect((await read()).balances[0].points).toEqual([{ date: '2026-03-15', amount: '-69', limit: '3000' }]);
+    // A card without a limit is still a card
     api.getCreditLimit.mockResolvedValue(null);
+    expect((await read()).balances[0].points).toEqual([{ date: '2026-03-15', amount: '-69' }]);
+    api.isCreditCard.mockResolvedValue(false);
     expect((await read()).balances[0].points).toEqual([{ date: '2026-03-15', amount: '69' }]);
   });
 

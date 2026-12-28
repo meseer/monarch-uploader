@@ -22,7 +22,7 @@ import {
 import { fetchActivity } from '../../source/activity';
 import type { TdApiClient } from '../../source/api';
 import { typeLabelFor } from '../../source/accounts';
-import { earliestActivityDate, tdDate } from '../../source/dates';
+import { addDays, earliestActivityDate, tdDate } from '../../source/dates';
 import type { TdAccount, TdOpenOrder } from '../../source/types';
 import { buildActivityRows, isSecurityTransfer, securityOf, type TdActivityRow } from '../monarch/activity';
 import { trendPointValue } from '../monarch/balanceHistory';
@@ -190,10 +190,13 @@ const bankFacts: BankFactsReader<TdApiClient> = {
     // TD has two years, and the first month of them is not whole
     const earliest = earliestActivityDate(today);
     const fromDate = [from ? `${from}-01` : earliest, earliest].sort()[1];
+    const month = fromDate.slice(0, 7);
+    // TD's two years begin on any day, and a month that is only partly there isn't a whole one
+    const firstMonth = fromDate.endsWith('-01') ? month : addDays(`${month}-01`, 31).slice(0, 7);
     const [sources, orders, balances] = await Promise.all([
       fetchActivity(api, accountId, fromDate, today),
       loadOrders(api, account),
-      readBalances(api, account, fromDate),
+      readBalances(api, account, `${firstMonth}-01`),
     ]);
     const { rows, invalid } = await buildActivityRows(accountId, account.currency, sources, {
       authoritativeFirst: true,
@@ -202,7 +205,7 @@ const bankFacts: BankFactsReader<TdApiClient> = {
     const traded = new Set(rows.flatMap((row) => readActivity(row).matchKeys ?? []));
     const waiting = (orders ?? []).filter(({ matchKeys = [] }) => !matchKeys.some((key) => traded.has(key)));
     return {
-      from: fromDate.slice(0, 7),
+      from: firstMonth,
       complete: orders !== null,
       transactions: await withIds([...posted, ...waiting]),
       balances,

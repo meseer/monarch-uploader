@@ -59,8 +59,21 @@ describe('TD WebBroker for Fistful', () => {
   it('reads whole months, and no more than the two years that TD has', async () => {
     expect(await read()).toMatchObject({ from: '2026-01', complete: true });
     expect(api.searchActivity).toHaveBeenCalledWith(CAD_NO, { startDate: '2026-01-01', endDate: '2026-01-20' });
-    expect((await bankFacts.read(api, CAD_NO)).from).toBe('2024-01');
-    expect((await read('2015-06')).from).toBe('2024-01');
+  });
+
+  it('starts at the first whole month when the two years begin within one', async () => {
+    history = [activity({ tradeDate: '2024-01-25T00:00:00-0500' })];
+    api.getBalanceTrend.mockResolvedValue({
+      currency: 'CAD',
+      points: ['2024-01-25', '2024-02-01'].map((day) => ({ date: `${day}T00:00:00-0500`, value: 5 })),
+    });
+    for (const from of [undefined, '2015-06', '2024-01']) {
+      const facts = await bankFacts.read(api, CAD_NO, from);
+      expect(facts.from).toBe('2024-02');
+      expect(facts.transactions.map(({ date }) => date)).toEqual(['2024-01-25']);
+      expect(facts.balances.map(({ period }) => period)).toEqual(['2024-02', '2026-01']);
+    }
+    expect((await read('2024-02')).from).toBe('2024-02');
   });
 
   it('reads a trade, with the commission inside the amount', async () => {

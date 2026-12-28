@@ -110,6 +110,7 @@ const bankFacts: BankFactsReader<CanadaLifeApi> = {
     const skipped: SkippedRow[] = [];
     const rows: RowWithoutId[] = [];
     const chunks = generateDateChunks(start, getTodayLocal());
+    let failed = 0;
     for (const chunk of chunks) {
       try {
         const { activities } = await api.loadActivityReport(accountId, chunk.start, chunk.end);
@@ -127,7 +128,8 @@ const bankFacts: BankFactsReader<CanadaLifeApi> = {
           }
         }
       } catch (error) {
-        if (error instanceof CanadaLifeTokenExpiredError || chunks.length === 1) throw error;
+        failed += 1;
+        if (error instanceof CanadaLifeTokenExpiredError || failed === chunks.length) throw error;
         // The next sync starts here again
         skipped.push({ date: chunk.start, reason: `${chunk.start} to ${chunk.end} could not be loaded.` });
       }
@@ -135,7 +137,7 @@ const bankFacts: BankFactsReader<CanadaLifeApi> = {
     const { currentBalance } = await api.getBalance(accountId);
     return {
       from: firstMonth,
-      complete: true,
+      complete: failed === 0,
       transactions: await withIds(rows),
       // Earlier days take one request each, and Monarch's history has them
       balances: balanceToday(toDecimal(currentBalance)),

@@ -7,7 +7,7 @@
  * @module integrations/wealthsimple/sinks/fistful/bankFacts
  */
 
-import { debugLog, getTodayLocal } from '../../../../core/utils';
+import { debugLog, formatDaysBeforeDate, getTodayLocal } from '../../../../core/utils';
 import {
   balancesByMonth,
   balanceToday,
@@ -228,6 +228,9 @@ function readRow(row: WealthsimpleTransaction, accountType?: string): RowWithout
   });
 }
 
+/** A dividend can be in the feed this long before the day it is paid */
+const DAYS_UNTIL_PAID = 31;
+
 const findAccount = async (api: WealthsimpleClient, accountId: string): Promise<KnownAccount | undefined> =>
   findKnownAccount(({ id }) => id === accountId) ?? (await api.getAccounts()).find(({ id }) => id === accountId);
 
@@ -284,11 +287,15 @@ const bankFacts: BankFactsReader<WealthsimpleClient> = {
     const account = (await findAccount(api, accountId)) ?? { id: accountId };
     const firstMonth = from ?? (/^\d{4}-\d{2}/.exec(account.createdAt ?? '')?.[0] || FIRST_MONTH);
     const fromDate = `${firstMonth}-01`;
-    const [feed, balances] = await Promise.all([loadFeed(accountId, fromDate), readBalances(api, account, fromDate)]);
+    const [feed, balances] = await Promise.all([
+      loadFeed(accountId, formatDaysBeforeDate(fromDate, DAYS_UNTIL_PAID)),
+      readBalances(api, account, fromDate),
+    ]);
     const skipped: SkippedRow[] = [];
     const rows: RowWithoutId[] = [];
     for (const row of feed) {
       const read = readRow(row, account.type);
+      if (read?.date && read.date < fromDate) continue;
       if (read?.date) rows.push(read);
       else if (read) {
         skipped.push(

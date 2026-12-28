@@ -98,7 +98,7 @@ describe('Wealthsimple for Fistful', () => {
 
   it('reads whole months, or everything since the account was opened', async () => {
     expect(await bankFacts.read(api, 'inv', '2026-02')).toMatchObject({ from: '2026-02', complete: true });
-    expect(loadFeed).toHaveBeenLastCalledWith('inv', '2026-02-01');
+    expect(loadFeed).toHaveBeenLastCalledWith('inv', '2026-01-01');
     expect((await bankFacts.read(api, 'inv')).from).toBe('2024-05');
     expect((await bankFacts.read(api, 'card')).from).toBe('2014-01');
   });
@@ -198,6 +198,24 @@ describe('Wealthsimple for Fistful', () => {
       description: 'Dividend XYZ',
       details: [{ name: 'Per share', value: '0.215' }],
     });
+  });
+
+  it('finds a dividend that the feed has in the month before it is paid', async () => {
+    const dividend = { type: 'DIVIDEND', subType: null, amountSign: 'positive', assetSymbol: 'XYZ' };
+    loadFeed.mockResolvedValue([
+      row({
+        ...dividend,
+        externalCanonicalId: 'next',
+        occurredAt: '2026-02-27T18:00:00.000Z',
+        payableDate: '2026-03-02',
+      }),
+      row({ ...dividend, externalCanonicalId: 'before', occurredAt: NOON, payableDate: '2026-02-27' }),
+      row({ externalCanonicalId: 'old', occurredAt: '2026-02-27T18:00:00.000Z' }),
+    ]);
+    const { from, transactions } = await bankFacts.read(api, 'inv', '2026-03');
+    expect(loadFeed).toHaveBeenLastCalledWith('inv', '2026-01-29');
+    expect(from).toBe('2026-03');
+    expect(transactions.map(({ id, date }) => [id, date])).toEqual([['next', '2026-03-02']]);
   });
 
   it('keeps the other side of an amount in another currency', async () => {

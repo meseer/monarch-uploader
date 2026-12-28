@@ -261,6 +261,7 @@ describe('PC Financial API client', () => {
       }),
     );
     await expect(api.getCreditLimit(accountId)).resolves.toBeNull();
+    await expect(api.isCreditCard(accountId)).resolves.toBe(false);
     await expect(createApi(httpClient).getAccountOpenedDate(accountId)).resolves.toBe('2026-11-14');
   });
 

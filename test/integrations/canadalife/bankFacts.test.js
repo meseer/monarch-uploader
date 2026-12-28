@@ -114,8 +114,10 @@ describe('Canada Life for Fistful', () => {
     activities = [];
     api.getAccounts.mockResolvedValue([]);
     api.loadActivityReport.mockRejectedValueOnce(new Error('down'));
-    const [year] = (await read('2024-01')).skipped;
-    expect(year).toEqual({
+    const partial = await read('2024-01');
+    expect(partial.complete).toBe(false);
+    expect(partial.skipped).toHaveLength(1);
+    expect(partial.skipped[0]).toEqual({
       date: '2024-01-01',
       reason: expect.stringMatching(/^2024-01-01 to .* could not be loaded\.$/),
     });
@@ -125,6 +127,7 @@ describe('Canada Life for Fistful', () => {
     api.loadActivityReport.mockRejectedValue(new Error('down'));
     await expect(read()).rejects.toThrow('down');
     api.getAccounts.mockResolvedValue([]);
+    await expect(read('2024-01')).rejects.toThrow('down');
     api.loadActivityReport.mockRejectedValue(new CanadaLifeTokenExpiredError('expired'));
     await expect(read('2024-01')).rejects.toThrow('expired');
   });
