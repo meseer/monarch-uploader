@@ -127,6 +127,7 @@ export interface MigrationModal {
   /** The next screen, and what Escape does there */
   show(screen: { onEscape: () => void; isWide?: boolean }, ...elements: HTMLElement[]): void;
   close(): void;
+  isOpen(): boolean;
 }
 
 export function openMigrationModal(): MigrationModal {
@@ -157,5 +158,6 @@ export function openMigrationModal(): MigrationModal {
       modal.focus();
     },
     close: () => overlay.remove(),
+    isOpen: () => overlay.isConnected,
   };
 }

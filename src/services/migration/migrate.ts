@@ -17,7 +17,7 @@ import {
   type SkippedRow,
 } from '../fistfulUploads/bankFacts';
 import { split } from '../fistfulUploads/sendAccount';
-import { createSealer, type UploadKeys } from '../fistfulUploads/sealedRows';
+import { createSealer, type Sealer, type UploadKeys } from '../fistfulUploads/sealedRows';
 import { MONARCH } from '../fistfulUploads/sendStep';
 import { getMigrated, getUploadKeys, storeMigrated, type MigratedAccount } from '../fistfulUploads/uploadKeys';
 import type { MonarchHistoryAccount } from './monarchAccounts';
@@ -71,18 +71,24 @@ async function askMonarch<T>(ask: () => Promise<T>): Promise<T> {
 interface Place {
   endDate: string;
   offset: number;
+  /** Reading what came to Monarch after an earlier run started */
+  isNewer?: true;
 }
+
+const findLastDay = ({ results }: HistoryPage): string => results[results.length - 1].date;
 
 /**
  * Days are what a later page goes by, so that nothing is left out when the user
  * adds or deletes a transaction meanwhile.
  * @returns undefined after the last page
  */
-function findNext({ results }: HistoryPage, { endDate, offset }: Place): Place | undefined {
+function findNext(page: HistoryPage, { endDate, offset, isNewer }: Place): Place | undefined {
+  const { results } = page;
   if (results.length < PAGE_SIZE) return undefined;
   const isNewestFirst = results.every(({ date }, index) => index === 0 || date <= results[index - 1].date);
-  const last = results[results.length - 1].date;
-  return isNewestFirst && last < endDate ? { endDate: last, offset: 0 } : { endDate, offset: offset + PAGE_SIZE };
+  const last = findLastDay(page);
+  const next = isNewestFirst && last < endDate ? { endDate: last, offset: 0 } : { endDate, offset: offset + PAGE_SIZE };
+  return isNewer ? { ...next, isNewer } : next;
 }
 
 /** Its balances are welcome, but no reason to stop */
@@ -100,110 +106,194 @@ async function readBalances({ id, balance, type, currency }: MonarchHistoryAccou
   return balanceToday(balance, undefined, currency);
 }
 
-async function migrateAccount(
-  keys: UploadKeys,
-  account: MonarchHistoryAccount,
-  signal: AbortSignal,
-  onCopied: (copied: number) => void,
-): Promise<'done' | 'paused'> {
-  const { id, currency } = account;
-  const before = getMigrated().get(id);
-  const sync = crypto.randomUUID();
-  const sealer = await createSealer(keys);
-  const { envelope } = sealer;
-  let part = 0;
-  const send = (path: string, step: object): Promise<unknown> =>
-    sendSyncStep(keys.household, path, { envelope, ...step }).catch((error) => {
-      const isRefused = error instanceof FistfulRefusedError && REFUSALS.includes(error.type);
-      throw new MigrationProblem(isRefused ? 'refused' : 'fistful', error);
-    });
-  const sendPart = (step: object): Promise<unknown> => send(`${sync}/parts/${(part += 1)}`, step);
+/** One account on its way, from its newest transaction to its oldest */
+class AccountCopy {
+  private readonly id: string;
+  private readonly sync = crypto.randomUUID();
+  private readonly today = getTodayLocal();
+  /** How far an earlier run got */
+  private readonly before: MigratedAccount | undefined;
+  private readonly seen = new Set<string>();
+  private readonly skipped: SkippedRow[] = [];
+  private readonly openTags: string[] = [];
+  /** What was counted of each day, because the one it stops at comes again */
+  private readonly days = new Map<string, { rows: number; files: number }>();
+  private part = 0;
+  private rowCount = 0;
+  private oldest = this.today;
+  private accountTag = '';
+  copied: number;
+  private files: number;
 
-  const sealed = await sealer.sealAccount({
-    institution: MONARCH,
-    number: id,
-    name: account.name,
-    heldAt: account.institution,
-    type: account.type,
-    currency,
-    ...(account.last4 ? { last4: account.last4 } : {}),
-  });
-  await send(sync, { account: sealed });
-
-  const seen = new Set<string>();
-  const skipped: SkippedRow[] = [];
-  const openTags: string[] = [];
-  let { copied, attachments = 0 } = before ?? { copied: 0 };
-  let rowCount = 0;
-  let oldest = getTodayLocal();
-  const save = (place: Place | undefined): void =>
-    storeMigrated(id, {
-      household: keys.household,
-      total: account.transactions,
-      copied,
-      ...(attachments > 0 ? { attachments } : {}),
-      ...(place ? { until: place.endDate } : { finished: getTodayLocal() }),
-    });
-
-  let place: Place | undefined = { endDate: before?.until ?? getTodayLocal(), offset: 0 };
-  const load = ({ endDate, offset }: Place): Promise<HistoryPage> =>
-    askMonarch(() => getHistoryPage(id, endDate, offset, PAGE_SIZE));
-  let loading = load(place);
-  try {
-    for (let pages = 1; place; pages += 1) {
-      const page = await loading;
-      const next = findNext(page, place);
-      if (next) {
-        // The next one loads while this one is sent
-        loading = load(next);
-        loading.catch(() => undefined);
-      }
-      const rows: BankTransaction[] = [];
-      for (const transaction of page.results) {
-        if (seen.has(transaction.id)) continue;
-        seen.add(transaction.id);
-        const result = toMonarchRow(transaction, currency);
-        if (result.skipped) skipped.push(result.skipped);
-        if (!result.row) continue;
-        rows.push(result.row);
-        attachments += result.row.carried?.attachments ?? 0;
-        if (result.row.date < oldest) oldest = result.row.date;
-      }
-      const sealedRows = await sealer.sealTransactions(sealed.tag, rows);
-      for (const transactions of split(sealedRows, PAGE_SIZE)) await sendPart({ transactions });
-      rowCount += sealedRows.length;
-      openTags.push(...sealedRows.filter(({ status }) => status !== 'posted').map(({ tag }) => tag));
-      // The day it went on from comes a second time
-      copied = Math.min(copied + rows.length, account.transactions);
-      onCopied(copied);
-      place = next;
-      if (place && (signal.aborted || pages % PAGES_PER_SAVE === 0)) save(place);
-      if (place && signal.aborted) return 'paused';
-    }
-  } catch (error) {
-    // Where it goes on the next time
-    if (copied > 0) save(place);
-    throw error;
+  constructor(
+    private readonly keys: UploadKeys,
+    private readonly sealer: Sealer,
+    private readonly account: MonarchHistoryAccount,
+  ) {
+    this.id = account.id;
+    this.before = getMigrated().get(account.id);
+    this.copied = this.before?.copied ?? 0;
+    this.files = this.before?.attachments ?? 0;
   }
 
-  const balances = await sealer.sealBalances(sealed.tag, await readBalances(account));
-  for (const snapshots of split(balances, BALANCES_PER_STEP)) await sendPart({ snapshots });
-  await send(`${sync}/finish`, {
-    from: oldest.slice(0, 7),
-    // One that went on in the middle does not know all that is pending
-    complete: !before?.until,
-    rows: rowCount,
-    openTags,
-    ...(skipped.length > 0
-      ? {
-          skippedFrom: skipped.map(({ date }) => (date ?? oldest).slice(0, 7)).sort()[0],
-          report: { envelope, lock: await sealer.sealReport(sealed.tag, sync, skipped.slice(0, MOST_SKIPPED)) },
+  private async send(path: string, step: object): Promise<void> {
+    try {
+      await sendSyncStep(this.keys.household, path, { envelope: this.sealer.envelope, ...step });
+    } catch (error) {
+      const isRefused = error instanceof FistfulRefusedError && REFUSALS.includes(error.type);
+      throw new MigrationProblem(isRefused ? 'refused' : 'fistful', error);
+    }
+  }
+
+  private sendPart(step: object): Promise<void> {
+    this.part += 1;
+    return this.send(`${this.sync}/parts/${this.part}`, step);
+  }
+
+  private async start(): Promise<void> {
+    const { name, institution, type, currency, last4 } = this.account;
+    const sealed = await this.sealer.sealAccount({
+      institution: MONARCH,
+      number: this.id,
+      name,
+      heldAt: institution,
+      type,
+      currency,
+      ...(last4 ? { last4 } : {}),
+    });
+    this.accountTag = sealed.tag;
+    await this.send(this.sync, { account: sealed });
+  }
+
+  /** After a stop, first what came to Monarch meanwhile. Then on from where it stopped. */
+  private findStart(): Place {
+    const { until, started } = this.before ?? {};
+    const isResumed = until !== undefined && started !== undefined && until < started;
+    return { endDate: this.today, offset: 0, ...(isResumed ? { isNewer: true } : {}) };
+  }
+
+  private findNext(page: HistoryPage, place: Place): Place | undefined {
+    const next = findNext(page, place);
+    const { until, started } = this.before ?? {};
+    if (!next || !place.isNewer || !until || !started || findLastDay(page) >= started) return next;
+    return { endDate: until, offset: 0 };
+  }
+
+  private load({ endDate, offset }: Place): Promise<HistoryPage> {
+    return askMonarch(() => getHistoryPage(this.id, endDate, offset, PAGE_SIZE));
+  }
+
+  /** The days between were counted in the earlier run */
+  private count({ date, carried }: BankTransaction): void {
+    const { until, started } = this.before ?? {};
+    if (until && started && until < started && date > until && date <= started) return;
+    const day = this.days.get(date) ?? { rows: 0, files: 0 };
+    day.rows += 1;
+    day.files += carried?.attachments ?? 0;
+    this.days.set(date, day);
+    this.copied = Math.min(this.copied + 1, this.account.transactions);
+    this.files += carried?.attachments ?? 0;
+  }
+
+  private async sendPage({ results }: HistoryPage): Promise<void> {
+    const rows: BankTransaction[] = [];
+    for (const transaction of results) {
+      if (this.seen.has(transaction.id)) continue;
+      this.seen.add(transaction.id);
+      const { row, skipped } = toMonarchRow(transaction, this.account.currency);
+      if (skipped) this.skipped.push(skipped);
+      if (row) rows.push(row);
+    }
+    if (rows.length === 0) return;
+    const sealed = await this.sealer.sealTransactions(this.accountTag, rows);
+    await this.sendPart({ transactions: sealed });
+    rows.forEach((row) => this.count(row));
+    this.oldest = [this.oldest, ...rows.map(({ date }) => date)].sort()[0];
+    this.rowCount += sealed.length;
+    this.openTags.push(...sealed.filter(({ status }) => status !== 'posted').map(({ tag }) => tag));
+  }
+
+  /** Where it goes on the next time */
+  private save(place: Place): void {
+    // Not before all that is newer is there as well
+    if (place.isNewer) return;
+    const again = this.days.get(place.endDate) ?? { rows: 0, files: 0 };
+    const files = this.files - again.files;
+    storeMigrated(this.id, {
+      household: this.keys.household,
+      total: this.account.transactions,
+      copied: Math.max(this.copied - again.rows, 0),
+      started: this.today,
+      until: place.endDate,
+      ...(files > 0 ? { attachments: files } : {}),
+    });
+  }
+
+  private async finish(isWhole: boolean): Promise<void> {
+    const { skipped, oldest } = this;
+    await this.send(`${this.sync}/finish`, {
+      from: oldest.slice(0, 7),
+      // One that went on in the middle does not know all that is pending
+      complete: isWhole && !this.before?.until,
+      rows: this.rowCount,
+      openTags: this.openTags,
+      ...(skipped.length > 0
+        ? {
+            skippedFrom: skipped.map(({ date }) => (date ?? oldest).slice(0, 7)).sort()[0],
+            report: {
+              envelope: this.sealer.envelope,
+              lock: await this.sealer.sealReport(this.accountTag, this.sync, skipped.slice(0, MOST_SKIPPED)),
+            },
+          }
+        : {}),
+    });
+  }
+
+  /** The next run does not come by what was left out in this one */
+  private async stop(place: Place): Promise<void> {
+    this.save(place);
+    if (this.skipped.length === 0) return;
+    await this.finish(false).catch((error) => debugLog('Could not report what the migration left out:', error));
+  }
+
+  async run(signal: AbortSignal, onCopied: () => void): Promise<'done' | 'paused'> {
+    await this.start();
+    let place: Place | undefined = this.findStart();
+    try {
+      let loading = this.load(place);
+      for (let pages = 1; place; pages += 1) {
+        const page = await loading;
+        const next = this.findNext(page, place);
+        if (next) {
+          // The next one loads while this one is sent
+          loading = this.load(next);
+          loading.catch(() => undefined);
         }
-      : {}),
-  });
-  save(undefined);
-  onCopied(account.transactions);
-  return 'done';
+        await this.sendPage(page);
+        onCopied();
+        place = next;
+        if (place && signal.aborted) {
+          await this.stop(place);
+          return 'paused';
+        }
+        if (place && pages % PAGES_PER_SAVE === 0) this.save(place);
+      }
+    } catch (error) {
+      if (place && this.rowCount > 0) await this.stop(place);
+      throw error;
+    }
+    const balances = await this.sealer.sealBalances(this.accountTag, await readBalances(this.account));
+    for (const snapshots of split(balances, BALANCES_PER_STEP)) await this.sendPart({ snapshots });
+    await this.finish(true);
+    storeMigrated(this.id, {
+      household: this.keys.household,
+      total: this.account.transactions,
+      copied: this.account.transactions,
+      finished: this.today,
+      ...(this.files > 0 ? { attachments: this.files } : {}),
+    });
+    return 'done';
+  }
 }
 
 const isFinished = ({ id }: MonarchHistoryAccount): boolean => getMigrated().get(id)?.finished !== undefined;
@@ -228,18 +318,24 @@ export function queueMigration(accounts: MonarchHistoryAccount[], household: str
 export const getUnfinished = (): Map<string, MigratedAccount> =>
   new Map([...getMigrated()].filter(([, { finished }]) => !finished));
 
+/** An account that is gone from Monarch can't be finished any more */
+export function forgetGone(accounts: MonarchHistoryAccount[]): void {
+  const known = new Set(accounts.map(({ id }) => id));
+  for (const id of getUnfinished().keys()) if (!known.has(id)) storeMigrated(id, undefined);
+}
+
 /**
  * Copy accounts one after the other. Never throws.
+ * @param progress - From `getProgress`, and kept up to date
  * @param onProgress - After every page
  * @param saveProgress - Tells the user's other browsers, at the start, after every account and when it stops
  */
 export async function migrate(
-  accounts: MonarchHistoryAccount[],
+  progress: AccountProgress[],
   signal: AbortSignal,
-  onProgress: (progress: AccountProgress[]) => void,
+  onProgress: () => void,
   saveProgress: () => Promise<unknown>,
 ): Promise<MigrationOutcome> {
-  const progress = getProgress(accounts);
   const save = (): Promise<unknown> =>
     saveProgress().catch((error) => debugLog('Could not save how far the migration is:', error));
   try {
@@ -249,13 +345,14 @@ export async function migrate(
       if (signal.aborted) return 'paused';
       const keys = getUploadKeys();
       if (!keys) return 'refused';
-      const outcome = await migrateAccount(keys, one.account, signal, (copied) => {
-        one.copied = copied;
-        onProgress(progress);
+      const copy = new AccountCopy(keys, await createSealer(keys), one.account);
+      const outcome = await copy.run(signal, () => {
+        one.copied = copy.copied;
+        onProgress();
       });
       if (outcome === 'paused') return outcome;
       one.isFinished = true;
-      onProgress(progress);
+      onProgress();
       await save();
     }
     return 'done';

@@ -32,7 +32,9 @@ export interface MigratedAccount {
   /** Transactions there and copied */
   total: number;
   copied: number;
-  /** Everything newer than this day is copied */
+  /** Everything from this day back to `until` is copied */
+  started?: string;
+  /** The day that comes next. It can be there in part. */
   until?: string;
   /** The day it was finished */
   finished?: string;
@@ -94,7 +96,8 @@ export function getMigrated(): Map<string, MigratedAccount> {
   );
 }
 
-export const storeMigrated = (monarchId: string, account: MigratedAccount): void =>
+/** @param account - undefined forgets it */
+export const storeMigrated = (monarchId: string, account: MigratedAccount | undefined): void =>
   write({ ...read(), [`${PREFIX}${monarchId}`]: account });
 
 /**

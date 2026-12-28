@@ -36,7 +36,7 @@ describe('migrating from Monarch', () => {
     callMonarchGraphQL.mockImplementation(monarch.answer);
   }
   const start = async (signal = never, onProgress = () => {}) =>
-    migrate(await listMonarchAccounts(), signal, onProgress, saved);
+    migrate(getProgress(await listMonarchAccounts()), signal, onProgress, saved);
   /** The rows that arrived, opened */
   function openRows() {
     const tag = fistful.sent[0].account.tag;
@@ -104,7 +104,8 @@ describe('migrating from Monarch', () => {
   it('copies every transaction once, however many pages they fill', async () => {
     use(monarchAccount({ rows: manyRows(250), days: [{ date: '2026-02-28', signedBalance: -3 }] }));
     const seen = [];
-    expect(await start(never, ([{ copied }]) => seen.push(copied))).toBe('done');
+    const progress = getProgress(await listMonarchAccounts());
+    expect(await migrate(progress, never, () => seen.push(progress[0].copied), saved)).toBe('done');
     const ids = openRows().map(({ id }) => id);
     expect(ids).toHaveLength(250);
     expect(new Set(ids).size).toBe(250);
@@ -131,21 +132,61 @@ describe('migrating from Monarch', () => {
     use(monarchAccount({ rows }));
     const pause = new AbortController();
     expect(await start(pause.signal, () => pause.abort())).toBe('paused');
-    expect(getMigrated().get('m1')).toMatchObject({ copied: 100, total: 250, until: day(99), attachments: 1 });
+    expect(getMigrated().get('m1')).toMatchObject({
+      // What it stopped at comes again
+      copied: 99,
+      total: 250,
+      started: '2026-03-15',
+      until: day(99),
+      attachments: 1,
+    });
     const accounts = await listMonarchAccounts();
-    expect(getProgress(accounts)[0]).toMatchObject({ copied: 100, isFinished: false });
+    expect(getProgress(accounts)[0]).toMatchObject({ copied: 99, isFinished: false });
 
-    // Meanwhile the user adds one from long ago, and one from today
-    rows.push(monarchRow('old', { date: '2020-01-01' }), monarchRow('new', { date: '2026-03-15' }));
+    // Five days later, there is one from long ago, one from the day it started, and a new one
+    vi.setSystemTime(new Date('2026-03-20T12:00:00'));
+    rows.push(monarchRow('old', { date: '2020-01-01' }), monarchRow('same', { date: '2026-03-15' }));
+    rows.push(monarchRow('new', { date: '2026-03-18', ...files }));
     expect(await start()).toBe('done');
     const ids = new Set(openRowsOfAll());
-    expect(ids.size).toBe(251);
-    expect(ids.has('old')).toBe(true);
+    expect(ids.size).toBe(253);
+    expect(['old', 'same', 'new'].every((id) => ids.has(id))).toBe(true);
+    expect(getMigrated().get('m1')).toMatchObject({ finished: '2026-03-20', attachments: 2 });
     expect(finishes()[0].complete).toBe(false);
     expect(getProgress(accounts)[0].isFinished).toBe(true);
     monarch.calls.length = 0;
     expect(await start()).toBe('done');
     expect(monarch.calls.some(({ operation }) => operation === 'Common_GetHistoryPage')).toBe(false);
+  });
+
+  it('keeps its place when it stops again before everything new is copied', async () => {
+    const rows = manyRows(250);
+    use(monarchAccount({ rows }));
+    const pauseAtOnce = async () => {
+      const pause = new AbortController();
+      return start(pause.signal, () => pause.abort());
+    };
+    expect(await pauseAtOnce()).toBe('paused');
+    const place = getMigrated().get('m1');
+    vi.setSystemTime(new Date('2026-04-20T12:00:00'));
+    rows.push(...Array.from({ length: 150 }, (_, index) => monarchRow(`n${index}`, { date: '2026-04-10' })));
+    expect(await pauseAtOnce()).toBe('paused');
+    expect(getMigrated().get('m1')).toEqual(place);
+    expect(await start()).toBe('done');
+    expect(new Set(openRowsOfAll()).size).toBe(400);
+    expect(getMigrated().get('m1')).toMatchObject({ copied: 400, finished: '2026-04-20' });
+  });
+
+  it('reports what it left out before it stops', async () => {
+    use(monarchAccount({ rows: [monarchRow('odd', { amount: null, date: '2026-03-14' }), ...manyRows(250)] }));
+    const pause = new AbortController();
+    expect(await start(pause.signal, () => pause.abort())).toBe('paused');
+    expect(finishes()).toHaveLength(1);
+    expect(finishes()[0]).toMatchObject({
+      complete: false,
+      skippedFrom: expect.any(String),
+      report: expect.anything(),
+    });
   });
 
   function openRowsOfAll() {
@@ -167,15 +208,15 @@ describe('migrating from Monarch', () => {
     use(monarchAccount({ rows: manyRows(250) }));
     const accounts = await listMonarchAccounts();
     monarch.state.failAfter = monarch.calls.length + 1;
-    expect(await migrate(accounts, never, () => {}, saved)).toBe('monarch');
-    expect(getMigrated().get('m1')).toMatchObject({ copied: 100 });
+    expect(await migrate(getProgress(accounts), never, () => {}, saved)).toBe('monarch');
+    expect(getMigrated().get('m1')).toMatchObject({ copied: 99 });
     monarch.state.failAfter = Infinity;
     fistful.state.refuses = [400, { type: 'invalid_request' }];
-    expect(await migrate(accounts, never, () => {}, saved)).toBe('fistful');
+    expect(await migrate(getProgress(accounts), never, () => {}, saved)).toBe('fistful');
     fistful.state.refuses = [403, { type: 'not_allowed' }];
-    expect(await migrate(accounts, never, () => {}, saved)).toBe('refused');
+    expect(await migrate(getProgress(accounts), never, () => {}, saved)).toBe('refused');
     storeUploadKeys(null);
-    expect(await migrate(accounts, never, () => {}, saved)).toBe('refused');
+    expect(await migrate(getProgress(accounts), never, () => {}, saved)).toBe('refused');
   });
 
   it('goes on without balances, and tells what it could not read', async () => {

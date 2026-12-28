@@ -32,7 +32,7 @@ function createMigrationLine(onChange: () => void): HTMLElement {
   const unfinished = [...getUnfinished().values()];
   const finished = [...getMigrated().values()].filter((account) => account.finished).length;
   const start = async (): Promise<void> => {
-    await showMigration(unfinished.length > 0 ? 'resume' : 'select');
+    await showMigration('settings');
     onChange();
   };
   const label = unfinished.length > 0 ? 'Resume' : finished > 0 ? 'Migrate more' : 'Migrate';

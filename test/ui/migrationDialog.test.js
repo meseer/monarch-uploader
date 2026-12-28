@@ -140,7 +140,7 @@ describe('the migration from Monarch', () => {
     const box = (id) => byId(id);
     const tick = (id) => box(id).click();
     beforeEach(async () => {
-      showMigration('select');
+      showMigration('settings');
       await find('migration-accounts');
     });
 
@@ -206,7 +206,7 @@ describe('the migration from Monarch', () => {
       expect(words()).toContain('2 accounts left. Migrate more any time in Settings.');
       expect([...getMigrated().keys()]).toEqual(['m1']);
       press('migration-finish');
-      showMigration('select');
+      showMigration('settings');
       await find('migration-accounts');
       expect(box('migration-account-m1')).toMatchObject({ checked: true, disabled: true });
       expect(words()).toContain('Mastercard *4821 Migrated');
@@ -297,6 +297,32 @@ describe('the migration from Monarch', () => {
       expect(text()).toBe('Migrate from Monarch1 account migrated');
     });
 
+    it('leaves the last screen as soon as it starts', async () => {
+      storeUploadKeys(UPLOAD_KEYS);
+      open();
+      press('fistful-migrate');
+      await find('migration-accounts');
+      byId('migration-account-m1').click();
+      press('migration-start');
+      expect(byId('migration-start')).toBeNull();
+      expect(byId('migration-pause')).not.toBeNull();
+      expect(words()).toContain('0 of 3 transactions');
+      await see('Migration complete');
+    });
+
+    it('forgets an account that is gone from Monarch, and offers the others', async () => {
+      storeUploadKeys(UPLOAD_KEYS);
+      const { queueMigration } = await import('../../src/services/migration/migrate');
+      queueMigration([{ id: 'gone', transactions: 9 }], 'house');
+      open();
+      expect(text()).toContain('Paused at 0 of 9 transactions');
+      press('fistful-migrate');
+      await find('migration-accounts');
+      press('migration-back');
+      await vi.waitFor(() => expect(text()).toContain('Transactions, categories'));
+      expect(getMigrated().size).toBe(0);
+    });
+
     it('needs the passkey again to go on after transaction sync was turned off', async () => {
       storeUploadKeys(UPLOAD_KEYS);
       const { queueMigration } = await import('../../src/services/migration/migrate');
@@ -304,8 +330,11 @@ describe('the migration from Monarch', () => {
       storeUploadKeys(null);
       open();
       press('fistful-migrate');
-      expect(turnOnUploads).not.toHaveBeenCalled();
+      await find('migration-unlock');
+      expect(window.open).not.toHaveBeenCalled();
       press('migration-unlock');
+      // Inside the click, or the browser blocks it
+      expect(window.open).toHaveBeenCalledTimes(1);
       await see('Migration complete');
       expect(turnOnUploads).toHaveBeenCalledTimes(1);
     });
