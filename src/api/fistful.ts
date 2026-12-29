@@ -28,6 +28,8 @@ export interface FistfulConnection {
   setupOwner?: string;
   /** Whether they can have their transactions on Fistful as well */
   maySendTransactions?: true;
+  /** Where those can go. One this script still knows that is missing here was deleted on fistful.app. */
+  households?: string[];
 }
 
 interface ConnectionResponse {
@@ -35,6 +37,7 @@ interface ConnectionResponse {
   browser: { id: string; label: string; expiresAt: string };
   setup?: boolean;
   uploads?: boolean;
+  households?: unknown;
 }
 
 /** Fistful no longer answers this version of the script. Only an update helps. */
@@ -68,6 +71,9 @@ function throwFailure(what: string, response: HttpResponse): never {
   if (isRefusal(response, 410, 'version_retired')) throw new FistfulUpdateNeededError();
   throw new Error(`Fistful ${what} failed with status ${response.status}`);
 }
+
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((one) => typeof one === 'string');
 
 function isConnection(body: unknown): body is ConnectionResponse {
   const { person, browser } = (body ?? {}) as Partial<ConnectionResponse>;
@@ -106,6 +112,7 @@ export async function fetchFistfulConnection(): Promise<FistfulConnection | null
     expiresAt: body.browser.expiresAt,
     ...(body.setup === true && typeof id === 'string' ? { setupOwner: id } : {}),
     ...(body.uploads === true ? { maySendTransactions: true } : {}),
+    ...(isTextList(body.households) ? { households: body.households } : {}),
   };
 }
 

@@ -13,7 +13,14 @@ import { browserStorage, getSetupOnlyOnFistful, onSetupChange } from '../../core
 import toast from '../../ui/toast';
 import { allowUploads, endUploads } from '../../api/fistfulUploads';
 import { getFistfulConnection, isFistfulEnabled } from '../fistful';
-import { forgetUploadKeys, getUploadKeys, isUploadKeys, storeUploadKeys } from '../fistfulUploads/uploadKeys';
+import {
+  forgetDeletedHousehold,
+  forgetUploadKeys,
+  getUploadKeys,
+  isUploadKeys,
+  knowsDeletedHousehold,
+  storeUploadKeys,
+} from '../fistfulUploads/uploadKeys';
 import { startAccountTurn } from './accountTurn';
 import { isFromThisHousehold } from './household';
 import {
@@ -297,6 +304,10 @@ export async function loadSetup(): Promise<Loaded> {
     const next = { lock, owner: connection.setupOwner };
     await updateSetupCopy(next.owner, next.lock);
     storeKey(next.owner, next.lock);
+    // Not before the newest setup is here, and asked again: another browser may have started over already
+    if (knowsDeletedHousehold(connection.households)) {
+      forgetDeletedHousehold((await getFistfulConnection())?.households);
+    }
     // Left by versions that told only of the account that synced, or because the user made a new key
     // An account that fails is tried again with the next sync
     await shareRecords(next);
