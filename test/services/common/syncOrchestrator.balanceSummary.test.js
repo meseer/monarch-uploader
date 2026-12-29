@@ -218,15 +218,14 @@ describe('orchestrator balance change summary', () => {
     });
   });
 
-  it('puts the transactions step back to waiting while the balance uploads', async () => {
+  it('works through the steps in the order they are listed', async () => {
     const progressDialog = createProgressDialog();
     await run({ manifest: {}, settled: [tx('R-1')], progressDialog });
 
-    const calls = progressDialog.updateStepStatus.mock.calls;
-    const waiting = calls.findIndex(([, key, status]) => key === 'transactions' && status === 'pending');
-    const balanceStarts = calls.findIndex(([, key, status]) => key === 'balance' && status === 'processing');
-    expect(waiting).toBeGreaterThanOrEqual(0);
-    expect(waiting).toBeLessThan(balanceStarts);
+    const listed = progressDialog.initSteps.mock.calls[0][1].map(({ key }) => key);
+    const started = progressDialog.updateStepStatus.mock.calls.map(([, key]) => listed.indexOf(key));
+    expect(started).toEqual(started.toSorted((a, b) => a - b));
+    expect(new Set(started).size).toBe(listed.length);
   });
 
   it('uploads no balance when the source has none', async () => {

@@ -138,7 +138,8 @@ describe('transactions cannot be fetched', () => {
     expect(executeHoldingsStep).toHaveBeenCalledTimes(1);
     expect(monarchApi.uploadTransactions).not.toHaveBeenCalled();
     expect(lastStatus('balance')[0]).toBe('success');
-    expect(lastStatus('transactions')).toEqual(['error', 'down\nWill retry on the next sync']);
+    expect(lastStatus('download')).toEqual(['error', 'down\nWill retry on the next sync']);
+    expect(lastStatus('transactions')).toEqual(['skipped', 'Transactions not downloaded']);
     expect(stored.lastSyncDate).toBe('2026-01-01');
     expect(accountService.incrementSyncCount).not.toHaveBeenCalled();
   });

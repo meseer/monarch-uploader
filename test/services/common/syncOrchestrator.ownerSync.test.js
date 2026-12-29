@@ -198,7 +198,7 @@ describe('step list when owner mapping is off (the default)', () => {
 
     await run(progressDialog);
 
-    expect(stepKeys(progressDialog)).toEqual(['balance', 'transactions']);
+    expect(stepKeys(progressDialog)).toEqual(['download', 'balance', 'transactions']);
   });
 
   it('does not run the owner sync pass at all', async () => {
