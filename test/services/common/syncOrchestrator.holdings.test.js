@@ -136,7 +136,7 @@ describe('orchestrator holdings step', () => {
     const { result, stepKeys } = await run({ hasHoldings: true, hooks });
 
     expect(result.success).toBe(true);
-    expect(stepKeys).toEqual(['balance', 'transactions', 'holdings']);
+    expect(stepKeys).toEqual(['download', 'balance', 'transactions', 'holdings']);
     expect(executeHoldingsStep).toHaveBeenCalledWith(
       expect.objectContaining({
         integrationId: 'test',

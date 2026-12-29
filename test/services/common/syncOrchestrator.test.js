@@ -670,8 +670,9 @@ describe('syncAccount', () => {
 
     expect(progressDialog.initSteps).toHaveBeenCalledWith('acc-1', [
       { key: 'creditLimit', name: 'Credit limit sync' },
+      { key: 'download', name: 'Transaction download' },
       { key: 'balance', name: 'Balance upload' },
-      { key: 'transactions', name: 'Transaction sync' },
+      { key: 'transactions', name: 'Transaction upload' },
     ]);
   });
 
@@ -925,7 +926,7 @@ describe('syncAccount', () => {
     );
   });
 
-  it('shows the loading on the transactions row while the pending check waits', async () => {
+  it('shows the check in Monarch and the loading on the download row, and then reconciles', async () => {
     const progressDialog = createMockProgressDialog();
     const hooks = createMockHooks();
     fetchMonarchPendingTransactions.mockResolvedValueOnce({
@@ -952,17 +953,38 @@ describe('syncAccount', () => {
     const rows = progressDialog.updateStepStatus.mock.calls
       .map(([, ...row]) => row)
       .filter(([step]) => step !== 'creditLimit');
-    expect(rows.slice(0, 6)).toEqual([
-      ['pending', 'processing', 'Checking Monarch for pending transactions...'],
-      ['pending', 'pending', 'Waiting for transactions'],
-      ['transactions', 'processing', 'Loading transactions...'],
-      ['transactions', 'processing', 'Loading orders...'],
-      ['transactions', 'pending', ''],
+    expect(rows.slice(0, 5)).toEqual([
+      ['download', 'processing', 'Checking Monarch...'],
+      ['download', 'processing', 'Loading transactions...'],
+      ['download', 'processing', 'Loading orders...'],
+      ['download', 'success', ''],
       ['pending', 'success', 'No pending transactions'],
     ]);
   });
 
-  it('forwards fetchTransactions onProgress to the transactions step when pending is disabled', async () => {
+  it('shows a failed check in Monarch on the pending row once the download is over', async () => {
+    const progressDialog = createMockProgressDialog();
+    fetchMonarchPendingTransactions.mockRejectedValueOnce(new Error('Monarch is down'));
+
+    await syncAccount({
+      integrationId: 'test',
+      manifest: defaultManifest,
+      hooks: createMockHooks(),
+      api: createMockApi(),
+      account: { accountId: 'acc-1' },
+      accountDisplayName: 'Test Account',
+      monarchAccount: { id: 'monarch-1' },
+      fromDate: '2024-01-01',
+      progressDialog,
+    });
+
+    const rows = progressDialog.updateStepStatus.mock.calls.map(([, ...row]) => row);
+    const failed = rows.findIndex(([step, status]) => step === 'pending' && status === 'error');
+    expect(rows[failed]).toEqual(['pending', 'error', 'Monarch is down']);
+    expect(rows[failed - 1]).toEqual(['download', 'success', '']);
+  });
+
+  it('forwards fetchTransactions onProgress to the download step when pending is disabled', async () => {
     const progressDialog = createMockProgressDialog();
     const hooks = createMockHooks();
     hooks.getPendingIdFields = undefined;
@@ -987,7 +1009,7 @@ describe('syncAccount', () => {
     expect(result.success).toBe(true);
     expect(progressDialog.updateStepStatus).toHaveBeenCalledWith(
       'acc-1',
-      'transactions',
+      'download',
       'processing',
       'Parsing statement 1 of 3...',
     );
