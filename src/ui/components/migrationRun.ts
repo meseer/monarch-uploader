@@ -193,8 +193,9 @@ function showDone(migration: Migration, job: MonarchHistoryAccount[]): void {
     createHeader('Migration complete', `${nameTransactions(countTransactions(job))} from ${nameAccounts(job.length)}`),
     createChecklist(
       ['Categories, tags, notes and splits are in Fistful.'],
-      ['New uploads go to both Monarch and Fistful.'],
+      ['New transactions follow with each sync.'],
     ),
+    createHint("Later deletions in Monarch, and edits to transactions older than about a month, don't sync."),
     ...(files > 0 ? [createHint(`${formatCount(files)} ${stay} in Monarch. Fistful can't store files yet.`)] : []),
     ...(left > 0 ? [createHint(`${nameAccounts(left)} left. Migrate more any time in Settings.`)] : []),
     createActions(

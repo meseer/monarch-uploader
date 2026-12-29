@@ -13,8 +13,9 @@ export function createFakeMonarch(accounts) {
       if (!days) throw new Error('No such field');
       return { snapshots: days };
     }
-    const { rows } = accounts.find((account) => account.id === filters.accounts[0]);
-    const found = rows
+    const found = accounts
+      .filter((account) => filters.accounts.includes(account.id))
+      .flatMap((account) => account.rows.map((row) => ({ ...row, account: { id: account.id } })))
       .filter(({ date }) => date >= filters.startDate && date <= filters.endDate)
       .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
     return { allTransactions: { totalCount: found.length, results: found.slice(offset, offset + limit) } };

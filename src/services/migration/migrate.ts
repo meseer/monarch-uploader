@@ -9,8 +9,8 @@ import { sendSyncStep } from '../../api/fistfulUploads';
 import { getBalanceHistory, getHistoryPage, type HistoryPage } from '../../api/monarchHistory';
 import { debugLog, getTodayLocal } from '../../core/utils';
 import {
-  balancesByMonth,
   balanceToday,
+  balancesByMonth,
   toDecimal,
   type Balances,
   type BankTransaction,
@@ -19,7 +19,7 @@ import {
 import { split } from '../fistfulUploads/sendAccount';
 import { createSealer, type Sealer, type UploadKeys } from '../fistfulUploads/sealedRows';
 import { getMigrated, getUploadKeys, storeMigrated, type MigratedAccount } from '../fistfulUploads/uploadKeys';
-import { toBankAccount, type MonarchHistoryAccount } from './monarchAccounts';
+import { toBankAccount, type MonarchAccountFacts, type MonarchHistoryAccount } from './monarchAccounts';
 import { toMonarchRow } from './monarchRows';
 
 const PAGE_SIZE = 100;
@@ -90,19 +90,29 @@ function findNext(page: HistoryPage, { endDate, offset, isNewer }: Place): Place
   return isNewer ? { ...next, isNewer } : next;
 }
 
-/** Its balances are welcome, but no reason to stop */
-async function readBalances({ id, balance, type, currency }: MonarchHistoryAccount): Promise<Balances[]> {
+/**
+ * Its balances are welcome, but no reason to stop
+ * @param from - The first day, YYYY-MM-DD
+ */
+export async function readBalances(
+  { id, balance, type, currency }: MonarchAccountFacts,
+  from = '',
+): Promise<Balances[]> {
+  let days: Awaited<ReturnType<typeof getBalanceHistory>> = [];
   try {
-    const days = await getBalanceHistory(id);
-    const months = balancesByMonth(
-      days.map(({ date, signedBalance }) => ({ date, amount: toDecimal(signedBalance) })),
-      currency,
-    );
-    if (months.length > 0) return months;
+    days = await getBalanceHistory(id);
   } catch (error) {
     debugLog(`Could not read the balances of a Monarch account (${type}):`, error);
   }
-  return balanceToday(balance, undefined, currency);
+  const since = days.filter(({ date }) => date >= from);
+  // A month replaces the one in Fistful, so it is sent only with all of its days
+  if (since.length === 0) return balanceToday(balance, undefined, currency);
+  // The history can end yesterday, or have an earlier balance for today
+  const now = { date: getTodayLocal(), amount: balance };
+  return balancesByMonth(
+    [...since.map(({ date, signedBalance }) => ({ date, amount: toDecimal(signedBalance) })), now],
+    currency,
+  );
 }
 
 /** One account on its way, from its newest transaction to its oldest */
@@ -170,7 +180,7 @@ class AccountCopy {
   }
 
   private load({ endDate, offset }: Place): Promise<HistoryPage> {
-    return askMonarch(() => getHistoryPage(this.id, endDate, offset, PAGE_SIZE));
+    return askMonarch(() => getHistoryPage([this.id], endDate, offset, PAGE_SIZE));
   }
 
   /** The days between were counted in the earlier run */

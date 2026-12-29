@@ -160,6 +160,8 @@ export interface Mapping {
   monarchId: string;
   /** If the institution says so */
   currency?: string;
+  /** The user can turn it off for an account, which stays mapped */
+  isSyncOn: boolean;
 }
 
 /** Which accounts in Monarch this script uploads to */
@@ -174,6 +176,7 @@ export const listMappings = (): Mapping[] =>
         {
           institution: manifest.displayName,
           monarchId: monarchAccount.id,
+          isSyncOn: account.syncEnabled !== false,
           ...(typeof currency === 'string' && /^[A-Z]{3}$/.test(currency) ? { currency } : {}),
         },
       ];

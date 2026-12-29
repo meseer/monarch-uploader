@@ -101,9 +101,9 @@ describe('migrating from Monarch', { timeout: 30_000 }, () => {
       ['m8', 'Tangerine', 'loan', 'CAD'],
       ['m9', 'Tangerine', 'loan', 'CAD'],
     ]);
-    expect(accounts[0]).toMatchObject({ last4: '6612', transactions: 1, isHistoryOnly: true, isHidden: false });
+    expect(accounts[0]).toMatchObject({ last4: '6612', transactions: 1, isOnlyInMonarch: true, isHidden: false });
     expect(accounts[0]).not.toHaveProperty('closed');
-    expect(accounts[1]).toMatchObject({ isHistoryOnly: false });
+    expect(accounts[1]).toMatchObject({ isOnlyInMonarch: false });
     expect(accounts[2].closed).toBe('2025-01-01');
     expect(accounts.slice(-2).map(({ isHidden, isInNetWorth }) => [isHidden, isInNetWorth])).toEqual([
       [true, true],

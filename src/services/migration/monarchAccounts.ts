@@ -26,8 +26,8 @@ export interface MonarchAccountFacts {
   closed?: string;
   isHidden: boolean;
   isInNetWorth: boolean;
-  /** This script does not sync it, so nothing new will follow */
-  isHistoryOnly: boolean;
+  /** This script does not sync it, so everything about it comes from there */
+  isOnlyInMonarch: boolean;
 }
 
 export interface MonarchHistoryAccount extends MonarchAccountFacts {
@@ -87,7 +87,7 @@ const describe = (account: HistoryAccount, mapping: Mapping | undefined): Monarc
     ...(deactivatedAt ? { closed: deactivatedAt.slice(0, 10) } : {}),
     isHidden: Boolean(account.isHidden || account.hideFromList),
     isInNetWorth: account.includeInNetWorth !== false,
-    isHistoryOnly: !mapping,
+    isOnlyInMonarch: !mapping?.isSyncOn,
   };
 };
 

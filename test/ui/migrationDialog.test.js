@@ -79,7 +79,7 @@ describe('the migration from Monarch', () => {
       expect(words()).toContain('Use your passkey to encrypt 3 accounts.');
       await see('Migration complete');
       expect(words()).toContain('155 transactions from 3 accounts');
-      expect(words()).toContain('New uploads go to both Monarch and Fistful.');
+      expect(words()).toContain('New transactions follow with each sync.');
       expect(words()).not.toContain('left');
       press('migration-finish');
       await sync;
@@ -150,8 +150,8 @@ describe('the migration from Monarch', () => {
       const [first, second] = byId('migration-accounts').querySelectorAll(':scope > ul > li');
       expect(first.textContent).toContain('Rogers Bank0 of 1');
       expect(second.textContent).toContain('Tangerine0 of 2');
-      expect(second.textContent).toContain('Chequing *6612 History only150 transactions');
-      expect(second.textContent).toContain('Savings *6613 Closed History only2 transactions');
+      expect(second.textContent).toContain('Chequing *6612150 transactions');
+      expect(second.textContent).toContain('Savings *6613 Closed2 transactions');
       expect(second.querySelector('small').getAttribute('aria-label')).toBe('ending in 6612');
     });
 

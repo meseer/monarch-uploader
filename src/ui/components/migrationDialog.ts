@@ -149,7 +149,6 @@ function showPicker(migration: Migration, back: () => void, problem?: string): v
     createTitle('Select accounts'),
     ...(problem ? [createStatus(problem, 'error')] : []),
     ...createAccountPicker(accounts, isMigrated, selected, update),
-    createHint('History only: new transactions keep going to Monarch only.'),
     createActions([createPlainButton('migration-back', isBeforeSync ? 'Back' : 'Cancel', () => back())], [go]),
   );
 }

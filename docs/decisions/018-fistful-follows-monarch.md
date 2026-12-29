@@ -4,7 +4,7 @@
 > **Date:** 2026-12-29  
 > **Author:** @meseer  
 > **Supersedes:** [ADR-017](017-transactions-to-fistful-as-well.md), only for "A sync sends only what the institution says"  
-> **Superseded by:** —  
+> **Superseded by:** [ADR-019](019-every-migrated-account-goes-on.md), only for accounts that Monarch connects by itself  
 
 ## Context
 

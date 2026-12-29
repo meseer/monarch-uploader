@@ -42,6 +42,8 @@ export interface MigratedAccount {
   attachments?: number;
   /** Tells whether what Monarch says about the account has changed since Fistful got it */
   facts?: string;
+  /** The day of that. Only for accounts whose transactions come from Monarch. */
+  followed?: string;
 }
 
 interface Stored {
