@@ -24,7 +24,7 @@ export interface BankAccount {
   number: string;
   /** The institution's own name for it */
   name: string;
-  type: 'chequing' | 'savings' | 'credit_card' | 'line_of_credit' | 'investment' | 'other';
+  type: 'chequing' | 'savings' | 'credit_card' | 'line_of_credit' | 'loan' | 'investment' | 'other';
   /** The institution's own type, word for word */
   bankType?: string;
   /** Registered plan, such as tfsa or rrsp */
@@ -32,6 +32,11 @@ export interface BankAccount {
   currency: string;
   last4?: string;
   opened?: Day;
+  closed?: Day;
+  /** Only for history from another app: the user had it out of their list there */
+  hidden?: true;
+  /** Only for history from another app: the user had it left out of their net worth */
+  notInTotals?: true;
   /** Who holds the account, when the history comes from another app */
   heldAt?: string;
   /** The account with its history from another app. The two are shown as one. */

@@ -25,16 +25,14 @@ import {
   createHint,
   createLogoProgress,
   createOutlinedButton,
-  createTick,
   createTitle,
   formatCount,
-  LINE,
   make,
   nameAccounts,
   nameTransactions,
-  SOFT,
   type MigrationModal,
 } from './migrationParts';
+import { createProgressList, sortByInstitution } from './migrationProgress';
 import { POPUP_BLOCKED } from './setupDialog';
 
 const BLUE = '#0073b1';
@@ -78,7 +76,7 @@ export async function beginMigration(migration: Migration, job: MonarchHistoryAc
   if (!household) return;
   answerMigration();
   queueMigration(job, household);
-  await run(migration, job);
+  await run(migration, sortByInstitution(job));
 }
 
 async function getKeys({ modal }: Migration, job: MonarchHistoryAccount[], back: Back): Promise<boolean> {
@@ -113,50 +111,6 @@ async function getKeys({ modal }: Migration, job: MonarchHistoryAccount[], back:
 }
 
 // ── Under way ───────────────────────────────────────────────
-
-/** One line per account: done, under way, or waiting */
-function createProgressList(progress: AccountProgress[]): { element: HTMLElement; update(): void } {
-  const rows = progress.map(({ account }) => {
-    const mark = make('span', 'display: grid; place-items: center; flex-shrink: 0; width: 18px;');
-    const count = make('span', `margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; ${SOFT}`);
-    const row = make(
-      'li',
-      'display: flex; align-items: center; gap: 12px; min-height: 40px; margin: 0;',
-      mark,
-      make('span', 'min-width: 0;', `${account.institution} ${account.name}`),
-      count,
-    );
-    return { row, mark, count };
-  });
-  const element = make(
-    'ul',
-    `list-style: none; margin: 0; padding: 0; flex: 0 1 auto; min-height: 84px; max-height: 236px; overflow: auto; border-top: ${LINE}; border-bottom: ${LINE};`,
-    ...rows.map(({ row }) => row),
-  );
-  element.id = 'migration-list';
-  let current = -1;
-  return {
-    element,
-    update() {
-      const now = progress.findIndex(({ isFinished }) => !isFinished);
-      progress.forEach(({ account, copied, isFinished }, index) => {
-        const { mark, count } = rows[index];
-        const color = index === now ? '#f5b700' : 'var(--mu-border, #ddd)';
-        const size = index === now ? 12 : 8;
-        mark.replaceChildren(
-          isFinished
-            ? createTick()
-            : make('span', `width: ${size}px; height: ${size}px; border-radius: 50%; background: ${color};`),
-        );
-        if (isFinished) count.textContent = formatCount(account.transactions);
-        else count.textContent = index === now ? `${formatCount(copied)} of ${formatCount(account.transactions)}` : '';
-      });
-      if (now === current || now < 0) return;
-      current = now;
-      element.scrollTop = rows[now].row.offsetTop - element.offsetTop - 80;
-    },
-  };
-}
 
 /** The logo that fills up, with the figures beside it, and the accounts under it */
 function createProgressView(progress: AccountProgress[]): { elements: HTMLElement[]; update(): void } {

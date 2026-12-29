@@ -40,6 +40,8 @@ export interface MigratedAccount {
   finished?: string;
   /** Files that stayed in Monarch */
   attachments?: number;
+  /** Tells whether what Monarch says about the account has changed since Fistful got it */
+  facts?: string;
 }
 
 interface Stored {

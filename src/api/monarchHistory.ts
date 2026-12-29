@@ -10,6 +10,9 @@ export interface HistoryAccount {
   displayName: string;
   mask: string | null;
   deactivatedAt: string | null;
+  isHidden: boolean;
+  hideFromList: boolean;
+  includeInNetWorth: boolean;
   signedBalance: number | null;
   type: { name: string } | null;
   subtype: { name: string } | null;
@@ -66,6 +69,9 @@ export async function getHistoryAccounts(): Promise<HistoryAccount[]> {
     displayName
     mask
     deactivatedAt
+    isHidden
+    hideFromList
+    includeInNetWorth
     signedBalance
     type { name }
     subtype { name }
@@ -78,9 +84,9 @@ export async function getHistoryAccounts(): Promise<HistoryAccount[]> {
   return accounts as HistoryAccount[];
 }
 
-const filterFor = (accountId: string, endDate: string): Record<string, unknown> => ({
+const filterFor = (accountId: string, endDate: string, startDate = FIRST_DAY): Record<string, unknown> => ({
   accounts: [accountId],
-  startDate: FIRST_DAY,
+  startDate,
   endDate,
   transactionVisibility: 'all_transactions',
 });
@@ -103,6 +109,7 @@ export async function getHistoryPage(
   endDate: string,
   offset: number,
   limit: number,
+  startDate?: string,
 ): Promise<HistoryPage> {
   const { allTransactions } = await callMonarchGraphQL(
     'Common_GetHistoryPage',
@@ -134,7 +141,7 @@ export async function getHistoryPage(
     }
   }
 }`,
-    { offset, limit, orderBy: 'date', filters: filterFor(accountId, endDate) },
+    { offset, limit, orderBy: 'date', filters: filterFor(accountId, endDate, startDate) },
   );
   return allTransactions as HistoryPage;
 }

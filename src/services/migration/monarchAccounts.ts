@@ -4,11 +4,16 @@
  */
 
 import { countHistory, getHistoryAccounts, type HistoryAccount } from '../../api/monarchHistory';
+import { readOnce } from '../../core/readCache';
 import { getTodayLocal } from '../../core/utils';
-import { listMappings } from '../setup/setupParts';
+import { listMappings, type Mapping } from '../setup/setupParts';
 import { toDecimal, toWords, type BankAccount, type Decimal } from '../fistfulUploads/bankFacts';
 
-export interface MonarchHistoryAccount {
+/** What the history from there goes under */
+export const MONARCH = 'monarch';
+
+/** What Monarch says about an account */
+export interface MonarchAccountFacts {
   id: string;
   name: string;
   /** Who holds it, as the user knows them */
@@ -16,11 +21,17 @@ export interface MonarchHistoryAccount {
   last4?: string;
   type: BankAccount['type'];
   currency: string;
-  transactions: number;
   balance?: Decimal;
-  isClosed: boolean;
+  /** The day, YYYY-MM-DD */
+  closed?: string;
+  isHidden: boolean;
+  isInNetWorth: boolean;
   /** This script does not sync it, so nothing new will follow */
   isHistoryOnly: boolean;
+}
+
+export interface MonarchHistoryAccount extends MonarchAccountFacts {
+  transactions: number;
 }
 
 /** For accounts that somebody added by hand */
@@ -36,7 +47,9 @@ function toType({ type, subtype }: HistoryAccount): BankAccount['type'] {
     case 'brokerage':
       return 'investment';
     case 'loan':
-      return subtype?.name.includes('line_of_credit') ? 'line_of_credit' : 'other';
+      return subtype?.name.includes('line_of_credit') ? 'line_of_credit' : 'loan';
+    case 'other_liability':
+      return 'loan';
     default:
       return 'other';
   }
@@ -51,7 +64,7 @@ const toLast4 = (mask: string | null): { last4?: string } => {
   return last4 ? { last4 } : {};
 };
 
-async function countAll(accounts: HistoryAccount[], until: string): Promise<number[]> {
+async function countAll(accounts: Array<{ id: string }>, until: string): Promise<number[]> {
   const counts: number[] = [];
   for (let start = 0; start < accounts.length; start += COUNTS_AT_ONCE) {
     const some = accounts.slice(start, start + COUNTS_AT_ONCE);
@@ -60,30 +73,53 @@ async function countAll(accounts: HistoryAccount[], until: string): Promise<numb
   return counts;
 }
 
+const describe = (account: HistoryAccount, mapping: Mapping | undefined): MonarchAccountFacts => {
+  const { id, displayName, mask, deactivatedAt, signedBalance, institution, credential } = account;
+  const balance = toDecimal(signedBalance);
+  return {
+    id,
+    name: toWords(displayName) ?? 'Account',
+    institution: mapping?.institution ?? toWords(institution?.name) ?? toWords(credential?.institution?.name) ?? MANUAL,
+    ...toLast4(mask),
+    type: toType(account),
+    currency: toCurrency(displayName, mapping?.currency),
+    ...(balance === undefined ? {} : { balance }),
+    ...(deactivatedAt ? { closed: deactivatedAt.slice(0, 10) } : {}),
+    isHidden: Boolean(account.isHidden || account.hideFromList),
+    isInNetWorth: account.includeInNetWorth !== false,
+    isHistoryOnly: !mapping,
+  };
+};
+
+/**
+ * Every account in Monarch. Asked for once in a sync.
+ * @throws When Monarch can't be reached or nobody is signed in there
+ */
+export async function describeMonarchAccounts(): Promise<MonarchAccountFacts[]> {
+  const mappings = new Map(listMappings().map((mapping) => [mapping.monarchId, mapping]));
+  const accounts = await readOnce('monarch-history-accounts', getHistoryAccounts);
+  return accounts.map((account) => describe(account, mappings.get(account.id)));
+}
+
 /** @throws When Monarch can't be reached or nobody is signed in there */
 export async function listMonarchAccounts(): Promise<MonarchHistoryAccount[]> {
-  const today = getTodayLocal();
-  const mappings = new Map(listMappings().map((mapping) => [mapping.monarchId, mapping]));
-  const accounts = await getHistoryAccounts();
-  const counts = await countAll(accounts, today);
+  const accounts = await describeMonarchAccounts();
+  const counts = await countAll(accounts, getTodayLocal());
   return accounts
-    .map((account, index): MonarchHistoryAccount => {
-      const { id, displayName, mask, deactivatedAt, signedBalance, institution, credential } = account;
-      const mapping = mappings.get(id);
-      const balance = toDecimal(signedBalance);
-      return {
-        id,
-        name: toWords(displayName) ?? 'Account',
-        institution:
-          mapping?.institution ?? toWords(institution?.name) ?? toWords(credential?.institution?.name) ?? MANUAL,
-        ...toLast4(mask),
-        type: toType(account),
-        currency: toCurrency(displayName, mapping?.currency),
-        transactions: counts[index],
-        ...(balance === undefined ? {} : { balance }),
-        isClosed: deactivatedAt !== null,
-        isHistoryOnly: !mapping,
-      };
-    })
+    .map((account, index) => ({ ...account, transactions: counts[index] }))
     .filter(({ transactions }) => transactions > 0);
 }
+
+/** The account as Fistful keeps it */
+export const toBankAccount = (account: MonarchAccountFacts): BankAccount => ({
+  institution: MONARCH,
+  number: account.id,
+  name: account.name,
+  heldAt: account.institution,
+  type: account.type,
+  currency: account.currency,
+  ...(account.last4 ? { last4: account.last4 } : {}),
+  ...(account.closed ? { closed: account.closed } : {}),
+  ...(account.isHidden ? { hidden: true as const } : {}),
+  ...(account.isInNetWorth ? {} : { notInTotals: true as const }),
+});

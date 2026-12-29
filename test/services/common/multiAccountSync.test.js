@@ -5,6 +5,7 @@ import { prepareAccountForSync, syncAccount } from '../../../src/services/common
 import { closeAccountWithProgress, reportClosures } from '../../../src/services/common/accountClosure';
 import { showProgressDialog } from '../../../src/ui/components/progressDialog';
 import { isSentToFistful, sendAccountWithProgress } from '../../../src/services/fistfulUploads/sendStep';
+import { sendChangedAccounts } from '../../../src/services/migration/followMonarch';
 import { shareSyncOutcome } from '../../../src/services/syncReport';
 import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../../src/ui/components/fistfulOffer';
 
@@ -30,6 +31,7 @@ vi.mock('../../../src/services/fistfulUploads/sendStep', () => ({
   isSentToFistful: vi.fn(() => false),
   sendAccountWithProgress: vi.fn(async () => {}),
 }));
+vi.mock('../../../src/services/migration/followMonarch', () => ({ sendChangedAccounts: vi.fn(async () => false) }));
 vi.mock('../../../src/services/syncReport', () => ({
   shareSyncOutcome: vi.fn(async () => {}),
 }));
@@ -195,6 +197,16 @@ describe('syncAccountsTogether', () => {
     await running;
     expect(syncAccount).toHaveBeenCalledTimes(1);
     expect(showFistfulDuringSync).toHaveBeenCalledWith(dialog.addCorner, true);
+  });
+
+  it('saves the setup once more when accounts have changed in Monarch', async () => {
+    saveSetupAfterSync.mockClear();
+    await run(accountsToSync('a'));
+    await vi.waitFor(() => expect(sendChangedAccounts).toHaveBeenCalledTimes(1));
+    expect(saveSetupAfterSync).toHaveBeenCalledTimes(1);
+    sendChangedAccounts.mockResolvedValueOnce(true);
+    await run(accountsToSync('a'));
+    await vi.waitFor(() => expect(saveSetupAfterSync).toHaveBeenCalledTimes(3));
   });
 
   it('finishes the sync when the Fistful offer, the setup save or sharing the outcome fails', async () => {

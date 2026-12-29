@@ -18,9 +18,8 @@ import {
 } from '../fistfulUploads/bankFacts';
 import { split } from '../fistfulUploads/sendAccount';
 import { createSealer, type Sealer, type UploadKeys } from '../fistfulUploads/sealedRows';
-import { MONARCH } from '../fistfulUploads/sendStep';
 import { getMigrated, getUploadKeys, storeMigrated, type MigratedAccount } from '../fistfulUploads/uploadKeys';
-import type { MonarchHistoryAccount } from './monarchAccounts';
+import { toBankAccount, type MonarchHistoryAccount } from './monarchAccounts';
 import { toMonarchRow } from './monarchRows';
 
 const PAGE_SIZE = 100;
@@ -151,16 +150,7 @@ class AccountCopy {
   }
 
   private async start(): Promise<void> {
-    const { name, institution, type, currency, last4 } = this.account;
-    const sealed = await this.sealer.sealAccount({
-      institution: MONARCH,
-      number: this.id,
-      name,
-      heldAt: institution,
-      type,
-      currency,
-      ...(last4 ? { last4 } : {}),
-    });
+    const sealed = await this.sealer.sealAccount(toBankAccount(this.account));
     this.accountTag = sealed.tag;
     await this.send(this.sync, { account: sealed });
   }
