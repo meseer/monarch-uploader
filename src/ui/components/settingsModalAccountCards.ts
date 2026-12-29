@@ -354,6 +354,7 @@ function createBooleanSetting(
   `;
 
   const toggle = createToggleSwitch(currentValue, onChange, false);
+  toggle.querySelector('input')?.setAttribute('aria-label', title);
 
   setting.appendChild(labelDiv);
   setting.appendChild(toggle);
@@ -652,6 +653,9 @@ export function createGenericAccountCards(
         setTimeout(onRefresh, 100);
       }
     });
+    toggle
+      .querySelector('input')
+      ?.setAttribute('aria-label', `Sync ${sourceAccount.nickname || sourceAccount.name || accountId}`);
     toggleContainer.appendChild(toggle);
     cardHeader.appendChild(toggleContainer);
     toggleContainer.addEventListener('click', (e: Event) => e.stopPropagation());

@@ -61,6 +61,14 @@ describe('createGenericAccountCards', () => {
       expect(content.style.display).toBe('none');
     });
 
+    it('names the switches of the account for screen readers', () => {
+      const { content, toggleContainer } = renderCards();
+      expect(toggleContainer.querySelector('input').getAttribute('aria-label')).toBe('Sync Example Card');
+      const switches = [...content.querySelectorAll('input[type="checkbox"]')];
+      expect(switches.length).toBeGreaterThan(0);
+      switches.forEach((input) => expect(input.getAttribute('aria-label')).toBeTruthy());
+    });
+
     it('does not expand the card when the sync toggle is clicked', () => {
       const { content, toggleContainer } = renderCards();
       const displayBefore = content.style.display;
