@@ -39,6 +39,12 @@ describe('following Monarch', () => {
     fistful.sent
       .filter(({ account }) => account)
       .map(({ envelope, account }) => openSent(envelope, account.lock, `account|${account.tag}`));
+  const openBalances = () => {
+    const { tag } = fistful.sent[0].account;
+    return fistful.sent.flatMap((step) =>
+      (step.snapshots ?? []).map((one) => openSent(step.envelope, one.lock, `snapshot|${tag}|${one.tag}`)),
+    );
+  };
   const finishStep = () => fistful.sent.find(({ step }) => step === 'finish');
 
   beforeEach(() => {
@@ -168,13 +174,17 @@ describe('following Monarch', () => {
     use(monarchAccount({ signedBalance: -900, days }));
     finished('m1');
     expect(await sendChangedAccounts()).toBe(true);
-    const { envelope, snapshots, account } = fistful.sent.find((step) => step.snapshots);
-    const tag = account?.tag ?? fistful.sent[0].account.tag;
-    expect(snapshots).toHaveLength(1);
-    expect(openSent(envelope, snapshots[0].lock, `snapshot|${tag}|${snapshots[0].tag}`).points).toEqual([
+    expect(openBalances()).toMatchObject([{ period: '2026-03' }]);
+    expect(openBalances()[0].points).toEqual([
       { date: '2026-03-14', amount: '2' },
       { date: '2026-03-15', amount: '-900' },
     ]);
+
+    // Without the history it is only that day, because a month would replace the whole one in Fistful
+    fistful.sent.length = 0;
+    use(monarchAccount({ signedBalance: -950 }));
+    expect(await sendChangedAccounts()).toBe(true);
+    expect(openBalances()).toMatchObject([{ period: '2026-03-15', points: [{ amount: '-950' }] }]);
   });
 
   it('goes back to the last sync after months without one, or to what is still open', async () => {

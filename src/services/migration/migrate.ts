@@ -9,6 +9,7 @@ import { sendSyncStep } from '../../api/fistfulUploads';
 import { getBalanceHistory, getHistoryPage, type HistoryPage } from '../../api/monarchHistory';
 import { debugLog, getTodayLocal } from '../../core/utils';
 import {
+  balanceToday,
   balancesByMonth,
   toDecimal,
   type Balances,
@@ -97,8 +98,6 @@ export async function readBalances(
   { id, balance, type, currency }: MonarchAccountFacts,
   from = '',
 ): Promise<Balances[]> {
-  // The history can end yesterday, or have an earlier balance for today
-  const now = { date: getTodayLocal(), amount: balance };
   let days: Awaited<ReturnType<typeof getBalanceHistory>> = [];
   try {
     days = await getBalanceHistory(id);
@@ -106,6 +105,10 @@ export async function readBalances(
     debugLog(`Could not read the balances of a Monarch account (${type}):`, error);
   }
   const since = days.filter(({ date }) => date >= from);
+  // A month replaces the one in Fistful, so it is sent only with all of its days
+  if (since.length === 0) return balanceToday(balance, undefined, currency);
+  // The history can end yesterday, or have an earlier balance for today
+  const now = { date: getTodayLocal(), amount: balance };
   return balancesByMonth(
     [...since.map(({ date, signedBalance }) => ({ date, amount: toDecimal(signedBalance) })), now],
     currency,
