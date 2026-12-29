@@ -242,7 +242,7 @@ describe('syncAccountsTogether', () => {
     await run(accountsToSync('a', 'b'));
     expect(showProgressDialog).toHaveBeenCalledTimes(1);
     expect(showProgressDialog.mock.calls[0][0].map((item) => item.key)).toEqual(['a', 'b']);
-    expect(showProgressDialog.mock.calls[0][1]).toBe('Syncing Test Bank Accounts to Monarch Money');
+    expect(showProgressDialog.mock.calls[0][1]).toBe('Syncing Test Bank');
     syncAccount.mock.calls.forEach(([params]) => {
       expect(params.progressDialog).toBe(dialog);
       expect(params.finalize).toBe(false);
@@ -364,9 +364,9 @@ describe('syncAccountsTogether', () => {
     expect(loaders[1]).toBe(loaders[0]);
   });
 
-  it('uses the single-account title for one account', async () => {
+  it('uses the same title for one account', async () => {
     await run(accountsToSync('a'));
-    expect(showProgressDialog.mock.calls[0][1]).toBe('Syncing Test Bank Data to Monarch Money');
+    expect(showProgressDialog.mock.calls[0][1]).toBe('Syncing Test Bank');
   });
 
   it('counts skipped accounts and leaves them out of the dialog', async () => {

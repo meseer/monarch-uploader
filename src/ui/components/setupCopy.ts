@@ -35,6 +35,7 @@ import {
 import { askWhoseChoices } from './setupDifferences';
 import { createLine, createSwitchLine, leaveSetupCopy } from './setupHome';
 import { createUploadsSetting } from './fistfulUploads';
+import { showSyncStatus } from './syncDialog';
 
 const TITLE = 'Settings sync';
 const TEXT = 'Settings, accounts and category mappings. Account details are encrypted on your device.';
@@ -169,6 +170,7 @@ const BEFORE_SYNC: SetupWait = {
  */
 export async function openSetupBeforeSync(): Promise<boolean> {
   const first = clicked;
+  if (isSetupCopyOn()) showSyncStatus(GETTING_SETUP);
   const state = first ? null : await loadSetupForSync();
   const mayStart =
     state === 'ready' || (await waitForSetup(BEFORE_SYNC, state ?? (first as NonNullable<typeof first>).key));

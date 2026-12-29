@@ -39,6 +39,7 @@ describe('Progress Dialog Component', () => {
         dataset: {},
         disabled: false,
         addEventListener: vi.fn(),
+        setAttribute: vi.fn(),
         querySelector: vi.fn(() => null),
         querySelectorAll: vi.fn(() => []),
         scrollIntoView: vi.fn(), // Mock scrollIntoView for auto-scroll functionality

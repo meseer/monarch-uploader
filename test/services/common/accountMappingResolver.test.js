@@ -325,7 +325,7 @@ describe('resolveAccountMapping', () => {
       buildAccountEntry,
     });
 
-    expect(duringLogo).toBe('Saving "New Card"...');
+    expect(duringLogo).toBe('Saving New Card');
     expect(document.getElementById('busy-overlay')).toBeNull();
   });
 
@@ -644,7 +644,7 @@ describe('accountMapping options', () => {
     await resolve({ refresh: true }, undefined, loadMonarchAccounts);
     await resolve({ refresh: true }, undefined, loadMonarchAccounts);
     expect(monarchApi.getFilteredAccounts).toHaveBeenCalledTimes(1);
-    expect(message).toBe('Checking your linked Monarch accounts...');
+    expect(message).toBe('Checking Monarch accounts');
     expect(document.getElementById('busy-overlay')).toBeNull();
   });
 

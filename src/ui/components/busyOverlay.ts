@@ -5,10 +5,14 @@
  * two dialogs (saving a mapping, looking up a start date) so the screen never
  * goes blank while something is still running.
  *
+ * While a sync is being prepared, the sync dialog shows the message instead.
+ *
  * Only one is shown at a time: showing it again updates the existing one.
  *
  * @module ui/components/busyOverlay
  */
+
+import { createSpinner, showSyncStatus } from './syncDialog';
 
 export interface BusyOverlay {
   /** Replace the message */
@@ -32,6 +36,9 @@ function removeCurrent(): void {
  * @returns Handle to update or close it
  */
 export function showBusyOverlay(message: string): BusyOverlay {
+  // The dialog of a sync says it itself. The message stays until the next one, so nothing flickers.
+  if (showSyncStatus(message)) return { update: showSyncStatus, close: () => {} };
+
   if (current?.overlay.isConnected) {
     current.message.textContent = message;
   } else {
@@ -69,31 +76,12 @@ export function showBusyOverlay(message: string): BusyOverlay {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     `;
 
-    const spinner = document.createElement('div');
-    spinner.id = 'busy-overlay-spinner';
-    spinner.style.cssText = `
-      flex: 0 0 auto;
-      width: 22px;
-      height: 22px;
-      box-sizing: border-box;
-      border: 3px solid var(--mu-border, #ddd);
-      border-top-color: var(--mu-status-processing-text, #1976d2);
-      border-radius: 50%;
-    `;
-    // Web Animations API: no global @keyframes stylesheet to add to the host page.
-    if (typeof spinner.animate === 'function') {
-      spinner.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], {
-        duration: 900,
-        iterations: Infinity,
-      });
-    }
-
     const text = document.createElement('div');
     text.id = 'busy-overlay-message';
     text.style.cssText = 'font-size: 1em; line-height: 1.4;';
     text.textContent = message;
 
-    modal.appendChild(spinner);
+    modal.appendChild(createSpinner('busy-overlay-spinner'));
     modal.appendChild(text);
     overlay.appendChild(modal);
     document.body.appendChild(overlay);

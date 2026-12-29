@@ -83,7 +83,7 @@ type MonarchAccounts = Awaited<ReturnType<typeof monarchApi.getFilteredAccounts>
 export function createMonarchAccountsLoader(): () => Promise<MonarchAccounts> {
   let loading: Promise<MonarchAccounts> | null = null;
   return () => {
-    loading ??= withBusyOverlay('Checking your linked Monarch accounts...', () => monarchApi.getFilteredAccounts({}));
+    loading ??= withBusyOverlay('Checking Monarch accounts', () => monarchApi.getFilteredAccounts({}));
     return loading;
   };
 }
@@ -123,7 +123,7 @@ async function loadBalance(
   api: ResolveAccountMappingParams['api'],
   accountId: string,
 ): Promise<Record<string, unknown>> {
-  const busy = showBusyOverlay('Loading the balance...');
+  const busy = showBusyOverlay('Loading balance');
   try {
     const balance = await api?.getBalance?.(accountId);
     if (typeof balance?.currentBalance !== 'number') return {};
@@ -265,7 +265,7 @@ export async function resolveAccountMapping({
 
   // 6-7. Save the mapping and set the logo. The logo call is a network request,
   // so keep a busy overlay up rather than showing an empty screen.
-  const busy = showBusyOverlay(`Saving "${monarchAccount.displayName}"...`);
+  const busy = showBusyOverlay(`Saving ${monarchAccount.displayName as string}`);
   try {
     // Include any cardholder sync choices made in the dialog
     const cardholderSettings = extractCardholderSettings(monarchAccount);

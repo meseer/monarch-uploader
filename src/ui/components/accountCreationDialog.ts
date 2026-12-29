@@ -11,6 +11,7 @@ import { isOwnerMappingAvailable } from '../../core/markerTags';
 import toast from '../toast';
 import { addModalKeyboardHandlers } from '../keyboardNavigation';
 import { handleAsync } from '../handleAsync';
+import { attachDialog } from './syncDialog';
 
 interface AccountCreationOptions {
   defaultName?: string;
@@ -473,7 +474,7 @@ export async function showAccountCreationDialog(options: AccountCreationOptions 
 
     // Show the modal
     overlay.appendChild(modal);
-    document.body.appendChild(overlay);
+    attachDialog(overlay);
 
     // Focus the first input
     setTimeout(() => {

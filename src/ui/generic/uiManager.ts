@@ -23,12 +23,14 @@ import { showSettingsModal } from '../components/settingsModal';
 import { createConnectionStatus, updateInstitutionStatus, updateMonarchStatus } from './components/connectionStatus';
 import { createUploadButton, UPLOAD_BUTTON_LABEL } from './components/uploadButton';
 import { withBusyOverlay } from '../components/busyOverlay';
+import { openSyncDialog } from '../components/syncDialog';
 import { createMonarchLoginLink, ensureMonarchAuthentication } from '../components/monarchLoginLink';
 import { createVersionBadge } from '../components/versionBadge';
 import { syncAccountsTogether } from '../../services/common/multiAccountSync';
 import { isSetupMissing } from '../../services/setup/setupCopy';
 import { describeProblem, shareSyncOutcome } from '../../services/syncReport';
 import authService from '../../services/auth';
+import accountService from '../../services/common/accountService';
 import { createExpiryLabel } from './components/sessionExpiry';
 import { findTarget, insertElement, type InjectionTarget } from './injection';
 import { addStylesheet, ensureLayoutStyles } from './layoutStyles';
@@ -592,9 +594,12 @@ function selectPageAccounts(injectionPoint: InjectionPoint, accounts: AccountSum
   return selected.length > 0 ? selected : null;
 }
 
-/** Load the account list for an upload, telling the user, who sees no progress dialog yet */
-function loadAccountsForUpload({ manifest, api }: RegistryEntry): Promise<AccountSummary[]> {
-  return withBusyOverlay(`Loading your ${manifest.displayName} accounts...`, () => api.getAccountsSummary());
+const countSyncedAccounts = (integrationId: string): number =>
+  accountService.getAccounts(integrationId).filter(({ syncEnabled }) => syncEnabled !== false).length;
+
+/** Load the account list for an upload, telling the user, who sees no progress yet */
+function loadAccountsForUpload({ api }: RegistryEntry): Promise<AccountSummary[]> {
+  return withBusyOverlay('Loading accounts', () => api.getAccountsSummary());
 }
 
 /**
@@ -622,7 +627,7 @@ async function planAccountClosures(registryEntry: RegistryEntry, state: UIState)
     describe:
       describeMissingAccounts &&
       (() =>
-        withBusyOverlay('Looking up accounts that are no longer listed...', async () =>
+        withBusyOverlay('Checking for closed accounts', async () =>
           describeMissingAccounts(api as unknown as Parameters<DescribeMissingAccountsHook>[0], state.cachedAccounts),
         )),
   });
@@ -701,6 +706,7 @@ async function handleUploadClick(
     return;
   }
   openSetupForSync();
+  let dialog: { close: () => void } | undefined;
 
   try {
     if (refreshAccountsOnUpload) state.cachedAccounts = [];
@@ -712,6 +718,9 @@ async function handleUploadClick(
     if (requireMonarchLogin && !(await ensureMonarchAuthentication(null, `sync ${manifest.displayName} accounts`))) {
       return;
     }
+
+    const isWholeBank = !group && !getActivePageMode(registryEntry.injectionPoint)?.selectAccounts;
+    dialog = openSyncDialog(`Syncing ${manifest.displayName}`, isWholeBank ? countSyncedAccounts(manifest.id) : 1);
 
     // Which accounts are closed is told from the setup
     if (isSetupMissing() && !(await openSetupBeforeSync())) return;
@@ -792,6 +801,7 @@ async function handleUploadClick(
       transactions: 0,
     }).catch((shareError) => debugLog(`${logPrefix} Could not share how the sync went:`, shareError));
   } finally {
+    dialog?.close();
     setUploadBusy(state, registryEntry.injectionPoint, null);
   }
 }

@@ -1204,7 +1204,7 @@ describe('prepareAndSyncAccount', () => {
 
     expect(showProgressDialog).toHaveBeenCalledWith(
       [expect.objectContaining({ key: 'acc-1', nickname: 'Test Card', name: 'Test Integration Upload' })],
-      'Syncing Test Integration Data to Monarch Money',
+      'Syncing Test Integration',
     );
   });
 
@@ -1318,7 +1318,7 @@ describe('prepareAccountForSync', () => {
 
     await prepareAccountForSync(params(hooks));
 
-    expect(duringLookup).toBe('Looking up the first transaction date for "Test Card"...');
+    expect(duringLookup).toBe('Finding the first transaction in Test Card');
     expect(duringPicker).toBeNull();
   });
 
