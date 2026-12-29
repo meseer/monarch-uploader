@@ -359,6 +359,35 @@ describe('a browser that stores none of the setup', () => {
       expect(page.accounts.getAccounts('questrade')).toHaveLength(2);
     });
 
+    it('offers the migration again when sending was already off, too', async () => {
+      const uploads = await import('../../src/services/fistfulUploads/uploadKeys');
+      Object.assign(fistful.state.connection, { uploads: true, households: ['house'] });
+      await page.loadSetup();
+      uploads.storeMigrated('m1', { household: 'house', total: 1, copied: 1, finished: '2026-12-20' });
+      uploads.answerMigration();
+      fistful.state.connection.households = [];
+      await page.loadSetup();
+      expect(uploads.isMigrationAnswered()).toBe(false);
+      expect(uploads.getMigrated().size).toBe(0);
+      await page.saveSetup();
+    });
+
+    it('asks once more before it forgets, because another browser may just have started over', async () => {
+      const keys = await import('../helpers/uploadKeys');
+      const uploads = await import('../../src/services/fistfulUploads/uploadKeys');
+      let asked = 0;
+      Object.assign(fistful.state.connection, { uploads: true });
+      Object.defineProperty(fistful.state.connection, 'households', {
+        enumerable: true,
+        get: () => (++asked === 1 ? [] : ['house']),
+      });
+      uploads.storeUploadKeys(keys.UPLOAD_KEYS);
+      await page.loadSetup();
+      expect(asked).toBe(2);
+      expect(uploads.getUploadKeys()).toEqual(keys.UPLOAD_KEYS);
+      await page.saveSetup();
+    });
+
     it('offers to get it back when the storage lost that it is on Fistful', async () => {
       delete laptop[STORAGE.FISTFUL_SETUP_ONLY];
       laptop[STORAGE.FISTFUL_SETUP_OFFER_DONE] = true;

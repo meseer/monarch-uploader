@@ -72,6 +72,9 @@ function throwFailure(what: string, response: HttpResponse): never {
   throw new Error(`Fistful ${what} failed with status ${response.status}`);
 }
 
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((one) => typeof one === 'string');
+
 function isConnection(body: unknown): body is ConnectionResponse {
   const { person, browser } = (body ?? {}) as Partial<ConnectionResponse>;
   return (
@@ -109,7 +112,7 @@ export async function fetchFistfulConnection(): Promise<FistfulConnection | null
     expiresAt: body.browser.expiresAt,
     ...(body.setup === true && typeof id === 'string' ? { setupOwner: id } : {}),
     ...(body.uploads === true ? { maySendTransactions: true } : {}),
-    ...(Array.isArray(body.households) ? { households: body.households as string[] } : {}),
+    ...(isTextList(body.households) ? { households: body.households } : {}),
   };
 }
 
