@@ -10,7 +10,6 @@ import { getBalanceHistory, getHistoryPage, type HistoryPage } from '../../api/m
 import { debugLog, getTodayLocal } from '../../core/utils';
 import {
   balancesByMonth,
-  balanceToday,
   toDecimal,
   type Balances,
   type BankTransaction,
@@ -98,19 +97,19 @@ export async function readBalances(
   { id, balance, type, currency }: MonarchAccountFacts,
   from = '',
 ): Promise<Balances[]> {
+  // The history can end yesterday, or have an earlier balance for today
+  const now = { date: getTodayLocal(), amount: balance };
+  let days: Awaited<ReturnType<typeof getBalanceHistory>> = [];
   try {
-    const days = await getBalanceHistory(id);
-    const months = balancesByMonth(
-      days
-        .filter(({ date }) => date >= from)
-        .map(({ date, signedBalance }) => ({ date, amount: toDecimal(signedBalance) })),
-      currency,
-    );
-    if (months.length > 0) return months;
+    days = await getBalanceHistory(id);
   } catch (error) {
     debugLog(`Could not read the balances of a Monarch account (${type}):`, error);
   }
-  return balanceToday(balance, undefined, currency);
+  const since = days.filter(({ date }) => date >= from);
+  return balancesByMonth(
+    [...since.map(({ date, signedBalance }) => ({ date, amount: toDecimal(signedBalance) })), now],
+    currency,
+  );
 }
 
 /** One account on its way, from its newest transaction to its oldest */

@@ -159,6 +159,24 @@ describe('following Monarch', () => {
     expect(fistful.sent).toHaveLength(0);
   });
 
+  it('sends the balance of today, which the history of balances does not have yet', async () => {
+    const days = [
+      { date: '2026-01-31', signedBalance: 1 },
+      { date: '2026-03-14', signedBalance: 2 },
+      { date: '2026-03-15', signedBalance: 3 },
+    ];
+    use(monarchAccount({ signedBalance: -900, days }));
+    finished('m1');
+    expect(await sendChangedAccounts()).toBe(true);
+    const { envelope, snapshots, account } = fistful.sent.find((step) => step.snapshots);
+    const tag = account?.tag ?? fistful.sent[0].account.tag;
+    expect(snapshots).toHaveLength(1);
+    expect(openSent(envelope, snapshots[0].lock, `snapshot|${tag}|${snapshots[0].tag}`).points).toEqual([
+      { date: '2026-03-14', amount: '2' },
+      { date: '2026-03-15', amount: '-900' },
+    ]);
+  });
+
   it('goes back to the last sync after months without one, or to what is still open', async () => {
     use(monarchAccount({ rows: [monarchRow('a', { date: '2025-11-03' }), monarchRow('b', { date: '2025-09-30' })] }));
     storeMigrated('m1', { household: 'house', total: 1, copied: 1, finished: '2025-01-10', followed: '2025-11-20' });
