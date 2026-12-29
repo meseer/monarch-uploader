@@ -446,6 +446,7 @@ export function createToggleSwitch(
     // From the keyboard, the browser changes it by itself
     if (e.target === checkbox) return;
     e.preventDefault();
+    if (checkbox.disabled) return;
     checkbox.checked = !checkbox.checked;
     checkbox.dispatchEvent(new Event('change'));
   });

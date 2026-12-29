@@ -65,7 +65,7 @@ setup is in the memory of an open page and nowhere else here:
   is closed.
 - When the user makes a new key, the record of uploads is gone with the old one,
   so the user is asked once before a sync.
-- Turning settings sync off can bring it back.
+- Turning cross-device sync off can bring it back.
 - Whoever loses the passkey and has no recovery code loses the setup, because no
   browser has another copy.
 
