@@ -84,13 +84,17 @@ export async function sendChangedAccounts(): Promise<boolean> {
         JSON.stringify([toBankAccount(account), account.isHistoryOnly ? (account.balance ?? null) : null]),
       );
       if (getMigrated().get(account.id)?.facts === facts) return;
-      await sendDescription(keys, account);
-      const migrated = getMigrated().get(account.id);
-      if (migrated) storeMigrated(account.id, { ...migrated, facts });
-      isChanged = true;
+      try {
+        await sendDescription(keys, account);
+        const migrated = getMigrated().get(account.id);
+        if (migrated) storeMigrated(account.id, { ...migrated, facts });
+        isChanged = true;
+      } catch (error) {
+        debugLog('Could not send what changed about an account in Monarch:', error);
+      }
     });
   } catch (error) {
-    debugLog('Could not send what changed about the accounts in Monarch:', error);
+    debugLog('Could not read the accounts in Monarch:', error);
   }
   return isChanged;
 }

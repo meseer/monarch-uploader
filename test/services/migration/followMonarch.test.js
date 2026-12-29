@@ -138,6 +138,22 @@ describe('following Monarch', () => {
     expect(monarch.calls).toHaveLength(0);
   });
 
+  it('goes on with the others when Fistful refuses one', async () => {
+    use(monarchAccount(), monarchAccount({ id: 'm2', displayName: 'Savings' }));
+    finished('m1');
+    finished('m2');
+    // The first request looks at it twice
+    let looks = 0;
+    Object.defineProperty(fistful.state, 'refuses', {
+      get() {
+        looks += 1;
+        return looks <= 2 ? [400, { type: 'invalid_request' }] : undefined;
+      },
+    });
+    expect(await sendChangedAccounts()).toBe(true);
+    expect([...getMigrated().values()].filter(({ facts }) => facts)).toHaveLength(1);
+  });
+
   it('tries again with the next sync when Monarch does not answer', async () => {
     use(monarchAccount());
     finished('m1');

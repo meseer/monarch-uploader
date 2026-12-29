@@ -19,7 +19,7 @@ import { FINISH_IN_WINDOW, POPUP_BLOCKED } from './setupDialog';
 import { createLine, createSwitchLine, createText } from './setupHome';
 
 const TITLE = 'Transaction sync';
-const DETAIL = 'In addition to Monarch. Encrypted on your device.';
+const DETAIL = 'With categories, tags and notes, in addition to Monarch. Encrypted on your device.';
 const FAILED = "Couldn't turn it on. Try again.";
 const GRAY = '#6c757d';
 const BLUE = '#0073b1';
