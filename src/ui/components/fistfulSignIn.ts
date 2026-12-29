@@ -106,7 +106,7 @@ export function createPrivacyLink(id: string): HTMLAnchorElement {
   link.href = `${API.FISTFUL_URL}/privacy`;
   link.target = '_blank';
   link.rel = 'noopener';
-  link.textContent = 'Privacy';
+  link.textContent = 'Privacy policy';
   link.style.cssText = 'color: inherit;';
   return link;
 }

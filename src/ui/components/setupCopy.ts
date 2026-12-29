@@ -36,7 +36,7 @@ import { askWhoseChoices } from './setupDifferences';
 import { createLine, createSwitchLine, leaveSetupCopy } from './setupHome';
 import { createUploadsSetting } from './fistfulUploads';
 
-const TITLE = 'Cross-device sync';
+const TITLE = 'Settings sync';
 const TEXT = 'Settings, accounts and category mappings. Account details are encrypted on your device.';
 const RESTORE_TITLE = 'Restore your settings';
 const RESTORE_TEXT = 'Settings, accounts and category mappings from your other browser.';
@@ -199,7 +199,6 @@ function describeState(): string {
 export function createSetupCopySetting(withUploads = false): HTMLElement {
   const body = document.createElement('div');
   body.id = 'setup-copy-setting';
-  body.style.cssText = 'margin-top: 15px; padding-top: 15px; border-top: 1px solid var(--mu-border, #e0e0e0);';
 
   function showSwitch(isOn: boolean, onChange: () => Promise<void>): HTMLElement {
     const line = createSwitchLine(
@@ -213,7 +212,7 @@ export function createSetupCopySetting(withUploads = false): HTMLElement {
       () => {
         // What comes next draws the switch again
         line.querySelector('input')?.setAttribute('disabled', '');
-        runAsync(onChange(), 'Could not change cross-device sync');
+        runAsync(onChange(), 'Could not change settings sync');
       },
     );
     return line;

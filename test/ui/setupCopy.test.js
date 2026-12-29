@@ -154,7 +154,7 @@ describe('setup copy', () => {
       [{ displayName: 'Rogers Mastercard' }, 'Rogers Mastercard'],
       [{ name: 'Card' }, 'Card'],
       [{}, '9'],
-    ])('that can not be saved keeps cross-device sync off, and names the account %j', async (names, shown) => {
+    ])('that can not be saved keeps settings sync off, and names the account %j', async (names, shown) => {
       const [stored] = JSON.parse(browser.rogersbank_accounts_list);
       Object.assign(stored.rogersbankAccount, names);
       browser.rogersbank_accounts_list = JSON.stringify([stored]);
@@ -284,7 +284,7 @@ describe('setup copy', () => {
     it('is turned on and off there', async () => {
       await turnOnInSettings();
       expect(isSaved()).toBe(true);
-      expect(byId('setup-copy-status').textContent).toMatch(/Cross-device sync.*Last synced/);
+      expect(byId('setup-copy-status').textContent).toMatch(/Settings sync.*Last synced/);
       press('setup-copy-turn-off');
       await wait(() => byId('setup-copy-turn-on'));
       expect(browser[STORAGE.FISTFUL_SETUP_COPY]).toBeUndefined();
@@ -716,7 +716,7 @@ describe('setup copy', () => {
       await wait(() => fistful.state.mayUpload === false);
     });
 
-    it('end when cross-device sync is turned off', async () => {
+    it('end when settings sync is turned off', async () => {
       await turnOn();
       turnOffSetupCopy();
       expect(stored()).toBeUndefined();

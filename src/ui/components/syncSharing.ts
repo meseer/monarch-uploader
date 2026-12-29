@@ -18,6 +18,5 @@ export function createSyncSharingSetting(): HTMLElement {
     setSyncSharing,
   );
   line.id = 'sync-sharing-setting';
-  line.style.marginTop = '16px';
   return line;
 }
