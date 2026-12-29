@@ -15,6 +15,7 @@ import { SCOPES, waitForAuthorization } from './auth';
 import type {
   QuestradeAccount,
   QuestradeActivity,
+  QuestradeBalances,
   QuestradeEquityPoint,
   QuestradeMoney,
   QuestradeOrder,
@@ -44,6 +45,7 @@ export interface QuestradeApi {
   getAccounts(): Promise<QuestradeAccount[]>;
   getAccountsSummary(): Promise<QuestradeAccount[]>;
   getBalance(accountId: string): Promise<{ currentBalance: number }>;
+  getCash(accountId: string): Promise<QuestradeMoney[]>;
   getEquityHistory(accountId: string, fromDate: string, toDate: string): Promise<QuestradeEquityPoint[]>;
   getOrders(accountId: string, fromDate: string): Promise<QuestradeOrder[]>;
   getActivity(accountId: string, fromDate: string): Promise<QuestradeActivity[]>;
@@ -128,6 +130,9 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
     return found;
   }
 
+  const getBalances = (accountId: string): Promise<QuestradeBalances> =>
+    get<QuestradeBalances>(`/v2/brokerage-accounts-balances/${accountId}/balances?timeOfDay=current`, SCOPES.BALANCES);
+
   return {
     async checkConnection() {
       if (!(await waitForAuthorization(SCOPES.ACCOUNTS))) {
@@ -139,17 +144,26 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
     getAccountsSummary: getAccounts,
 
     async getBalance(accountId) {
-      const body = await get<{ totalEquity?: { combined?: QuestradeMoney[] } }>(
-        `/v2/brokerage-accounts-balances/${accountId}/balances?timeOfDay=current`,
-        SCOPES.BALANCES,
-      );
-      // `combined` is the whole account converted to each currency
+      const body = await getBalances(accountId);
       const amount = body?.totalEquity?.combined?.find((entry) => entry.currencyCode === 'CAD')?.amount;
       const currentBalance = Number(amount ?? NaN);
       if (!Number.isFinite(currentBalance)) {
         throw new SourceNoDataError('Questrade returned no CAD balance for the account');
       }
       return { currentBalance };
+    },
+
+    /** The cash of each currency on its own */
+    async getCash(accountId) {
+      const body = await getBalances(accountId);
+      const lists = Object.entries(body?.cash ?? {}).filter(
+        ([name, list]) => name !== 'combined' && Array.isArray(list),
+      );
+      if (lists.length !== 1) {
+        debugLog('[Questrade] No cash by currency. Keys:', Object.keys(body ?? {}), Object.keys(body?.cash ?? {}));
+        throw new SourceNoDataError('Questrade returned no cash by currency');
+      }
+      return lists[0][1] as QuestradeMoney[];
     },
 
     async getEquityHistory(accountId, fromDate, toDate) {

@@ -20,13 +20,15 @@ export interface WealthsimplePosition {
   security?: {
     id?: string;
     securityType?: string;
-    stock?: { symbol?: string; name?: string };
+    currency?: string;
+    stock?: { symbol?: string; name?: string; primaryExchange?: string };
     optionDetails?: { osiSymbol?: string };
     quoteV2?: { price?: number | string };
   };
   quantity?: string | number;
-  averagePrice?: { amount?: string | number };
-  totalValue?: { amount?: string | number };
+  positionDirection?: string;
+  averagePrice?: { amount?: string | number; currency?: string };
+  totalValue?: { amount?: string | number; currency?: string };
   name?: string;
   /** Set on the cash balances, which can be negative */
   cashBalance?: number;

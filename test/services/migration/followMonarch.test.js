@@ -1,6 +1,6 @@
 import { webcrypto } from 'node:crypto';
 import { CompressionStream } from 'node:stream/web';
-import { callMonarchGraphQL } from '../../../src/api/monarch';
+import monarchApi, { callMonarchGraphQL } from '../../../src/api/monarch';
 import { registerIntegration } from '../../../src/core/integrationRegistry';
 import { manifest as questrade } from '../../../src/integrations/questrade';
 import {
@@ -14,7 +14,7 @@ import { createFakeFistful } from '../../helpers/fakeFistful';
 import { createFakeMonarch, monarchAccount, monarchRow } from '../../helpers/monarchHistory';
 import { openSent, UPLOAD_KEYS } from '../../helpers/uploadKeys';
 
-vi.mock('../../../src/api/monarch', () => ({ callMonarchGraphQL: vi.fn() }));
+vi.mock('../../../src/api/monarch', () => ({ default: { getHoldings: vi.fn() }, callMonarchGraphQL: vi.fn() }));
 
 const pendingTag = { id: 'p', name: 'Pending', color: null };
 const trips = { id: 't', name: 'Trips', color: null };
@@ -163,6 +163,23 @@ describe('following Monarch', () => {
     fistful.sent.length = 0;
     expect(await sendChangedAccounts()).toBe(false);
     expect(fistful.sent).toHaveLength(0);
+  });
+
+  it('sends what an investment account holds, as well', async () => {
+    monarchApi.getHoldings.mockResolvedValue({
+      aggregateHoldings: {
+        edges: [
+          { node: { quantity: 2, totalValue: 9, security: { id: 's', name: 'Foo', type: 'equity', ticker: 'FOO' } } },
+        ],
+      },
+    });
+    use(monarchAccount({ type: { name: 'brokerage' }, subtype: { name: 'tfsa' } }));
+    finished('m1');
+    expect(await sendChangedAccounts()).toBe(true);
+    const holdings = openBalances().filter(({ what }) => what === 'holdings');
+    expect(holdings).toEqual([
+      { what: 'holdings', date: '2026-03-15', positions: [expect.objectContaining({ quantity: '2' })] },
+    ]);
   });
 
   it('sends the balance of today, which the history of balances does not have yet', async () => {

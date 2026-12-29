@@ -13,6 +13,7 @@ import type { UploadKeys } from '../fistfulUploads/sealedRows';
 import { sendAccount } from '../fistfulUploads/sendAccount';
 import { getFirstMonth, getMigrated, getUploadKeys, storeMigrated } from '../fistfulUploads/uploadKeys';
 import { readBalances } from './migrate';
+import { readMonarchHoldings } from './monarchHoldings';
 import { describeMonarchAccounts, toBankAccount, type MonarchAccountFacts } from './monarchAccounts';
 import { toMonarchRow } from './monarchRows';
 
@@ -78,15 +79,15 @@ async function sendDescription(keys: UploadKeys, account: MonarchAccountFacts): 
   await sendAccount(keys, toBankAccount(account), async () => toOpenFacts(from));
 }
 
-/** An account that only Monarch knows: its transactions and balances as well */
+/** An account that only Monarch knows: its transactions, balances and holdings as well */
 async function sendWhole(keys: UploadKeys, { account, from, found }: Recent): Promise<void> {
-  const balances = await readBalances(account, `${from}-01`);
+  const [balances, holdings] = await Promise.all([readBalances(account, `${from}-01`), readMonarchHoldings(account)]);
   await sendAccount(keys, toBankAccount(account), async (asked) => {
     // Something from before is still open there
     const isEarlier = asked !== undefined && asked < from;
     const first = isEarlier ? asked : from;
     const transactions = isEarlier ? await readTransactions([account.id], first) : found;
-    return { ...toFacts(account, first, transactions), balances };
+    return { ...toFacts(account, first, transactions), balances, holdings };
   });
 }
 

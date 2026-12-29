@@ -2,7 +2,7 @@
  * Webull → Fistful: what the broker says about an account and its activity
  *
  * Trades and transfers come from Webull's lists. Interest, dividends and fees
- * are only in the monthly statements. Positions are not part of it yet.
+ * are only in the monthly statements.
  *
  * @module integrations/webull/sinks/fistful/bankFacts
  */
@@ -16,11 +16,15 @@ import {
   withIds,
   withoutGaps,
   type BankFactsReader,
+  type Position,
   type RowWithoutId,
+  type Security,
   type SkippedRow,
 } from '../../../../services/fistfulUploads/bankFacts';
+import { cashPosition, readHoldings, toPosition } from '../../../../services/fistfulUploads/holdings';
 import type { WebullApiClient } from '../../source/api';
-import type { WebullRawFundingTransfer, WebullRawOrderItem } from '../../source/types';
+import type { WebullRawFundingTransfer, WebullRawOrderItem, WebullRawPosition } from '../../source/types';
+import { normalizePosition } from '../monarch/holdings';
 import { deduplicateStatementTransfers, safeFetchStatementData } from '../monarch/statements';
 import { buildFundingRows, buildOrderRows, type WebullSettledRow } from '../monarch/transactions';
 
@@ -104,6 +108,39 @@ function readStatementRow({ kind, ...row }: WebullSettledRow): RowWithoutId {
   });
 }
 
+const SECURITY_TYPES: Record<string, Security['type']> = {
+  CRYPTO: 'crypto',
+  EQUITY: 'stock',
+  ETF: 'etf',
+  OPTION: 'option',
+  STOCK: 'stock',
+};
+
+function readPosition(raw: WebullRawPosition): Position | null {
+  const position = normalizePosition(raw);
+  if (!position) return null;
+  return toPosition({
+    type: SECURITY_TYPES[(raw.tickerType ?? '').toUpperCase()],
+    id: position.key,
+    symbol: position.symbol,
+    name: position.security.description,
+    market: position.security.listingMarket,
+    quantity: position.quantity,
+    currency: position.currency,
+    averageCost: position.averageCost,
+    value: raw.marketValue ?? raw.items?.[0]?.marketValue,
+  });
+}
+
+async function loadPositions(api: WebullApiClient, accountId: string): Promise<Array<Position | null>> {
+  const { positions, currencyCapital } = await api.getPositions(accountId);
+  const cash = currencyCapital.map(({ currency, totalCash }) => {
+    const amount = toDecimal(totalCash);
+    return currency && amount ? cashPosition(currency.trim().toUpperCase(), amount) : null;
+  });
+  return [...positions.map(readPosition), ...cash];
+}
+
 /** Without the list, transfers that are not in it did not go away */
 async function loadTransfers(api: WebullApiClient, accountId: string): Promise<WebullRawFundingTransfer[] | null> {
   try {
@@ -140,6 +177,8 @@ const bankFacts: BankFactsReader<WebullApiClient> = {
       safeFetchStatementData(api, accountId, fromDate, () => {}),
       api.getBalance(accountId),
     ]);
+    // After the balance, which leaves the positions for this one
+    const holdings = await readHoldings(() => loadPositions(api, accountId));
     const trades = buildOrderRows(orders, fromDate);
     const funding = buildFundingRows(transfers ?? [], fromDate);
     // A transfer is in both, unless the list of transfers could not be loaded
@@ -171,6 +210,7 @@ const bankFacts: BankFactsReader<WebullApiClient> = {
           .map(({ date, amount }) => ({ date, amount: toDecimal(amount) })),
         { date: today, amount: toDecimal(balance.currentBalance) },
       ]),
+      holdings,
       skipped,
     };
   },

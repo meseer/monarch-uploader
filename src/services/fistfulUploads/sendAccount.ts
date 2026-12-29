@@ -10,7 +10,7 @@ import type { AccountFacts, BankAccount } from './bankFacts';
 import { createSealer, type SealedTransaction, type UploadKeys } from './sealedRows';
 
 const ROWS_PER_STEP = 200;
-const BALANCES_PER_STEP = 100;
+const SNAPSHOTS_PER_STEP = 100;
 const BYTES_PER_STEP = 900_000;
 const MOST_SKIPPED = 500;
 
@@ -62,10 +62,13 @@ export async function sendAccount(
   const facts = await read(typeof fetchFrom === 'string' ? fetchFrom : undefined);
 
   const rows = (await sealer.sealTransactions(sealedAccount.tag, facts.transactions)).map(withoutHugeRecord);
-  const balances = await sealer.sealBalances(sealedAccount.tag, facts.balances);
+  const sealedSnapshots = await sealer.sealSnapshots(sealedAccount.tag, [
+    ...facts.balances,
+    ...(facts.holdings ? [facts.holdings] : []),
+  ]);
   const steps = [
     ...split(rows, ROWS_PER_STEP).map((transactions) => ({ transactions })),
-    ...split(balances, BALANCES_PER_STEP).map((snapshots) => ({ snapshots })),
+    ...split(sealedSnapshots, SNAPSHOTS_PER_STEP).map((snapshots) => ({ snapshots })),
   ];
   const result: SendResult = { added: 0, changed: 0 };
   for (const [index, step] of steps.entries()) {

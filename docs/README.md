@@ -70,6 +70,7 @@ Immutable records of significant architectural decisions and the reasoning behin
 | [ADR-017](decisions/017-transactions-to-fistful-as-well.md) | Transactions Can Go to Fistful as Well, Locked in the Browser | Accepted | 2026-12-27 |
 | [ADR-018](decisions/018-fistful-follows-monarch.md) | Fistful Follows What the User Does in Monarch | Superseded in part by ADR-019 | 2026-12-29 |
 | [ADR-019](decisions/019-every-migrated-account-goes-on.md) | Every Migrated Account Goes On in Fistful | Accepted | 2026-12-29 |
+| [ADR-020](decisions/020-every-account-has-holdings.md) | Every Account Has Holdings in Fistful | Accepted | 2026-12-29 |
 
 See [`decisions/README.md`](decisions/README.md) for ADR conventions and the template.
 

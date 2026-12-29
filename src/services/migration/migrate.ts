@@ -19,11 +19,12 @@ import {
 import { split } from '../fistfulUploads/sendAccount';
 import { createSealer, type Sealer, type UploadKeys } from '../fistfulUploads/sealedRows';
 import { getMigrated, getUploadKeys, storeMigrated, type MigratedAccount } from '../fistfulUploads/uploadKeys';
+import { readMonarchHoldings } from './monarchHoldings';
 import { toBankAccount, type MonarchAccountFacts, type MonarchHistoryAccount } from './monarchAccounts';
 import { toMonarchRow } from './monarchRows';
 
 const PAGE_SIZE = 100;
-const BALANCES_PER_STEP = 100;
+const SNAPSHOTS_PER_STEP = 100;
 const MOST_SKIPPED = 500;
 /** How often the place is written down */
 const PAGES_PER_SAVE = 10;
@@ -283,8 +284,9 @@ class AccountCopy {
       if (place && this.rowCount > 0) await this.stop(place);
       throw error;
     }
-    const balances = await this.sealer.sealBalances(this.accountTag, await readBalances(this.account));
-    for (const snapshots of split(balances, BALANCES_PER_STEP)) await this.sendPart({ snapshots });
+    const [balances, holdings] = await Promise.all([readBalances(this.account), readMonarchHoldings(this.account)]);
+    const sealed = await this.sealer.sealSnapshots(this.accountTag, [...balances, ...(holdings ? [holdings] : [])]);
+    for (const snapshots of split(sealed, SNAPSHOTS_PER_STEP)) await this.sendPart({ snapshots });
     await this.finish(true);
     storeMigrated(this.id, {
       household: this.keys.household,

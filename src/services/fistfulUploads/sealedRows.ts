@@ -20,7 +20,7 @@ import {
   toHex,
   type Bytes,
 } from '../../core/locking';
-import type { Balances, BankAccount, BankTransaction, SkippedRow } from './bankFacts';
+import type { Balances, BankAccount, BankTransaction, Holdings, SkippedRow } from './bankFacts';
 
 /** The shape of what is inside a lock */
 const FORMAT = 1;
@@ -60,7 +60,8 @@ export interface SealedTransaction {
   raw?: Lock;
 }
 
-export interface SealedBalances {
+/** Balances or holdings */
+export interface SealedSnapshot {
   tag: string;
   lock: Lock;
 }
@@ -91,7 +92,7 @@ export interface Sealer {
   sealAccount(account: BankAccount): Promise<{ tag: string; lock: Lock }>;
   /** @param account - The tag that `sealAccount` gave */
   sealTransactions(account: string, rows: BankTransaction[]): Promise<SealedTransaction[]>;
-  sealBalances(account: string, balances: Balances[]): Promise<SealedBalances[]>;
+  sealSnapshots(account: string, snapshots: Array<Balances | Holdings>): Promise<SealedSnapshot[]>;
   sealReport(account: string, sync: string, skipped: SkippedRow[]): Promise<Lock>;
 }
 
@@ -142,11 +143,12 @@ export async function createSealer(keys: UploadKeys): Promise<Sealer> {
         }),
       ),
 
-    sealBalances: (account, balances) =>
+    sealSnapshots: (account, snapshots) =>
       Promise.all(
-        balances.map(async (one) => {
+        snapshots.map(async (one) => {
           // A sync replaces what an earlier one said about the same period
-          const slot = await tag(`slot|${account}|${one.what}|${one.period}`);
+          const period = one.what === 'balances' ? one.period : one.date;
+          const slot = await tag(`slot|${account}|${one.what}|${period}`);
           return { tag: slot, lock: await seal(one, `snapshot|${account}|${slot}`) };
         }),
       ),
