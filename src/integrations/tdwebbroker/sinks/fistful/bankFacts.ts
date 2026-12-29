@@ -171,9 +171,11 @@ async function readBalances(api: TdApiClient, { accountId, currency }: TdAccount
 
 const VALUE_FIELDS = ['marketValue', 'totalMarketValue', 'currentMarketValue'];
 
-async function loadPositions(api: TdApiClient, accountId: string): Promise<Array<Position | null>> {
-  const { records, currency, cashBalance } = await api.getPositions(accountId);
+/** @returns null when TD did not send all of it */
+async function loadPositions(api: TdApiClient, accountId: string): Promise<Array<Position | null> | null> {
+  const { records, isListed, currency, cashBalance } = await api.getPositions(accountId);
   const cash = toDecimal(cashBalance ?? (await api.getBalanceSnapshot(accountId)).cashBalance);
+  if (!isListed || !cash) return null;
   const positions = records.map((record) => {
     const position = normalizePosition(record, currency);
     const value = VALUE_FIELDS.map((field) => toDecimal(record[field])).find(Boolean);
@@ -192,7 +194,7 @@ async function loadPositions(api: TdApiClient, accountId: string): Promise<Array
       })
     );
   });
-  return [...positions, cash ? cashPosition(currency, cash) : null];
+  return [...positions, cashPosition(currency, cash)];
 }
 
 const bankFacts: BankFactsReader<TdApiClient> = {

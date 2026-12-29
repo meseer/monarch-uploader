@@ -41,18 +41,21 @@ function readNode({ quantity, totalValue, security, holdings }: Node, currency: 
   });
 }
 
-/** @returns undefined for an account that has none in Monarch */
+/** @returns undefined for an account that has none in Monarch, and null when Monarch did not answer */
 export async function readMonarchHoldings({
   id,
   type,
   currency,
   isOnlyInMonarch,
-}: MonarchAccountFacts): Promise<Holdings | undefined> {
+}: MonarchAccountFacts): Promise<Holdings | undefined | null> {
   if (type !== 'investment' || !isOnlyInMonarch) return undefined;
-  return readHoldings(async () => {
+  let isAnswered = false;
+  const holdings = await readHoldings(async () => {
     const { aggregateHoldings } = await monarchApi.getHoldings([id]);
+    isAnswered = true;
     const positions = aggregateHoldings.edges.map(({ node }) => readNode(node, currency));
     // An account that only has a balance there
     return positions.length > 0 ? positions : null;
   });
+  return holdings ?? (isAnswered ? undefined : null);
 }

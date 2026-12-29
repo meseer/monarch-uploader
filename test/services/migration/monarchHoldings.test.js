@@ -57,7 +57,7 @@ describe('holdings that only Monarch has', () => {
     list();
     expect(await readMonarchHoldings(account)).toBeUndefined();
     monarchApi.getHoldings.mockRejectedValue(new Error('down'));
-    expect(await readMonarchHoldings(account)).toBeUndefined();
+    expect(await readMonarchHoldings(account)).toBeNull();
   });
 
   it('leaves alone what the institution tells by itself, and accounts without securities', async () => {

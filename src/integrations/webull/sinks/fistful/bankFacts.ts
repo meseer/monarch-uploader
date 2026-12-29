@@ -132,8 +132,10 @@ function readPosition(raw: WebullRawPosition): Position | null {
   });
 }
 
-async function loadPositions(api: WebullApiClient, accountId: string): Promise<Array<Position | null>> {
-  const { positions, currencyCapital } = await api.getPositions(accountId);
+/** @returns null when Webull did not send all of it */
+async function loadPositions(api: WebullApiClient, accountId: string): Promise<Array<Position | null> | null> {
+  const { positions, currencyCapital, isWhole } = await api.getPositions(accountId);
+  if (!isWhole) return null;
   const cash = currencyCapital.map(({ currency, totalCash }) => {
     const amount = toDecimal(totalCash);
     return currency && amount ? cashPosition(currency.trim().toUpperCase(), amount) : null;

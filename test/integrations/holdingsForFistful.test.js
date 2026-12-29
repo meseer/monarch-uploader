@@ -60,6 +60,8 @@ describe('holdings for Fistful', () => {
       totalValue: money('63.00'),
     };
 
+    const noCash = { security: { id: 'sec-c-cad', securityType: 'CURRENCY' }, cashBalance: 0 };
+
     it('lists securities, and cash by currency', async () => {
       fetchPositions.mockResolvedValue([
         stock,
@@ -88,6 +90,7 @@ describe('holdings for Fistful', () => {
           ...stock,
           security: { id: 'o', securityType: 'OPTION', optionDetails: { osiSymbol: 'FOO  270115C00050000' } },
         },
+        noCash,
       ]);
       const { positions } = await read();
       expect(positions[0]).toMatchObject({ quantity: '-10.5', value: money('-63', 'USD') });
@@ -110,7 +113,10 @@ describe('holdings for Fistful', () => {
     it('sends nothing of a list that is not whole', async () => {
       fetchPositions.mockResolvedValue({ positions: [stock], error: 'Cash: no answer' });
       expect(await read()).toBeUndefined();
-      fetchPositions.mockResolvedValue([stock, { security: { id: 'x' } }]);
+      // Wealthsimple said nothing about the cash
+      fetchPositions.mockResolvedValue([stock]);
+      expect(await read()).toBeUndefined();
+      fetchPositions.mockResolvedValue([noCash, stock, { security: { id: 'x' } }]);
       expect(await read()).toBeUndefined();
       fetchPositions.mockRejectedValue(new Error('down'));
       expect(await read()).toBeUndefined();
@@ -125,12 +131,14 @@ describe('holdings for Fistful', () => {
 
   it('come from Webull with what they are worth', async () => {
     safeFetchStatementData.mockResolvedValue({ rows: [], invalid: [], checkpoints: [], isWhole: true });
+    let isWhole = true;
     const ticker = { tickerId: '913', symbol: 'FOO', name: 'Foo Inc', disExchangeCode: 'NASDAQ' };
     const api = {
       getOrders: async () => [],
       getFundingTransfers: async () => [],
       getBalance: async () => ({ currentBalance: 1 }),
       getPositions: async () => ({
+        isWhole,
         positions: [
           { tickerType: 'EQUITY', currency: 'USD', quantity: '3', costPrice: '10.10', marketValue: '36.60', ticker },
           { currency: 'CAD', items: [{ ticker: { ...ticker, tickerId: '914' }, quantity: '1', marketValue: '5' }] },
@@ -152,10 +160,14 @@ describe('holdings for Fistful', () => {
       expect.objectContaining({ quantity: '1', value: money('5') }),
       cash('USD', '7.25'),
     ]);
+    isWhole = false;
+    expect((await webull.read(api, 'W1', '2026-03')).holdings).toBeUndefined();
   });
 
   it('come from TD in the currency of the account side', async () => {
     let cashBalance = 20;
+    let snapshotCash = 8;
+    let isListed = true;
     const records = [
       { securityId: 'A1', symbol: 'FOO', description: 'FOO INC', quantity: 4, averageCost: 2, marketValue: 12 },
       { securityId: 'B2', symbol: 'BAR', quantity: 1 },
@@ -165,10 +177,10 @@ describe('holdings for Fistful', () => {
       searchActivity: async () => [],
       getOpenOrders: async () => [],
       getBalanceTrend: async () => ({ currency: 'USD', points: [] }),
-      getBalanceSnapshot: async () => ({ totalMarketValue: 32, cashBalance: 8 }),
-      getPositions: async () => ({ currency: 'USD', records, cashBalance }),
+      getBalanceSnapshot: async () => ({ totalMarketValue: 32, cashBalance: snapshotCash }),
+      getPositions: async () => ({ currency: 'USD', records, isListed, cashBalance }),
     };
-    const read = async () => (await td.read(api, 'T', '2026-03')).holdings.positions;
+    const read = async () => (await td.read(api, 'T', '2026-03')).holdings?.positions;
     expect(await read()).toEqual([
       {
         security: { type: 'other', id: 'A1', symbol: 'FOO', name: 'FOO INC', currency: 'USD' },
@@ -181,6 +193,11 @@ describe('holdings for Fistful', () => {
     ]);
     cashBalance = null;
     expect((await read()).at(-1)).toEqual(cash('USD', '8'));
+    snapshotCash = null;
+    expect(await read()).toBeUndefined();
+    snapshotCash = 8;
+    isListed = false;
+    expect(await read()).toBeUndefined();
   });
 
   describe('from Questrade', () => {

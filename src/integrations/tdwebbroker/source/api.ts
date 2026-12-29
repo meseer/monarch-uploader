@@ -43,7 +43,8 @@ const MAX_ACTIVITY_PAGES = 50;
 export interface TdBalanceSnapshot {
   currency: string;
   totalMarketValue: number;
-  cashBalance: number;
+  /** Null when TD did not say */
+  cashBalance: number | null;
   securityMarketValue: number;
   asOf: string | null;
 }
@@ -61,6 +62,8 @@ export interface TdBalance {
 export interface TdPositionsSnapshot {
   currency: string;
   records: Record<string, unknown>[];
+  /** False when TD sent no list, which is not the same as an empty one */
+  isListed: boolean;
   cashBalance: number | null;
 }
 
@@ -184,7 +187,7 @@ export function createApi(httpClient: HttpClient): TdApiClient {
     return {
       currency: String(details?.currency || account.currency),
       totalMarketValue: total,
-      cashBalance: num(balances.realTimeCashBalance) ?? 0,
+      cashBalance: num(balances.realTimeCashBalance),
       securityMarketValue: num(balances.realTimeSecurityMarketValue) ?? 0,
       asOf: typeof balances.realTimeAsOfDate === 'string' ? balances.realTimeAsOfDate : null,
     };
@@ -290,6 +293,7 @@ export function createApi(httpClient: HttpClient): TdApiClient {
       return {
         currency: account.currency,
         records: Array.isArray(body?.records) ? body.records : [],
+        isListed: Array.isArray(body?.records),
         cashBalance: cash,
       };
     },

@@ -121,6 +121,7 @@ describe('webull api', () => {
     expect(http.request.mock.calls.length).toBe(callCountBefore);
     expect(positions.positions).toHaveLength(1);
     expect(positions.currencyCapital).toHaveLength(2);
+    expect(positions.isWhole).toBe(true);
     expect(signer.encryptRequest).toHaveBeenCalled();
   });
 
@@ -261,7 +262,7 @@ describe('webull api', () => {
 
     const api = createApi(http, makeAuth({ accessToken: 'at', deviceId: 'did', tradeToken: null }), signer);
     const pos = await api.getPositions('1000001234');
-    expect(pos).toEqual({ positions: [], currencyCapital: [] });
+    expect(pos).toEqual({ positions: [], currencyCapital: [], isWhole: false });
 
     const bal = await api.getBalance('1000001234');
     expect(bal).toEqual({

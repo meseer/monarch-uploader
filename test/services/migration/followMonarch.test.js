@@ -180,6 +180,21 @@ describe('following Monarch', () => {
     expect(holdings).toEqual([
       { what: 'holdings', date: '2026-03-15', positions: [expect.objectContaining({ quantity: '2' })] },
     ]);
+
+    fistful.sent.length = 0;
+    expect(await sendChangedAccounts()).toBe(false);
+  });
+
+  it('tries again with the next sync when the holdings could not be read', async () => {
+    monarchApi.getHoldings.mockRejectedValue(new Error('down'));
+    use(monarchAccount({ type: { name: 'brokerage' }, subtype: { name: 'tfsa' } }));
+    finished('m1');
+    expect(await sendChangedAccounts()).toBe(true);
+    expect(openAccounts()).toHaveLength(1);
+    monarchApi.getHoldings.mockResolvedValue({ aggregateHoldings: { edges: [] } });
+    expect(await sendChangedAccounts()).toBe(true);
+    // Monarch answered that there are none
+    expect(await sendChangedAccounts()).toBe(false);
   });
 
   it('sends the balance of today, which the history of balances does not have yet', async () => {

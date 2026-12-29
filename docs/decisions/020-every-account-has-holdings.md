@@ -27,7 +27,8 @@ this script does not sync. Monarch keeps no currency for a security, so its valu
 are taken as the account's currency.
 
 **All of the list or nothing.** What is missing in the list counts as sold. When a
-part can't be read, the sync sends its transactions and balances without holdings.
+part can't be read, or an answer comes without it, the sync sends its transactions
+and balances without holdings.
 
 ## Consequences
 

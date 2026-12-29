@@ -269,9 +269,11 @@ const SECURITY_TYPES: Record<string, Security['type']> = {
   OPTION: 'option',
 };
 
+const isCash = ({ security }: WealthsimplePosition): boolean => security?.securityType === 'CURRENCY';
+
 function readPosition(position: WealthsimplePosition): Position | null {
   const { security, quantity, averagePrice, totalValue } = position;
-  if (security?.securityType === 'CURRENCY') {
+  if (security && isCash(position)) {
     const currency = security.id === 'sec-c-usd' ? 'USD' : (toWords(security.stock?.symbol) ?? 'CAD');
     const amount = toDecimal(position.cashBalance ?? quantity);
     return amount ? cashPosition(currency, amount) : null;
@@ -298,10 +300,16 @@ function readPosition(position: WealthsimplePosition): Position | null {
   });
 }
 
-/** An empty list of securities is only believed when the cash is all there is */
+/**
+ * An empty list of securities is only believed when the cash is all there is
+ * @returns null when the list is not whole. Cash is always listed, also when there is none.
+ */
 async function loadPositions({ id, type }: KnownAccount, balance: Decimal | undefined) {
   const found = await fetchPositions(id, type);
-  if (Array.isArray(found)) return found.map((position) => readPosition(position as WealthsimplePosition));
+  if (Array.isArray(found)) {
+    const listed = found as WealthsimplePosition[];
+    return listed.some(isCash) ? listed.map(readPosition) : null;
+  }
   if (found.error) return null;
   const cash = found.positions.map((position) => readPosition(position as WealthsimplePosition));
   const held = cash.filter((position) => position && position.quantity !== '0');
