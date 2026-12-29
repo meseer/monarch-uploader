@@ -116,6 +116,29 @@ export function getFirstMonth(monarchId: string | undefined): string {
   return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
 }
 
+const isAmong = (households: string[], one: unknown): boolean => {
+  const { household } = Object(one) as { household?: unknown };
+  return typeof household !== 'string' || households.includes(household);
+};
+
+/** Whether this browser still knows a household that Fistful does not name. undefined when Fistful did not say. */
+export const knowsDeletedHousehold = (households: string[] | undefined): households is string[] =>
+  households !== undefined && Object.values(read()).some((one) => !isAmong(households, one));
+
+/**
+ * The user deleted their transactions on fistful.app. Sending them is off until
+ * they turn it on again, and the migration is offered as if it had never been.
+ * @param households - Those that Fistful still has. undefined when it did not say.
+ */
+export function forgetDeletedHousehold(households: string[] | undefined): void {
+  if (!knowsDeletedHousehold(households)) return;
+  const { uploads, since, isMigrationAnswered: isAnswered, ...migrated } = read();
+  const left = Object.fromEntries(Object.entries(migrated).filter(([, account]) => isAmong(households, account)));
+  // Sending may have been turned off before that, and then only the accounts tell
+  const isStartingOver = uploads ? !isAmong(households, uploads) : Object.keys(left).length === 0;
+  write(isStartingOver ? left : { ...left, uploads, since, isMigrationAnswered: isAnswered });
+}
+
 /** Leave nothing in this browser, and the other browsers as they are */
 export function forgetUploadKeys(): void {
   setupStorage.delete(STORAGE.FISTFUL_UPLOADS);

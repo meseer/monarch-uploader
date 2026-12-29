@@ -56,6 +56,17 @@ describe('Fistful API client', () => {
       expect({ ...(pictureUrl === undefined ? {} : { pictureUrl }) }).toEqual(expected);
     });
 
+    it('says which households are there only when it understands the answer', async () => {
+      const ask = async (households) => {
+        answerWith(200, JSON.stringify({ ...JSON.parse(CONNECTED), households }));
+        return (await fetchFistfulConnection()).households;
+      };
+      expect(await ask(['a', 'b'])).toEqual(['a', 'b']);
+      expect(await ask([])).toEqual([]);
+      expect(await ask([{ id: 'a' }])).toBeUndefined();
+      expect(await ask('a')).toBeUndefined();
+    });
+
     it('lets the browser attach the cookie, and sends no credential of its own', async () => {
       answerWith(200, CONNECTED);
       await fetchFistfulConnection();
