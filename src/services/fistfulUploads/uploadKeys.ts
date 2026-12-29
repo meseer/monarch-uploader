@@ -115,12 +115,12 @@ export function getFirstMonth(monarchId: string | undefined): string {
 }
 
 const isAmong = (households: string[], one: unknown): boolean => {
-  const { household } = (one ?? {}) as { household?: unknown };
+  const { household } = Object(one) as { household?: unknown };
   return typeof household !== 'string' || households.includes(household);
 };
 
 /** Whether this browser still knows a household that Fistful does not name. undefined when Fistful did not say. */
-export const knowsDeletedHousehold = (households: string[] | undefined): boolean =>
+export const knowsDeletedHousehold = (households: string[] | undefined): households is string[] =>
   households !== undefined && Object.values(read()).some((one) => !isAmong(households, one));
 
 /**
@@ -129,7 +129,7 @@ export const knowsDeletedHousehold = (households: string[] | undefined): boolean
  * @param households - Those that Fistful still has. undefined when it did not say.
  */
 export function forgetDeletedHousehold(households: string[] | undefined): void {
-  if (!households || !knowsDeletedHousehold(households)) return;
+  if (!knowsDeletedHousehold(households)) return;
   const { uploads, since, isMigrationAnswered: isAnswered, ...migrated } = read();
   const left = Object.fromEntries(Object.entries(migrated).filter(([, account]) => isAmong(households, account)));
   // Sending may have been turned off before that, and then only the accounts tell
