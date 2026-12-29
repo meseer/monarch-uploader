@@ -18,6 +18,7 @@ import { offerSetupCopyBeforeSync, openSetupBeforeSync, saveSetupAfterSync } fro
 import { ACCOUNT_STATUS } from '../../core/config';
 import type { SyncHooks } from '../../integrations/types';
 import { isSentToFistful, sendAccountWithProgress } from '../fistfulUploads/sendStep';
+import { sendChangedAccounts } from '../migration/followMonarch';
 import { shareSyncOutcome, type SyncProblem } from '../syncReport';
 import {
   CLOSE_STEP,
@@ -335,7 +336,10 @@ export async function syncAccountsTogether({
   const startedAt = Date.now();
   const details = await withReadCache(() => runTasks({ ...params, askedAboutFistful }, prepared, result));
   // Neither is awaited: the sync is over whatever becomes of them
-  saveSetupAfterSync().catch((error) => debugLog('Could not save the setup after the sync:', error));
+  saveSetupAfterSync()
+    .then(sendChangedAccounts)
+    .then((isChanged) => (isChanged ? saveSetupAfterSync() : undefined))
+    .catch((error) => debugLog('Could not save the setup after the sync:', error));
   shareSyncOutcome({
     institution: integrationId,
     result: describeResult(result),

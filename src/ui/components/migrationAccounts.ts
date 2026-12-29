@@ -71,7 +71,7 @@ interface Picker {
 
 function findTags({ isMigrated }: Picker, account: MonarchHistoryAccount): string[] {
   if (isMigrated(account)) return ['Migrated'];
-  return [...(account.isClosed ? ['Closed'] : []), ...(account.isHistoryOnly ? ['History only'] : [])];
+  return [...(account.closed ? ['Closed'] : []), ...(account.isHistoryOnly ? ['History only'] : [])];
 }
 
 const findShown = (picker: Picker, { name, accounts }: Institution): MonarchHistoryAccount[] =>

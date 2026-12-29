@@ -87,6 +87,8 @@ describe('migrating from Monarch', { timeout: 30_000 }, () => {
       monarchAccount({ id: 'm5', type: { name: 'loan' }, subtype: { name: 'line_of_credit' }, rows }),
       monarchAccount({ id: 'm6', type: { name: 'depository' }, subtype: { name: 'savings' }, rows }),
       monarchAccount({ id: 'm7', type: null, signedBalance: null, rows }),
+      monarchAccount({ id: 'm8', type: { name: 'loan' }, subtype: { name: 'auto' }, hideFromList: true, rows }),
+      monarchAccount({ id: 'm9', type: { name: 'other_liability' }, subtype: null, includeInNetWorth: false, rows }),
     );
     const accounts = await listMonarchAccounts();
     expect(accounts.map(({ id, institution, type, currency }) => [id, institution, type, currency])).toEqual([
@@ -96,10 +98,17 @@ describe('migrating from Monarch', { timeout: 30_000 }, () => {
       ['m5', 'Tangerine', 'line_of_credit', 'CAD'],
       ['m6', 'Tangerine', 'savings', 'CAD'],
       ['m7', 'Tangerine', 'other', 'CAD'],
+      ['m8', 'Tangerine', 'loan', 'CAD'],
+      ['m9', 'Tangerine', 'loan', 'CAD'],
     ]);
-    expect(accounts[0]).toMatchObject({ last4: '6612', transactions: 1, isHistoryOnly: true, isClosed: false });
+    expect(accounts[0]).toMatchObject({ last4: '6612', transactions: 1, isHistoryOnly: true, isHidden: false });
+    expect(accounts[0]).not.toHaveProperty('closed');
     expect(accounts[1]).toMatchObject({ isHistoryOnly: false });
-    expect(accounts[2].isClosed).toBe(true);
+    expect(accounts[2].closed).toBe('2025-01-01');
+    expect(accounts.slice(-2).map(({ isHidden, isInNetWorth }) => [isHidden, isInNetWorth])).toEqual([
+      [true, true],
+      [false, false],
+    ]);
   });
 
   it('copies every transaction once, however many pages they fill', async () => {
@@ -269,11 +278,18 @@ describe('migrating from Monarch', { timeout: 30_000 }, () => {
       expect(openSent(envelope, account.lock, `account|${account.tag}`).continues).toBe(history);
     });
 
-    it('starts with this month when nothing was migrated', async () => {
+    it('starts with this month when nothing was migrated, with what Monarch has from then on', async () => {
+      use(
+        monarchAccount({
+          rows: [monarchRow('new', { date: '2026-03-02' }), monarchRow('old', { date: '2026-02-27' })],
+        }),
+      );
       await send('m1');
       expect(reader.read).toHaveBeenLastCalledWith({}, '9', '2026-03');
-      const { envelope, account } = fistful.sent[0];
-      expect(openSent(envelope, account.lock, `account|${account.tag}`)).not.toHaveProperty('continues');
+      const [{ envelope, account }, ...steps] = fistful.sent;
+      const side = steps.find((step) => step.account);
+      expect(openSent(envelope, account.lock, `account|${account.tag}`).continues).toBe(side.account.tag);
+      expect(steps.flatMap(({ transactions }) => transactions ?? [])).toHaveLength(1);
     });
 
     it('knows the month before January', () => {

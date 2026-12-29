@@ -15,7 +15,7 @@ export function createFakeMonarch(accounts) {
     }
     const { rows } = accounts.find((account) => account.id === filters.accounts[0]);
     const found = rows
-      .filter(({ date }) => date <= filters.endDate)
+      .filter(({ date }) => date >= filters.startDate && date <= filters.endDate)
       .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
     return { allTransactions: { totalCount: found.length, results: found.slice(offset, offset + limit) } };
   };
@@ -27,6 +27,9 @@ export const monarchAccount = (over = {}) => ({
   displayName: 'Everyday',
   mask: '6612',
   deactivatedAt: null,
+  isHidden: false,
+  hideFromList: false,
+  includeInNetWorth: true,
   signedBalance: 100.5,
   type: { name: 'depository' },
   subtype: { name: 'checking' },

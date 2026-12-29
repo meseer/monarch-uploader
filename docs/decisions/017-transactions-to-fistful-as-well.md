@@ -4,7 +4,7 @@
 > **Date:** 2026-12-27  
 > **Author:** @meseer  
 > **Supersedes:** —  
-> **Superseded by:** —  
+> **Superseded by:** [ADR-018](018-fistful-follows-monarch.md), only for "A sync sends only what the institution says"  
 
 ## Context
 

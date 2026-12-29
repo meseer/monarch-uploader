@@ -9,10 +9,9 @@ import { FistfulRefusedError } from '../../api/fistfulSetup';
 import { debugLog } from '../../core/utils';
 import type { BankFactsReader } from './bankFacts';
 import { sendAccount } from './sendAccount';
-import { getFirstMonth, getMigrated, getUploadKeys } from './uploadKeys';
-
-/** What the history from there goes under */
-export const MONARCH = 'monarch';
+import { isFollowed, sendMonarchSide } from '../migration/followMonarch';
+import { MONARCH } from '../migration/monarchAccounts';
+import { getFirstMonth, getUploadKeys } from './uploadKeys';
 
 export const FISTFUL_STEP = { key: 'fistful', name: 'Fistful upload' };
 
@@ -57,11 +56,13 @@ export async function sendAccountWithProgress(
   update('processing', 'Sending transactions...');
   try {
     const described = await reader.describeAccount(api as never, accountId, displayName, known);
-    const hasHistory = monarchId !== undefined && getMigrated().get(monarchId)?.finished !== undefined;
-    const account = hasHistory ? { ...described, continues: { institution: MONARCH, number: monarchId } } : described;
+    const followed = monarchId !== undefined && isFollowed(monarchId) ? monarchId : undefined;
+    const account = followed ? { ...described, continues: { institution: MONARCH, number: followed } } : described;
     const { added, changed } = await sendAccount(keys, account, (from) =>
       reader.read(api as never, accountId, from ?? getFirstMonth(monarchId)),
     );
+    // Categories, tags and notes are the user's, and only Monarch has them
+    if (followed) await sendMonarchSide(keys, followed);
     const parts = [...(added > 0 ? [`${added} new`] : []), ...(changed > 0 ? [`${changed} updated`] : [])];
     update('success', parts.join(', ') || 'Up to date');
   } catch (error) {

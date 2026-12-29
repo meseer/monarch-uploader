@@ -23,7 +23,7 @@
  * @module core/markerTags
  */
 
-import { ALL_MARKER_TAGS } from './config';
+import { ALL_MARKER_TAGS, MARKER_TAGS } from './config';
 
 /** A tag as either a bare name or a Monarch tag object */
 export type MarkerTagLike = string | { name?: string | null } | null | undefined;
@@ -90,6 +90,14 @@ function isMarkerTag(tag: MarkerTagLike): boolean {
   if (!name) return false;
   return ALL_MARKER_TAGS.some((marker) => normalizeTagName(marker) === name);
 }
+
+/** The tags that the user knows of */
+export const withoutMarkerTags = <T extends { name: string }>(tags: T[]): T[] =>
+  tags.filter((tag) => !isMarkerTag(tag));
+
+/** Whether this script uploaded the transaction as pending, and it has not settled since */
+export const hasPendingTag = (tags: MarkerTagLike[]): boolean =>
+  tags.some((tag) => normalizeTagName(readTagName(tag)) === normalizeTagName(MARKER_TAGS.PENDING));
 
 /**
  * Whether the `{prefix}:{hash}` transaction id must stay in the notes.

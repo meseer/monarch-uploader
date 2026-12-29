@@ -4,6 +4,8 @@
  */
 
 import type { HistoryTransaction } from '../../api/monarchHistory';
+import { hasPendingTag, withoutMarkerTags } from '../../core/markerTags';
+import { getTodayLocal } from '../../core/utils';
 import {
   isMinus,
   toDecimal,
@@ -20,6 +22,8 @@ import { readMoney } from './monarchMoney';
 const MOST_NOTES = 20_000;
 const MOST_TAGS = 100;
 const COLOR = /^#[0-9a-f]{6}$/;
+/** One that still has the tag after this long was forgotten */
+const MOST_DAYS_PENDING = 60;
 
 const orNothing = <T>(list: T[]): T[] | undefined => (list.length > 0 ? list : undefined);
 
@@ -46,12 +50,20 @@ function toCategory(category: HistoryTransaction['category']): Carried['category
 
 const toTags = (tags: HistoryTransaction['tags']): Carried['tags'] =>
   orNothing(
-    (tags ?? []).slice(0, MOST_TAGS).flatMap(({ id, name, color }) => {
-      const words = toWords(name);
-      const shade = color?.toLowerCase();
-      return words ? [{ id, name: words, ...(shade && COLOR.test(shade) ? { color: shade } : {}) }] : [];
-    }),
+    withoutMarkerTags(tags ?? [])
+      .slice(0, MOST_TAGS)
+      .flatMap(({ id, name, color }) => {
+        const words = toWords(name);
+        const shade = color?.toLowerCase();
+        return words ? [{ id, name: words, ...(shade && COLOR.test(shade) ? { color: shade } : {}) }] : [];
+      }),
   );
+
+/** What this script uploads as pending has a tag for that. Monarch itself takes it for posted. */
+function isPending({ pending, tags, date }: HistoryTransaction): boolean {
+  if (pending) return true;
+  return hasPendingTag(tags ?? []) && Date.parse(getTodayLocal()) - Date.parse(date) <= MOST_DAYS_PENDING * 86_400_000;
+}
 
 /** @returns The row, or why it can't be read. A row can come with a remark about what is missing in it. */
 export function toMonarchRow(
@@ -86,7 +98,7 @@ export function toMonarchRow(
     row: {
       id,
       idFrom: 'bank',
-      status: transaction.pending ? 'pending' : 'posted',
+      status: isPending(transaction) ? 'pending' : 'posted',
       date,
       kind: kind ?? toKind(category?.group?.type, isMinus(amount)),
       ...money,
