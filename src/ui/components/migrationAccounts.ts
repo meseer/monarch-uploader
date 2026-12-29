@@ -32,7 +32,7 @@ function groupByInstitution(accounts: MonarchHistoryAccount[]): Institution[] {
     groups.set(account.institution, [...(groups.get(account.institution) ?? []), account]);
   }
   const isForeign = ({ accounts: list }: Institution): number =>
-    Number(list.every(({ isHistoryOnly }) => isHistoryOnly));
+    Number(list.every(({ isOnlyInMonarch }) => isOnlyInMonarch));
   return [...groups].map(([name, list]) => ({ name, accounts: list })).sort((a, b) => isForeign(a) - isForeign(b));
 }
 
@@ -71,7 +71,7 @@ interface Picker {
 
 function findTags({ isMigrated }: Picker, account: MonarchHistoryAccount): string[] {
   if (isMigrated(account)) return ['Migrated'];
-  return [...(account.closed ? ['Closed'] : []), ...(account.isHistoryOnly ? ['History only'] : [])];
+  return account.closed ? ['Closed'] : [];
 }
 
 const findShown = (picker: Picker, { name, accounts }: Institution): MonarchHistoryAccount[] =>

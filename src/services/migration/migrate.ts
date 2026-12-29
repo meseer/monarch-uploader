@@ -19,7 +19,7 @@ import {
 import { split } from '../fistfulUploads/sendAccount';
 import { createSealer, type Sealer, type UploadKeys } from '../fistfulUploads/sealedRows';
 import { getMigrated, getUploadKeys, storeMigrated, type MigratedAccount } from '../fistfulUploads/uploadKeys';
-import { toBankAccount, type MonarchHistoryAccount } from './monarchAccounts';
+import { toBankAccount, type MonarchAccountFacts, type MonarchHistoryAccount } from './monarchAccounts';
 import { toMonarchRow } from './monarchRows';
 
 const PAGE_SIZE = 100;
@@ -90,12 +90,20 @@ function findNext(page: HistoryPage, { endDate, offset, isNewer }: Place): Place
   return isNewer ? { ...next, isNewer } : next;
 }
 
-/** Its balances are welcome, but no reason to stop */
-async function readBalances({ id, balance, type, currency }: MonarchHistoryAccount): Promise<Balances[]> {
+/**
+ * Its balances are welcome, but no reason to stop
+ * @param from - The first day, YYYY-MM-DD
+ */
+export async function readBalances(
+  { id, balance, type, currency }: MonarchAccountFacts,
+  from = '',
+): Promise<Balances[]> {
   try {
     const days = await getBalanceHistory(id);
     const months = balancesByMonth(
-      days.map(({ date, signedBalance }) => ({ date, amount: toDecimal(signedBalance) })),
+      days
+        .filter(({ date }) => date >= from)
+        .map(({ date, signedBalance }) => ({ date, amount: toDecimal(signedBalance) })),
       currency,
     );
     if (months.length > 0) return months;
@@ -170,7 +178,7 @@ class AccountCopy {
   }
 
   private load({ endDate, offset }: Place): Promise<HistoryPage> {
-    return askMonarch(() => getHistoryPage(this.id, endDate, offset, PAGE_SIZE));
+    return askMonarch(() => getHistoryPage([this.id], endDate, offset, PAGE_SIZE));
   }
 
   /** The days between were counted in the earlier run */

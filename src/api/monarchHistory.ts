@@ -47,6 +47,7 @@ export interface HistoryTransaction {
   merchant: Named | null;
   tags: Array<Named & { color: string | null }> | null;
   ownedByUser: { displayName: string } | null;
+  account: { id: string } | null;
   /** Only set when somebody chose whose it is */
   ownershipOverriddenAt: string | null;
 }
@@ -84,8 +85,8 @@ export async function getHistoryAccounts(): Promise<HistoryAccount[]> {
   return accounts as HistoryAccount[];
 }
 
-const filterFor = (accountId: string, endDate: string, startDate = FIRST_DAY): Record<string, unknown> => ({
-  accounts: [accountId],
+const filterFor = (accounts: string[], endDate: string, startDate = FIRST_DAY): Record<string, unknown> => ({
+  accounts,
   startDate,
   endDate,
   transactionVisibility: 'all_transactions',
@@ -98,14 +99,14 @@ export async function countHistory(accountId: string, endDate: string): Promise<
     `query Common_CountHistory($filters: TransactionFilterInput) {
   allTransactions(filters: $filters) { totalCount }
 }`,
-    { filters: filterFor(accountId, endDate) },
+    { filters: filterFor([accountId], endDate) },
   );
   return (allTransactions as { totalCount: number }).totalCount;
 }
 
-/** The newest transactions first, hidden ones too */
+/** The newest transactions of these accounts first, hidden ones too */
 export async function getHistoryPage(
-  accountId: string,
+  accounts: string[],
   endDate: string,
   offset: number,
   limit: number,
@@ -136,12 +137,13 @@ export async function getHistoryPage(
       category { id name icon group { id name type } }
       merchant { id name }
       tags { id name color }
+      account { id }
       ownedByUser { id displayName }
       ownershipOverriddenAt
     }
   }
 }`,
-    { offset, limit, orderBy: 'date', filters: filterFor(accountId, endDate, startDate) },
+    { offset, limit, orderBy: 'date', filters: filterFor(accounts, endDate, startDate) },
   );
   return allTransactions as HistoryPage;
 }

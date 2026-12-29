@@ -1,6 +1,8 @@
 import { webcrypto } from 'node:crypto';
 import { CompressionStream } from 'node:stream/web';
 import { callMonarchGraphQL } from '../../../src/api/monarch';
+import { registerIntegration } from '../../../src/core/integrationRegistry';
+import { manifest as questrade } from '../../../src/integrations/questrade';
 import {
   getMigrated,
   getUploadKeys,
@@ -113,8 +115,8 @@ describe('following Monarch', () => {
     finished('m1');
     expect(await sendChangedAccounts()).toBe(true);
     expect(openAccounts()).toEqual([expect.objectContaining({ type: 'loan', name: 'Everyday' })]);
-    expect(finishStep()).toMatchObject({ complete: false, rows: 0 });
-    // Nobody else sends this one's balance
+    // Nobody else sends this one's transactions and balance
+    expect(finishStep()).toMatchObject({ from: '2026-02', complete: true, rows: 0 });
     expect(fistful.sent.filter(({ snapshots }) => snapshots)).toHaveLength(1);
     expect(getMigrated().get('m1')).toMatchObject({ finished: '2026-03-10', facts: expect.any(String) });
 
@@ -127,6 +129,65 @@ describe('following Monarch', () => {
     expect(openAccounts()).toEqual([
       expect.objectContaining({ closed: '2026-03-14', hidden: true, notInTotals: true }),
     ]);
+  });
+
+  it('brings the new transactions of the accounts that only Monarch has', async () => {
+    const bought = monarchRow('a', { date: '2026-03-12', category: food, tags: [pendingTag] });
+    const first = monarchAccount({ rows: [bought, monarchRow('old', { date: '2026-01-20' })] });
+    const second = monarchAccount({ id: 'm2', displayName: 'Savings', rows: [monarchRow('b')] });
+    use(first, second, monarchAccount({ id: 'other', rows: [monarchRow('c')] }));
+    finished('m1');
+    finished('m2');
+    expect(await sendChangedAccounts()).toBe(true);
+    const ids = openAccounts().map(({ name }) => name);
+    expect(ids.sort()).toEqual(['Everyday', 'Savings']);
+    expect(fistful.sent.filter(({ step }) => step === 'finish').map(({ rows }) => rows)).toEqual([1, 1]);
+    // Both with one request, and what was not migrated is not read
+    const reads = monarch.calls.filter(({ filters }) => filters);
+    expect(reads.map(({ filters }) => [filters.accounts, filters.startDate])).toEqual([[['m1', 'm2'], '2026-02-01']]);
+    expect(getMigrated().get('m1').followed).toBe('2026-03-15');
+
+    // It settles, and nothing is new in the other one
+    fistful.sent.length = 0;
+    first.rows[0] = { ...bought, tags: [], amount: -14 };
+    expect(await sendChangedAccounts()).toBe(true);
+    expect(openRows()).toEqual([expect.objectContaining({ id: 'a', status: 'posted' })]);
+    expect(openAccounts().map(({ name }) => name)).toEqual(['Everyday']);
+
+    fistful.sent.length = 0;
+    expect(await sendChangedAccounts()).toBe(false);
+    expect(fistful.sent).toHaveLength(0);
+  });
+
+  it('goes back to the last sync after months without one, or to what is still open', async () => {
+    use(monarchAccount({ rows: [monarchRow('a', { date: '2025-11-03' }), monarchRow('b', { date: '2025-09-30' })] }));
+    storeMigrated('m1', { household: 'house', total: 1, copied: 1, finished: '2025-01-10', followed: '2025-11-20' });
+    expect(await sendChangedAccounts()).toBe(true);
+    expect(openRows().map(({ id }) => id)).toEqual(['a']);
+
+    fistful.sent.length = 0;
+    storeMigrated('m1', { household: 'house', total: 1, copied: 1, finished: '2025-01-10', followed: '2025-11-20' });
+    fistful.state.fetchFrom = '2025-09';
+    expect(await sendChangedAccounts()).toBe(true);
+    expect(
+      openRows()
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual(['a', 'b']);
+  });
+
+  it('sends only what describes an account that this script syncs', async () => {
+    registerIntegration({ manifest: questrade });
+    GM_setValue(
+      questrade.storageKeys.accountsList,
+      JSON.stringify([{ [questrade.accountKeyName]: { id: 'q' }, monarchAccount: { id: 'm1' } }]),
+    );
+    use(monarchAccount({ rows: [monarchRow('a')] }));
+    finished('m1');
+    expect(await sendChangedAccounts()).toBe(true);
+    expect(finishStep()).toMatchObject({ complete: false, rows: 0 });
+    expect(monarch.calls.filter(({ filters }) => filters)).toHaveLength(0);
+    expect(fistful.sent.filter(({ snapshots }) => snapshots)).toHaveLength(0);
   });
 
   it('asks Monarch nothing when nothing was migrated or sending is off', async () => {

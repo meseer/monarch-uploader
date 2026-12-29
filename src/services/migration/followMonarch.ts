@@ -8,29 +8,36 @@ import { getHistoryPage, type HistoryTransaction } from '../../api/monarchHistor
 import { createTagger, fromHex } from '../../core/locking';
 import { mapInParallel } from '../../core/parallel';
 import { debugLog, getTodayLocal } from '../../core/utils';
-import { balanceToday, type AccountFacts, type BankTransaction, type SkippedRow } from '../fistfulUploads/bankFacts';
+import { type AccountFacts, type BankTransaction, type SkippedRow } from '../fistfulUploads/bankFacts';
 import type { UploadKeys } from '../fistfulUploads/sealedRows';
 import { sendAccount } from '../fistfulUploads/sendAccount';
 import { getFirstMonth, getMigrated, getUploadKeys, storeMigrated } from '../fistfulUploads/uploadKeys';
+import { readBalances } from './migrate';
 import { describeMonarchAccounts, toBankAccount, type MonarchAccountFacts } from './monarchAccounts';
 import { toMonarchRow } from './monarchRows';
 
 const PAGE_SIZE = 100;
 
-async function readTransactions(id: string, from: string): Promise<HistoryTransaction[]> {
+/** What a sync looks at again, because it can still change: from the month of two weeks before this day */
+function findFirstMonth(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, date - 14)).toISOString().slice(0, 7);
+}
+
+async function readTransactions(ids: string[], from: string): Promise<HistoryTransaction[]> {
   const today = getTodayLocal();
   const found = new Map<string, HistoryTransaction>();
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { results } = await getHistoryPage(id, today, offset, PAGE_SIZE, `${from}-01`);
+    const { results } = await getHistoryPage(ids, today, offset, PAGE_SIZE, `${from}-01`);
     results.forEach((transaction) => found.set(transaction.id, transaction));
     if (results.length < PAGE_SIZE) return [...found.values()];
   }
 }
 
-async function readFacts(account: MonarchAccountFacts, from: string): Promise<AccountFacts> {
+function toFacts(account: MonarchAccountFacts, from: string, found: HistoryTransaction[]): AccountFacts {
   const transactions: BankTransaction[] = [];
   const skipped: SkippedRow[] = [];
-  for (const transaction of await readTransactions(account.id, from)) {
+  for (const transaction of found) {
     const read = toMonarchRow(transaction, account);
     if (read.row) transactions.push(read.row);
     if (read.skipped) skipped.push(read.skipped);
@@ -51,43 +58,99 @@ export const isFollowed = (monarchId: string): boolean => {
 export async function sendMonarchSide(keys: UploadKeys, monarchId: string): Promise<void> {
   const account = (await describeMonarchAccounts()).find(({ id }) => id === monarchId);
   if (!account) return;
-  await sendAccount(keys, toBankAccount(account), (from) => readFacts(account, from ?? getFirstMonth(monarchId)));
+  await sendAccount(keys, toBankAccount(account), async (asked) => {
+    const from = asked ?? getFirstMonth(monarchId);
+    return toFacts(account, from, await readTransactions([account.id], from));
+  });
 }
 
-/** Once the account is there, only its own description, and a balance that no institution sends */
+const toOpenFacts = (from: string): AccountFacts => ({
+  from,
+  complete: false,
+  transactions: [],
+  balances: [],
+  skipped: [],
+});
+
+/** Once the account is there, only its own description. The institution sends the rest. */
 async function sendDescription(keys: UploadKeys, account: MonarchAccountFacts): Promise<void> {
-  const balances = account.isHistoryOnly ? balanceToday(account.balance, undefined, account.currency) : [];
   const from = getTodayLocal().slice(0, 7);
-  await sendAccount(keys, toBankAccount(account), async () => ({
-    from,
-    complete: false,
-    transactions: [],
-    balances,
-    skipped: [],
+  await sendAccount(keys, toBankAccount(account), async () => toOpenFacts(from));
+}
+
+/** An account that only Monarch knows: its transactions and balances as well */
+async function sendWhole(keys: UploadKeys, { account, from, found }: Recent): Promise<void> {
+  const balances = await readBalances(account, `${from}-01`);
+  await sendAccount(keys, toBankAccount(account), async (asked) => {
+    // Something from before is still open there
+    const isEarlier = asked !== undefined && asked < from;
+    const first = isEarlier ? asked : from;
+    const transactions = isEarlier ? await readTransactions([account.id], first) : found;
+    return { ...toFacts(account, first, transactions), balances };
+  });
+}
+
+/** What Monarch says about an account now. `found` is empty for one that this script syncs. */
+interface Recent {
+  account: MonarchAccountFacts;
+  /** YYYY-MM */
+  from: string;
+  found: HistoryTransaction[];
+}
+
+/** One request for each hundred transactions, and not one for each account */
+async function readRecent(accounts: MonarchAccountFacts[]): Promise<Recent[]> {
+  const migrated = getMigrated();
+  const all = accounts.map((account) => {
+    const { followed, finished = getTodayLocal() } = migrated.get(account.id) ?? {};
+    return { account, from: findFirstMonth(followed ?? finished) };
+  });
+  const foreign = all.filter(({ account }) => account.isOnlyInMonarch);
+  if (foreign.length === 0) return all.map((one) => ({ ...one, found: [] }));
+  const first = foreign.map(({ from }) => from).sort()[0];
+  const ids = foreign.map(({ account }) => account.id);
+  const found = await readTransactions(ids, first);
+  return all.map((one) => ({
+    ...one,
+    found: found.filter((row) => row.account?.id === one.account.id && row.date >= `${one.from}-01`),
   }));
 }
 
+/** Stands for all of it, and says nothing about it */
+const stampOf =
+  (tag: (value: string) => Promise<string>) =>
+  ({ account, from, found }: Recent, first = from): Promise<string> => {
+    const rows = found.filter(({ date }) => date >= `${first}-01`).sort((a, b) => a.id.localeCompare(b.id));
+    return tag(
+      JSON.stringify([toBankAccount(account), account.isOnlyInMonarch ? [account.balance ?? null, first, rows] : null]),
+    );
+  };
+
 /**
  * Send every migrated account that was renamed, closed, hidden or otherwise
- * changed in Monarch. Never throws.
+ * changed in Monarch, and the new transactions of those that this script does
+ * not sync. Never throws.
  * @returns Whether something was sent, which the setup then has to keep
  */
 export async function sendChangedAccounts(): Promise<boolean> {
   const keys = getUploadKeys();
-  if (!keys || ![...getMigrated().values()].some(({ finished }) => finished)) return false;
+  const isFinished = (id: string): boolean => getMigrated().get(id)?.finished !== undefined;
+  if (!keys || ![...getMigrated().keys()].some(isFinished)) return false;
   let isChanged = false;
   try {
-    const tag = await createTagger(fromHex(keys.tagSecret));
-    await mapInParallel(await describeMonarchAccounts(), async (account) => {
-      if (!getMigrated().get(account.id)?.finished) return;
-      const facts = await tag(
-        JSON.stringify([toBankAccount(account), account.isHistoryOnly ? (account.balance ?? null) : null]),
-      );
-      if (getMigrated().get(account.id)?.facts === facts) return;
+    const stamp = stampOf(await createTagger(fromHex(keys.tagSecret)));
+    const accounts = (await describeMonarchAccounts()).filter(({ id }) => isFinished(id));
+    await mapInParallel(await readRecent(accounts), async (recent) => {
+      const { account } = recent;
+      if (getMigrated().get(account.id)?.facts === (await stamp(recent))) return;
       try {
-        await sendDescription(keys, account);
+        await (account.isOnlyInMonarch ? sendWhole(keys, recent) : sendDescription(keys, account));
         const migrated = getMigrated().get(account.id);
-        if (migrated) storeMigrated(account.id, { ...migrated, facts });
+        if (!migrated) return;
+        const followed = getTodayLocal();
+        // The next sync starts at this month
+        const facts = await stamp(recent, findFirstMonth(followed));
+        storeMigrated(account.id, { ...migrated, facts, ...(account.isOnlyInMonarch ? { followed } : {}) });
         isChanged = true;
       } catch (error) {
         debugLog('Could not send what changed about an account in Monarch:', error);
