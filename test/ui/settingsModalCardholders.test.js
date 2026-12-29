@@ -8,11 +8,13 @@
 
 import { renderCardholderMappingsSection } from '../../src/ui/components/settingsModalCardholders';
 
-vi.mock('../../src/core/utils', () => ({
+vi.mock('../../src/core/utils', async () => ({
+  ...(await vi.importActual('../../src/core/utils')),
   debugLog: vi.fn(),
 }));
 
-vi.mock('../../src/core/config', () => ({
+vi.mock('../../src/core/config', async () => ({
+  ...(await vi.importActual('../../src/core/config')),
   CARDHOLDER: {
     SHARED_OWNER: 'Shared',
     OWNER_MODE: { OFF: 'off', ON: 'on' },
@@ -20,7 +22,8 @@ vi.mock('../../src/core/config', () => ({
   },
 }));
 
-vi.mock('../../src/core/integrationCapabilities', () => ({
+vi.mock('../../src/core/integrationCapabilities', async () => ({
+  ...(await vi.importActual('../../src/core/integrationCapabilities')),
   ACCOUNT_SETTINGS: {
     CARDHOLDER_OWNER_MODE: 'cardholderOwnerMode',
     CARDHOLDER_TAG_MODE: 'cardholderTagMode',
@@ -45,19 +48,6 @@ vi.mock('../../src/services/common/cardholderMatching', () => ({
 
 vi.mock('../../src/ui/toast', () => ({
   default: { show: vi.fn() },
-}));
-
-// Minimal stand-in for the shared toggle switch: a checkbox that invokes the
-// change handler, which is all this widget depends on. `globalThis.document` is
-// used because jest.mock factories may not close over outer-scope variables.
-vi.mock('../../src/ui/components/settingsModalHelpers', () => ({
-  createToggleSwitch: vi.fn((isEnabled, onChange) => {
-    const input = globalThis.document.createElement('input');
-    input.type = 'checkbox';
-    input.checked = isEnabled;
-    input.addEventListener('change', () => onChange(input.checked));
-    return input;
-  }),
 }));
 
 import { hasCapability } from '../../src/core/integrationCapabilities';
@@ -373,6 +363,20 @@ describe('cardholder rows', () => {
         'Mykhailo Delegan',
         'Liubov Monsar',
       ]);
+    });
+
+    it('keeps the keyboard away from the owner switch, and names it', async () => {
+      getHouseholdMembers.mockResolvedValue({ currentUserId: 'user-1', householdId: 'hh-1', members: [member()] });
+      render({ ...withOneCardholder, cardholderOwnerMode: 'off' });
+      await flush();
+      const input = $(`cardholder-owner-mode-${ACCOUNT_ID}`).querySelector('input');
+      expect(input.getAttribute('aria-label')).toBe('Map cardholder to Monarch owner');
+      expect(input.disabled).toBe(true);
+      const isOn = input.checked;
+      input.click();
+      input.parentElement.click();
+      expect(input.checked).toBe(isOn);
+      expect(accountService.updateAccountInList).not.toHaveBeenCalled();
     });
 
     it('pre-selects the currently mapped member', async () => {

@@ -372,6 +372,7 @@ export function createToggleSwitch(
 ): HTMLElement {
   const container = document.createElement('label');
   container.style.cssText = `
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -412,7 +413,15 @@ export function createToggleSwitch(
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
   checkbox.checked = isEnabled;
-  checkbox.style.cssText = 'display: none;';
+  // Not seen, but there for the keyboard and screen readers
+  checkbox.style.cssText = 'position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none;';
+  checkbox.addEventListener('focus', () => {
+    if (checkbox.matches(':focus-visible')) switchContainer.style.outline = '2px solid var(--mu-link-color, #0073b1)';
+    switchContainer.style.outlineOffset = '2px';
+  });
+  checkbox.addEventListener('blur', () => {
+    switchContainer.style.outline = '';
+  });
 
   checkbox.addEventListener('change', (e: Event) => {
     const newState = (e.target as HTMLInputElement).checked;
@@ -434,7 +443,10 @@ export function createToggleSwitch(
   container.appendChild(checkbox);
 
   container.addEventListener('click', (e: Event) => {
+    // From the keyboard, the browser changes it by itself
+    if (e.target === checkbox) return;
     e.preventDefault();
+    if (checkbox.disabled) return;
     checkbox.checked = !checkbox.checked;
     checkbox.dispatchEvent(new Event('change'));
   });

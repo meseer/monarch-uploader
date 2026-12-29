@@ -101,17 +101,20 @@ function createToggleSetting({
   toggleContainer.id = `${id}-toggle`;
   toggleContainer.style.cssText = `flex-shrink: 0;${disabled ? ' opacity: 0.5; pointer-events: none;' : ''}`;
   // Swallow the change when disabled rather than relying on pointer-events
-  // alone, so a keyboard or programmatic activation cannot write the setting.
-  toggleContainer.appendChild(
-    createToggleSwitch(
-      isEnabled,
-      (value: boolean) => {
-        if (disabled) return;
-        onChange(value);
-      },
-      false,
-    ),
+  // alone, so a programmatic activation cannot write the setting.
+  const toggle = createToggleSwitch(
+    isEnabled,
+    (value: boolean) => {
+      if (disabled) return;
+      onChange(value);
+    },
+    false,
   );
+  const input = toggle.querySelector('input');
+  input?.setAttribute('aria-label', title);
+  // Also keeps the keyboard away from it
+  if (disabled) input?.setAttribute('disabled', '');
+  toggleContainer.appendChild(toggle);
   toggleContainer.addEventListener('click', (e: Event) => e.stopPropagation());
   row.appendChild(toggleContainer);
 

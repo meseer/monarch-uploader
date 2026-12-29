@@ -32,7 +32,7 @@ const SYNC_RUNNING = 'An upload is running. Try again when it is done.';
 const NOT_THE_SAME = 'Settings just changed. Try again.';
 const NOT_KEPT = "Couldn't remove the local copy.";
 const UPDATE_NEEDED = 'Update Monarch Uploader first.';
-const LEAVING = 'Cross-device sync is being turned off.';
+const LEAVING = 'Settings sync is being turned off.';
 const UNDECIDED = 'Settle the settings conflict first.';
 
 /** Put this browser's record of uploads together with Fistful's */

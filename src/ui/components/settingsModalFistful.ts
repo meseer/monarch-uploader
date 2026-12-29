@@ -28,10 +28,32 @@ import { createSection } from './settingsModalHelpers';
 import { createSyncSharingSetting } from './syncSharing';
 import { runAsync } from '../handleAsync';
 
+/** Settings about the same thing, in a box with a title */
+function createSettingsGroup(id: string, title: string, ...settings: HTMLElement[]): HTMLElement {
+  const group = document.createElement('div');
+  group.id = `${id}-group`;
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-labelledby', `${id}-title`);
+  group.style.marginTop = '20px';
+  const heading = document.createElement('h4');
+  heading.id = `${id}-title`;
+  heading.style.cssText =
+    'margin: 0 0 8px 0; font-size: 13px; font-weight: 600; color: var(--mu-text-secondary, #666);';
+  heading.textContent = title;
+  const box = document.createElement('div');
+  box.id = `${id}-settings`;
+  box.style.cssText = 'padding: 14px 16px; border: 1px solid var(--mu-border, #e0e0e0); border-radius: 8px;';
+  box.append(...settings);
+  group.append(heading, box);
+  return group;
+}
+
 function showSignedIn(body: HTMLElement, connection: FistfulConnection): void {
   body.replaceChildren(
     createAccountLine(connection, () => showSignedOut(body)),
-    ...(connection.setupOwner ? [createSetupCopySetting(connection.maySendTransactions)] : []),
+    ...(connection.setupOwner
+      ? [createSettingsGroup('fistful-sync', 'Sync', createSetupCopySetting(connection.maySendTransactions))]
+      : []),
   );
 }
 
@@ -88,10 +110,13 @@ async function showWhoIsSignedIn(body: HTMLElement): Promise<void> {
 
 /** Render the Fistful section. Asks Fistful who is signed in only if somebody signed in here before. */
 export function renderFistfulSection(container: HTMLElement): void {
-  const section = createSection('Fistful', FISTFUL_LOGO, 'Optional account for cross-device sync');
+  const section = createSection('Fistful', FISTFUL_LOGO, 'Optional account to sync across devices');
   const body = document.createElement('div');
   body.id = 'settings-fistful-container';
-  section.append(body, createSyncSharingSetting(), createPrivacyNote());
+  section.append(
+    body,
+    createSettingsGroup('fistful-privacy', 'Privacy', createSyncSharingSetting(), createPrivacyNote()),
+  );
   container.appendChild(section);
   if (isFistfulEnabled()) runAsync(showWhoIsSignedIn(body), 'Could not tell who is signed in to Fistful');
   else showSignedOut(body);

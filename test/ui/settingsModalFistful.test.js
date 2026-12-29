@@ -47,6 +47,23 @@ describe('Fistful section of the settings', () => {
     expect(fistful.getFistfulConnection).not.toHaveBeenCalled();
   });
 
+  it('keeps the sync settings apart from the account and from privacy', async () => {
+    fistful.isFistfulEnabled.mockReturnValue(true);
+    fistful.getFistfulConnection.mockResolvedValue({ ...CONNECTION, setupOwner: true });
+    renderFistfulSection(container);
+    await settle();
+    expect(byId('fistful-sync-group').textContent).toMatch(/^Sync.*Settings sync/);
+    expect(byId('fistful-sync-settings').contains(byId('fistful-account'))).toBe(false);
+    expect(byId('fistful-privacy-settings').contains(byId('sync-sharing-setting'))).toBe(true);
+    expect(byId('fistful-privacy-group').getAttribute('aria-labelledby')).toBe('fistful-privacy-title');
+  });
+
+  it('has no sync settings without an account', () => {
+    renderFistfulSection(container);
+    expect(byId('fistful-sync-group')).toBeNull();
+    expect(byId('fistful-privacy-group')).not.toBeNull();
+  });
+
   it('shows the logo, and links to what Fistful keeps', () => {
     renderFistfulSection(container);
     expect(container.querySelectorAll('h3 svg rect')).toHaveLength(5);
