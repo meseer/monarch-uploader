@@ -9,6 +9,8 @@ import { createTick, formatCount, LINE, make, nameAccounts, SOFT } from './migra
 
 /** Institutions that are named before the rest is folded */
 const NEXT_SHOWN = 2;
+/** Height of the row under way and the one after it */
+const ROW_AND_NEXT = 64;
 const FIGURES = 'margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap;';
 
 interface Group {
@@ -151,7 +153,10 @@ export function createProgressList(progress: AccountProgress[]): { element: HTML
       shown = now;
       draw();
       const row = element.querySelector<HTMLElement>('#migration-current');
-      if (row) element.scrollTop = row.offsetTop - element.offsetTop - 110;
+      if (!row) return;
+      // From the top, unless the row would be out of sight there
+      const top = row.offsetTop - element.offsetTop;
+      element.scrollTop = top + ROW_AND_NEXT > element.clientHeight ? top - element.clientHeight / 2 : 0;
     },
   };
 }

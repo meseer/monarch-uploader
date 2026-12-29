@@ -62,6 +62,21 @@ describe('the accounts under way', () => {
     expect(rows().at(-1)).toBe('|2 institutions▼|3 accounts, 3,600');
   });
 
+  it('scrolls only to a row that would be out of sight', () => {
+    const { element } = list;
+    Object.defineProperty(element, 'clientHeight', { value: 300 });
+    let top = 100;
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function get() {
+      return this.id === 'migration-current' ? top : 0;
+    });
+    finish(0);
+    expect(element.scrollTop).toBe(0);
+    top = 280;
+    finish(1);
+    expect(element.scrollTop).toBe(130);
+    vi.restoreAllMocks();
+  });
+
   it('has everything folded at the end', () => {
     finish(0, 1, 2, 3, 4, 5);
     expect(rows()).toEqual(['Done', '|5 institutions▼|6 accounts, 7,200']);
