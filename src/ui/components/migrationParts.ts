@@ -5,6 +5,7 @@
 
 import { addModalKeyboardHandlers } from '../keyboardNavigation';
 import { createPlainButton, FISTFUL_LOGO } from './fistfulSignIn';
+import { attachDialog, isSyncBeingPrepared } from './syncDialog';
 
 export const SOFT = 'color: var(--mu-text-secondary, #666);';
 export const LINE = '1px solid var(--mu-border, #e0e0e0)';
@@ -149,11 +150,11 @@ export function openMigrationModal(): MigrationModal {
   overlay.append(modal);
   // Goes away together with the overlay
   addModalKeyboardHandlers(overlay, () => onEscape());
-  document.body.append(overlay);
+  attachDialog(overlay);
   return {
     show(screen, ...elements) {
       ({ onEscape } = screen);
-      modal.style.maxWidth = screen.isWide ? '580px' : '500px';
+      if (!isSyncBeingPrepared()) modal.style.maxWidth = screen.isWide ? '580px' : '500px';
       modal.replaceChildren(...elements);
       modal.focus();
     },

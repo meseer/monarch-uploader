@@ -10,6 +10,7 @@ import toast from '../toast';
 import { addModalKeyboardHandlers, makeItemsKeyboardNavigable } from '../keyboardNavigation';
 import { showAccountCreationDialog } from './accountCreationDialog';
 import { showConfirmationDialog } from './confirmationDialog';
+import { attachDialog } from './syncDialog';
 
 interface CreateDefaults {
   defaultName?: string;
@@ -588,7 +589,7 @@ function showInstitutionSelectorWithCreate(
   };
 
   overlay.appendChild(modal);
-  document.body.appendChild(overlay);
+  attachDialog(overlay);
 }
 
 /**
@@ -886,7 +887,7 @@ function showAccountSelectorWithCreate(
   };
 
   overlay.appendChild(modal);
-  document.body.appendChild(overlay);
+  attachDialog(overlay);
 }
 
 /**
@@ -1092,7 +1093,7 @@ function showFlatAccountSelectorWithCreate(
   modal.appendChild(cancelBtn);
 
   overlay.appendChild(modal);
-  document.body.appendChild(overlay);
+  attachDialog(overlay);
 }
 
 /**

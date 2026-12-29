@@ -7,6 +7,7 @@
 import { debugLog } from '../../core/utils';
 import { addModalKeyboardHandlers, trapFocus } from '../keyboardNavigation';
 import { validateDateFormat, clearFieldError } from './formValidation';
+import { attachDialog } from './syncDialog';
 
 interface DatePickerOptions {
   cancelButtonText?: string;
@@ -200,7 +201,7 @@ export function showDatePicker(
 
   modal.appendChild(buttonContainer);
   overlay.appendChild(modal);
-  document.body.appendChild(overlay);
+  attachDialog(overlay);
 
   // Add keyboard handlers for the modal
   const cleanupModalHandlers = addModalKeyboardHandlers(
@@ -451,7 +452,7 @@ function showDatePickerWithOptions(
 
   modal.appendChild(buttonContainer);
   overlay.appendChild(modal);
-  document.body.appendChild(overlay);
+  attachDialog(overlay);
 
   // Add keyboard handlers for the modal
   const cleanupModalHandlers = addModalKeyboardHandlers(

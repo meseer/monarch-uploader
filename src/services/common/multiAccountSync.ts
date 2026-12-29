@@ -190,9 +190,7 @@ async function runTasks(
       ...(row.typeLabel ? { typeLabel: row.typeLabel } : {}),
       ...(row.closing ? { status: ACCOUNT_STATUS.CLOSED } : {}),
     })),
-    rows.length === 1
-      ? `Syncing ${manifest.displayName} Data to Monarch Money`
-      : `Syncing ${manifest.displayName} Accounts to Monarch Money`,
+    `Syncing ${manifest.displayName}`,
   );
   // Not awaited: the sync goes on whatever the user does there
   showFistfulDuringSync(progressDialog.addCorner, askedAboutFistful).catch((error) =>

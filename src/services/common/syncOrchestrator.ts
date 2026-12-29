@@ -1351,7 +1351,7 @@ export async function prepareAccountForSync({
     if (hooks.suggestStartDate) {
       // Can take a moment (some integrations download history to find it), so
       // say what is happening instead of leaving the screen empty.
-      const busy = showBusyOverlay(`Looking up the first transaction date for "${accountDisplayName}"...`);
+      const busy = showBusyOverlay(`Finding the first transaction in ${accountDisplayName}`);
       try {
         const suggestion = await hooks.suggestStartDate(api, accountId);
         if (suggestion) {
@@ -1438,7 +1438,7 @@ export async function prepareAndSyncAccount({ integrationId, manifest, hooks, ap
   // Create progress dialog
   const progressDialog = showProgressDialog(
     [{ key: account.accountId, nickname: accountDisplayName, name: `${manifest.displayName} Upload` }],
-    `Syncing ${manifest.displayName} Data to Monarch Money`,
+    `Syncing ${manifest.displayName}`,
   );
 
   // Run sync

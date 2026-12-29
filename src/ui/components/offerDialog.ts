@@ -5,6 +5,7 @@
 
 import { addModalKeyboardHandlers } from '../keyboardNavigation';
 import { createPlainButton, createStatus, FISTFUL_LOGO } from './fistfulSignIn';
+import { attachDialog } from './syncDialog';
 
 export function createDialogStatus(text: string, kind: 'error' | 'neutral'): HTMLElement {
   const status = createStatus(text, kind);
@@ -74,7 +75,7 @@ export function showOfferDialog(
         return wait.signal;
       },
     });
-    document.body.appendChild(overlay);
+    attachDialog(overlay);
     modal.focus();
   });
 }

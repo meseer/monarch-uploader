@@ -96,11 +96,13 @@ describe('Wealthsimple card', () => {
     );
     button().click();
     await settle();
-    expect(byId('busy-overlay-message').textContent).toBe('Loading your Wealthsimple accounts...');
+    expect(byId('sync-dialog-title').textContent).toBe('Syncing Wealthsimple');
+    expect(byId('sync-dialog-status').textContent).toBe('Loading accounts');
+    expect(byId('busy-overlay')).toBeNull();
 
     answer(ACCOUNTS);
     await settle();
-    expect(byId('busy-overlay')).toBeNull();
+    expect(byId('sync-dialog')).toBeNull();
     expect(syncAccountsTogether).toHaveBeenCalledTimes(1);
   });
 

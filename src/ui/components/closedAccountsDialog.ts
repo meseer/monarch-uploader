@@ -4,6 +4,7 @@
  */
 
 import { addModalKeyboardHandlers } from '../keyboardNavigation';
+import { attachDialog } from './syncDialog';
 
 const DATE_YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -383,7 +384,7 @@ export async function showClosedAccountsDialog(
     });
 
     cleanupKeyboard = addModalKeyboardHandlers(controller.overlay, handleCancel);
-    document.body.appendChild(controller.overlay);
+    attachDialog(controller.overlay);
     controller.confirmBtn.focus();
   });
 }

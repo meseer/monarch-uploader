@@ -66,7 +66,8 @@ For judgement calls (which placement, how much information to show), run the
   width while busy. Check it doesn't move when clicked.
 - **Parallel syncs.** The button can be rebuilt mid-sync by a status refresh.
   Click twice quickly on the real page and confirm only one sync runs.
-- **Blank gaps.** Anything slow between dialogs needs the busy overlay.
+- **Blank gaps.** Anything slow between dialogs needs `withBusyOverlay`, and a new
+  dialog before the sync needs `attachDialog`, so that both stay in the sync dialog.
 - **Logo.** Settings use `manifest.logoUrl` when set (a small vector data URL
   is crisp and needs no network; check it loads under the site's CSP). New
   Monarch accounts get `logoCloudinaryId`: ask the user to upload the logo in

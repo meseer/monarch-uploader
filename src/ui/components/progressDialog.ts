@@ -10,6 +10,7 @@
  */
 
 import { debugLog } from '../../core/utils';
+import { createSyncPanel, createSyncTitle, takeSyncDialog } from './syncDialog';
 
 type StepStatus = 'pending' | 'processing' | 'success' | 'error' | 'skipped';
 
@@ -354,33 +355,12 @@ export function showProgressDialog(
 ): ProgressDialogApi {
   const timestamp = Date.now();
 
-  const overlay = document.createElement('div');
+  // Goes on in the dialog that the sync was prepared in, if there is one
+  const { overlay, modal } = takeSyncDialog() ?? createSyncPanel();
   overlay.id = `balance-uploader-overlay-${timestamp}`;
-  overlay.style.cssText = `
-    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-    background: var(--mu-overlay-bg, rgba(0,0,0,0.7));
-    display: flex; align-items: center; justify-content: center; z-index: 10000;
-  `;
-
-  const modal = document.createElement('div');
   modal.id = `balance-uploader-modal-${timestamp}`;
-  modal.style.cssText = `
-    background: var(--mu-bg-primary, white); color: var(--mu-text-primary, #333);
-    padding: 25px; border-radius: 8px; width: 90%; max-width: 650px;
-    max-height: 80vh; overflow-y: auto; display: flex; flex-direction: column;
-    font-family: ${SYSTEM_FONT_FAMILY};
-  `;
-
-  const titleRow = document.createElement('div');
+  const titleRow = createSyncTitle(modal, `balance-uploader-header-${timestamp}`, title);
   titleRow.id = `balance-uploader-title-row-${timestamp}`;
-  titleRow.style.cssText =
-    'display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; flex-shrink: 0;';
-  const header = document.createElement('h2');
-  header.id = `balance-uploader-header-${timestamp}`;
-  header.style.cssText = 'margin: 0; font-size: 1.2em;';
-  header.textContent = title;
-  titleRow.appendChild(header);
-  modal.appendChild(titleRow);
 
   const accountList = document.createElement('div');
   accountList.id = `balance-uploader-account-list-${timestamp}`;
@@ -562,7 +542,7 @@ export function showProgressDialog(
 
   const buttonsContainer = document.createElement('div');
   buttonsContainer.id = `balance-uploader-buttons-${timestamp}`;
-  buttonsContainer.style.cssText = 'display: flex; justify-content: flex-end; gap: 10px;';
+  buttonsContainer.style.cssText = 'display: flex; justify-content: flex-end; gap: 10px; margin-top: auto;';
   modal.appendChild(buttonsContainer);
 
   const cancelButton = document.createElement('button');
@@ -575,8 +555,7 @@ export function showProgressDialog(
   closeButton.style.cssText = `padding: 8px 16px; border: none; border-radius: 4px; background: var(--mu-close-btn-bg, #6c757d); color: white; cursor: pointer; display: none; font-family: ${SYSTEM_FONT_FAMILY};`;
   buttonsContainer.appendChild(closeButton);
 
-  overlay.appendChild(modal);
-  document.body.appendChild(overlay);
+  if (!overlay.isConnected) document.body.appendChild(overlay);
 
   const acknowledgmentPromise: { promise: Promise<void> | null; resolve: (() => void) | null } = {
     promise: null,
