@@ -19,7 +19,8 @@ what the user will find, so it belongs with the decisions.
 
 **Every migrated account goes on, whoever connects it.** With each sync, whichever
 institution it is for, the uploader reads the recent transactions of the migrated
-accounts that it does not sync itself, all of them with the same requests. It sends
+accounts that it does not sync itself, all of them with the same requests. That
+includes a mapped account whose sync the user turned off. It sends
 an account only when its description, its balance or one of those transactions
 changed.
 

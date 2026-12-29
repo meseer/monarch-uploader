@@ -140,16 +140,18 @@ export async function sendChangedAccounts(): Promise<boolean> {
   try {
     const stamp = stampOf(await createTagger(fromHex(keys.tagSecret)));
     const accounts = (await describeMonarchAccounts()).filter(({ id }) => isFinished(id));
+    const followed = getTodayLocal();
+    const nextFirst = findFirstMonth(followed);
     await mapInParallel(await readRecent(accounts), async (recent) => {
-      const { account } = recent;
-      if (getMigrated().get(account.id)?.facts === (await stamp(recent))) return;
+      const { account, from } = recent;
+      const isSame = getMigrated().get(account.id)?.facts === (await stamp(recent));
+      // A quiet account moves on as well, or every sync would read all of them from its month
+      if (isSame && !(account.isOnlyInMonarch && from < nextFirst)) return;
       try {
-        await (account.isOnlyInMonarch ? sendWhole(keys, recent) : sendDescription(keys, account));
+        if (!isSame) await (account.isOnlyInMonarch ? sendWhole(keys, recent) : sendDescription(keys, account));
         const migrated = getMigrated().get(account.id);
         if (!migrated) return;
-        const followed = getTodayLocal();
-        // The next sync starts at this month
-        const facts = await stamp(recent, findFirstMonth(followed));
+        const facts = await stamp(recent, nextFirst);
         storeMigrated(account.id, { ...migrated, facts, ...(account.isOnlyInMonarch ? { followed } : {}) });
         isChanged = true;
       } catch (error) {

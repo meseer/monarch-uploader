@@ -87,7 +87,7 @@ const describe = (account: HistoryAccount, mapping: Mapping | undefined): Monarc
     ...(deactivatedAt ? { closed: deactivatedAt.slice(0, 10) } : {}),
     isHidden: Boolean(account.isHidden || account.hideFromList),
     isInNetWorth: account.includeInNetWorth !== false,
-    isOnlyInMonarch: !mapping,
+    isOnlyInMonarch: !mapping?.isSyncOn,
   };
 };
 

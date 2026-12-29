@@ -176,18 +176,47 @@ describe('following Monarch', () => {
     ).toEqual(['a', 'b']);
   });
 
+  it('reads no further back because one account is quiet', async () => {
+    const card = monarchAccount({ id: 'm2', displayName: 'Card', rows: [monarchRow('a')] });
+    use(monarchAccount({ displayName: 'Closed', deactivatedAt: '2026-01-05' }), card);
+    finished('m1');
+    finished('m2');
+    expect(await sendChangedAccounts()).toBe(true);
+    for (const [day, row] of [
+      ['2026-06-20', 'b'],
+      ['2026-10-20', 'c'],
+    ]) {
+      vi.setSystemTime(new Date(`${day}T12:00:00`));
+      card.rows.push(monarchRow(row, { date: day }));
+      fistful.sent.length = 0;
+      expect(await sendChangedAccounts()).toBe(true);
+      expect(openAccounts().map(({ name }) => name)).toEqual(['Card']);
+    }
+    const reads = monarch.calls.filter(({ filters }) => filters).map(({ filters }) => filters.startDate);
+    expect(reads).toEqual(['2026-02-01', '2026-03-01', '2026-06-01']);
+  });
+
   it('sends only what describes an account that this script syncs', async () => {
     registerIntegration({ manifest: questrade });
-    GM_setValue(
-      questrade.storageKeys.accountsList,
-      JSON.stringify([{ [questrade.accountKeyName]: { id: 'q' }, monarchAccount: { id: 'm1' } }]),
-    );
+    const map = (more) =>
+      GM_setValue(
+        questrade.storageKeys.accountsList,
+        JSON.stringify([{ [questrade.accountKeyName]: { id: 'q' }, monarchAccount: { id: 'm1' }, ...more }]),
+      );
+    map({});
     use(monarchAccount({ rows: [monarchRow('a')] }));
     finished('m1');
     expect(await sendChangedAccounts()).toBe(true);
     expect(finishStep()).toMatchObject({ complete: false, rows: 0 });
     expect(monarch.calls.filter(({ filters }) => filters)).toHaveLength(0);
     expect(fistful.sent.filter(({ snapshots }) => snapshots)).toHaveLength(0);
+
+    // Monarch connects it by itself now, so the user turned its sync off here
+    map({ syncEnabled: false });
+    fistful.sent.length = 0;
+    expect(await sendChangedAccounts()).toBe(true);
+    expect(openRows().map(({ id }) => id)).toEqual(['a']);
+    expect(openAccounts()).toEqual([expect.objectContaining({ name: 'Everyday' })]);
   });
 
   it('asks Monarch nothing when nothing was migrated or sending is off', async () => {
