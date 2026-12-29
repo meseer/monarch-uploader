@@ -77,8 +77,12 @@ import { describeProblem, type SyncProblem } from '../syncReport';
 import { formatInvalidTransactionsMessage, logInvalidTransactions, resolveLastSyncDate } from './invalidTransactions';
 import type { IntegrationCapabilities, IntegrationManifest, InvalidSourceTransaction } from '../../integrations/types';
 
+const DOWNLOAD_STEP = 'download';
+const NOT_DOWNLOADED = 'Transactions not downloaded';
+
 /**
- * Build sync steps for the progress dialog based on capabilities and settings.
+ * Build sync steps for the progress dialog based on capabilities and settings,
+ * in the order they run.
  *
  * @param {Object} options - Step configuration
  * @param {boolean} options.hasCreditLimit - Whether integration has credit limit capability
@@ -107,16 +111,21 @@ function buildSyncSteps({
     steps.push({ key: 'creditLimit', name: 'Credit limit sync' });
   }
 
+  // Reconciliation compares Monarch with what was downloaded, so that comes first
+  if (includeTransactions) {
+    steps.push({ key: DOWNLOAD_STEP, name: 'Transaction download' });
+  }
+
   if (includePending) {
     steps.push({ key: 'pending', name: 'Pending reconciliation' });
   }
 
-  // Balance goes before transactions in every integration: Monarch gets
+  // Balance goes before the upload in every integration: Monarch gets
   // today's balance even when a later step fails.
   steps.push({ key: 'balance', name: 'Balance upload' });
 
   if (includeTransactions || transactionsUnavailable) {
-    steps.push({ key: 'transactions', name: 'Transaction sync' });
+    steps.push({ key: 'transactions', name: 'Transaction upload' });
   }
 
   // Owner sync must follow the upload — the rows it updates are the ones the
@@ -837,7 +846,7 @@ function manifestForAccount<T extends Pick<IntegrationManifest, 'capabilitiesFor
  *
  * Drives the full sync workflow:
  * 1. Credit limit sync (if capable)
- * 2. Transaction fetch & separation
+ * 2. Transaction download & separation, from the oldest pending one in Monarch
  * 3. Pending reconciliation (if enabled) — saves settled ref IDs to dedup store
  * 4. Balance upload (single-day or history), also when transactions failed
  * 5. Transaction process → dedup → categorize → CSV → upload
@@ -935,7 +944,11 @@ export async function syncAccount({
   // the end without moving `lastSyncDate`, so the next sync covers it again.
   const failures: string[] = [];
   let firstProblem: SyncProblem | undefined;
-  const recordFailure = (step: 'balance' | 'transactions', error: Error, problem: SyncProblem) => {
+  const recordFailure = (
+    step: 'balance' | 'transactions' | typeof DOWNLOAD_STEP,
+    error: Error,
+    problem: SyncProblem,
+  ) => {
     if (abortController.signal.aborted || error.message === 'Cancelled') throw error;
     if (finalSync && error instanceof SourceNoDataError) {
       progressDialog.updateStepStatus(accountId, step, 'skipped', 'No data for the closed account');
@@ -974,16 +987,15 @@ export async function syncAccount({
     // ── STEP 2: Phase 1 — Fetch Monarch Pending Transactions ─
     // Runs BEFORE source fetch so we can extend the fetch window if needed.
     let phase1Result = null;
+    let pendingCheckError: string | null = null;
     let effectiveFromDate = fromDate;
+    const showDownload = (message: string) =>
+      progressDialog.updateStepStatus(accountId, DOWNLOAD_STEP, 'processing', message);
 
     if (pendingEnabled && capabilities.hasTransactions) {
       if (abortController.signal.aborted) throw new Error('Cancelled');
-      progressDialog.updateStepStatus(
-        accountId,
-        'pending',
-        'processing',
-        'Checking Monarch for pending transactions...',
-      );
+      // Part of the download: it tells how far back to go
+      showDownload('Checking Monarch...');
 
       try {
         // Use account's transactionRetentionDays as the Monarch search window
@@ -1008,8 +1020,7 @@ export async function syncAccount({
         }
       } catch (error) {
         debugLog('[orchestrator] Phase 1 pending fetch failed, continuing without extension:', error);
-        progressDialog.updateStepStatus(accountId, 'pending', 'error', error.message);
-        phase1Result = null;
+        pendingCheckError = error.message;
       }
     }
 
@@ -1018,12 +1029,7 @@ export async function syncAccount({
 
     if (capabilities.hasTransactions) {
       try {
-        // Loading from the institution is often the longest wait, so it shows on
-        // its own row rather than as part of the pending check
-        const showLoading = (message: string) =>
-          progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message);
-        if (phase1Result) progressDialog.updateStepStatus(accountId, 'pending', 'pending', 'Waiting for transactions');
-        showLoading('Loading transactions...');
+        showDownload('Loading transactions...');
         fetchData = await timer.measure('load transactions', () =>
           fetchAndSeparateTransactions({
             integrationId,
@@ -1034,18 +1040,21 @@ export async function syncAccount({
             hooks,
             abortController,
             finalSync,
-            onProgress: showLoading,
+            onProgress: showDownload,
           }),
         );
-        // The upload waits for the balance step, so the step is not running meanwhile
-        progressDialog.updateStepStatus(accountId, 'transactions', 'pending', '');
+        progressDialog.updateStepStatus(accountId, DOWNLOAD_STEP, 'success', '');
       } catch (error) {
-        recordFailure('transactions', error, 'load_transactions');
+        recordFailure(DOWNLOAD_STEP, error, 'load_transactions');
         // Without the source's list, nothing in Monarch may be settled or deleted
         if (pendingEnabled && phase1Result) {
-          progressDialog.updateStepStatus(accountId, 'pending', 'skipped', 'Transactions not loaded');
+          progressDialog.updateStepStatus(accountId, 'pending', 'skipped', NOT_DOWNLOADED);
         }
+        progressDialog.updateStepStatus(accountId, 'transactions', 'skipped', NOT_DOWNLOADED);
       }
+    }
+    if (pendingCheckError !== null) {
+      progressDialog.updateStepStatus(accountId, 'pending', 'error', pendingCheckError);
     }
 
     // ── STEP 4: Phase 2 — Pending Reconciliation ───────────

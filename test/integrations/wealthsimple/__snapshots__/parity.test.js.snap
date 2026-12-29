@@ -9,6 +9,7 @@ Monarch:
     {"Date":"2026-03-10","Total Equity":"999"}
 steps:
   balance: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -46,6 +47,7 @@ Monarch:
     {"Date":"2026-03-10","Total Equity":"999"}
 steps:
   balance: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -80,6 +82,7 @@ Monarch:
     {"Date":"2026-03-10","Total Equity":"1000"}
 steps:
   balance: "success"
+  download: "success"
   holdings: "skipped"
   pending: "success"
   transactions: "success"
@@ -138,6 +141,7 @@ Monarch:
     {"Date":"2026-03-10","Merchant":"Example Store","Category":"Shopping","Original Statement":"SPEND:PREPAID:EXAMPLE STORE","Notes":"Rewards: 0.1\\nws-tx:prepaid-2","Amount":"-10","Tags":"Pending","Id":"ws-tx:prepaid-2"}
 steps:
   balance: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -185,6 +189,7 @@ Monarch:
     {"Date":"2026-03-09","Merchant":"Example Insurer","Category":"Shopping","Original Statement":"WITHDRAWAL:AFT:insurance:insurance:Example Insurer","Amount":"-10","Id":"ws-tx:aft-out"}
 steps:
   balance: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -228,6 +233,7 @@ Monarch:
 steps:
   account: "error"
   balance: "error"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -257,6 +263,7 @@ Monarch:
     {"Date":"2026-03-10","Total Equity":"999"}
 steps:
   balance: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -294,6 +301,7 @@ steps:
   account: "error"
   balance: "error"
   creditLimit: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -321,8 +329,9 @@ steps:
   account: "error"
   balance: "error"
   creditLimit: "success"
+  download: "error"
   pending: "skipped"
-  transactions: "error"
+  transactions: "skipped"
 summary:
   failed: 1
   skipped: 0
@@ -348,6 +357,7 @@ Monarch:
 steps:
   balance: "success"
   creditLimit: "success"
+  download: "success"
   pending: "error"
   transactions: "success"
 summary:
@@ -396,6 +406,7 @@ Monarch:
 steps:
   balance: "success"
   creditLimit: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -443,6 +454,7 @@ Monarch:
 steps:
   balance: "success"
   creditLimit: "skipped"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -491,6 +503,7 @@ Monarch:
 steps:
   balance: "success"
   creditLimit: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -529,6 +542,7 @@ Monarch:
 steps:
   balance: "success"
   creditLimit: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -571,6 +585,7 @@ Monarch:
 steps:
   balance: "success"
   creditLimit: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -614,6 +629,7 @@ Monarch:
   updateHolding h-new-2 {"quantity":10,"costBasis":1,"securityType":"cash"}
 steps:
   balance: "success"
+  download: "success"
   holdings: "success"
   pending: "success"
   transactions: "success"
@@ -655,6 +671,7 @@ Monarch:
     {"Date":"2026-03-09","Merchant":"Borrow from My Account","Category":"Transfer","Original Statement":"INTERNAL_TRANSFER:SOURCE:Borrow from My Account","Amount":"-20","Id":"ws-tx:loc-1"}
 steps:
   balance: "success"
+  download: "success"
   transactions: "success"
 summary:
   accountType: "credit"
@@ -693,6 +710,7 @@ Monarch:
   deleteHolding h-gone
 steps:
   balance: "success"
+  download: "success"
   holdings: "success"
   pending: "success"
   transactions: "success"
@@ -736,6 +754,7 @@ Monarch:
     {"Date":"2026-03-09","Merchant":"Example Employer","Category":"Shopping","Original Statement":"DEPOSIT:AFT:payroll:payroll:Example Employer","Amount":"10","Id":"ws-tx:aft-in"}
 steps:
   balance: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -772,6 +791,7 @@ Monarch:
     {"Date":"2026-03-09","Merchant":"Interest: My Account","Category":"Interest","Original Statement":"INTEREST::Interest: My Account","Amount":"10","Id":"ws-tx:cash-interest"}
 steps:
   balance: "success"
+  download: "success"
   pending: "success"
   transactions: "success"
 summary:
@@ -807,6 +827,7 @@ Monarch:
   updateHolding h-aaa {"quantity":5,"costBasis":20,"securityType":"equity"}
 steps:
   balance: "success"
+  download: "success"
   holdings: "error"
   pending: "success"
   transactions: "success"
@@ -882,6 +903,7 @@ Monarch:
   deleteHolding h-gone
 steps:
   balance: "success"
+  download: "success"
   holdings: "success"
   pending: "success"
   transactions: "success"
@@ -939,6 +961,7 @@ Monarch:
   updateHolding h-new-1 {"quantity":10,"costBasis":1,"securityType":"cash"}
 steps:
   balance: "success"
+  download: "success"
   holdings: "success"
   pending: "success"
   transactions: "success"
@@ -994,6 +1017,7 @@ Monarch:
   deleteHolding h-gone
 steps:
   balance: "success"
+  download: "success"
   holdings: "success"
   pending: "success"
   transactions: "success"
@@ -1035,6 +1059,7 @@ Monarch:
   updateHolding h-new-1 {"quantity":10,"costBasis":1,"securityType":"cash"}
 steps:
   balance: "success"
+  download: "success"
   holdings: "error"
   pending: "success"
   transactions: "success"
@@ -1077,6 +1102,7 @@ Monarch:
   updateHolding h-new-1 {"quantity":100,"costBasis":1,"securityType":"cash"}
 steps:
   balance: "success"
+  download: "success"
   holdings: "success"
   pending: "success"
   transactions: "success"
