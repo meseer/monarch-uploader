@@ -28,6 +28,8 @@ export interface FistfulConnection {
   setupOwner?: string;
   /** Whether they can have their transactions on Fistful as well */
   maySendTransactions?: true;
+  /** Where those can go. One this script still knows that is missing here was deleted on fistful.app. */
+  households?: string[];
 }
 
 interface ConnectionResponse {
@@ -35,6 +37,7 @@ interface ConnectionResponse {
   browser: { id: string; label: string; expiresAt: string };
   setup?: boolean;
   uploads?: boolean;
+  households?: unknown;
 }
 
 /** Fistful no longer answers this version of the script. Only an update helps. */
@@ -106,6 +109,7 @@ export async function fetchFistfulConnection(): Promise<FistfulConnection | null
     expiresAt: body.browser.expiresAt,
     ...(body.setup === true && typeof id === 'string' ? { setupOwner: id } : {}),
     ...(body.uploads === true ? { maySendTransactions: true } : {}),
+    ...(Array.isArray(body.households) ? { households: body.households as string[] } : {}),
   };
 }
 

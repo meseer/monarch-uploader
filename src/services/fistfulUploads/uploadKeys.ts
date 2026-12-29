@@ -114,6 +114,23 @@ export function getFirstMonth(monarchId: string | undefined): string {
   return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
 }
 
+/**
+ * The user deleted their transactions on fistful.app. Sending them is off until
+ * they turn it on again, and the migration is offered as if it had never been.
+ * @param households - Those that Fistful still has. undefined when it did not say.
+ */
+export function forgetDeletedHousehold(households: string[] | undefined): void {
+  if (!households) return;
+  const { uploads, since, isMigrationAnswered: isAnswered, ...migrated } = read();
+  const isGone = (one: unknown): boolean => {
+    const { household } = (one ?? {}) as { household?: unknown };
+    return typeof household === 'string' && !households.includes(household);
+  };
+  const left = Object.fromEntries(Object.entries(migrated).filter(([, account]) => !isGone(account)));
+  if (!isGone(uploads) && Object.keys(left).length === Object.keys(migrated).length) return;
+  write(isGone(uploads) ? left : { ...left, uploads, since, isMigrationAnswered: isAnswered });
+}
+
 /** Leave nothing in this browser, and the other browsers as they are */
 export function forgetUploadKeys(): void {
   setupStorage.delete(STORAGE.FISTFUL_UPLOADS);

@@ -323,6 +323,42 @@ describe('a browser that stores none of the setup', () => {
       expect(page.accounts.getAccountData('questrade', '1').lastSyncDate).toBe('2026-12-26');
     });
 
+    it('starts over with transactions that were deleted on fistful.app', async () => {
+      const keys = await import('../helpers/uploadKeys');
+      const uploads = () => import('../../src/services/fistfulUploads/uploadKeys');
+      Object.assign(fistful.state.connection, { uploads: true, households: ['house', 'shared'] });
+      await page.loadSetup();
+      const { storeUploadKeys, storeMigrated, answerMigration } = await uploads();
+      storeUploadKeys(keys.UPLOAD_KEYS);
+      storeMigrated('m1', { household: 'house', total: 1, copied: 1, finished: '2026-12-20' });
+      answerMigration();
+      await page.saveSetup();
+
+      page = await openPage(laptop);
+      await page.loadSetup();
+      expect((await uploads()).getUploadKeys()).toEqual(keys.UPLOAD_KEYS);
+      expect((await uploads()).isMigrationAnswered()).toBe(true);
+
+      // Fistful does not say which ones it has
+      delete fistful.state.connection.households;
+      await page.loadSetup();
+      expect((await uploads()).getUploadKeys()).toEqual(keys.UPLOAD_KEYS);
+
+      fistful.state.connection.households = ['shared'];
+      await page.loadSetup();
+      const after = await uploads();
+      expect(after.getUploadKeys()).toBeNull();
+      expect(after.isMigrationAnswered()).toBe(false);
+      expect(after.getMigrated().size).toBe(0);
+      await page.saveSetup();
+
+      // It stays that way, with everything else still there
+      page = await openPage(laptop);
+      await page.loadSetup();
+      expect((await uploads()).getUploadKeys()).toBeNull();
+      expect(page.accounts.getAccounts('questrade')).toHaveLength(2);
+    });
+
     it('offers to get it back when the storage lost that it is on Fistful', async () => {
       delete laptop[STORAGE.FISTFUL_SETUP_ONLY];
       laptop[STORAGE.FISTFUL_SETUP_OFFER_DONE] = true;
