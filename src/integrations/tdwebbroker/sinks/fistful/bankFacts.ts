@@ -1,8 +1,6 @@
 /**
  * TD WebBroker → Fistful: what TD says about one currency side of an account
  *
- * Positions are not part of it yet.
- *
  * @module integrations/tdwebbroker/sinks/fistful/bankFacts
  */
 
@@ -17,8 +15,10 @@ import {
   withoutGaps,
   type BankFactsReader,
   type Decimal,
+  type Position,
   type RowWithoutId,
 } from '../../../../services/fistfulUploads/bankFacts';
+import { cashPosition, readHoldings, toPosition } from '../../../../services/fistfulUploads/holdings';
 import { fetchActivity } from '../../source/activity';
 import type { TdApiClient } from '../../source/api';
 import { typeLabelFor } from '../../source/accounts';
@@ -26,6 +26,7 @@ import { addDays, earliestActivityDate, tdDate } from '../../source/dates';
 import type { TdAccount, TdOpenOrder } from '../../source/types';
 import { buildActivityRows, isSecurityTransfer, securityOf, type TdActivityRow } from '../monarch/activity';
 import { trendPointValue } from '../monarch/balanceHistory';
+import { normalizePosition } from '../monarch/holdings';
 import { normalizeOpenOrders, type TdPendingOrder } from '../monarch/pendingOrders';
 
 const PLANS = ['tfsa', 'rrsp', 'resp', 'fhsa', 'rrif', 'lira'];
@@ -168,6 +169,34 @@ async function readBalances(api: TdApiClient, { accountId, currency }: TdAccount
   return balancesByMonth([...days, { date: today, amount: toDecimal(balance.totalMarketValue) }], currency);
 }
 
+const VALUE_FIELDS = ['marketValue', 'totalMarketValue', 'currentMarketValue'];
+
+/** @returns null when TD did not send all of it */
+async function loadPositions(api: TdApiClient, accountId: string): Promise<Array<Position | null> | null> {
+  const { records, isListed, currency, cashBalance } = await api.getPositions(accountId);
+  const cash = toDecimal(cashBalance ?? (await api.getBalanceSnapshot(accountId)).cashBalance);
+  if (!isListed || !cash) return null;
+  const positions = records.map((record) => {
+    const position = normalizePosition(record, currency);
+    const value = VALUE_FIELDS.map((field) => toDecimal(record[field])).find(Boolean);
+    if (!value) debugLog('[TD WebBroker] Position without a value. Keys:', Object.keys(record));
+    return (
+      position &&
+      toPosition({
+        id: position.key,
+        symbol: position.symbol,
+        name: position.security.description,
+        market: position.security.listingMarket,
+        quantity: position.quantity,
+        currency,
+        averageCost: position.averageCost,
+        value,
+      })
+    );
+  });
+  return [...positions, cashPosition(currency, cash)];
+}
+
 const bankFacts: BankFactsReader<TdApiClient> = {
   async describeAccount(api, accountId, displayName) {
     const { nickname, typeCode, currency } = await api.getAccount(accountId);
@@ -193,10 +222,11 @@ const bankFacts: BankFactsReader<TdApiClient> = {
     const month = fromDate.slice(0, 7);
     // TD's two years begin on any day, and a month that is only partly there isn't a whole one
     const firstMonth = fromDate.endsWith('-01') ? month : addDays(`${month}-01`, 31).slice(0, 7);
-    const [sources, orders, balances] = await Promise.all([
+    const [sources, orders, balances, holdings] = await Promise.all([
       fetchActivity(api, accountId, fromDate, today),
       loadOrders(api, account),
       readBalances(api, account, `${firstMonth}-01`),
+      readHoldings(() => loadPositions(api, accountId)),
     ]);
     const { rows, invalid } = await buildActivityRows(accountId, account.currency, sources, {
       authoritativeFirst: true,
@@ -209,6 +239,7 @@ const bankFacts: BankFactsReader<TdApiClient> = {
       complete: orders !== null,
       transactions: await withIds([...posted, ...waiting]),
       balances,
+      holdings,
       skipped: invalid.map(({ date, description, reasons }) =>
         withoutGaps({
           date,

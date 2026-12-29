@@ -68,6 +68,8 @@ export interface WebullBalance {
 export interface WebullPositionsSnapshot {
   positions: WebullRawPosition[];
   currencyCapital: WebullCurrencyCapital[];
+  /** False when Webull left out one of the two lists, which is not the same as an empty one */
+  isWhole: boolean;
 }
 
 export interface WebullApiClient {
@@ -304,9 +306,14 @@ export function createApi(
 
   async function getPositions(accountId: string): Promise<WebullPositionsSnapshot> {
     const summary = summaryCache.get(accountId) ?? (await getAssetsSummary(accountId));
+    const { positions, capital } = summary;
     return {
-      positions: Array.isArray(summary.positions) ? summary.positions : [],
-      currencyCapital: Array.isArray(summary.capital?.currencyCapital) ? summary.capital.currencyCapital : [],
+      positions: Array.isArray(positions) ? positions : [],
+      currencyCapital: Array.isArray(capital?.currencyCapital) ? capital.currencyCapital : [],
+      isWhole:
+        (Array.isArray(positions) || toNumber(capital?.totalMarketValue) === 0) &&
+        Array.isArray(capital?.currencyCapital) &&
+        capital.currencyCapital.length > 0,
     };
   }
 

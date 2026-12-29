@@ -137,6 +137,23 @@ export interface Balances {
   points: Array<{ date: Day; amount: Decimal; limit?: Decimal }>;
 }
 
+export interface Position {
+  security: Security;
+  /** Minus for what was sold short, and for cash that is owed */
+  quantity: Decimal;
+  /** Of one */
+  averageCost?: Money;
+  /** Of all of it */
+  value?: Money;
+}
+
+/** Everything held on one day, cash included. Always the whole list. */
+export interface Holdings {
+  what: 'holdings';
+  date: Day;
+  positions: Position[];
+}
+
 /** A row that could not be read */
 export interface SkippedRow {
   date?: Day;
@@ -151,6 +168,8 @@ export interface AccountFacts {
   complete: boolean;
   transactions: BankTransaction[];
   balances: Balances[];
+  /** Left out when there are none, or not all of them could be read */
+  holdings?: Holdings;
   skipped: SkippedRow[];
 }
 

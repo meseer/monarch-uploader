@@ -13,6 +13,7 @@ import type { UploadKeys } from '../fistfulUploads/sealedRows';
 import { sendAccount } from '../fistfulUploads/sendAccount';
 import { getFirstMonth, getMigrated, getUploadKeys, storeMigrated } from '../fistfulUploads/uploadKeys';
 import { readBalances } from './migrate';
+import { readMonarchHoldings } from './monarchHoldings';
 import { describeMonarchAccounts, toBankAccount, type MonarchAccountFacts } from './monarchAccounts';
 import { toMonarchRow } from './monarchRows';
 
@@ -78,16 +79,20 @@ async function sendDescription(keys: UploadKeys, account: MonarchAccountFacts): 
   await sendAccount(keys, toBankAccount(account), async () => toOpenFacts(from));
 }
 
-/** An account that only Monarch knows: its transactions and balances as well */
-async function sendWhole(keys: UploadKeys, { account, from, found }: Recent): Promise<void> {
-  const balances = await readBalances(account, `${from}-01`);
+/**
+ * An account that only Monarch knows: its transactions, balances and holdings as well
+ * @returns Whether that was all of it. The next sync sends it again otherwise.
+ */
+async function sendWhole(keys: UploadKeys, { account, from, found }: Recent): Promise<boolean> {
+  const [balances, holdings] = await Promise.all([readBalances(account, `${from}-01`), readMonarchHoldings(account)]);
   await sendAccount(keys, toBankAccount(account), async (asked) => {
     // Something from before is still open there
     const isEarlier = asked !== undefined && asked < from;
     const first = isEarlier ? asked : from;
     const transactions = isEarlier ? await readTransactions([account.id], first) : found;
-    return { ...toFacts(account, first, transactions), balances };
+    return { ...toFacts(account, first, transactions), balances, holdings: holdings ?? undefined };
   });
+  return holdings !== null;
 }
 
 /** What Monarch says about an account now. `found` is empty for one that this script syncs. */
@@ -121,9 +126,9 @@ const stampOf =
   (tag: (value: string) => Promise<string>) =>
   ({ account, from, found }: Recent, first = from): Promise<string> => {
     const rows = found.filter(({ date }) => date >= `${first}-01`).sort((a, b) => a.id.localeCompare(b.id));
-    return tag(
-      JSON.stringify([toBankAccount(account), account.isOnlyInMonarch ? [account.balance ?? null, first, rows] : null]),
-    );
+    // The last part sends the accounts once more that were copied before their holdings were
+    const own = [account.balance ?? null, first, rows, ...(account.type === 'investment' ? ['holdings'] : [])];
+    return tag(JSON.stringify([toBankAccount(account), account.isOnlyInMonarch ? own : null]));
   };
 
 /**
@@ -148,10 +153,12 @@ export async function sendChangedAccounts(): Promise<boolean> {
       // A quiet account moves on as well, or every sync would read all of them from its month
       if (isSame && !(account.isOnlyInMonarch && from < nextFirst)) return;
       try {
-        if (!isSame) await (account.isOnlyInMonarch ? sendWhole(keys, recent) : sendDescription(keys, account));
+        let isWhole = true;
+        if (!isSame && account.isOnlyInMonarch) isWhole = await sendWhole(keys, recent);
+        else if (!isSame) await sendDescription(keys, account);
         const migrated = getMigrated().get(account.id);
         if (!migrated) return;
-        const facts = await stamp(recent, nextFirst);
+        const facts = isWhole ? await stamp(recent, nextFirst) : undefined;
         storeMigrated(account.id, { ...migrated, facts, ...(account.isOnlyInMonarch ? { followed } : {}) });
         isChanged = true;
       } catch (error) {

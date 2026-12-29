@@ -85,7 +85,7 @@ describe('tdwebbroker API — balances and FX', () => {
     );
     expect(await createApi(partial).getBalanceSnapshot(USD_NO)).toMatchObject({
       currency: 'USD',
-      cashBalance: 0,
+      cashBalance: null,
       securityMarketValue: 0,
       asOf: null,
     });
@@ -267,11 +267,17 @@ describe('tdwebbroker API — orders, positions, trend', () => {
     expect(await createApi(live).getPositions(CAD_NO)).toEqual({
       currency: 'CAD',
       records: [{ symbol: 'AAA' }],
+      isListed: true,
       cashBalance: 7,
     });
 
     const plain = routedClient(standard({ '/positions': json({ accountDetails: { cashBalance: 3 } }) }));
-    expect(await createApi(plain).getPositions(CAD_NO)).toEqual({ currency: 'CAD', records: [], cashBalance: 3 });
+    expect(await createApi(plain).getPositions(CAD_NO)).toEqual({
+      currency: 'CAD',
+      records: [],
+      isListed: false,
+      cashBalance: 3,
+    });
 
     const none = routedClient(standard({ '/positions': json({}) }));
     expect((await createApi(none).getPositions(USD_NO)).cashBalance).toBeNull();

@@ -164,7 +164,7 @@ export async function fetchTdPositions(api: unknown, accountId: string): Promise
     if (position) positions.push(position);
     else debugLog('[TD WebBroker] Position skipped: no security key or quantity. Keys:', Object.keys(record));
   }
-  const cash = snapshot.cashBalance ?? (await client.getBalanceSnapshot(accountId)).cashBalance;
+  const cash = snapshot.cashBalance ?? (await client.getBalanceSnapshot(accountId)).cashBalance ?? 0;
   if (MONARCH_CASH_SECURITY_IDS[snapshot.currency]) {
     positions.push(cashPosition(snapshot.currency, cash));
   }

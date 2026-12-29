@@ -205,6 +205,11 @@ fragment Money on Money {
   }
 }
 
+/** Without the rest of the pages, the list would look as if something was sold */
+function assertFirstPage(pageCount: number): void {
+  if (pageCount > 1) throw new Error('Wealthsimple did not send all positions');
+}
+
 /**
  * Fetch investment positions for a specific account
  * Uses the FetchIdentityPositions GraphQL query
@@ -540,12 +545,14 @@ fragment PositionV2 on PositionV2 {
       const response = await makeGraphQLQuery('FetchIdentityPositions', query, variables);
 
       if (!response || !response.identity || !response.identity.financials) {
+        assertFirstPage(pageCount);
         debugLog('No financials data in response');
         break;
       }
 
       const currentFinancials = response.identity.financials.current;
       if (!currentFinancials || !currentFinancials.positions) {
+        assertFirstPage(pageCount);
         debugLog('No positions data in response');
         break;
       }
@@ -557,6 +564,7 @@ fragment PositionV2 on PositionV2 {
       );
 
       if (!edges || edges.length === 0) {
+        if (!edges || pageInfo?.hasNextPage) assertFirstPage(pageCount);
         debugLog('No more positions found');
         break;
       }

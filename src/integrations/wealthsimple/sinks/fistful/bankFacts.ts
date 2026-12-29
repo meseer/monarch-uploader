@@ -2,7 +2,7 @@
  * Wealthsimple → Fistful: what the activity feed says about an account
  *
  * Only the feed itself: details that take a request for each row, such as the
- * foreign amount of a card purchase, are not part of it. Neither are positions.
+ * foreign amount of a card purchase, are not part of it.
  *
  * @module integrations/wealthsimple/sinks/fistful/bankFacts
  */
@@ -21,16 +21,20 @@ import {
   type BankFactsReader,
   type BankTransaction,
   type Decimal,
+  type Position,
   type RowWithoutId,
+  type Security,
   type SkippedRow,
   type TransactionKind,
 } from '../../../../services/fistfulUploads/bankFacts';
-import { getMonarchAccountTypeMapping, needsBalanceReconstruction } from '../../accountTypes';
+import { cashPosition, readHoldings, toPosition } from '../../../../services/fistfulUploads/holdings';
+import { getMonarchAccountTypeMapping, isInvestmentType, needsBalanceReconstruction } from '../../accountTypes';
 import { findKnownAccount, type KnownAccount } from '../../knownAccounts';
 import wealthsimpleApi from '../../source/api';
 import type { WealthsimpleClient } from '../../source/client';
 import { loadFeed } from '../../source/feed';
 import { loadBalanceHistory } from '../monarch/balance';
+import { fetchPositions, type WealthsimplePosition } from '../monarch/holdings';
 import { getTransactionId, isPrepaidCardSpend, type WealthsimpleTransaction } from '../monarch/transactionRulesHelpers';
 import { convertToLocalDate } from '../monarch/transactionsHelpers';
 
@@ -256,6 +260,63 @@ async function readBalances(api: WealthsimpleClient, account: KnownAccount, from
   }
 }
 
+const SECURITY_TYPES: Record<string, Security['type']> = {
+  BOND: 'bond',
+  CRYPTOCURRENCY: 'crypto',
+  EQUITY: 'stock',
+  EXCHANGE_TRADED_FUND: 'etf',
+  MUTUAL_FUND: 'fund',
+  OPTION: 'option',
+};
+
+const isCash = ({ security }: WealthsimplePosition): boolean => security?.securityType === 'CURRENCY';
+
+function readPosition(position: WealthsimplePosition): Position | null {
+  const { security, quantity, averagePrice, totalValue } = position;
+  if (security && isCash(position)) {
+    const currency = security.id === 'sec-c-usd' ? 'USD' : (toWords(security.stock?.symbol) ?? 'CAD');
+    const amount = toDecimal(position.cashBalance ?? quantity);
+    return amount ? cashPosition(currency, amount) : null;
+  }
+  const count = toDecimal(quantity);
+  const isShort = position.positionDirection === 'SHORT';
+  const withSign = (value: unknown): Decimal | undefined => {
+    const amount = toDecimal(value);
+    return amount && isShort ? negate(absolute(amount)) : amount;
+  };
+  const currency = toWords(totalValue?.currency) ?? toWords(security?.currency);
+  return toPosition({
+    type: SECURITY_TYPES[security?.securityType?.toUpperCase() ?? ''],
+    id: security?.id,
+    symbol: security?.optionDetails?.osiSymbol ?? security?.stock?.symbol,
+    name: security?.stock?.name ?? position.name,
+    market: security?.stock?.primaryExchange,
+    quantity: withSign(count),
+    currency,
+    // It can be in another currency than the value
+    averageCost:
+      averagePrice?.currency === undefined || averagePrice.currency === currency ? averagePrice?.amount : undefined,
+    value: withSign(totalValue?.amount),
+  });
+}
+
+/**
+ * An empty list of securities is only believed when the cash is all there is
+ * @returns null when the list is not whole. Cash is always listed, also when there is none.
+ */
+async function loadPositions({ id, type }: KnownAccount, balance: Decimal | undefined) {
+  const found = await fetchPositions(id, type);
+  if (Array.isArray(found)) {
+    const listed = found as WealthsimplePosition[];
+    return listed.some(isCash) ? listed.map(readPosition) : null;
+  }
+  if (found.error) return null;
+  const cash = found.positions.map((position) => readPosition(position as WealthsimplePosition));
+  const held = cash.filter((position) => position && position.quantity !== '0');
+  if (held.length === 0) return balance === '0' ? [] : null;
+  return held.length === 1 && held[0]?.quantity === balance ? held : null;
+}
+
 /** The digits on the card are only in its summary */
 async function findCardDigits(accountId: string): Promise<string | undefined> {
   try {
@@ -289,9 +350,12 @@ const bankFacts: BankFactsReader<WealthsimpleClient> = {
     const account = (await findAccount(api, accountId)) ?? { id: accountId };
     const firstMonth = from ?? (/^\d{4}-\d{2}/.exec(account.createdAt ?? '')?.[0] || FIRST_MONTH);
     const fromDate = `${firstMonth}-01`;
-    const [feed, balances] = await Promise.all([
+    const [feed, balances, holdings] = await Promise.all([
       loadFeed(accountId, formatDaysBeforeDate(fromDate, DAYS_UNTIL_PAID)),
       readBalances(api, account, fromDate),
+      isInvestmentType(account.type)
+        ? readHoldings(async () => loadPositions(account, toDecimal((await api.getBalance(accountId)).currentBalance)))
+        : undefined,
     ]);
     const skipped: SkippedRow[] = [];
     const rows: RowWithoutId[] = [];
@@ -316,6 +380,7 @@ const bankFacts: BankFactsReader<WealthsimpleClient> = {
       balances: balances.filter(
         ({ period }) => period >= firstMonth && period.slice(0, 7) <= getTodayLocal().slice(0, 7),
       ),
+      holdings,
       skipped,
     };
   },

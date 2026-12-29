@@ -21,6 +21,20 @@ export interface QuestradeAccount extends QuestradeRawAccount {
   displayName: string;
 }
 
+/** What an account is worth and its cash. `combined` is all of it converted to each currency. */
+export interface QuestradeBalances {
+  totalEquity?: { combined?: QuestradeMoney[] };
+  cash?: Record<string, QuestradeMoney[] | undefined>;
+}
+
+export interface QuestradePosition extends Record<string, unknown> {
+  securityUuid?: string;
+  openQuantity?: number;
+  averagePrice?: number;
+  marketValue?: number | QuestradeMoney;
+  security?: { symbol?: string; displayName?: string; currency?: string };
+}
+
 export interface QuestradeOrder {
   orderUuid: string;
   status?: string;

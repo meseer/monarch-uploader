@@ -1,8 +1,6 @@
 /**
  * Questrade → Fistful: what the broker says about an account and its activity
  *
- * Positions are not part of it yet.
- *
  * @module integrations/questrade/sinks/fistful/bankFacts
  */
 
@@ -21,11 +19,19 @@ import {
   type BankFactsReader,
   type BankTransaction,
   type Money,
+  type Position,
   type SkippedRow,
   type TransactionKind,
 } from '../../../../services/fistfulUploads/bankFacts';
+import { cashPosition, readHoldings, toPosition } from '../../../../services/fistfulUploads/holdings';
 import { QuestradeAuthError, type QuestradeApi } from '../../source/api';
-import type { QuestradeActivity, QuestradeMoney, QuestradeOrder, QuestradeRawAccount } from '../../source/types';
+import type {
+  QuestradeActivity,
+  QuestradeMoney,
+  QuestradeOrder,
+  QuestradePosition,
+  QuestradeRawAccount,
+} from '../../source/types';
 import { cleanString } from '../monarch/transactionRules';
 
 /** When Questrade does not say when the account was opened. It opened in 1999. */
@@ -184,6 +190,32 @@ async function readBalances(api: QuestradeApi, accountId: string, fromDate: stri
   ]);
 }
 
+function readPosition(row: QuestradePosition): Position | null {
+  const { security, marketValue } = row;
+  const worth = typeof marketValue === 'object' ? marketValue : { amount: marketValue };
+  if (toDecimal(worth?.amount) === undefined) debugLog('[Questrade] Position without a value. Keys:', Object.keys(row));
+  return toPosition({
+    id: row.securityUuid,
+    symbol: security?.symbol,
+    name: security?.displayName,
+    quantity: row.openQuantity,
+    currency: worth?.currencyCode ?? security?.currency,
+    averageCost: row.averagePrice,
+    value: worth?.amount,
+  });
+}
+
+async function loadPositions(api: QuestradeApi, accountId: string): Promise<Array<Position | null>> {
+  const [positions, cash] = await Promise.all([api.getPositions(accountId), api.getCash(accountId)]);
+  return [
+    ...positions.map(readPosition),
+    ...cash.map(({ currencyCode, amount }) => {
+      const held = toDecimal(amount);
+      return currencyCode && held ? cashPosition(currencyCode, held) : null;
+    }),
+  ];
+}
+
 async function findAccount(api: QuestradeApi, accountId: string) {
   return (await api.getAccounts()).find((account) => account.accountId === accountId);
 }
@@ -213,10 +245,11 @@ const bankFacts: BankFactsReader<QuestradeApi> = {
     const recently = new Date(Date.now() - ORDER_DAYS * DAY_MS).toISOString().slice(0, 10);
     // Of the last days in any case, to know which orders are done
     const activityFrom = [fromDate, recently].sort()[0];
-    const [allActivity, orders, balances] = await Promise.all([
+    const [allActivity, orders, balances, holdings] = await Promise.all([
       loadIfAny(api.getActivity(accountId, activityFrom)),
       loadIfAny(api.getOrders(accountId, recently)),
       readBalances(api, accountId, fromDate),
+      readHoldings(() => loadPositions(api, accountId)),
     ]);
 
     const activity = (allActivity ?? []).filter(({ transactionDate }) => (transactionDate ?? '') >= fromDate);
@@ -258,6 +291,7 @@ const bankFacts: BankFactsReader<QuestradeApi> = {
       complete: allActivity !== null && orders !== null,
       transactions: await withIds(rows),
       balances,
+      holdings,
       skipped,
     };
   },
