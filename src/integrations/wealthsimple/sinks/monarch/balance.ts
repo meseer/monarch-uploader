@@ -5,6 +5,7 @@
  * not: theirs is rebuilt from transactions, starting at a balance checkpoint.
  */
 
+import { readOnce } from '../../../../core/readCache';
 import { debugLog, formatDate, getTodayLocal, parseLocalDate } from '../../../../core/utils';
 import type { BalanceCheckpoint } from '../../../../types/monarch';
 import { isCashLikeType } from '../../accountTypes';
@@ -129,7 +130,12 @@ export async function loadBalanceHistory(
   const today = getTodayLocal();
   const openingDate = getOpeningDate(account);
   const from = openingDate && openingDate > fromDate ? openingDate : fromDate;
-  const history = await requestHistory(account, from, today);
+  const cached = await readOnce(
+    `wealthsimple-balance-history:${account.id}:${today}`,
+    async () => ({ since: from, points: await requestHistory(account, from, today) }),
+    (earlier) => earlier.since <= from,
+  );
+  const history = cached.since === from ? cached.points : cached.points.filter(({ date }) => date >= from);
   if (history.length === 0) throw new Error('No balance history available');
 
   // A later entry for the same day wins: the daily one, then today's balance.

@@ -866,5 +866,29 @@ describe('MBNA API Client', () => {
 
       expect(result.statements).toHaveLength(2);
     });
+
+    it('reuses closing dates and already-fetched statements within a sync', async () => {
+      mockHttpClient = createRoutedMockHttpClient({
+        '/snapshot': { accountTransactions: { pendingTransactions: [], recentTransactions: [] } },
+        '/closingdatedropdown': {
+          closingDate: { mostRecentTransactions: 'x', '2026-01-14': 'Jan', '2025-12-15': 'Dec' },
+        },
+        '/closingdate/2026-01-14': SAMPLE_STATEMENT_RESPONSE,
+        '/closingdate/2025-12-15': {
+          statement: { statementBalance: 50, statementClosingDate: '2025-12-15', accountTransactions: [] },
+        },
+      });
+      api = createApi(mockHttpClient, mockAuth);
+
+      await withReadCache(async () => {
+        await api.getTransactions('00240691635', '2026-01-01');
+        await api.getTransactions('00240691635', '2025-12-01');
+      });
+
+      const urls = mockHttpClient.request.mock.calls.map(([req]) => req.url);
+      expect(urls.filter((u) => u.includes('/closingdatedropdown'))).toHaveLength(1);
+      expect(urls.filter((u) => u.includes('/closingdate/2026-01-14'))).toHaveLength(1);
+      expect(urls.filter((u) => u.includes('/closingdate/2025-12-15'))).toHaveLength(1);
+    });
   });
 });

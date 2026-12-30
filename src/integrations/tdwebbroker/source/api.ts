@@ -19,7 +19,7 @@ import { parseJsonBody } from '../../../core/httpResponse';
 import { readOnce } from '../../../core/readCache';
 import { debugLog } from '../../../core/utils';
 import { normalizeAccounts } from './accounts';
-import { toTdTimestamp } from './dates';
+import { tdDate, toTdTimestamp } from './dates';
 import type {
   TdAccount,
   TdActivityRecord,
@@ -174,26 +174,28 @@ export function createApi(httpClient: HttpClient): TdApiClient {
     return account;
   }
 
-  async function getBalanceSnapshot(accountId: string): Promise<TdBalanceSnapshot> {
-    const account = await getAccount(accountId);
-    const details = await call<TdDetailsResponse>(
-      'GET',
-      `/v2/accountsV2/${encodeURIComponent(account.apiId)}/details?filter=HOLDINGS_BALANCES`,
-      'balances',
-    );
-    const balances = details?.additionalDetails?.HOLDINGS_BALANCES ?? {};
-    const total = num(balances.realTimeTotalMarketValue);
-    if (total === null) throw new Error('TD WebBroker did not return a current balance for this account.');
-    return {
-      currency: String(details?.currency || account.currency),
-      totalMarketValue: total,
-      cashBalance: num(balances.realTimeCashBalance),
-      securityMarketValue: num(balances.realTimeSecurityMarketValue) ?? 0,
-      asOf: typeof balances.realTimeAsOfDate === 'string' ? balances.realTimeAsOfDate : null,
-    };
+  function getBalanceSnapshot(accountId: string): Promise<TdBalanceSnapshot> {
+    return readOnce(`td:balance:${accountId}`, async () => {
+      const account = await getAccount(accountId);
+      const details = await call<TdDetailsResponse>(
+        'GET',
+        `/v2/accountsV2/${encodeURIComponent(account.apiId)}/details?filter=HOLDINGS_BALANCES`,
+        'balances',
+      );
+      const balances = details?.additionalDetails?.HOLDINGS_BALANCES ?? {};
+      const total = num(balances.realTimeTotalMarketValue);
+      if (total === null) throw new Error('TD WebBroker did not return a current balance for this account.');
+      return {
+        currency: String(details?.currency || account.currency),
+        totalMarketValue: total,
+        cashBalance: num(balances.realTimeCashBalance),
+        securityMarketValue: num(balances.realTimeSecurityMarketValue) ?? 0,
+        asOf: typeof balances.realTimeAsOfDate === 'string' ? balances.realTimeAsOfDate : null,
+      };
+    });
   }
 
-  async function searchActivity(
+  async function fetchActivityPages(
     accountId: string,
     range?: { startDate: string; endDate: string },
   ): Promise<TdActivityRecord[]> {
@@ -220,6 +222,25 @@ export function createApi(httpClient: HttpClient): TdApiClient {
       if (!restartToken) return records;
     }
     throw new Error('TD WebBroker activity kept paging past the limit; the history is incomplete.');
+  }
+
+  async function searchActivity(
+    accountId: string,
+    range?: { startDate: string; endDate: string },
+  ): Promise<TdActivityRecord[]> {
+    if (!range) {
+      return readOnce(`td:activity:${accountId}:recent`, () => fetchActivityPages(accountId));
+    }
+    const cached = await readOnce(
+      `td:activity:${accountId}:${range.endDate}`,
+      async () => ({ startDate: range.startDate, records: await fetchActivityPages(accountId, range) }),
+      (earlier) => earlier.startDate <= range.startDate,
+    );
+    if (cached.startDate === range.startDate) return cached.records;
+    return cached.records.filter((record) => {
+      const date = tdDate(record.tradeDate);
+      return !date || date >= range.startDate;
+    });
   }
 
   /** Orders of one account. The response covers every account, so a sync asks for it once. */
@@ -300,19 +321,21 @@ export function createApi(httpClient: HttpClient): TdApiClient {
     searchActivity,
     getOpenOrders,
     getHistoricalOrders,
-    async getBalanceTrend(accountId: string) {
-      const account = await getAccount(accountId);
-      const body = await call<TdChartResponse>(
-        'GET',
-        `/v2/performance/chart-data?accountId=${encodeURIComponent(account.apiId)}&period=SINCE_INCEPTION&weightedReturnType=TIME_WEIGHTED&annual-target=2`,
-        'balance trend',
-      );
-      const points = body?.balanceTrendChart?.DOLLAR_PORTFOLIO;
-      return {
-        currency: String(body?.currency || account.currency),
-        startDate: typeof body?.startDate === 'string' ? body.startDate : null,
-        points: Array.isArray(points) ? points : [],
-      };
+    getBalanceTrend(accountId: string) {
+      return readOnce(`td:balance-trend:${accountId}`, async () => {
+        const account = await getAccount(accountId);
+        const body = await call<TdChartResponse>(
+          'GET',
+          `/v2/performance/chart-data?accountId=${encodeURIComponent(account.apiId)}&period=SINCE_INCEPTION&weightedReturnType=TIME_WEIGHTED&annual-target=2`,
+          'balance trend',
+        );
+        const points = body?.balanceTrendChart?.DOLLAR_PORTFOLIO;
+        return {
+          currency: String(body?.currency || account.currency),
+          startDate: typeof body?.startDate === 'string' ? body.startDate : null,
+          points: Array.isArray(points) ? points : [],
+        };
+      });
     },
   };
 }

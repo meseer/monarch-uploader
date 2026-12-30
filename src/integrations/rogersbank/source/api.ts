@@ -186,7 +186,7 @@ export function createApi(): RogersBankApi {
       }
     },
 
-    getAccountDetails,
+    getAccountDetails: readAccountDetails,
 
     async getBalance(accountId: string): Promise<{ currentBalance: number }> {
       const details = await readAccountDetails(accountId);
@@ -199,20 +199,33 @@ export function createApi(): RogersBankApi {
     },
 
     async getTransactions(accountId: string, fromDate: string, toDate: string): Promise<RogersActivityResult> {
-      const query = `?limit=0&offset=${ACTIVITY_PAGES}&fromDate=${fromDate}&toDate=${toDate}`;
-      const data = await rogersGet<{
-        activitySummary?: { totalCount?: number; activities?: RogersRawTransaction[] };
-      }>(accountId, `/transactions${query}`);
+      const cached = await readOnce(
+        `rogersbank-transactions:${accountId}:${toDate}`,
+        async () => {
+          const query = `?limit=0&offset=${ACTIVITY_PAGES}&fromDate=${fromDate}&toDate=${toDate}`;
+          const data = await rogersGet<{
+            activitySummary?: { totalCount?: number; activities?: RogersRawTransaction[] };
+          }>(accountId, `/transactions${query}`);
 
-      if (!data.activitySummary) {
-        throw new Error('Invalid Rogers Bank response: missing activitySummary');
-      }
+          if (!data.activitySummary) {
+            throw new Error('Invalid Rogers Bank response: missing activitySummary');
+          }
 
-      const totalCount = data.activitySummary.totalCount || 0;
-      const transactions = data.activitySummary.activities || [];
-      debugLog(`[rogersbank] ${transactions.length} activities returned (totalCount: ${totalCount})`);
+          const totalCount = data.activitySummary.totalCount || 0;
+          const transactions = data.activitySummary.activities || [];
+          debugLog(`[rogersbank] ${transactions.length} activities returned (totalCount: ${totalCount})`);
 
-      return { transactions, totalCount, truncated: totalCount >= MAX_ACTIVITIES };
+          return {
+            fromDate,
+            result: { transactions, totalCount, truncated: totalCount >= MAX_ACTIVITIES },
+          };
+        },
+        (earlier) => !earlier.result.truncated && earlier.fromDate <= fromDate,
+      );
+
+      if (cached.fromDate === fromDate) return cached.result;
+      const transactions = cached.result.transactions.filter(({ date }) => !date || date >= fromDate);
+      return { transactions, totalCount: transactions.length, truncated: false };
     },
   };
 }

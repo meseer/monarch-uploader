@@ -321,20 +321,20 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
         throw new Error('Account ID is required');
       }
 
-      const data = await mbnaGet(`/accounts/statement/${accountId}/closingdatedropdown`);
+      return readOnce(`mbna-closing-dates:${accountId}`, async () => {
+        const data = await mbnaGet(`/accounts/statement/${accountId}/closingdatedropdown`);
 
-      const closingDateObj = data.closingDate;
-      if (!closingDateObj || typeof closingDateObj !== 'object') {
-        throw new Error('Unexpected closing dates format: missing closingDate object');
-      }
+        const closingDateObj = data.closingDate;
+        if (!closingDateObj || typeof closingDateObj !== 'object') {
+          throw new Error('Unexpected closing dates format: missing closingDate object');
+        }
 
-      // Extract date keys, filtering out "mostRecentTransactions"
-      const dates = Object.keys(closingDateObj as Record<string, unknown>)
-        .filter((key) => key !== 'mostRecentTransactions')
-        .filter((key) => /^\d{4}-\d{2}-\d{2}$/.test(key))
-        .sort((a, b) => b.localeCompare(a)); // Newest first
-
-      return dates;
+        // Extract date keys, filtering out "mostRecentTransactions"
+        return Object.keys(closingDateObj as Record<string, unknown>)
+          .filter((key) => key !== 'mostRecentTransactions')
+          .filter((key) => /^\d{4}-\d{2}-\d{2}$/.test(key))
+          .sort((a, b) => b.localeCompare(a)); // Newest first
+      });
     },
 
     /**
@@ -349,23 +349,25 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
         throw new Error('Closing date is required');
       }
 
-      const data = await mbnaGet(`/accounts/${accountId}/statement/closingdate/${closingDate}`);
-      const statement = data.statement as Record<string, unknown> | undefined;
+      return readOnce(`mbna-statement:${accountId}:${closingDate}`, async () => {
+        const data = await mbnaGet(`/accounts/${accountId}/statement/closingdate/${closingDate}`);
+        const statement = data.statement as Record<string, unknown> | undefined;
 
-      if (!statement) {
-        throw new Error('Unexpected statement format: missing statement object');
-      }
+        if (!statement) {
+          throw new Error('Unexpected statement format: missing statement object');
+        }
 
-      return {
-        statementBalance: (statement.statementBalance as number) ?? null,
-        creditLimit: (statement.creditLimit as number) ?? null,
-        statementClosingDate: (statement.statementClosingDate as string) || closingDate,
-        minPaymentDue: (statement.minPaymentDue as number) ?? null,
-        minPaymentDueDate: (statement.minPaymentDueDate as string) || null,
-        nextStatementClosingDate: (statement.nextStatementClosingDate as string) || null,
-        transactions: (statement.accountTransactions || []) as MbnaRawTransaction[],
-        raw: data,
-      };
+        return {
+          statementBalance: (statement.statementBalance as number) ?? null,
+          creditLimit: (statement.creditLimit as number) ?? null,
+          statementClosingDate: (statement.statementClosingDate as string) || closingDate,
+          minPaymentDue: (statement.minPaymentDue as number) ?? null,
+          minPaymentDueDate: (statement.minPaymentDueDate as string) || null,
+          nextStatementClosingDate: (statement.nextStatementClosingDate as string) || null,
+          transactions: (statement.accountTransactions || []) as MbnaRawTransaction[],
+          raw: data,
+        };
+      });
     },
 
     /**

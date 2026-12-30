@@ -5,6 +5,7 @@
  * positions, and is synced as a holding of its currency.
  */
 
+import { readOnce } from '../../../../core/readCache';
 import { debugLog } from '../../../../core/utils';
 import monarchApi from '../../../../api/monarch';
 import accountService from '../../../../services/common/accountService';
@@ -158,12 +159,7 @@ function loadPositions(accountId: string, accountType: string | undefined): Prom
   ) as Promise<WealthsimplePosition[]>;
 }
 
-/**
- * Positions and cash of an account. When one of the two cannot be loaded, the
- * other still syncs. An empty position list is not proof that everything was
- * sold, so it removes no holdings either.
- */
-export async function fetchPositions(
+async function fetchPositionsUncached(
   accountId: string,
   accountType: string | undefined,
 ): Promise<Record<string, unknown>[] | PartialPositions> {
@@ -180,4 +176,21 @@ export async function fetchPositions(
 
   if (failures.length === 0 && listed.length > 0) return all;
   return { positions: all, ...(failures.length > 0 ? { error: failures.join('; ') } : {}) };
+}
+
+/**
+ * Positions and cash of an account. When one of the two cannot be loaded, the
+ * other still syncs. An empty position list is not proof that everything was
+ * sold, so it removes no holdings either. Complete results are shared within a
+ * sync; partial failures are retried by later callers.
+ */
+export function fetchPositions(
+  accountId: string,
+  accountType: string | undefined,
+): Promise<Record<string, unknown>[] | PartialPositions> {
+  return readOnce(
+    `wealthsimple-positions:${accountId}`,
+    () => fetchPositionsUncached(accountId, accountType),
+    (result) => Array.isArray(result) || !result.error,
+  );
 }

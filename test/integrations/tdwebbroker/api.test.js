@@ -303,4 +303,44 @@ describe('tdwebbroker API — orders, positions, trend', () => {
     const empty = routedClient(standard({ '/performance/chart-data': json({}) }));
     expect(await createApi(empty).getBalanceTrend(CAD_NO)).toEqual({ currency: 'CAD', startDate: null, points: [] });
   });
+
+  it('reuses balance snapshots, balance trends and activity within a sync', async () => {
+    const client = routedClient(
+      standard({
+        '/details?filter=HOLDINGS_BALANCES': details(500, 100),
+        '/performance/chart-data': json({
+          currency: 'CAD',
+          startDate: '2025-01-01T00:00:00-0500',
+          balanceTrendChart: { DOLLAR_PORTFOLIO: [{ date: '2026-01-10' }] },
+        }),
+        '/activity/search-requests': json({
+          records: [
+            activity({ tradeDate: '2026-01-05T00:00:00-0500', description: 'OLD' }),
+            activity({ tradeDate: '2026-01-20T00:00:00-0500', description: 'NEW' }),
+          ],
+        }),
+      }),
+    );
+    const api = createApi(client);
+
+    await withReadCache(async () => {
+      await api.getBalanceSnapshot(CAD_NO);
+      await api.getBalanceSnapshot(CAD_NO);
+      await api.getBalanceTrend(CAD_NO);
+      await api.getBalanceTrend(CAD_NO);
+      await api.searchActivity(CAD_NO);
+      await api.searchActivity(CAD_NO);
+      expect(await api.searchActivity(CAD_NO, { startDate: '2026-01-01', endDate: '2026-01-31' })).toHaveLength(2);
+      expect(
+        (await api.searchActivity(CAD_NO, { startDate: '2026-01-10', endDate: '2026-01-31' })).map(
+          (r) => r.description,
+        ),
+      ).toEqual(['NEW']);
+    });
+
+    const urls = client.request.mock.calls.map(([req]) => req.url);
+    expect(urls.filter((u) => u.includes('/details'))).toHaveLength(1);
+    expect(urls.filter((u) => u.includes('/chart-data'))).toHaveLength(1);
+    expect(urls.filter((u) => u.includes('/activity/search-requests'))).toHaveLength(2);
+  });
 });

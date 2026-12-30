@@ -1,3 +1,4 @@
+import { withReadCache } from '../../../src/core/readCache';
 import { createApi, QuestradeAuthError } from '../../../src/integrations/questrade/source/api';
 import { SourceNoDataError } from '../../../src/core/sourceErrors';
 import { createMockHttpClient } from '../../../src/core/httpClient';
@@ -130,5 +131,68 @@ describe('Questrade API', () => {
       const { api } = setup(() => page([undefined, '2026-03-05']));
       expect(dates(await api.getActivity('a', '2026-03-01'))).toEqual(['2026-03-05']);
     });
+
+    it('reuses fetched pages and continues from nextLink for earlier dates within a sync', async () => {
+      const { api, http } = setup((path) => {
+        if (path === '/p2') return page(['2026-02-20', '2026-01-15']);
+        return page(['2026-03-20', '2026-03-05'], '/p2');
+      });
+
+      await withReadCache(async () => {
+        expect(dates(await api.getActivity('a', '2026-03-10'))).toEqual(['2026-03-20']);
+        expect(dates(await api.getActivity('a', '2026-03-06'))).toEqual(['2026-03-20']);
+        expect(dates(await api.getActivity('a', '2026-02-01'))).toEqual(['2026-03-20', '2026-03-05', '2026-02-20']);
+        expect(dates(await api.getActivity('a', '2026-01-01'))).toEqual([
+          '2026-03-20',
+          '2026-03-05',
+          '2026-02-20',
+          '2026-01-15',
+        ]);
+      });
+
+      expect(http.requests).toHaveLength(2);
+    });
+  });
+
+  it('reuses accounts, balances, positions, orders, equity history and activity details within a sync', async () => {
+    const { api, http } = setup((path) => {
+      if (path.includes('/brokerage-accounts-balances/a/balances')) {
+        return ok({
+          totalEquity: { combined: [{ currencyCode: 'CAD', amount: 100 }] },
+          cash: { perCurrency: [{ currencyCode: 'CAD', amount: 25 }] },
+        });
+      }
+      if (path.includes('/historical-balance')) {
+        return ok({
+          data: [
+            { date: '2026-01-05', totalEquity: 80 },
+            { date: '2026-01-20', totalEquity: 95 },
+          ],
+        });
+      }
+      if (path.includes('/v2/brokerage-accounts')) return ok([{ key: 'a', name: 'TFSA' }]);
+      if (path.includes('/v3/tx/1')) return ok({ transactionUuid: 'tx-1' });
+      return ok({ data: [{ id: 1 }] });
+    });
+
+    await withReadCache(async () => {
+      await api.getAccounts();
+      await api.getAccounts();
+      await api.getBalance('a');
+      await api.getBalance('a');
+      expect(await api.getCash('a')).toEqual([{ currencyCode: 'CAD', amount: 25 }]);
+      await api.getPositions('a');
+      await api.getPositions('a');
+      await api.getActivityDetails('/v3/tx/1');
+      await api.getActivityDetails('/v3/tx/1');
+      await api.getOrders('a', '2026-01-01');
+      await api.getOrders('a', '2026-01-15');
+      expect(await api.getEquityHistory('a', '2026-01-01', '2026-01-31')).toHaveLength(2);
+      expect(await api.getEquityHistory('a', '2026-01-10', '2026-01-31')).toEqual([
+        { date: '2026-01-20', totalEquity: 95 },
+      ]);
+    });
+
+    expect(http.requests).toHaveLength(6);
   });
 });

@@ -10,7 +10,7 @@
 
 import type { HttpClient, HttpResponse } from '../../../core/httpClient';
 import { extractResponseErrorDetail, parseJsonBody } from '../../../core/httpResponse';
-import { readOnce } from '../../../core/readCache';
+import { extendReadCache, readOnce } from '../../../core/readCache';
 import { debugLog, formatDate } from '../../../core/utils';
 import type { InvalidSourceTransaction } from '../../types';
 import { readSessionCredentials } from './auth';
@@ -467,7 +467,7 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
 
     async getAccountOpenedDate(accountId: string): Promise<string | null> {
       const sessionAccountId = resolveSessionAccountId(accountId);
-      if (!openedDates.has(sessionAccountId)) await fetchAccountDetails(sessionAccountId);
+      if (!openedDates.has(sessionAccountId)) await readCurrentDetails(accountId);
       return openedDates.get(sessionAccountId) ?? null;
     },
 
@@ -496,42 +496,50 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
 
     async getPostedTransactions(accountId: string, fromDate: string): Promise<PostedTransactionsResult> {
       const sessionAccountId = resolveSessionAccountId(accountId);
-      const rawTransactions: unknown[] = [];
       const cutoffDate = subtractDays(fromDate, LATE_POSTING_BUFFER_DAYS);
-      let offset = 0;
-      let totalCount: number;
-      let freezeMarker: string | undefined;
 
-      do {
-        const page = await getPage(sessionAccountId, offset, PAGE_SIZE, freezeMarker);
-        rawTransactions.push(...page.transactions);
-        totalCount = page.pagination.totalCount;
-        freezeMarker = page.pagination.freezeMarker;
-        offset += page.transactions.length;
+      const state = await extendReadCache(
+        `pcfinancial-posted:${sessionAccountId}`,
+        () => ({
+          raw: [] as unknown[],
+          offset: 0,
+          freezeMarker: undefined as string | undefined,
+          oldestDate: null as string | null,
+          done: false,
+        }),
+        async (cached) => {
+          while (!cached.done && (cached.oldestDate === null || cached.oldestDate >= cutoffDate)) {
+            const page = await getPage(sessionAccountId, cached.offset, PAGE_SIZE, cached.freezeMarker);
+            const totalCount = page.pagination.totalCount;
+            if (page.transactions.length === 0 && cached.offset < totalCount) {
+              throw new Error('PC Financial returned an empty page before all transactions were fetched');
+            }
+            cached.raw.push(...page.transactions);
+            cached.freezeMarker = page.pagination.freezeMarker;
+            cached.offset += page.transactions.length;
 
-        if (page.transactions.length === 0 && offset < totalCount) {
-          throw new Error('PC Financial returned an empty page before all transactions were fetched');
-        }
+            // An unreadable date never stops pagination early.
+            const oldestDate = extractPostedDate(
+              (page.transactions.at(-1) as Record<string, unknown> | undefined)?.postedDate,
+            );
+            if (oldestDate) cached.oldestDate = oldestDate;
+            if (cached.offset >= totalCount) cached.done = true;
+          }
+        },
+      );
 
-        // An unreadable date never stops pagination early.
-        const oldestDate = extractPostedDate(
-          (page.transactions.at(-1) as Record<string, unknown> | undefined)?.postedDate,
-        );
-        if (oldestDate && oldestDate < cutoffDate) {
-          break;
-        }
-      } while (offset < totalCount);
-
-      return validateTransactions(rawTransactions.reverse(), sessionAccountId, fromDate);
+      return validateTransactions([...state.raw].reverse(), sessionAccountId, fromDate);
     },
 
     async getPendingTransactions(accountId: string): Promise<PendingTransactionsResult> {
       const sessionAccountId = resolveSessionAccountId(accountId);
-      const data = await requestJson<unknown>(
-        `/${encodeURIComponent(sessionAccountId)}/authorized-transactions`,
-        'PendingTransactions',
-      );
-      return parsePendingTransactions(data, sessionAccountId);
+      return readOnce(`pcfinancial-pending:${sessionAccountId}`, async () => {
+        const data = await requestJson<unknown>(
+          `/${encodeURIComponent(sessionAccountId)}/authorized-transactions`,
+          'PendingTransactions',
+        );
+        return parsePendingTransactions(data, sessionAccountId);
+      });
     },
   };
 }

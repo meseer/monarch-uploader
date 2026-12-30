@@ -1,5 +1,6 @@
 /** Canada Life API: sponsor, plans, activity reports and balances. */
 
+import { withReadCache } from '../../../src/core/readCache';
 import { createApi } from '../../../src/integrations/canadalife/source/api';
 import { mockFetch, readActionParams, signIn } from './harness';
 import {
@@ -261,5 +262,20 @@ describe('balance history', () => {
       [3, 5],
       [5, 5],
     ]);
+  });
+
+  it('reuses activity reports and balances for the same range within a sync', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-10T12:00:00'));
+    respond(buildActivityReportResponse({ openingBalance: 100, closingBalance: 105, activities: buildActivities(1) }));
+    const api = createApi();
+
+    await withReadCache(async () => {
+      expect(await api.getBalance(RRSP_AGREEMENT_ID)).toEqual({ currentBalance: 105 });
+      expect(await api.getBalance(RRSP_AGREEMENT_ID)).toEqual({ currentBalance: 105 });
+      expect((await api.loadActivityReport(RRSP_AGREEMENT_ID, '2026-09-10', '2026-09-10')).closingBalance).toBe(105);
+    });
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 });

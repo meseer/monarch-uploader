@@ -1,3 +1,4 @@
+import { withReadCache } from '../../../src/core/readCache';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import {
   buildBalancesFromCheckpoint,
@@ -114,5 +115,27 @@ describe('loadBalanceHistory', () => {
   it('fails when there is no history', async () => {
     wealthsimpleApi.fetchBalanceHistory.mockResolvedValue([]);
     await expect(loadBalanceHistory(account, '2026-03-01', 7)).rejects.toThrow('No balance history available');
+  });
+
+  it('reuses cached history for a narrower range and refreshes for an earlier start date', async () => {
+    wealthsimpleApi.fetchBalanceHistory
+      .mockResolvedValueOnce([point('2026-03-02', 4), point('2026-03-08', 5)])
+      .mockResolvedValueOnce([point('2026-02-01', 3), point('2026-03-02', 4), point('2026-03-08', 5)]);
+
+    await withReadCache(async () => {
+      expect(await loadBalanceHistory(account, '2026-03-01', 7)).toEqual([
+        point('2026-03-02', 4),
+        point('2026-03-08', 5),
+        point(TODAY, 7),
+      ]);
+      expect(await loadBalanceHistory(account, '2026-03-05', 7)).toEqual([point('2026-03-08', 5), point(TODAY, 7)]);
+      expect(await loadBalanceHistory(account, '2026-02-01', 7)).toEqual([
+        point('2026-02-01', 3),
+        point('2026-03-02', 4),
+        point('2026-03-08', 5),
+        point(TODAY, 7),
+      ]);
+    });
+    expect(wealthsimpleApi.fetchBalanceHistory).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,3 +1,4 @@
+import { withReadCache } from '../../../src/core/readCache';
 import { createApi } from '../../../src/integrations/neo/source/api';
 
 const accountsResponse = {
@@ -476,5 +477,66 @@ describe('Neo API client', () => {
     const api = createApi(httpClient, {});
 
     await expect(api.getAccounts()).rejects.toThrow('Neo API error: HTTP 500');
+  });
+
+  it('reuses balances, credit limits and paginated transaction pages within a sync', async () => {
+    const page1 = {
+      user: {
+        creditAccount: {
+          creditAccountTransactions: {
+            primaryCursor: { cursor: 'c1' },
+            hasNextPage: true,
+            results: [
+              { id: 't1', authorizationProcessedAt: '2026-02-20T12:00:00Z' },
+              { id: 't2', authorizationProcessedAt: '2026-02-05T12:00:00Z' },
+            ],
+          },
+        },
+      },
+    };
+    const page2 = {
+      user: {
+        creditAccount: {
+          creditAccountTransactions: {
+            primaryCursor: { cursor: null },
+            hasNextPage: false,
+            results: [{ id: 't3', authorizationProcessedAt: '2026-01-10T12:00:00Z' }],
+          },
+        },
+      },
+    };
+    const httpClient = {
+      request: vi.fn(async ({ data }) => {
+        const [{ operationName, variables }] = JSON.parse(data);
+        if (operationName === 'NeoAccounts') return graphqlResponse(accountsResponse);
+        if (operationName === 'NeoCreditBalance') {
+          return graphqlResponse({ user: { creditAccount: { balances: { totalCreditBalanceCents: 1234 } } } });
+        }
+        if (operationName === 'NeoCreditLimit') {
+          return graphqlResponse({ user: { creditAccount: { creditLimitCents: 500000 } } });
+        }
+        return graphqlResponse(variables.input.primaryCursor.cursor === 'c1' ? page2 : page1);
+      }),
+    };
+    const api = createApi(httpClient, {});
+    await api.getAccounts();
+
+    await withReadCache(async () => {
+      await api.getBalance('credit-1');
+      await api.getBalance('credit-1');
+      await api.getCreditLimit('credit-1');
+      await api.getCreditLimit('credit-1');
+      expect((await api.getTransactions('credit-1', '2026-02-10', '2026-02-28')).map((t) => t.id)).toEqual(['t1']);
+      expect((await api.getTransactions('credit-1', '2026-01-01', '2026-02-28')).map((t) => t.id)).toEqual([
+        't1',
+        't2',
+        't3',
+      ]);
+    });
+
+    const ops = httpClient.request.mock.calls.map(([{ data }]) => JSON.parse(data)[0].operationName);
+    expect(ops.filter((op) => op === 'NeoCreditBalance')).toHaveLength(1);
+    expect(ops.filter((op) => op === 'NeoCreditLimit')).toHaveLength(1);
+    expect(ops.filter((op) => op === 'NeoCreditTransactions')).toHaveLength(2);
   });
 });
