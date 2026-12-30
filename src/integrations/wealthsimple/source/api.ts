@@ -500,31 +500,7 @@ async function fetchAccountBalance(
   }
 }
 
-/**
- * Fetch account transactions using paginated GraphQL operation
- * Loads all pages until reaching transactions older than startDate
- * @param accountId - Account ID
- * @param startDate - Start date in YYYY-MM-DD format (local timezone)
- * @returns Array of transaction objects with all Activity fields
- */
-async function fetchTransactions(accountId: string, startDate: string): Promise<WealthsimpleTransaction[]> {
-  try {
-    if (!accountId) {
-      throw new Error('Account ID is required');
-    }
-
-    if (!startDate) {
-      throw new Error('Start date is required');
-    }
-
-    // Validate startDate format (YYYY-MM-DD)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
-      throw new Error('Start date must be in YYYY-MM-DD format');
-    }
-
-    debugLog(`Fetching transactions for Wealthsimple account ${accountId} from ${startDate}...`);
-
-    const query = `query FetchActivityFeedItems($first: Int, $cursor: Cursor, $condition: ActivityCondition, $orderBy: [ActivitiesOrderBy!] = OCCURRED_AT_DESC) {
+const ACTIVITY_FEED_QUERY = `query FetchActivityFeedItems($first: Int, $cursor: Cursor, $condition: ActivityCondition, $orderBy: [ActivitiesOrderBy!] = OCCURRED_AT_DESC) {
   activityFeedItems(
     first: $first
     after: $cursor
@@ -606,81 +582,85 @@ fragment Activity on ActivityFeedItem {
   __typename
 }`;
 
+interface ActivityFeedPage {
+  items: WealthsimpleTransaction[];
+  nextCursor: string | null;
+}
+
+/**
+ * Fetch one page of Wealthsimple activity feed items, newest first.
+ */
+async function fetchTransactionPage(
+  accountId: string,
+  endDate: string,
+  cursor: string | null = null,
+): Promise<ActivityFeedPage> {
+  const variables: Record<string, unknown> = {
+    first: 50,
+    orderBy: 'OCCURRED_AT_DESC',
+    condition: { accountIds: [accountId], endDate },
+    ...(cursor ? { cursor } : {}),
+  };
+  const response = await makeGraphQLQuery('FetchActivityFeedItems', ACTIVITY_FEED_QUERY, variables);
+  const feed = response?.activityFeedItems;
+  if (!feed || !Array.isArray(feed.edges) || feed.edges.length === 0) {
+    return { items: [], nextCursor: null };
+  }
+  const items = feed.edges.map((edge: { node: WealthsimpleTransaction }) => edge.node);
+  const nextCursor =
+    feed.pageInfo?.hasNextPage && feed.pageInfo?.endCursor ? (feed.pageInfo.endCursor as string) : null;
+  return { items, nextCursor };
+}
+
+/**
+ * Fetch account transactions using paginated GraphQL operation
+ * Loads all pages until reaching transactions older than startDate
+ * @param accountId - Account ID
+ * @param startDate - Start date in YYYY-MM-DD format (local timezone)
+ * @returns Array of transaction objects with all Activity fields
+ */
+async function fetchTransactions(accountId: string, startDate: string): Promise<WealthsimpleTransaction[]> {
+  try {
+    if (!accountId) {
+      throw new Error('Account ID is required');
+    }
+
+    if (!startDate) {
+      throw new Error('Start date is required');
+    }
+
+    // Validate startDate format (YYYY-MM-DD)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+      throw new Error('Start date must be in YYYY-MM-DD format');
+    }
+
+    debugLog(`Fetching transactions for Wealthsimple account ${accountId} from ${startDate}...`);
+
     const allTransactions: WealthsimpleTransaction[] = [];
     let cursor: string | null = null;
-    let hasNextPage = true;
     let pageCount = 0;
-
-    // Set endDate to current moment in ISO format
     const endDate = new Date().toISOString();
 
-    while (hasNextPage) {
+    do {
       pageCount += 1;
       debugLog(`Fetching page ${pageCount} of transactions...`);
+      const { items, nextCursor } = await fetchTransactionPage(accountId, endDate, cursor);
+      if (items.length === 0) break;
 
-      const variables: Record<string, unknown> = {
-        first: 50, // Maximum page size
-        orderBy: 'OCCURRED_AT_DESC',
-        condition: {
-          accountIds: [accountId],
-          endDate,
-        },
-      };
-
-      // Add cursor for pagination after first page
-      if (cursor) {
-        variables.cursor = cursor;
-      }
-
-      const response = await makeGraphQLQuery('FetchActivityFeedItems', query, variables);
-
-      if (!response || !response.activityFeedItems) {
-        debugLog('No activityFeedItems in response');
-        break;
-      }
-
-      const { edges, pageInfo } = response.activityFeedItems;
-
-      if (!edges || edges.length === 0) {
-        debugLog('No more transactions found');
-        break;
-      }
-
-      // Process transactions and check dates
-      let shouldStopPagination = false;
-
-      for (const edge of edges) {
-        const transaction = edge.node;
-
-        // Convert transaction date to local date for comparison
-        const transactionDate = formatDate(new Date(transaction.occurredAt));
-
-        // Check if this transaction is older than startDate
+      let reachedStart = false;
+      for (const transaction of items) {
+        const transactionDate = formatDate(new Date(transaction.occurredAt as string));
         if (transactionDate < startDate) {
           debugLog(`Reached transaction older than startDate: ${transactionDate} < ${startDate}. Stopping pagination.`);
-          shouldStopPagination = true;
+          reachedStart = true;
           break;
         }
-
-        // Add transaction to results
         allTransactions.push(transaction);
       }
-
-      debugLog(`Processed ${edges.length} transactions from page ${pageCount}`);
-
-      // Check if we should continue pagination
-      if (shouldStopPagination) {
-        break;
-      }
-
-      // Update pagination state
-      hasNextPage = pageInfo?.hasNextPage || false;
-      cursor = pageInfo?.endCursor || null;
-
-      if (!hasNextPage) {
-        debugLog('No more pages available');
-      }
-    }
+      debugLog(`Processed ${items.length} transactions from page ${pageCount}`);
+      if (reachedStart) break;
+      cursor = nextCursor;
+    } while (cursor);
 
     debugLog(`Fetched ${allTransactions.length} transactions across ${pageCount} page(s) for account ${accountId}`);
     return allTransactions;
@@ -700,6 +680,7 @@ export default {
   fetchNamedAccounts,
   fetchAccountBalance,
   fetchAccountBalances,
+  fetchTransactionPage,
   fetchTransactions,
   fetchBalanceHistory,
   fetchIdentityPositions,

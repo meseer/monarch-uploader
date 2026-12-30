@@ -442,6 +442,45 @@ describe('PC Financial posted transactions with invalid entries', () => {
       expect.objectContaining({ id: 'undated', reasons: ['Unreadable posted date ("not-a-date")'] }),
     ]);
   });
+
+  it('reuses details, pending transactions and already-fetched posted pages within a sync', async () => {
+    httpClient.request.mockImplementation(async ({ url }) => {
+      if (url.includes('/details')) {
+        return jsonResponse({
+          accountId,
+          productType: 'CREDIT-CARD',
+          balance: 42,
+          creditLimit: 2000,
+          dateOpened: '2020-01-15',
+        });
+      }
+      if (url.includes('/authorized-transactions')) {
+        return jsonResponse({ data: [] });
+      }
+      if (url.includes('offset=0')) {
+        return jsonResponse(
+          page([transaction('p1-new', '2026-09-25', -10), transaction('p1-old', '2026-09-10', -5)], 3, 'm1'),
+        );
+      }
+      return jsonResponse(page([transaction('p2-old', '2026-08-20', -1)], 3, 'm1'));
+    });
+
+    await withReadCache(async () => {
+      await api.getBalance(accountId);
+      expect(await api.getAccountOpenedDate(accountId)).toBe('2020-01-15');
+      await api.getPendingTransactions(accountId);
+      await api.getPendingTransactions(accountId);
+      const recent = await api.getPostedTransactions(accountId, '2026-09-20');
+      const older = await api.getPostedTransactions(accountId, '2026-08-15');
+      expect(recent.transactions.map((tx) => tx.transactionId)).toEqual(['p1-new']);
+      expect(older.transactions.map((tx) => tx.transactionId)).toEqual(['p2-old', 'p1-old', 'p1-new']);
+    });
+
+    const urls = httpClient.request.mock.calls.map(([req]) => req.url);
+    expect(urls.filter((u) => u.includes('/details'))).toHaveLength(1);
+    expect(urls.filter((u) => u.includes('/authorized-transactions'))).toHaveLength(1);
+    expect(urls.filter((u) => u.includes('/posted-transactions'))).toHaveLength(2);
+  });
 });
 
 describe('PC Financial response validation', () => {

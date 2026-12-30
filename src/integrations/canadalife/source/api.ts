@@ -4,6 +4,7 @@
  * @module integrations/canadalife/source/api
  */
 
+import { readOnce } from '../../../core/readCache';
 import { debugLog, getTodayLocal } from '../../../core/utils';
 import type { IntegrationApi } from '../../types';
 import { fetchAccounts, fetchSponsorInfo } from './accounts';
@@ -39,6 +40,11 @@ export function createApi(): CanadaLifeApi {
     return accounts;
   };
 
+  const readActivityReport: typeof loadActivityReport = (agreementId, startDate, endDate, signal) =>
+    readOnce(`canadalife:report:${agreementId}:${startDate}:${endDate}`, () =>
+      loadActivityReport(agreementId, startDate, endDate, signal),
+    );
+
   return {
     getAccountsSummary,
     getAccounts: async () => accounts ?? getAccountsSummary(),
@@ -61,11 +67,11 @@ export function createApi(): CanadaLifeApi {
 
     async getBalance(accountId) {
       const day = lastBusinessDay(getTodayLocal());
-      const report = await loadActivityReport(accountId, day, day);
+      const report = await readActivityReport(accountId, day, day);
       return { currentBalance: report.closingBalance };
     },
 
-    loadActivityReport,
+    loadActivityReport: readActivityReport,
     loadBalanceHistory,
   };
 }

@@ -1,3 +1,4 @@
+import { withReadCache } from '../../../src/core/readCache';
 import monarchApi from '../../../src/api/monarch';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import { fetchPositions, holdingsHooks } from '../../../src/integrations/wealthsimple/sinks/monarch/holdings';
@@ -129,5 +130,16 @@ describe('fetchPositions', () => {
     expect(await fetchPositions('a', 'SELF_DIRECTED_TFSA')).toEqual({ positions: [cad], error: 'Positions: down' });
     wealthsimpleApi.fetchAccountsWithBalance.mockRejectedValueOnce(new Error('slow'));
     expect(await fetchPositions('a', 'SELF_DIRECTED_TFSA')).toEqual({ positions: [stock], error: 'Cash: slow' });
+  });
+
+  it('reuses complete positions within a sync, and retries after a partial failure', async () => {
+    wealthsimpleApi.fetchIdentityPositions.mockRejectedValueOnce(new Error('down')).mockResolvedValue([stock]);
+    await withReadCache(async () => {
+      expect(await fetchPositions('a', 'SELF_DIRECTED_TFSA')).toEqual({ positions: [cad], error: 'Positions: down' });
+      expect(await fetchPositions('a', 'SELF_DIRECTED_TFSA')).toEqual([stock, cad]);
+      expect(await fetchPositions('a', 'SELF_DIRECTED_TFSA')).toEqual([stock, cad]);
+    });
+    expect(wealthsimpleApi.fetchIdentityPositions).toHaveBeenCalledTimes(2);
+    expect(wealthsimpleApi.fetchAccountsWithBalance).toHaveBeenCalledTimes(2);
   });
 });

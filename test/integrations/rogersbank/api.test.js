@@ -275,6 +275,42 @@ describe('Rogers Bank API', () => {
 
       await expect(api.getTransactions(ACCOUNT_ID, '2026-01-01', '2026-01-31')).rejects.toThrow('Rogers Bank API');
     });
+
+    test('shares account details and non-truncated transactions within a sync', async () => {
+      const apiFetch = connect();
+      const activities = [
+        { referenceNumber: 'R2', date: '2026-01-20' },
+        { referenceNumber: 'R1', date: '2026-01-05' },
+      ];
+      apiFetch.mockImplementation(async (url) => {
+        if (url.includes('/detail')) {
+          return jsonResponse({
+            statusCode: '200',
+            accountDetail: { currentBalance: { value: '10' }, creditLimit: { value: 5000 } },
+          });
+        }
+        return jsonResponse({ activitySummary: { totalCount: 2, activities } });
+      });
+
+      await withReadCache(async () => {
+        await api.getBalance(ACCOUNT_ID);
+        await api.getAccountDetails(ACCOUNT_ID);
+        expect(await api.getTransactions(ACCOUNT_ID, '2026-01-01', '2026-01-31')).toEqual({
+          transactions: activities,
+          totalCount: 2,
+          truncated: false,
+        });
+        expect(await api.getTransactions(ACCOUNT_ID, '2026-01-10', '2026-01-31')).toEqual({
+          transactions: [{ referenceNumber: 'R2', date: '2026-01-20' }],
+          totalCount: 1,
+          truncated: false,
+        });
+      });
+
+      const urls = apiFetch.mock.calls.map(([url]) => url);
+      expect(urls.filter((u) => u.includes('/detail'))).toHaveLength(1);
+      expect(urls.filter((u) => u.includes('/transactions'))).toHaveLength(1);
+    });
   });
 });
 
