@@ -9,6 +9,9 @@ import authService from '../../services/auth';
 import stateManager from '../../core/state';
 import toast from '../toast';
 
+/** Whether requests to Monarch can work: somebody signed in, and that has not expired */
+export const isMonarchConnected = (): boolean => authService.checkMonarchAuth().authenticated;
+
 /**
  * Create a clickable "Not connected" link that opens Monarch login popup
  * @param text - The text to display for the link
@@ -47,8 +50,13 @@ export function createMonarchLoginLink(text = 'Monarch: Connect', onSuccess: (()
  * @param onSuccess - Callback function to execute after successful login
  * @param onCancel - Callback when the login ends without credentials: the popup
  *   was blocked or closed, the 10-minute wait expired, or opening it failed
+ * @param signal - Stops the wait. Whoever gives one says in a dialog what is going on, so no toast does.
  */
-function openMonarchLoginPopup(onSuccess: (() => void) | null = null, onCancel: (() => void) | null = null): void {
+export function openMonarchLoginPopup(
+  onSuccess: (() => void) | null = null,
+  onCancel: (() => void) | null = null,
+  signal?: AbortSignal,
+): void {
   try {
     debugLog('Opening Monarch login popup...');
 
@@ -79,8 +87,8 @@ function openMonarchLoginPopup(onSuccess: (() => void) | null = null, onCancel: 
       return;
     }
 
-    toast.show('Opening Monarch Money login...', 'info', 2000);
-    monitorPopupForLogin(popup, onSuccess, onCancel);
+    if (!signal) toast.show('Opening Monarch Money login...', 'info', 2000);
+    monitorPopupForLogin(popup, onSuccess, onCancel, signal);
   } catch (error) {
     debugLog('Error opening Monarch login popup:', error);
     toast.show('Failed to open login popup', 'error');
@@ -93,8 +101,14 @@ function openMonarchLoginPopup(onSuccess: (() => void) | null = null, onCancel: 
  * @param popup - The popup window reference
  * @param onSuccess - Callback function to execute after successful login
  * @param onCancel - Callback when the popup closes or times out without a login
+ * @param signal - Stops the monitoring, and leaves the popup open
  */
-function monitorPopupForLogin(popup: Window, onSuccess: (() => void) | null, onCancel: (() => void) | null): void {
+function monitorPopupForLogin(
+  popup: Window,
+  onSuccess: (() => void) | null,
+  onCancel: (() => void) | null,
+  signal?: AbortSignal,
+): void {
   let checkInterval: ReturnType<typeof setInterval> | null = null;
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
   let isMonitoring = true;
@@ -110,6 +124,7 @@ function monitorPopupForLogin(popup: Window, onSuccess: (() => void) | null, onC
     }
     isMonitoring = false;
   };
+  signal?.addEventListener('abort', cleanup, { once: true });
 
   // Check for token every 1 second
   checkInterval = setInterval(() => {
@@ -120,8 +135,7 @@ function monitorPopupForLogin(popup: Window, onSuccess: (() => void) | null, onC
         debugLog('Monarch login popup was closed');
         cleanup();
 
-        const credentials = authService.getMonarchCredentials();
-        if (credentials) {
+        if (isMonarchConnected()) {
           handleSuccessfulLogin(onSuccess);
         } else {
           onCancel?.();
@@ -129,8 +143,8 @@ function monitorPopupForLogin(popup: Window, onSuccess: (() => void) | null, onC
         return;
       }
 
-      const credentials = authService.getMonarchCredentials();
-      if (credentials) {
+      // Not just any credentials: those of an ended session are still stored
+      if (isMonarchConnected()) {
         debugLog('Monarch credentials detected, login successful');
         cleanup();
 
@@ -189,56 +203,17 @@ function handleSuccessfulLogin(onSuccess: (() => void) | null): void {
 }
 
 /**
- * Check if user is currently connected to Monarch
- * @returns True if connected, false otherwise
+ * Let the user sign in to Monarch in a window. Must run inside the click, or the browser blocks the window.
+ * @param signal - Stops the wait
+ * @returns Whether somebody is signed in. Not when stopped, or when the window was blocked or closed before.
  */
-export function isMonarchConnected(): boolean {
-  const credentials = authService.getMonarchCredentials();
-  return Boolean(credentials?.csrfToken);
-}
-
-/**
- * Ensure user is authenticated with Monarch before proceeding with upload
- * @param onSuccess - Callback to execute after ensuring authentication
- * @param context - Context message for the login (e.g., "upload balance history")
- * @returns True if authenticated (or becomes authenticated), false if cancelled
- */
-export async function ensureMonarchAuthentication(
-  onSuccess: (() => void) | null = null,
-  context = 'upload data',
-): Promise<boolean> {
-  if (isMonarchConnected()) {
-    debugLog('User already authenticated with Monarch');
-    if (onSuccess) {
-      onSuccess();
-    }
-    return true;
-  }
-
-  debugLog(`Monarch authentication required for ${context}`);
-  toast.show(`Please log in to Monarch Money to ${context}`, 'info', 3000);
-
-  // Resolves false when the login does not complete, so a caller that disabled
-  // its button before awaiting this can re-enable it instead of hanging forever.
+export function signInToMonarch(signal: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {
+    signal.addEventListener('abort', () => resolve(false), { once: true });
     openMonarchLoginPopup(
-      () => {
-        debugLog('Monarch authentication successful, proceeding with callback');
-        if (onSuccess) {
-          onSuccess();
-        }
-        resolve(true);
-      },
-      () => {
-        debugLog(`Monarch login did not complete; not proceeding to ${context}`);
-        resolve(false);
-      },
+      () => resolve(true),
+      () => resolve(false),
+      signal,
     );
   });
 }
-
-export default {
-  createMonarchLoginLink,
-  isMonarchConnected,
-  ensureMonarchAuthentication,
-};

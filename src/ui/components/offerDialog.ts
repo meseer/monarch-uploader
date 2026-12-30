@@ -5,7 +5,7 @@
 
 import { addModalKeyboardHandlers } from '../keyboardNavigation';
 import { createPlainButton, createStatus, FISTFUL_LOGO } from './fistfulSignIn';
-import { attachDialog } from './syncDialog';
+import { attachDialog, isSyncBeingPrepared } from './syncDialog';
 
 export function createDialogStatus(text: string, kind: 'error' | 'neutral'): HTMLElement {
   const status = createStatus(text, kind);
@@ -25,9 +25,16 @@ interface OfferDialog {
 /**
  * Show the dialog, and wait until it is finished or skipped
  * @param id - Starts the ids of what is in it
+ * @param logo - Before the title, as SVG
  */
 export function showOfferDialog(
-  { id, title, text, footer }: { id: string; title: string; text: string; footer?: HTMLElement },
+  {
+    id,
+    title,
+    text,
+    footer,
+    logo = FISTFUL_LOGO,
+  }: { id: string; title: string; text: string; footer?: HTMLElement; logo?: string },
   start: (dialog: OfferDialog) => void,
 ): Promise<void> {
   return new Promise((resolve) => {
@@ -43,18 +50,25 @@ export function showOfferDialog(
     modal.setAttribute('aria-labelledby', `${id}-title`);
     modal.tabIndex = -1;
     modal.style.cssText =
-      'width: 90%; max-width: 400px; box-sizing: border-box; padding: 25px; border-radius: 8px; outline: none; background: var(--mu-bg-primary, white); color: var(--mu-text-primary, #333); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;';
+      'display: flex; width: 90%; max-width: 400px; box-sizing: border-box; padding: 25px; border-radius: 8px; outline: none; background: var(--mu-bg-primary, white); color: var(--mu-text-primary, #333); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;';
     const heading = document.createElement('h2');
     heading.id = `${id}-title`;
     heading.style.cssText = 'margin: 0; font-size: 1.2em;';
     heading.textContent = title;
-    heading.insertAdjacentHTML('afterbegin', `${FISTFUL_LOGO} `);
+    if (logo) heading.insertAdjacentHTML('afterbegin', `${logo} `);
     const description = document.createElement('p');
     description.style.cssText = 'margin: 10px 0 18px 0; line-height: 1.5;';
     description.textContent = text;
     const body = document.createElement('div');
     body.style.cssText = 'display: flex; flex-direction: column; align-items: stretch; gap: 8px;';
-    modal.append(heading, description, body, ...(footer ? [footer] : []));
+    // The dialog of a sync is larger than this, so it goes in the middle there
+    const content = document.createElement('div');
+    content.style.cssText = 'width: 100%; max-width: 350px; margin: auto; min-width: 0;';
+    if (isSyncBeingPrepared()) {
+      [heading, description, footer].forEach((element) => element?.style.setProperty('text-align', 'center'));
+    }
+    content.append(heading, description, body, ...(footer ? [footer] : []));
+    modal.append(content);
     overlay.appendChild(modal);
 
     function finish(): void {

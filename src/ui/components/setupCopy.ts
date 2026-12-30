@@ -35,15 +35,16 @@ import {
 import { askWhoseChoices } from './setupDifferences';
 import { createLine, createSwitchLine, leaveSetupCopy } from './setupHome';
 import { createUploadsSetting } from './fistfulUploads';
+import { isMonarchConnected, signInToMonarch } from './monarchLoginLink';
 import { showSyncStatus } from './syncDialog';
 
 const TITLE = 'Settings sync';
 const TEXT = 'Settings, accounts and category mappings. Account details are encrypted on your device.';
-const RESTORE_TITLE = 'Restore your settings';
-const RESTORE_TEXT = 'Settings, accounts and category mappings from your other browser.';
+const JOIN_TEXT = 'Sign in to use the settings, accounts and category mappings from your other browser.';
 const NOT_SAVED = 'Sync failed. Try again later.';
-const NO_MONARCH = 'Sign in to Monarch, then try again.';
-const PROBLEMS: Record<string, string> = { failed: NOT_SAVED, noMonarch: NO_MONARCH };
+const NO_MONARCH = 'Sign in to Monarch to continue.';
+const MONARCH_OUT_OF_REACH = "Can't reach Monarch. Try again later.";
+const PROBLEMS: Record<string, string> = { failed: NOT_SAVED, noMonarch: MONARCH_OUT_OF_REACH };
 const describeProblem = (outcome: TurnedOn | 'stopped'): string | undefined =>
   typeof outcome === 'object' ? outcome.problem : PROBLEMS[outcome];
 const BLUE = '#0073b1';
@@ -64,17 +65,17 @@ async function turnOn(signal: AbortSignal): Promise<TurnedOn | 'stopped'> {
  * A browser with no accounts is asked again if there is one to get: its storage may
  * have lost that the setup was on Fistful, and a sync would upload everything again.
  */
-async function findOffer(): Promise<'restore' | 'save' | null> {
+async function findOffer(): Promise<'join' | 'save' | null> {
   if (!isFistfulEnabled() || isSetupCopyOn()) return null;
   const isAnswered = browserStorage.get(STORAGE.FISTFUL_SETUP_OFFER_DONE, false) === true;
   if (isAnswered && readAccountContents().length > 0) return null;
   const tooLate = new Promise<null>((resolve) => {
     setTimeout(() => resolve(null), CHECK_TIMEOUT_MS);
   });
-  const find = async (): Promise<'restore' | 'save' | null> => {
+  const find = async (): Promise<'join' | 'save' | null> => {
     const connection = await getFistfulConnection();
     if (!connection?.setupOwner) return null;
-    if (await isSetupOnFistful()) return 'restore';
+    if (await isSetupOnFistful()) return 'join';
     return isAnswered ? null : 'save';
   };
   return Promise.race([find().catch(() => null), tooLate]);
@@ -95,12 +96,12 @@ export async function offerSetupCopyBeforeSync(): Promise<void> {
       browserStorage.set(STORAGE.FISTFUL_SETUP_OFFER_DONE, true);
       return;
     }
-    const words = offer === 'restore' ? { title: RESTORE_TITLE, text: RESTORE_TEXT } : { title: TITLE, text: TEXT };
-    await showOfferDialog({ id: 'setup-copy-offer', ...words }, ({ show, createSkip, finish, nextWait }) => {
+    const text = offer === 'join' ? JOIN_TEXT : TEXT;
+    await showOfferDialog({ id: 'setup-copy-offer', title: TITLE, text }, ({ show, createSkip, finish, nextWait }) => {
       function showChoice(problem?: string): void {
         show(
           ...(problem ? [createDialogStatus(problem, 'error')] : []),
-          createButton('setup-copy-offer-continue', offer === 'restore' ? 'Restore' : 'Turn on', BLUE, start),
+          createButton('setup-copy-offer-continue', offer === 'join' ? 'Sign in' : 'Turn on', BLUE, start),
           createSkip('Not now'),
         );
       }
@@ -116,10 +117,31 @@ export async function offerSetupCopyBeforeSync(): Promise<void> {
         showOutcome(await result, signal);
       }
 
+      /** The key is here by now, so nothing but Monarch is missing */
+      async function startMonarch(): Promise<void> {
+        const signal = nextWait();
+        const isDone = signInToMonarch(signal);
+        show(
+          createDialogStatus(FINISH_IN_WINDOW, 'neutral'),
+          createButton('setup-copy-offer-monarch', 'Reopen window', BLUE, startMonarch),
+          createSkip('Not now'),
+        );
+        const isSignedIn = await isDone;
+        if (signal.aborted) return;
+        if (isSignedIn) show(createDialogStatus(GETTING_SETUP, 'neutral'), createSkip('Not now'));
+        showOutcome(isSignedIn ? await turnOnSetupCopy() : 'noMonarch', signal);
+      }
+
       function showOutcome(outcome: TurnedOn | 'stopped', signal: AbortSignal): void {
         if (signal.aborted) return;
         if (outcome === 'on') finish();
-        else if (outcome === 'otherHousehold') {
+        else if (outcome === 'noMonarch' && !isMonarchConnected()) {
+          show(
+            createDialogStatus(NO_MONARCH, 'neutral'),
+            createButton('setup-copy-offer-monarch', 'Sign in to Monarch', BLUE, startMonarch),
+            createSkip('Not now'),
+          );
+        } else if (outcome === 'otherHousehold') {
           show(
             createDialogStatus(OTHER_HOUSEHOLD, 'error'),
             createButton('setup-copy-offer-skip', 'Not now', BLUE, finish),
@@ -269,6 +291,23 @@ export function createSetupCopySetting(withUploads = false): HTMLElement {
             await showOutcome(await turnOnSetupCopy(true));
           }),
           createButton('setup-copy-cancel', 'Cancel', BLUE, () => showOff()),
+        ),
+      );
+    } else if (outcome === 'noMonarch' && !isMonarchConnected()) {
+      const wait = new AbortController();
+      body.replaceChildren(
+        createStatus(NO_MONARCH, 'neutral'),
+        createLine(
+          createButton('setup-copy-monarch', 'Sign in to Monarch', BLUE, async () => {
+            // The settings can be closed by now
+            if (!(await signInToMonarch(wait.signal)) || !body.isConnected) return;
+            body.replaceChildren(createStatus(GETTING_SETUP, 'neutral'));
+            await showOutcome(await turnOnSetupCopy());
+          }),
+          createButton('setup-copy-cancel', 'Cancel', GRAY, () => {
+            wait.abort();
+            showOff();
+          }),
         ),
       );
     } else showOff(describeProblem(outcome));

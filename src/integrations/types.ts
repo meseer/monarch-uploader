@@ -223,8 +223,6 @@ export interface IntegrationUIExtensions {
   accountGroups?: AccountGroup[];
   /** Load the account list before every upload, instead of once per page load */
   refreshAccountsOnUpload?: boolean;
-  /** Ask the user to log in to Monarch before an upload, when they are not */
-  requireMonarchLogin?: boolean;
   /** List accounts that are not synced in the progress dialog too */
   showSkippedAccounts?: boolean;
 }

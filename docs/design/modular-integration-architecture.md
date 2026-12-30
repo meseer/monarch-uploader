@@ -632,7 +632,7 @@ it:
   selectors match labels and climb with `ancestorLevels`; `restoreWhenRemoved`
   puts the card back after a re-render.
 - **Opt-in UI**: `uiExtensions.accountGroups` (the Spend & Save / Investing
-  menu), `showTokenExpiry`, `refreshAccountsOnUpload`, `requireMonarchLogin` and
+  menu), `showTokenExpiry`, `refreshAccountsOnUpload` and
   `showSkippedAccounts`.
 
 ### Rogers Bank — Remaining Legacy Work

@@ -15,7 +15,7 @@ vi.mock('../../../src/services/common/accountClosure', () => ({
 vi.mock('../../../src/ui/components/datePicker', () => ({ showDatePickerPromise: vi.fn() }));
 vi.mock('../../../src/ui/components/settingsModal', () => ({ showSettingsModal: vi.fn() }));
 vi.mock('../../../src/services/auth', () => ({
-  default: { getMonarchCredentials: vi.fn(() => ({ csrfToken: 'test' })) },
+  default: { checkMonarchAuth: vi.fn(() => ({ authenticated: true })) },
 }));
 
 const ACCOUNTS = [{ accountId: 'a', displayName: 'A' }];

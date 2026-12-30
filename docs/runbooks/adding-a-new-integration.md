@@ -335,7 +335,7 @@ export default injectionPoint;
 - `uploadLabel` — the button's text on that page, instead of "Upload to Monarch".
 - `selectAccounts(accounts, url)` — on a page about one account, return only the accounts an upload there should sync (from the discovered list and `location.hash || location.pathname`). An empty result refreshes the account list once, then fails the upload with a message rather than syncing everything. TD WebBroker's account page uses it to sync only the account (currency side) it shows.
 
-**Optional card features (`manifest.uiExtensions`):** `accountGroups` (a menu next to the button that syncs one kind of account), `showTokenExpiry` (counts down `expiresAt` from `auth.checkStatus()`), `refreshAccountsOnUpload`, `requireMonarchLogin`, `showSkippedAccounts` and `uploadFromDate`. All are off by default.
+**Optional card features (`manifest.uiExtensions`):** `accountGroups` (a menu next to the button that syncs one kind of account), `showTokenExpiry` (counts down `expiresAt` from `auth.checkStatus()`), `refreshAccountsOnUpload`, `showSkippedAccounts` and `uploadFromDate`. All are off by default.
 
 **Match the institution's own design.** Copy the neighbouring cards' background, border, radius, shadow, padding, font and action colour; sites differ completely (Wealthsimple vs iA). Prototype in the live page before writing code, and check a narrow window.
 

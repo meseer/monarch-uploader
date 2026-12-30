@@ -18,12 +18,17 @@ import {
   openSetupForSync,
   saveSetupAfterSync,
 } from '../../src/ui/components/setupCopy';
+import { isMonarchConnected, signInToMonarch } from '../../src/ui/components/monarchLoginLink';
 import toast from '../../src/ui/toast';
 import { createFakeFistful } from '../helpers/fakeFistful';
 import { UPLOAD_KEYS } from '../helpers/uploadKeys';
 
 vi.mock('../../src/api/monarchAccounts', async (load) => ({ ...(await load()), getFilteredAccounts: vi.fn() }));
 vi.mock('../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
+vi.mock('../../src/ui/components/monarchLoginLink', () => ({
+  isMonarchConnected: vi.fn(() => true),
+  signInToMonarch: vi.fn(),
+}));
 
 const byId = (id) => document.getElementById(id);
 const press = (id) => byId(id).click();
@@ -348,12 +353,58 @@ describe('setup copy', () => {
       open({});
       const sync = offerSetupCopyBeforeSync();
       await wait(() => byId('setup-copy-offer-title'));
-      expect(byId('setup-copy-offer-title').textContent).toContain('Restore your settings');
+      expect(byId('setup-copy-offer-continue').textContent).toBe('Sign in');
       press('setup-copy-offer-continue');
       finishInWindow();
       await sync;
       expect(goesTo()).toBe('m1');
       expect(byId('setup-differences-overlay')).toBeNull();
+    });
+
+    describe('without Monarch', () => {
+      beforeEach(() => {
+        open({});
+        getFilteredAccounts.mockRejectedValue(new Error('Monarch session not found'));
+        isMonarchConnected.mockReturnValue(false);
+        signInToMonarch.mockReset().mockImplementation(async () => {
+          getFilteredAccounts.mockResolvedValue([{ id: 'm1' }]);
+          isMonarchConnected.mockReturnValue(true);
+          return true;
+        });
+      });
+      afterEach(() => isMonarchConnected.mockReturnValue(true));
+
+      it('offers the sign-in before a sync, and goes on after it', async () => {
+        const sync = join();
+        await wait(() => byId('setup-copy-offer-monarch'));
+        // Closing the window asks again
+        signInToMonarch.mockResolvedValueOnce(false);
+        press('setup-copy-offer-monarch');
+        await wait(() => byId('setup-copy-offer-monarch')?.textContent === 'Sign in to Monarch');
+        press('setup-copy-offer-monarch');
+        expect(await sync).toBe(true);
+        expect(goesTo()).toBe('m1');
+      });
+
+      it('only says so when Monarch is out of reach', async () => {
+        isMonarchConnected.mockReturnValue(true);
+        const sync = join();
+        await wait(() => byId('fistful-status')?.textContent.includes("Can't reach Monarch"));
+        expect(byId('setup-copy-offer-monarch')).toBeNull();
+        expect(browser.questrade_accounts_list).toBeUndefined();
+        press('setup-copy-offer-skip');
+        await sync;
+      });
+
+      it('offers it in the settings', async () => {
+        document.body.appendChild(createSetupCopySetting());
+        press('setup-copy-turn-on');
+        finishInWindow();
+        await wait(() => byId('setup-copy-monarch'));
+        press('setup-copy-monarch');
+        await wait(() => byId('setup-copy-turn-off'));
+        expect(signInToMonarch).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('asks nothing when only the last syncs differ', async () => {
@@ -480,15 +531,6 @@ describe('setup copy', () => {
         await wait(() => byId('setup-copy-turn-off'));
         expect(goesTo()).toBe('m1');
       });
-    });
-
-    it("says so when Monarch can't be reached to find that out", async () => {
-      getFilteredAccounts.mockRejectedValue(new Error('signed out'));
-      open({});
-      join();
-      await wait(() => byId('fistful-status')?.textContent.includes('Sign in to Monarch'));
-      expect(browser.questrade_accounts_list).toBeUndefined();
-      press('setup-copy-offer-skip');
     });
   });
 

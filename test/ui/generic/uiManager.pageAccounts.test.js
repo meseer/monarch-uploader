@@ -14,7 +14,7 @@ vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 vi.mock('../../../src/services/common/multiAccountSync', () => ({ syncAccountsTogether: vi.fn() }));
 vi.mock('../../../src/ui/components/settingsModal', () => ({ showSettingsModal: vi.fn() }));
 vi.mock('../../../src/services/auth', () => ({
-  default: { getMonarchCredentials: vi.fn(() => ({ csrfToken: 'test' })) },
+  default: { checkMonarchAuth: vi.fn(() => ({ authenticated: true })) },
 }));
 
 const ACCOUNTS = [
