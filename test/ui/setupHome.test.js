@@ -395,7 +395,7 @@ describe('a browser that stores none of the setup', () => {
       expect(page.accounts.getAccounts('questrade')).toEqual([]);
       const isAsked = page.offerSetupCopyBeforeSync();
       await wait(() => byId('setup-copy-offer-continue'));
-      expect(document.querySelector('[role=dialog]').textContent).toContain('Restore your settings');
+      expect(document.querySelector('[role=dialog]').textContent).toContain('Sign in to use the settings');
       press('setup-copy-offer-continue');
       finishInWindow();
       await isAsked;

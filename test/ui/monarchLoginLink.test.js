@@ -2,14 +2,9 @@
  * Tests for Monarch Login Link Component
  */
 
-import {
-  createMonarchLoginLink,
-  isMonarchConnected,
-  ensureMonarchAuthentication,
-} from '../../src/ui/components/monarchLoginLink';
+import { createMonarchLoginLink, isMonarchConnected, signInToMonarch } from '../../src/ui/components/monarchLoginLink';
 import * as toastModule from '../../src/ui/toast';
 import * as stateModule from '../../src/core/state';
-import * as monarchLoginLinkModule from '../../src/ui/components/monarchLoginLink';
 
 // Mock dependencies
 vi.mock('../../src/core/utils', () => ({
@@ -29,6 +24,7 @@ vi.mock('../../src/core/config', () => ({
 vi.mock('../../src/core/state', () => {
   const mock = {
     notifyListeners: vi.fn(),
+    setMonarchAuth: vi.fn(),
   };
   return { ...mock, default: mock };
 });
@@ -38,6 +34,9 @@ vi.mock('../../src/ui/toast', () => ({
     show: vi.fn(),
   },
 }));
+
+/** The mock gives it for the token and for the end of the session */
+const SIGNED_IN = '2099-01-01T00:00:00Z';
 
 // Mock global functions
 global.GM_getValue = vi.fn();
@@ -196,6 +195,12 @@ describe('Monarch Login Link Component', () => {
       expect(global.GM_getValue).toHaveBeenCalledWith('monarch_csrf_token', undefined);
     });
 
+    test('should return false when the session has ended', () => {
+      global.GM_getValue.mockImplementation((key) => (key === 'monarch_csrf_token' ? 'x' : '2020-01-01T00:00:00Z'));
+
+      expect(isMonarchConnected()).toBe(false);
+    });
+
     test('should return false when csrf token is null', () => {
       global.GM_getValue.mockReturnValue(null);
 
@@ -224,93 +229,61 @@ describe('Monarch Login Link Component', () => {
     });
   });
 
-  describe('ensureMonarchAuthentication', () => {
-    test('should resolve immediately if already connected', async () => {
-      global.GM_getValue.mockReturnValue('existing-token');
-      const onSuccess = vi.fn();
-
-      const result = await ensureMonarchAuthentication(onSuccess, 'test upload');
-
-      expect(result).toBe(true);
-      expect(onSuccess).toHaveBeenCalled();
+  describe('signInToMonarch', () => {
+    let popup;
+    let wait;
+    beforeEach(() => {
+      popup = { closed: false, close: vi.fn() };
+      wait = new AbortController();
+      window.open.mockReturnValue(popup);
     });
 
-    test('should show toast and open popup if not connected', async () => {
-      global.GM_getValue.mockReturnValue(null);
-      const toast = toastModule.default;
-      const mockPopup = { closed: false, close: vi.fn() };
-      global.window.open.mockReturnValue(mockPopup);
-
-      ensureMonarchAuthentication(null, 'test upload');
-
-      expect(toast.show).toHaveBeenCalledWith('Please log in to Monarch Money to test upload', 'info', 3000);
-      expect(global.window.open).toHaveBeenCalled();
-
-      // Don't await the promise as it's designed to wait for user interaction
-    });
-
-    test('should use default context message', async () => {
-      global.GM_getValue.mockReturnValue(null);
-      const toast = toastModule.default;
-      const mockPopup = { closed: false, close: vi.fn() };
-      global.window.open.mockReturnValue(mockPopup);
-
-      ensureMonarchAuthentication();
-
-      expect(toast.show).toHaveBeenCalledWith('Please log in to Monarch Money to upload data', 'info', 3000);
-    });
-
-    test('should resolve true once the login popup reports credentials', async () => {
-      global.GM_getValue.mockReturnValue(null);
-      const mockPopup = { closed: false, close: vi.fn() };
-      global.window.open.mockReturnValue(mockPopup);
-
-      const pending = ensureMonarchAuthentication(null, 'test upload');
-      global.GM_getValue.mockReturnValue('new-token');
+    test('is true once somebody has signed in, and closes the window', async () => {
+      const isDone = signInToMonarch(wait.signal);
+      global.GM_getValue.mockReturnValue(SIGNED_IN);
       vi.advanceTimersByTime(1000);
-
-      await expect(pending).resolves.toBe(true);
+      await expect(isDone).resolves.toBe(true);
+      expect(popup.close).toHaveBeenCalled();
     });
 
-    // The caller awaits this before acting, and may have disabled its button
-    // first. A login that never completes must resolve rather than hang.
-    test('should resolve false when the popup is blocked', async () => {
-      global.GM_getValue.mockReturnValue(null);
-      global.window.open.mockReturnValue(null);
-
-      await expect(ensureMonarchAuthentication(null, 'test upload')).resolves.toBe(false);
-    });
-
-    test('should resolve false when the popup is closed without logging in', async () => {
-      global.GM_getValue.mockReturnValue(null);
-      const mockPopup = { closed: false, close: vi.fn() };
-      global.window.open.mockReturnValue(mockPopup);
-
-      const pending = ensureMonarchAuthentication(null, 'test upload');
-      mockPopup.closed = true;
+    test('goes on waiting while only an ended session is stored', async () => {
+      global.GM_getValue.mockImplementation((key) =>
+        key === 'monarch_csrf_token' ? 'old-token' : '2020-01-01T00:00:00Z',
+      );
+      const isDone = signInToMonarch(wait.signal);
+      vi.advanceTimersByTime(5000);
+      expect(popup.close).not.toHaveBeenCalled();
+      global.GM_getValue.mockReturnValue(SIGNED_IN);
       vi.advanceTimersByTime(1000);
-
-      await expect(pending).resolves.toBe(false);
+      await expect(isDone).resolves.toBe(true);
     });
 
-    test('should resolve false when the login times out', async () => {
-      global.GM_getValue.mockReturnValue(null);
-      const mockPopup = { closed: false, close: vi.fn() };
-      global.window.open.mockReturnValue(mockPopup);
+    test('is false when stopped, and leaves the window to whoever asks next', async () => {
+      const isDone = signInToMonarch(wait.signal);
+      wait.abort();
+      await expect(isDone).resolves.toBe(false);
+      global.GM_getValue.mockReturnValue(SIGNED_IN);
+      vi.advanceTimersByTime(2000);
+      expect(popup.close).not.toHaveBeenCalled();
+      expect(toastModule.default.show).not.toHaveBeenCalled();
+    });
 
-      const pending = ensureMonarchAuthentication(null, 'test upload');
+    test.each([
+      ['the window is blocked', () => window.open.mockReturnValue(null)],
+      [
+        'opening it fails',
+        () =>
+          window.open.mockImplementation(() => {
+            throw new Error('blocked by policy');
+          }),
+      ],
+      ['the window is closed', () => Object.assign(popup, { closed: true })],
+      ['nobody signs in for 10 minutes', () => {}],
+    ])('is false when %s', async (_what, happens) => {
+      happens();
+      const isDone = signInToMonarch(wait.signal);
       vi.advanceTimersByTime(600000);
-
-      await expect(pending).resolves.toBe(false);
-    });
-
-    test('should resolve false when opening the popup throws', async () => {
-      global.GM_getValue.mockReturnValue(null);
-      global.window.open.mockImplementation(() => {
-        throw new Error('blocked by policy');
-      });
-
-      await expect(ensureMonarchAuthentication(null, 'test upload')).resolves.toBe(false);
+      await expect(isDone).resolves.toBe(false);
     });
   });
 
@@ -333,7 +306,7 @@ describe('Monarch Login Link Component', () => {
       link.dispatchEvent(clickEvent);
 
       // Simulate token becoming available
-      global.GM_getValue.mockReturnValue('new-token');
+      global.GM_getValue.mockReturnValue(SIGNED_IN);
 
       // Advance timer to trigger interval check
       vi.advanceTimersByTime(1000);
@@ -385,7 +358,7 @@ describe('Monarch Login Link Component', () => {
 
       // Simulate popup being closed but token is now available
       mockPopup.closed = true;
-      global.GM_getValue.mockReturnValue('final-token');
+      global.GM_getValue.mockReturnValue(SIGNED_IN);
 
       // Advance timer to trigger interval check
       vi.advanceTimersByTime(1000);
@@ -463,7 +436,7 @@ describe('Monarch Login Link Component', () => {
       link.dispatchEvent(clickEvent);
 
       // Simulate successful token detection
-      global.GM_getValue.mockReturnValue('success-token');
+      global.GM_getValue.mockReturnValue(SIGNED_IN);
 
       // Should not throw when close fails
       expect(() => {
@@ -516,7 +489,7 @@ describe('Monarch Login Link Component', () => {
       link.dispatchEvent(clickEvent);
 
       // Simulate successful login
-      global.GM_getValue.mockReturnValue('success-token');
+      global.GM_getValue.mockReturnValue(SIGNED_IN);
 
       // Should not throw when callback fails
       expect(() => {
@@ -542,7 +515,7 @@ describe('Monarch Login Link Component', () => {
       link.dispatchEvent(clickEvent);
 
       // Simulate successful login with no callback
-      global.GM_getValue.mockReturnValue('success-token');
+      global.GM_getValue.mockReturnValue(SIGNED_IN);
 
       expect(() => {
         vi.advanceTimersByTime(1000);
@@ -603,16 +576,6 @@ describe('Monarch Login Link Component', () => {
     });
   });
 
-  describe('default export', () => {
-    test('should export default object with required methods', () => {
-      const defaultExport = monarchLoginLinkModule.default;
-
-      expect(defaultExport).toHaveProperty('createMonarchLoginLink');
-      expect(defaultExport).toHaveProperty('isMonarchConnected');
-      expect(defaultExport).toHaveProperty('ensureMonarchAuthentication');
-    });
-  });
-
   describe('edge cases', () => {
     test('should handle multiple popup monitoring sessions', () => {
       const mockPopup1 = { closed: false, close: vi.fn() };
@@ -639,7 +602,7 @@ describe('Monarch Login Link Component', () => {
       expect(global.window.open).toHaveBeenCalledTimes(2);
 
       // Simulate token becoming available - should affect both
-      global.GM_getValue.mockReturnValue('shared-token');
+      global.GM_getValue.mockReturnValue(SIGNED_IN);
       vi.advanceTimersByTime(1000);
 
       expect(mockPopup1.close).toHaveBeenCalled();

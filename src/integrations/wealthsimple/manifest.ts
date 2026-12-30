@@ -85,7 +85,6 @@ const manifest: IntegrationManifest = {
     accountGroups: ACCOUNT_GROUPS,
     // Accounts open and close, and card numbers change, while the site stays open
     refreshAccountsOnUpload: true,
-    requireMonarchLogin: true,
     showSkippedAccounts: true,
   },
   brandColor: '#1a1a1a',

@@ -6,7 +6,7 @@
  */
 import { initGenericUI } from '../../../src/ui/generic/uiManager';
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
-import { ensureMonarchAuthentication } from '../../../src/ui/components/monarchLoginLink';
+import { isMonarchConnected, openMonarchLoginPopup } from '../../../src/ui/components/monarchLoginLink';
 import toast from '../../../src/ui/toast';
 import manifest from '../../../src/integrations/wealthsimple/manifest';
 import injectionPoint from '../../../src/integrations/wealthsimple/source/injectionPoint';
@@ -15,8 +15,9 @@ vi.mock('../../../src/services/common/multiAccountSync', () => ({ syncAccountsTo
 vi.mock('../../../src/ui/toast', () => ({ default: { show: vi.fn() } }));
 vi.mock('../../../src/ui/components/settingsModal', () => ({ showSettingsModal: vi.fn() }));
 vi.mock('../../../src/ui/components/monarchLoginLink', () => ({
-  ensureMonarchAuthentication: vi.fn(async () => true),
-  createMonarchLoginLink: vi.fn(() => globalThis.document.createElement('a')),
+  isMonarchConnected: vi.fn(() => true),
+  openMonarchLoginPopup: vi.fn(),
+  signInToMonarch: vi.fn(),
 }));
 
 const ACCOUNTS = [
@@ -165,13 +166,27 @@ describe('Wealthsimple card', () => {
   });
 
   test('asks to log in to Monarch first, and stops when that is not done', async () => {
-    ensureMonarchAuthentication.mockResolvedValueOnce(false);
+    isMonarchConnected.mockReturnValue(false);
     button().click();
     await settle();
 
-    expect(ensureMonarchAuthentication).toHaveBeenCalledWith(null, 'sync Wealthsimple accounts');
+    expect(byId('monarch-sign-in-title').textContent).toBe('Sign in to Monarch');
+    byId('monarch-sign-in-skip').click();
+    await settle();
+    isMonarchConnected.mockReturnValue(true);
+    expect(byId('sync-dialog')).toBeNull();
     expect(syncAccountsTogether).not.toHaveBeenCalled();
     expect(button().disabled).toBe(false);
+  });
+
+  test('opens the sign-in from the Monarch status, and shows when it is done', async () => {
+    isMonarchConnected.mockReturnValue(false);
+    await settle(60000);
+    const indicator = () => document.querySelector('.monarch-status');
+    indicator().querySelector('a').click();
+    isMonarchConnected.mockReturnValue(true);
+    openMonarchLoginPopup.mock.calls[0][0]();
+    expect(indicator().textContent).toContain('Monarch: Connected');
   });
 
   test('counts down the time the session has left', async () => {

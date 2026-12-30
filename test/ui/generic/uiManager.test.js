@@ -41,7 +41,7 @@ vi.mock('../../../src/services/setup/setupCopy', async (original) => ({
 
 vi.mock('../../../src/services/auth', () => ({
   default: {
-    getMonarchCredentials: vi.fn(() => ({ csrfToken: 'test' })),
+    checkMonarchAuth: vi.fn(() => ({ authenticated: true })),
   },
 }));
 

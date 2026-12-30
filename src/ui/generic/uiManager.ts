@@ -24,12 +24,12 @@ import { createConnectionStatus, updateInstitutionStatus, updateMonarchStatus } 
 import { createUploadButton, UPLOAD_BUTTON_LABEL } from './components/uploadButton';
 import { withBusyOverlay } from '../components/busyOverlay';
 import { openSyncDialog } from '../components/syncDialog';
-import { createMonarchLoginLink, ensureMonarchAuthentication } from '../components/monarchLoginLink';
+import { isMonarchConnected, openMonarchLoginPopup } from '../components/monarchLoginLink';
+import { askForMonarchSignIn } from '../components/monarchSignIn';
 import { createVersionBadge } from '../components/versionBadge';
 import { syncAccountsTogether } from '../../services/common/multiAccountSync';
 import { isSetupMissing } from '../../services/setup/setupCopy';
 import { describeProblem, shareSyncOutcome } from '../../services/syncReport';
-import authService from '../../services/auth';
 import accountService from '../../services/common/accountService';
 import { createExpiryLabel } from './components/sessionExpiry';
 import { findTarget, insertElement, type InjectionTarget } from './injection';
@@ -694,7 +694,7 @@ async function handleUploadClick(
   { startDate, group }: { startDate?: string; group?: AccountGroup } = {},
 ): Promise<void> {
   const { manifest, api, syncHooks } = registryEntry;
-  const { requireMonarchLogin, refreshAccountsOnUpload } = manifest.uiExtensions ?? {};
+  const { refreshAccountsOnUpload } = manifest.uiExtensions ?? {};
   const state = getUIState(manifest.id);
   const logPrefix = `[${manifest.displayName}]`;
   const startedAt = Date.now();
@@ -715,12 +715,9 @@ async function handleUploadClick(
       registryEntry.injectionPoint,
       state.cachedAccounts.length === 0 ? 'Fetching...' : 'Syncing...',
     );
-    if (requireMonarchLogin && !(await ensureMonarchAuthentication(null, `sync ${manifest.displayName} accounts`))) {
-      return;
-    }
-
     const isWholeBank = !group && !getActivePageMode(registryEntry.injectionPoint)?.selectAccounts;
     dialog = openSyncDialog(`Syncing ${manifest.displayName}`, isWholeBank ? countSyncedAccounts(manifest.id) : 1);
+    if (!(await askForMonarchSignIn(manifest.displayName))) return;
 
     // Which accounts are closed is told from the setup
     if (isSetupMissing() && !(await openSetupBeforeSync())) return;
@@ -881,13 +878,9 @@ async function initializeUIComponents(container: HTMLElement, registryEntry: Reg
 
 /** Show the Monarch indicator (a local check) without touching the institution one. */
 function updateMonarchStatusOnly(connectionStatus: HTMLElement): void {
-  const monarchCredentials = authService.getMonarchCredentials();
-  updateMonarchStatus(connectionStatus, Boolean(monarchCredentials), () => {
-    const loginLink = createMonarchLoginLink('Login to Monarch', () => updateMonarchStatusOnly(connectionStatus));
-    if (loginLink && (loginLink as HTMLAnchorElement).href) {
-      window.open((loginLink as HTMLAnchorElement).href, '_blank');
-    }
-  });
+  updateMonarchStatus(connectionStatus, isMonarchConnected(), () =>
+    openMonarchLoginPopup(() => updateMonarchStatusOnly(connectionStatus)),
+  );
 }
 
 /**
@@ -946,20 +939,10 @@ function updateConnectionStatusDisplay(connectionStatus: HTMLElement, registryEn
   const state = getUIState(manifest.id);
 
   try {
-    const monarchCredentials = authService.getMonarchCredentials();
-
     // Update institution indicator
     updateInstitutionIndicator(connectionStatus, registryEntry);
 
-    // Update Monarch indicator with login link
-    updateMonarchStatus(connectionStatus, Boolean(monarchCredentials), () => {
-      const loginLink = createMonarchLoginLink('Login to Monarch', () => {
-        updateConnectionStatusDisplay(connectionStatus, registryEntry);
-      });
-      if (loginLink && (loginLink as HTMLAnchorElement).href) {
-        window.open((loginLink as HTMLAnchorElement).href, '_blank');
-      }
-    });
+    updateMonarchStatusOnly(connectionStatus);
 
     // Refresh upload button with current connection state
     const existingUpload = getUIElement(state, 'generic-upload-button-container');
