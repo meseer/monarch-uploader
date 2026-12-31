@@ -894,7 +894,7 @@ export async function syncAccount({
   finalize = true,
 }) {
   const { accountId } = account;
-  const reads = load ? readHeld(load) : readFromInstitution(api, hooks, accountId);
+  const reads = load ? readHeld(load, hooks, accountId) : readFromInstitution(api, hooks, accountId);
   const monarchAccountId = monarchAccount.id;
   const manifest = manifestForAccount(integrationManifest, account);
   const { capabilities } = manifest;

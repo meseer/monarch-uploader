@@ -1,6 +1,6 @@
 import { applyMerchantMapping } from '../../../../mappers/merchant';
 import { formatDate } from '../../../../core/utils';
-import type { NeoTransaction } from '../../source/api';
+import type { NeoTransaction } from '../../source/types';
 
 export interface ProcessedNeoTransaction extends Record<string, unknown> {
   date: string;

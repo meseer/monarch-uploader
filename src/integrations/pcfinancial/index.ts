@@ -2,6 +2,7 @@ import * as monarchMapperNs from './sinks/monarch';
 
 export { default as manifest } from './manifest';
 export { createApi } from './source/api';
+export { default as source } from './source/accountSource';
 export { createAuth } from './source/auth';
 export { default as injectionPoint } from './source/injectionPoint';
 export const monarchMapper = monarchMapperNs;

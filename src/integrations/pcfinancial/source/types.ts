@@ -1,8 +1,20 @@
 /**
- * What PC Financial says of a transaction
- *
- * @module integrations/pcfinancial/source/types
+ * What PC Financial says
  */
+
+export type PcFinancialAccountType = 'credit' | 'depository';
+
+export interface PcFinancialAccount extends Record<string, unknown> {
+  accountId: string;
+  accountType: PcFinancialAccountType;
+  accountSubtype: 'credit_card' | 'checking';
+  productType: string;
+  productCode: string;
+  maskedCardNumber?: string;
+  endingIn?: string;
+  dateOpened?: string;
+  displayName: string;
+}
 
 export interface PcFinancialTransaction extends Record<string, unknown> {
   accountId: string;

@@ -3,6 +3,8 @@ import syncHooks, {
   processTransaction,
   toMonarchAmount,
 } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
+import source from '../../../src/integrations/pcfinancial/source/accountSource';
+import { useSource } from '../../helpers/accountSource';
 
 describe('PC Financial sync hooks', () => {
   it('fetches and processes posted transactions', async () => {
@@ -18,12 +20,13 @@ describe('PC Financial sync hooks', () => {
     };
     const invalid = [{ id: 'tx-bad', date: '2026-09-22', reasons: ['Unknown debit/credit indicator (missing)'] }];
     const api = {
-      getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [raw], unsettled: [], invalid }),
+      getBalance: vi.fn(),
+      getPostedTransactions: vi.fn().mockResolvedValue(() => ({ transactions: [raw], unsettled: [], invalid })),
       getPendingTransactions: vi.fn().mockResolvedValue({ transactions: [], invalid: [] }),
     };
     const onProgress = vi.fn();
 
-    const fetched = await syncHooks.fetchTransactions(api, 'acc-1', '2026-09-01', { onProgress });
+    const fetched = await useSource(source, syncHooks).fetchTransactions(api, 'acc-1', '2026-09-01', { onProgress });
     const processed = syncHooks.processTransactions(fetched.settled, fetched.pending, { includePending: false });
 
     expect(onProgress).toHaveBeenCalledWith('Fetching posted transactions...');
@@ -149,13 +152,13 @@ describe('PC Financial sync hooks', () => {
 
   it('suggests the account dateOpened for first sync when available', async () => {
     const api = { getAccountOpenedDate: vi.fn().mockResolvedValueOnce('2026-11-14') };
-    await expect(syncHooks.suggestStartDate(api, 's1d-1234')).resolves.toEqual({
+    await expect(source.suggestStartDate(api, 's1d-1234')).resolves.toEqual({
       date: '2026-11-14',
       description: 'Account opening date',
     });
 
     api.getAccountOpenedDate.mockResolvedValueOnce(null);
-    await expect(syncHooks.suggestStartDate(api, 's1d-1234')).resolves.toBeNull();
+    await expect(source.suggestStartDate(api, 's1d-1234')).resolves.toBeNull();
   });
 
   it('builds consolidated account storage entry from discovered account metadata', () => {

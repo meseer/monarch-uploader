@@ -12,8 +12,8 @@
 import type { HttpClient } from '../../../core/httpClient';
 import { parseJsonBody } from '../../../core/httpResponse';
 import { mapInParallel } from '../../../core/parallel';
-import { readOnce } from '../../../core/readCache';
 import type { MbnaRawTransaction } from './balanceReconstruction';
+import type { MbnaCycleTransactions } from './types';
 
 // ── Interfaces ──────────────────────────────────────────────
 
@@ -46,12 +46,6 @@ export interface MbnaBalanceData {
   creditLimit: number | null;
   currency: string;
   raw: Record<string, unknown>;
-}
-
-/** Current cycle transactions (pending + settled) */
-export interface MbnaCycleTransactions {
-  pending: MbnaRawTransaction[];
-  settled: MbnaRawTransaction[];
 }
 
 /** Normalized statement data from a specific closing date */
@@ -102,13 +96,13 @@ export interface MbnaApiClient {
   getAccountInfo(): Promise<MbnaAccountInfo>;
   getAccountSnapshot(accountId: string): Promise<Record<string, unknown>>;
   getBalance(accountId: string): Promise<MbnaBalanceData>;
-  getCreditLimit(accountId: string): Promise<number | null>;
-  getCurrentCycleTransactions(accountId: string): Promise<MbnaCycleTransactions>;
   getClosingDates(accountId: string): Promise<string[]>;
   getStatementByClosingDate(accountId: string, closingDate: string): Promise<MbnaNormalizedStatement>;
   getTransactions(
     accountId: string,
     startDate: string,
+    /** From `getAccountSnapshot`, or the `raw` of `getBalance` */
+    snapshot: Record<string, unknown>,
     options?: GetTransactionsOptions,
   ): Promise<MbnaTransactionResult>;
 }
@@ -170,6 +164,54 @@ function normalizeAccountSummary(entry: Record<string, unknown>): MbnaAccountSum
     raw: entry,
   };
 }
+
+/** Pending and settled transactions of the current billing cycle, from the account snapshot */
+export function readCurrentCycle(snapshot: Record<string, unknown>): MbnaCycleTransactions {
+  const accountTransactions = snapshot.accountTransactions as Record<string, unknown> | undefined;
+  return {
+    pending: (accountTransactions?.pendingTransactions || []) as MbnaRawTransaction[],
+    settled: (accountTransactions?.recentTransactions || []) as MbnaRawTransaction[],
+  };
+}
+
+/**
+ * Put the current cycle and the statements together, each settled transaction once.
+ *
+ * @param statements - null when MBNA did not say which there are. The result is
+ *   then only the current cycle, and marked as incomplete, so that pending
+ *   reconciliation does not take what is missing for cancelled.
+ */
+function combineTransactions(
+  currentCycle: MbnaCycleTransactions,
+  statements: MbnaStatementSummary[] | null,
+  startDate: string,
+): MbnaTransactionResult {
+  const allPending = [...currentCycle.pending];
+  if (!statements) {
+    return { currentCycle, statements: [], allSettled: [...currentCycle.settled], allPending, complete: false };
+  }
+  const seenRefs = new Set<string>();
+  const allSettled = [currentCycle.settled, ...statements.map(({ transactions }) => transactions)]
+    .flat()
+    .filter(({ referenceNumber }) => {
+      if (!referenceNumber || referenceNumber === 'TEMP' || seenRefs.has(referenceNumber)) return false;
+      seenRefs.add(referenceNumber);
+      return true;
+    })
+    .filter((tx) => !startDate || (tx.transactionDate || tx.postingDate || '') >= startDate);
+  return { currentCycle, statements, allSettled, allPending, complete: true };
+}
+
+/** What `getTransactions` would have given for this later start */
+export const cutTransactions = (
+  { currentCycle, statements, complete }: MbnaTransactionResult,
+  startDate: string,
+): MbnaTransactionResult =>
+  combineTransactions(
+    currentCycle,
+    complete ? statements.filter(({ closingDate }) => closingDate >= startDate) : null,
+    startDate,
+  );
 
 // ── Factory ─────────────────────────────────────────────────
 
@@ -267,7 +309,7 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
         throw new Error('Account ID is required');
       }
 
-      return readOnce(`mbna-snapshot:${accountId}`, () => mbnaGet(`/accounts/${accountId}/snapshot`));
+      return mbnaGet(`/accounts/${accountId}/snapshot`);
     },
 
     /**
@@ -289,30 +331,6 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
     },
 
     /**
-     * Fetch credit limit for an account.
-     * Delegates to getAccountSnapshot and extracts credit limit.
-     */
-    async getCreditLimit(accountId: string): Promise<number | null> {
-      const data = await this.getAccountSnapshot(accountId);
-      const snapshotBalances = data.accountSnapshotBalances as Record<string, unknown> | undefined;
-      return (snapshotBalances?.creditLimit as number) ?? null;
-    },
-
-    /**
-     * Fetch transactions from the current billing cycle.
-     * Extracts pending and settled transactions from the account snapshot.
-     */
-    async getCurrentCycleTransactions(accountId: string): Promise<MbnaCycleTransactions> {
-      const data = await this.getAccountSnapshot(accountId);
-      const accountTransactions = data.accountTransactions as Record<string, unknown> | undefined;
-
-      const pending = (accountTransactions?.pendingTransactions || []) as MbnaRawTransaction[];
-      const settled = (accountTransactions?.recentTransactions || []) as MbnaRawTransaction[];
-
-      return { pending, settled };
-    },
-
-    /**
      * Fetch available statement closing dates for an account.
      * GET /waw/mbna/accounts/statement/{accountId}/closingdatedropdown
      */
@@ -321,20 +339,18 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
         throw new Error('Account ID is required');
       }
 
-      return readOnce(`mbna-closing-dates:${accountId}`, async () => {
-        const data = await mbnaGet(`/accounts/statement/${accountId}/closingdatedropdown`);
+      const data = await mbnaGet(`/accounts/statement/${accountId}/closingdatedropdown`);
 
-        const closingDateObj = data.closingDate;
-        if (!closingDateObj || typeof closingDateObj !== 'object') {
-          throw new Error('Unexpected closing dates format: missing closingDate object');
-        }
+      const closingDateObj = data.closingDate;
+      if (!closingDateObj || typeof closingDateObj !== 'object') {
+        throw new Error('Unexpected closing dates format: missing closingDate object');
+      }
 
-        // Extract date keys, filtering out "mostRecentTransactions"
-        return Object.keys(closingDateObj as Record<string, unknown>)
-          .filter((key) => key !== 'mostRecentTransactions')
-          .filter((key) => /^\d{4}-\d{2}-\d{2}$/.test(key))
-          .sort((a, b) => b.localeCompare(a)); // Newest first
-      });
+      // Extract date keys, filtering out "mostRecentTransactions"
+      return Object.keys(closingDateObj as Record<string, unknown>)
+        .filter((key) => key !== 'mostRecentTransactions')
+        .filter((key) => /^\d{4}-\d{2}-\d{2}$/.test(key))
+        .sort((a, b) => b.localeCompare(a)); // Newest first
     },
 
     /**
@@ -349,68 +365,49 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
         throw new Error('Closing date is required');
       }
 
-      return readOnce(`mbna-statement:${accountId}:${closingDate}`, async () => {
-        const data = await mbnaGet(`/accounts/${accountId}/statement/closingdate/${closingDate}`);
-        const statement = data.statement as Record<string, unknown> | undefined;
+      const data = await mbnaGet(`/accounts/${accountId}/statement/closingdate/${closingDate}`);
+      const statement = data.statement as Record<string, unknown> | undefined;
 
-        if (!statement) {
-          throw new Error('Unexpected statement format: missing statement object');
-        }
+      if (!statement) {
+        throw new Error('Unexpected statement format: missing statement object');
+      }
 
-        return {
-          statementBalance: (statement.statementBalance as number) ?? null,
-          creditLimit: (statement.creditLimit as number) ?? null,
-          statementClosingDate: (statement.statementClosingDate as string) || closingDate,
-          minPaymentDue: (statement.minPaymentDue as number) ?? null,
-          minPaymentDueDate: (statement.minPaymentDueDate as string) || null,
-          nextStatementClosingDate: (statement.nextStatementClosingDate as string) || null,
-          transactions: (statement.accountTransactions || []) as MbnaRawTransaction[],
-          raw: data,
-        };
-      });
+      return {
+        statementBalance: (statement.statementBalance as number) ?? null,
+        creditLimit: (statement.creditLimit as number) ?? null,
+        statementClosingDate: (statement.statementClosingDate as string) || closingDate,
+        minPaymentDue: (statement.minPaymentDue as number) ?? null,
+        minPaymentDueDate: (statement.minPaymentDueDate as string) || null,
+        nextStatementClosingDate: (statement.nextStatementClosingDate as string) || null,
+        transactions: (statement.accountTransactions || []) as MbnaRawTransaction[],
+        raw: data,
+      };
     },
 
     /**
-     * Fetch all transactions for an account within a date range.
-     *
-     * Combines current billing cycle transactions (from snapshot) with
-     * historical statement transactions. Iterates through past billing
-     * cycles until all transactions within the requested date range
-     * are collected.
+     * Fetch all transactions for an account within a date range: those of the
+     * current billing cycle, which come with the snapshot, and those of every
+     * statement that closed in the range.
      */
     async getTransactions(
       accountId: string,
       startDate: string,
+      snapshot: Record<string, unknown>,
       { onProgress }: GetTransactionsOptions = {},
     ): Promise<MbnaTransactionResult> {
       if (!accountId) {
         throw new Error('Account ID is required');
       }
+      const currentCycle = readCurrentCycle(snapshot);
 
-      // Step 1: Get current cycle transactions
-      const currentCycle = await this.getCurrentCycleTransactions(accountId);
-
-      // Step 2: Get closing dates for historical statements
       let closingDates: string[];
       try {
         closingDates = await this.getClosingDates(accountId);
       } catch (_error) {
-        // Closing dates unavailable — return only the current cycle, flagged as
-        // incomplete so pending reconciliation does not read the missing
-        // statement history as a batch of cancellations.
-        return {
-          currentCycle,
-          statements: [],
-          allSettled: [...currentCycle.settled],
-          allPending: [...currentCycle.pending],
-          complete: false,
-        };
+        return combineTransactions(currentCycle, null, startDate);
       }
 
-      // Step 3: Filter closing dates to those relevant for the requested range
       const relevantDates = startDate ? closingDates.filter((date) => date >= startDate) : closingDates;
-
-      // Step 4: Fetch each relevant statement
       const statements = await mapInParallel(
         relevantDates,
         async (closingDate, index): Promise<MbnaStatementSummary> => {
@@ -424,41 +421,7 @@ export function createApi(httpClient: HttpClient, _auth: unknown): MbnaApiClient
           };
         },
       );
-
-      // Step 5: Merge all settled transactions and deduplicate by referenceNumber
-      const seenRefs = new Set<string>();
-      const allSettled: MbnaRawTransaction[] = [];
-
-      // Add current cycle settled transactions first (most recent)
-      for (const tx of currentCycle.settled) {
-        if (tx.referenceNumber && tx.referenceNumber !== 'TEMP' && !seenRefs.has(tx.referenceNumber)) {
-          seenRefs.add(tx.referenceNumber);
-          allSettled.push(tx);
-        }
-      }
-
-      // Add historical statement transactions
-      for (const statement of statements) {
-        for (const tx of statement.transactions) {
-          if (tx.referenceNumber && tx.referenceNumber !== 'TEMP' && !seenRefs.has(tx.referenceNumber)) {
-            seenRefs.add(tx.referenceNumber);
-            allSettled.push(tx);
-          }
-        }
-      }
-
-      // Filter by startDate if provided
-      const filteredSettled = startDate
-        ? allSettled.filter((tx) => (tx.transactionDate || tx.postingDate || '') >= startDate)
-        : allSettled;
-
-      return {
-        currentCycle,
-        statements,
-        allSettled: filteredSettled,
-        allPending: [...currentCycle.pending],
-        complete: true,
-      };
+      return combineTransactions(currentCycle, statements, startDate);
     },
   };
 }

@@ -1,10 +1,10 @@
 /** Neo Financial GraphQL API client. */
 
 import type { HttpClient } from '../../../core/httpClient';
-import { extendReadCache, readOnce } from '../../../core/readCache';
 import { debugLog, formatDate } from '../../../core/utils';
 import { extractResponseErrorDetail, parseJsonBody, unwrapGraphQLData } from '../../../core/httpResponse';
 import { getDepositProductInfo, SUPPORTED_DEPOSIT_CATEGORIES } from '../accountTypes';
+import type { NeoAccount, NeoAccountType, NeoTransaction } from './types';
 
 const API_URL = 'https://api.production.neofinancial.com/graphql';
 const REQUEST_HEADERS = {
@@ -12,27 +12,6 @@ const REQUEST_HEADERS = {
   'Content-Type': 'application/json',
   'x-client-locale': 'en-CA',
 };
-
-type NeoAccountType = 'credit' | 'depository';
-
-export interface NeoAccount extends Record<string, unknown> {
-  accountId: string;
-  accountType: NeoAccountType;
-  accountSubtype: 'credit_card' | 'checking' | 'savings';
-  category: string;
-  productName: string;
-  displayName: string;
-}
-
-export interface NeoTransaction extends Record<string, unknown> {
-  id: string;
-  description: string;
-  type: 'CREDIT' | 'DEBIT';
-  status: string;
-  amountCents: number;
-  authorizationProcessedAt?: string;
-  completedAt?: string | null;
-}
 
 interface NeoAccountsResponse {
   user: {
@@ -169,7 +148,8 @@ const SAVINGS_TRANSACTIONS_QUERY = `query NeoSavingsTransactions($id: ObjectID!,
   }
 }`;
 
-function transactionDate(transaction: NeoTransaction): string {
+/** The local day of a transaction */
+export function transactionDate(transaction: NeoTransaction): string {
   const timestamp = transaction.authorizationProcessedAt || transaction.completedAt;
   if (!timestamp) {
     throw new Error('Neo transaction is missing its activity date');
@@ -275,35 +255,27 @@ export function createApi(httpClient: HttpClient, _auth: unknown): NeoApiClient 
     endDate: string,
     fetchPage: (id: string, cursor: string | null) => Promise<NeoTransactionPage>,
   ): Promise<NeoTransaction[]> {
-    const state = await extendReadCache(
-      `neo:transactions:${accountId}`,
-      () => ({
-        items: [] as NeoTransaction[],
-        cursor: null as string | null,
-        oldestDate: null as string | null,
-        done: false,
-      }),
-      async (cached) => {
-        while (!cached.done && (startDate === null || cached.oldestDate === null || cached.oldestDate >= startDate)) {
-          const page = await fetchPage(accountId, cached.cursor);
-          for (const transaction of page.results) {
-            transactionDate(transaction);
-            cached.items.push(transaction);
-          }
+    const items: NeoTransaction[] = [];
+    let cursor: string | null = null;
+    let oldestDate: string | null = null;
+    let hasMore = true;
+    while (hasMore && (startDate === null || oldestDate === null || oldestDate >= startDate)) {
+      const page = await fetchPage(accountId, cursor);
+      // A row without a day is an error, whichever page it is on
+      page.results.forEach(transactionDate);
+      items.push(...page.results);
 
-          const lastTransaction = page.results.at(-1);
-          if (lastTransaction) cached.oldestDate = transactionDate(lastTransaction);
+      const lastTransaction = page.results.at(-1);
+      if (lastTransaction) oldestDate = transactionDate(lastTransaction);
 
-          if (page.hasNextPage && !page.primaryCursor.cursor) {
-            throw new Error('Neo transaction pagination is missing its next cursor');
-          }
-          cached.cursor = page.primaryCursor.cursor;
-          cached.done = !page.hasNextPage;
-        }
-      },
-    );
+      if (page.hasNextPage && !page.primaryCursor.cursor) {
+        throw new Error('Neo transaction pagination is missing its next cursor');
+      }
+      cursor = page.primaryCursor.cursor;
+      hasMore = page.hasNextPage;
+    }
 
-    return state.items.filter((transaction) => {
+    return items.filter((transaction) => {
       const date = transactionDate(transaction);
       return date <= endDate && (!startDate || date >= startDate);
     });
@@ -358,42 +330,38 @@ export function createApi(httpClient: HttpClient, _auth: unknown): NeoApiClient 
     getAccounts,
     getAccountsSummary: getAccounts,
 
-    getBalance(accountId: string): Promise<{ currentBalance: number; currency: string }> {
-      return readOnce(`neo:balance:${accountId}`, async () => {
-        if (accountTypeFor(accountId) === 'credit') {
-          const data = await query<NeoCreditBalanceResponse>('NeoCreditBalance', CREDIT_BALANCE_QUERY, {
-            id: accountId,
-          });
-          const balance = data.user.creditAccount?.balances.totalCreditBalanceCents;
-          if (balance === undefined) {
-            throw new Error('Neo credit account balance was not returned');
-          }
-          return { currentBalance: balance / 100, currency: 'CAD' };
-        }
-
-        const data = await query<NeoSavingsBalanceResponse>('NeoSavingsBalance', SAVINGS_BALANCE_QUERY, {
+    async getBalance(accountId: string): Promise<{ currentBalance: number; currency: string }> {
+      if (accountTypeFor(accountId) === 'credit') {
+        const data = await query<NeoCreditBalanceResponse>('NeoCreditBalance', CREDIT_BALANCE_QUERY, {
           id: accountId,
         });
-        const balance = data.user.savingsAccount?.balances.currentBalanceCents;
+        const balance = data.user.creditAccount?.balances.totalCreditBalanceCents;
         if (balance === undefined) {
-          throw new Error('Neo savings account balance was not returned');
+          throw new Error('Neo credit account balance was not returned');
         }
         return { currentBalance: balance / 100, currency: 'CAD' };
+      }
+
+      const data = await query<NeoSavingsBalanceResponse>('NeoSavingsBalance', SAVINGS_BALANCE_QUERY, {
+        id: accountId,
       });
+      const balance = data.user.savingsAccount?.balances.currentBalanceCents;
+      if (balance === undefined) {
+        throw new Error('Neo savings account balance was not returned');
+      }
+      return { currentBalance: balance / 100, currency: 'CAD' };
     },
 
-    getCreditLimit(accountId: string): Promise<number | null> {
-      return readOnce(`neo:credit-limit:${accountId}`, async () => {
-        if (accountTypeFor(accountId) !== 'credit') {
-          return null;
-        }
-        const data = await query<NeoCreditLimitResponse>('NeoCreditLimit', CREDIT_LIMIT_QUERY, { id: accountId });
-        const limit = data.user.creditAccount?.creditLimitCents;
-        if (limit === undefined) {
-          throw new Error('Neo credit limit was not returned');
-        }
-        return limit / 100;
-      });
+    async getCreditLimit(accountId: string): Promise<number | null> {
+      if (accountTypeFor(accountId) !== 'credit') {
+        return null;
+      }
+      const data = await query<NeoCreditLimitResponse>('NeoCreditLimit', CREDIT_LIMIT_QUERY, { id: accountId });
+      const limit = data.user.creditAccount?.creditLimitCents;
+      if (limit === undefined) {
+        throw new Error('Neo credit limit was not returned');
+      }
+      return limit / 100;
     },
 
     async getTransactions(accountId: string, startDate: string | null, endDate: string): Promise<NeoTransaction[]> {

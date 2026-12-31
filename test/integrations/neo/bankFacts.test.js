@@ -1,6 +1,8 @@
-import bankFacts from '../../../src/integrations/neo/sinks/fistful/bankFacts';
+import source from '../../../src/integrations/neo/source/accountSource';
+import { useSource } from '../../helpers/accountSource';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
 
+const bankFacts = useSource(source);
 const row = (over = {}) => ({
   id: 'n-1',
   status: 'CONFIRMED',
@@ -81,10 +83,10 @@ describe('Neo for Fistful', () => {
     expect((await bankFacts.read(api, 'a', '2026-03')).balances[0].points[0].amount).toBe('20');
   });
 
-  it('leaves out what was declined, and reads everything without a month', async () => {
+  it('leaves out what was declined', async () => {
     rows = [row(), row({ id: 'n-2', status: 'DECLINED' })];
-    const facts = await bankFacts.read(api, 'a');
-    expect(facts).toMatchObject({ from: '2019-01', complete: true, skipped: [] });
+    const facts = await bankFacts.read(api, 'a', '2026-03');
+    expect(facts).toMatchObject({ from: '2026-03', complete: true, skipped: [] });
     expect(facts.transactions).toHaveLength(1);
     expect(facts.balances[0].points).toEqual([{ date: '2026-03-15', amount: '-20', limit: '500' }]);
   });
