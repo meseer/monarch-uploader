@@ -8,7 +8,7 @@ import type { HistoryTransaction } from '../../api/monarchHistory';
 import { createTagger, fromHex } from '../../core/locking';
 import { mapInParallel } from '../../core/parallel';
 import { debugLog, getTodayLocal } from '../../core/utils';
-import type { AccountFacts } from '../fistfulUploads/bankFacts';
+import type { AccountFacts } from '../../integrations/accountFacts';
 import type { UploadKeys } from '../fistfulUploads/sealedRows';
 import { openSync } from '../fistfulUploads/sendAccount';
 import { getMigrated, getUploadKeys, storeMigrated } from '../fistfulUploads/uploadKeys';

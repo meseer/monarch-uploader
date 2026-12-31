@@ -16,7 +16,7 @@ import {
   type BankAccount,
   type RowWithoutId,
   type SkippedRow,
-} from '../../../services/fistfulUploads/bankFacts';
+} from '../../accountFacts';
 import { isPendingActivity, toActivityDay, type CutActivities } from './activities';
 import type { CanadaLifeAccount, CanadaLifeActivity } from './types';
 

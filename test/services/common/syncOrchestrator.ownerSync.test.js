@@ -10,7 +10,7 @@
  *    push attribution a whole sync later.
  */
 
-import { syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { syncAccount } from '../../helpers/syncAccount';
 
 vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),

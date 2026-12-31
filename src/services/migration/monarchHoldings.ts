@@ -4,8 +4,8 @@
  */
 
 import monarchApi from '../../api/monarch';
-import { toDecimal, type Holdings, type Position, type Security } from '../fistfulUploads/bankFacts';
-import { cashPosition, readHoldings, toPosition } from '../fistfulUploads/holdings';
+import { toDecimal, type Holdings, type Position, type Security } from '../../integrations/accountFacts';
+import { cashPosition, readHoldings, toPosition } from '../../integrations/holdingFacts';
 import type { MonarchAccountFacts } from './monarchAccounts';
 
 const SECURITY_TYPES: Record<string, Security['type']> = {

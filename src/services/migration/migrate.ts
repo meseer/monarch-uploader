@@ -15,7 +15,7 @@ import {
   type Balances,
   type BankTransaction,
   type SkippedRow,
-} from '../fistfulUploads/bankFacts';
+} from '../../integrations/accountFacts';
 import { split } from '../fistfulUploads/sendAccount';
 import { createSealer, type Sealer, type UploadKeys } from '../fistfulUploads/sealedRows';
 import { getMigrated, getUploadKeys, storeMigrated, type MigratedAccount } from '../fistfulUploads/uploadKeys';

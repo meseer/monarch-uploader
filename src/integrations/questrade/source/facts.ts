@@ -23,8 +23,8 @@ import {
   type Position,
   type SkippedRow,
   type TransactionKind,
-} from '../../../services/fistfulUploads/bankFacts';
-import { cashPosition, readHoldings, toPosition } from '../../../services/fistfulUploads/holdings';
+} from '../../accountFacts';
+import { cashPosition, readHoldings, toPosition } from '../../holdingFacts';
 import { readCash, readTotal } from './balances';
 import { QuestradeAuthError } from './errors';
 import { cleanString } from './text';

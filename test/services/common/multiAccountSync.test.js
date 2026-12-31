@@ -4,7 +4,9 @@ import { syncAccountsTogether } from '../../../src/services/common/multiAccountS
 import { prepareAccountForSync, syncAccount } from '../../../src/services/common/syncOrchestrator';
 import { closeAccountWithProgress, reportClosures } from '../../../src/services/common/accountClosure';
 import { showProgressDialog } from '../../../src/ui/components/progressDialog';
-import { isSentToFistful, sendAccountWithProgress } from '../../../src/services/fistfulUploads/sendStep';
+import { getUploadKeys, isFollowed } from '../../../src/services/fistfulUploads/uploadKeys';
+import { openMonarchAccount } from '../../../src/services/migration/monarchSource';
+import { fistfulSink } from '../../../src/sinks/fistful/accountSink';
 import { sendChangedAccounts } from '../../../src/services/migration/followMonarch';
 import { shareSyncOutcome } from '../../../src/services/syncReport';
 import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../../src/ui/components/fistfulOffer';
@@ -27,10 +29,14 @@ vi.mock('../../../src/ui/components/setupCopy', () => ({
   openSetupBeforeSync: vi.fn(() => Promise.resolve(true)),
   saveSetupAfterSync: vi.fn(async () => {}),
 }));
-vi.mock('../../../src/services/fistfulUploads/sendStep', () => ({
-  isSentToFistful: vi.fn(() => false),
-  sendAccountWithProgress: vi.fn(async () => {}),
+vi.mock('../../../src/services/fistfulUploads/uploadKeys', () => ({
+  getUploadKeys: vi.fn(() => null),
+  isFollowed: vi.fn(() => false),
 }));
+vi.mock('../../../src/sinks/fistful/accountSink', () => ({
+  fistfulSink: { step: { key: 'fistful' }, open: vi.fn(async () => null), describeProblem: ({ message }) => message },
+}));
+vi.mock('../../../src/services/migration/monarchSource', () => ({ openMonarchAccount: vi.fn(async () => null) }));
 vi.mock('../../../src/services/migration/followMonarch', () => ({ sendChangedAccounts: vi.fn(async () => false) }));
 vi.mock('../../../src/services/syncReport', () => ({
   shareSyncOutcome: vi.fn(async () => {}),
@@ -68,11 +74,12 @@ function mockDialog() {
   return dialog;
 }
 
-const run = (accounts, closures, hooks = {}, source = undefined) =>
+const SOURCE = { open: () => ({}) };
+const run = (accounts, closures, source = SOURCE) =>
   syncAccountsTogether({
     integrationId: 'test',
     manifest,
-    hooks,
+    hooks: {},
     source,
     api: {},
     accounts,
@@ -99,37 +106,60 @@ describe('syncAccountsTogether', () => {
   });
 
   describe('transactions to Fistful as well', () => {
-    const bankFacts = { describeAccount: vi.fn(), read: vi.fn() };
-    const sent = () => sendAccountWithProgress.mock.calls.map(([, , { accountId }]) => accountId);
+    const send = vi.fn(async () => 'Up to date');
+    const load = vi.fn(async (from) => ({ rows: () => ({}), toFacts: async () => `facts from ${from}` }));
+    const source = {
+      open: vi.fn(() => ({ describe: async () => ({ name: 'A' }), load })),
+    };
+    const fistfulSteps = () =>
+      dialog.updateStepStatus.mock.calls.filter(([, step]) => step === 'fistful').map(([id, , status]) => [id, status]);
+    beforeEach(() => {
+      fistfulSink.open.mockResolvedValue({ from: '2026-02-01', send });
+      getUploadKeys.mockReturnValue({});
+    });
+    afterEach(() => getUploadKeys.mockReturnValue(null));
 
     it('are sent after each account, whatever became of it at Monarch', async () => {
-      isSentToFistful.mockReturnValueOnce(true);
       syncAccount.mockResolvedValueOnce({ success: false, message: 'no', uploadedCount: 0 });
-      await run(accountsToSync('a', 'b'), undefined, { bankFacts });
-      expect(sent()).toEqual(['a', 'b']);
+      await run(accountsToSync('a', 'b'), undefined, source);
+      expect(fistfulSteps()).toEqual([
+        ['a', 'processing'],
+        ['a', 'success'],
+        ['b', 'processing'],
+        ['b', 'success'],
+      ]);
       expect(syncAccount.mock.calls.every(([params]) => params.sendsToFistful)).toBe(true);
     });
 
-    it('come from what was loaded for Monarch when the institution has a source', async () => {
-      const load = vi.fn(async () => ({ toFacts: async () => 'facts' }));
-      const source = { open: vi.fn(() => ({ load })) };
-      const start = () => run(accountsToSync('a'), undefined, {}, source);
+    it('come from what was loaded for Monarch', async () => {
       syncAccount.mockImplementationOnce(async (params) => {
         await params.load('2026-03-01', { onProgress: () => {} });
         return { success: true, message: 'ok', uploadedCount: 0 };
       });
-      await start();
+      await run(accountsToSync('a'), undefined, source);
       expect(source.open.mock.calls[0][1]).toMatchObject({ accountId: 'a' });
-      expect(load).toHaveBeenCalledTimes(1);
-      expect(sent()).toEqual([]);
+      expect(load.mock.calls.map(([from]) => from)).toEqual(['2026-02-01']);
+      expect(send).toHaveBeenCalledExactlyOnceWith('facts from 2026-02-01');
+    });
+
+    it('come with what the user made of them, for an account that is followed at Monarch', async () => {
+      isFollowed.mockReturnValueOnce(true);
+      openMonarchAccount.mockResolvedValueOnce({
+        describe: async () => ({ name: 'A at Monarch' }),
+        load: async () => ({ toFacts: async () => 'categories' }),
+      });
+      await run(accountsToSync('a'), undefined, source);
+      expect(openMonarchAccount).toHaveBeenCalledWith('m-a');
+      expect(send.mock.calls.flat()).toEqual(['facts from 2026-02-01', 'categories']);
     });
 
     it('stay where they are when it is off, or the sync was cancelled', async () => {
-      await run(accountsToSync('a'), undefined, { bankFacts });
-      isSentToFistful.mockReturnValueOnce(true);
+      getUploadKeys.mockReturnValue(null);
+      await run(accountsToSync('a'), undefined, source);
+      getUploadKeys.mockReturnValue({});
       dialog.isCancelled.mockReturnValueOnce(false).mockReturnValue(true);
-      await run(accountsToSync('a'), undefined, { bankFacts });
-      expect(sent()).toEqual([]);
+      await run(accountsToSync('a'), undefined, source);
+      expect(send).not.toHaveBeenCalled();
     });
   });
 
@@ -365,6 +395,7 @@ describe('syncAccountsTogether', () => {
       integrationId: 'test',
       manifest,
       hooks: {},
+      source: SOURCE,
       api: {},
       accounts: accountsToSync('a', 'b'),
       startDate: '2024-06-01',
@@ -406,6 +437,7 @@ describe('syncAccountsTogether', () => {
         uiExtensions: { showSkippedAccounts: true },
       },
       hooks: {},
+      source: SOURCE,
       api: {},
       accounts: accountsToSync('a', 'b'),
     });

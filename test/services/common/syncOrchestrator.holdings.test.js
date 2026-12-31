@@ -4,7 +4,7 @@
  * declare holdings and supply the hooks.
  */
 
-import { syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { syncAccount } from '../../helpers/syncAccount';
 import accountService from '../../../src/services/common/accountService';
 import { executeBalanceUploadStep } from '../../../src/services/common/balanceUpload';
 import { executeHoldingsStep } from '../../../src/services/common/holdingsStep';

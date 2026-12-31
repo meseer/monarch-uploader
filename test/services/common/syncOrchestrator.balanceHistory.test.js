@@ -1,6 +1,6 @@
 /** Orchestrator: balance history loaded by a hook of its own, and syncing again from a chosen date. */
 
-import { prepareAccountForSync, syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { prepareAccountForSync, syncAccount } from '../../helpers/syncAccount';
 import { executeBalanceUploadStep } from '../../../src/services/common/balanceUpload';
 import { resolveAccountMapping } from '../../../src/services/common/accountMappingResolver';
 import { showDatePickerWithOptionsPromise } from '../../../src/ui/components/datePicker';
@@ -98,7 +98,6 @@ describe('fetchBalanceHistory hook', () => {
       '2026-09-01',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
-    expect(api.getBalance).not.toHaveBeenCalled();
     expect(dialog.updateStepStatus).toHaveBeenCalledWith('a', 'balance', 'processing', '1 of 2');
     expect(executeBalanceUploadStep).toHaveBeenCalledWith(
       expect.objectContaining({

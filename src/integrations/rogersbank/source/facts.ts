@@ -16,7 +16,7 @@ import {
   type BankTransaction,
   type SkippedRow,
   type TransactionKind,
-} from '../../../services/fistfulUploads/bankFacts';
+} from '../../accountFacts';
 import type { RogersAccountDetails } from './api';
 import { getPendingIdFields, type RogersRawTransaction, type SeparatedActivities } from './transactions';
 

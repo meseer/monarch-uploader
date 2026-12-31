@@ -14,7 +14,7 @@
  * passes proves the real deletion path was exercised rather than a mock of it.
  */
 
-import { syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { syncAccount } from '../../helpers/syncAccount';
 
 vi.mock('../../../src/core/utils', () => ({
   debugLog: vi.fn(),

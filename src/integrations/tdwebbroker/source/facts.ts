@@ -17,8 +17,8 @@ import {
   type Decimal,
   type Position,
   type RowWithoutId,
-} from '../../../services/fistfulUploads/bankFacts';
-import { cashPosition, readHoldings, toPosition } from '../../../services/fistfulUploads/holdings';
+} from '../../accountFacts';
+import { cashPosition, readHoldings, toPosition } from '../../holdingFacts';
 import type { TdBalanceSnapshot, TdBalanceTrend } from './api';
 import { addDays, earliestActivityDate, tdDate } from './dates';
 import type { TdAccount, TdActivityRecord, TdOpenOrder, TdPositionsSnapshot } from './types';

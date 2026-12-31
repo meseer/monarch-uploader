@@ -665,8 +665,8 @@ When migrating from legacy storage to consolidated:
 
 All new integrations MUST follow the modular pattern in `src/integrations/{name}/`:
 - `manifest.ts` — single source of truth for capabilities, storage keys, settings, branding, and account defaults
-- `source/` — institution-specific auth (`auth.ts`), API client (`api.ts`), and UI injection config (`injectionPoint.ts`)
-- `sinks/monarch/` — Monarch transformation and `SyncHooks` (`syncHooks.ts`)
+- `source/` — institution-specific auth (`auth.ts`), API client (`api.ts`), loading an account for all sinks (`accountSource.ts`, `facts.ts`), and UI injection config (`injectionPoint.ts`)
+- `sinks/monarch/` — Monarch transformation and `SyncHooks` (`syncHooks.ts`). It never asks the institution for anything ([ADR-021](docs/decisions/021-load-once-and-give-to-every-sink.md))
 
 Follow the `add-integration` procedure in `.agents/skills/add-integration/SKILL.md` (symlinked at `.claude/skills/` for Claude Code). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping. [`docs/runbooks/adding-a-new-integration.md`](docs/runbooks/adding-a-new-integration.md) is the source of truth for conventions and code. See `src/integrations/mbna/`, `src/integrations/pcfinancial/`, `src/integrations/neo/` and `src/integrations/ia/` for reference implementations.
 
@@ -678,8 +678,9 @@ Follow the `add-integration` procedure in `.agents/skills/add-integration/SKILL.
 - [ ] Confirm transaction and account IDs survive logging out and back in
 - [ ] Get credentials in order of preference: page `sessionStorage`/`localStorage`, then cookies (readable, or `HttpOnly` sent by the browser), then in-memory capture; never store them ([ADR-010](docs/decisions/010-credentials-are-never-stored.md))
 - [ ] Minimize required request headers by elimination
-- [ ] Create `src/integrations/{name}/` (`manifest.ts`, `source/auth.ts`, `source/api.ts`, `source/injectionPoint.ts`, `sinks/monarch/syncHooks.ts`, `sinks/monarch/index.ts`, `index.ts`)
-- [ ] Add `sinks/fistful/bankFacts.ts` with a `BankFactsReader` and its tests (`bankFacts.test.js`), or set `bankFacts: null` in `syncHooks` to leave the institution out on purpose ([ADR-017](docs/decisions/017-transactions-to-fistful-as-well.md))
+- [ ] Create `src/integrations/{name}/` (`manifest.ts`, `source/auth.ts`, `source/api.ts`, `source/accountSource.ts`, `source/facts.ts`, `source/injectionPoint.ts`, `sinks/monarch/syncHooks.ts`, `sinks/monarch/index.ts`, `index.ts`)
+- [ ] Write `source/accountSource.ts` and `source/facts.ts`: the account is loaded once and given to every sink, and no sink asks the institution ([ADR-021](docs/decisions/021-load-once-and-give-to-every-sink.md))
+- [ ] Add the institution to `test/integrations/recordedSyncs/banks/`
 - [ ] Register in `src/integrations/index.ts` (and do **NOT** touch `src/core/config.ts`, `src/core/integrationCapabilities.ts`, or `src/ui/components/settingsModal.ts`)
 - [ ] Add `@match`, `@connect`, and `@description` in `src/userscript-metadata.cjs`
 - [ ] Add unit tests under `test/integrations/{name}/` (`manifest.test.js`, `auth.test.js`, `api.test.js`, `syncHooks.test.js`)

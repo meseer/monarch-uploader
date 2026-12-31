@@ -1,4 +1,4 @@
-import { readFromInstitution, readHeld } from '../../../src/services/common/accountReads';
+import { readHeld } from '../../../src/services/common/accountReads';
 
 const callbacks = { onProgress: () => {} };
 const rows = (from) => ({ settled: [from], pending: [], metadata: {} });
@@ -55,10 +55,4 @@ describe('the balance history', () => {
     expect(await read({})).toBeNull();
     expect(await read({ balance: () => null }, { rebuildBalances })).toBeNull();
   });
-});
-
-it('has no details for an institution that is still asked by the hooks', async () => {
-  const reads = readFromInstitution({}, {}, 'a');
-  await reads.load('2026-03-01', callbacks);
-  expect(await reads.readDetails('a row')).toBeNull();
 });

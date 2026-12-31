@@ -1,15 +1,14 @@
 /**
  * Account Reads
  *
- * What the sync to Monarch takes from the institution. It comes from the data
- * that is held for all sinks, or, for institutions without an `AccountSource`
- * yet, from the hooks that ask the institution themselves (ADR-021).
+ * What the sync to Monarch takes from the data that is held for all sinks
+ * (ADR-021), with what only Monarch needs.
  *
  * @module services/common/accountReads
  */
 
 import { hold, type AccountData, type SourceRows } from '../../integrations/accountSource';
-import type { IntegrationApi, PartialPositions, SyncCallbacks, SyncHooks } from '../../integrations/types';
+import type { PartialPositions, SyncCallbacks, SyncHooks } from '../../integrations/types';
 
 export type LoadAccount = (from: string, callbacks: SyncCallbacks) => Promise<AccountData>;
 
@@ -62,14 +61,3 @@ export function readHeld(load: LoadAccount, hooks: SyncHooks, accountId: string)
     readDetails,
   };
 }
-
-export const readFromInstitution = (api: IntegrationApi, hooks: SyncHooks, accountId: string): AccountReads => ({
-  load: async () => {},
-  rows: async (from, callbacks) => hooks.fetchTransactions!(api, accountId, from, callbacks),
-  balance: async () => (await api.getBalance!(accountId)).currentBalance as number | null,
-  creditLimit: async () => api.getCreditLimit!(accountId),
-  balanceHistory: async (from, callbacks) =>
-    (await hooks.fetchBalanceHistory?.(api, accountId, from, callbacks)) ?? null,
-  positions: async () => (await hooks.fetchPositions?.(api, accountId)) ?? null,
-  readDetails: async () => null,
-});

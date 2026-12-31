@@ -7,7 +7,7 @@
  * back so the next sync fetches them again.
  */
 
-import { syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { syncAccount } from '../../helpers/syncAccount';
 import accountService from '../../../src/services/common/accountService';
 import { uploadTransactionsAndSaveRefs } from '../../../src/services/common/transactionUpload';
 import { executeBalanceUploadStep } from '../../../src/services/common/balanceUpload';

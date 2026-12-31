@@ -1,7 +1,8 @@
 /**
  * Read cache
  *
- * Several steps and accounts of one sync need the same data. While
+ * Some answers cover several accounts of one sync, such as the list of all of them.
+ * What belongs to one account is held by the sync itself instead (ADR-021). While
  * `withReadCache` runs, `readOnce` asks for it once and shares the answer.
  * Everything is forgotten when the sync ends, and nothing is stored. Outside
  * `withReadCache`, `readOnce` always loads.
@@ -50,25 +51,4 @@ export async function readOnce<T>(
     if (cache.get(key) === loading) cache.delete(key);
     throw error;
   }
-}
-
-/**
- * A paginated value built up across calls during one sync, such as a
- * newest-first transaction list. Later calls that need older items continue
- * from the page where the earlier call stopped instead of starting over.
- *
- * Calls for the same key are serialized so concurrent readers never fetch the
- * same page twice. If a page fails, pages already fetched stay kept and the
- * next call resumes from the failed page.
- */
-export async function extendReadCache<S>(
-  key: string,
-  create: () => S,
-  extend: (state: S) => Promise<void>,
-): Promise<S> {
-  const slot = await readOnce(key, async () => ({ state: create(), pending: Promise.resolve() }));
-  const run = slot.pending.catch(() => undefined).then(() => extend(slot.state));
-  slot.pending = run;
-  await run;
-  return slot.state;
 }

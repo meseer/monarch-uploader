@@ -1,6 +1,6 @@
 /** Orchestrator: options an integration can turn on for account types, changing IDs and details of new transactions. */
 
-import { syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { syncAccount } from '../../helpers/syncAccount';
 import monarchApi from '../../../src/api/monarch';
 import accountService from '../../../src/services/common/accountService';
 import { executeHoldingsStep } from '../../../src/services/common/holdingsStep';
@@ -122,7 +122,7 @@ describe('capabilitiesForAccount', () => {
     expect(manifest.capabilitiesForAccount).toHaveBeenCalledWith({ accountId: 'a' });
     expect(dialog.initSteps.mock.calls[0][1].map(({ key }) => key)).toEqual(['balance', 'transactions']);
     expect(lastStatus('transactions')).toEqual(['skipped', 'Unsupported account type: X']);
-    expect(hooks.fetchTransactions).not.toHaveBeenCalled();
+    expect(monarchApi.uploadTransactions).not.toHaveBeenCalled();
     expect(executeHoldingsStep).not.toHaveBeenCalled();
     expect(monarchApi.uploadBalance).toHaveBeenCalledTimes(1);
   });
@@ -154,7 +154,7 @@ describe('enrichTransactions', () => {
   });
 
   it('gets only the new transactions, and what it returns is uploaded', async () => {
-    hooks.enrichTransactions = vi.fn(async (_api, _id, transactions, { onProgress }) => {
+    hooks.enrichTransactions = vi.fn(async (_id, transactions, { onProgress }) => {
       onProgress('Loading details...');
       return transactions.map((tx) => ({ ...tx, memo: 'Extra detail' }));
     });
@@ -162,7 +162,6 @@ describe('enrichTransactions', () => {
     await run();
 
     expect(hooks.enrichTransactions).toHaveBeenCalledWith(
-      api,
       'a',
       [expect.objectContaining({ id: 't-2' })],
       expect.any(Object),

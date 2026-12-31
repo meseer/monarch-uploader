@@ -1,7 +1,7 @@
 # Adding a New Integration — Optional Stages
 
 > **Status:** Active  
-> **Updated:** 2026-12-08  
+> **Updated:** 2026-12-31  
 > **Author:** @meseer  
 > **Note:** Stages 7–9 of [Adding a New Integration](adding-a-new-integration.md), split out to keep the runbook readable. Do Stages 0–6 first.  
 
@@ -86,6 +86,7 @@ buildBalanceHistory({ currentBalance, metadata, fromDate, invertBalance }) {
   return invertBalance ? rawHistory : formatBalanceHistoryForMonarch(rawHistory);
 },
 
+// In the source, `source/accountSource.ts`:
 async suggestStartDate(api, accountId) {
   try {
     const closingDates = await api.getClosingDates(accountId); // sorted newest first
@@ -103,24 +104,20 @@ async suggestStartDate(api, accountId) {
 },
 ```
 
-Also update `fetchTransactions` to return statement data in `metadata`:
+Also return the statement data in the `metadata` of the source's `rows()`, cut to the same days:
 
 ```js
-async fetchTransactions(api, accountId, fromDate, { onProgress }) {
-  onProgress('Fetching transactions...');
-  const result = await api.getTransactions(accountId, fromDate, {
-    onProgress: (current, total) => onProgress(`Loading statement ${current}/${total}...`),
-  });
+rows(from) {
+  const { allSettled, allPending, statements, currentCycle } = list();
   return {
-    settled: result.allSettled,
-    pending: result.allPending,
-    metadata: {
-      statements: result.statements || [],
-      currentCycle: result.currentCycle || null,
-    },
+    settled: allSettled.filter((tx) => tx.transactionDate >= from),
+    pending: allPending,
+    metadata: { statements: statementsFrom(statements, from), currentCycle },
   };
 },
 ```
+
+When the institution has the history itself, give the source a `balanceHistory(from)` instead, and no hook is needed. When only the Monarch sink knows where a rebuilt history starts, use the hook `rebuildBalances` (Wealthsimple's credit cards).
 
 ### 7.5 Hook parameters and the cash-flow pattern
 
@@ -192,7 +189,7 @@ settings: [
 
 The orchestrator hashes the fields from `getPendingIdFields` into an ID like `mybank-tx:a1b2c3d4e5f67890`. It is written into the pending row's notes and the dedup store, and reconciliation finds the row by it. **Once released, the key's inputs are frozen**: changing them orphans the IDs already in users' Monarch notes, and an orphaned pending row is deleted as cancelled.
 
-### 8.3 Return pending transactions from `fetchTransactions`
+### 8.3 Return pending transactions from `rows()`
 
 Return raw pending transactions oldest-first alongside the settled ones. Records in an in-between stage (posted but missing the stable settled ID) belong in `pending`, not `invalid`: an invalid row marks the feed incomplete, which skips reconciliation on every sync until it is resolved.
 

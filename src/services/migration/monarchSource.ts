@@ -7,7 +7,7 @@
 import { getHistoryPage, type HistoryTransaction } from '../../api/monarchHistory';
 import { getTodayLocal } from '../../core/utils';
 import type { FactsReader } from '../../integrations/accountSource';
-import type { AccountFacts, BankTransaction, SkippedRow } from '../fistfulUploads/bankFacts';
+import type { AccountFacts, BankTransaction, SkippedRow } from '../../integrations/accountFacts';
 import { describeMonarchAccounts, toBankAccount, type MonarchAccountFacts } from './monarchAccounts';
 import { toMonarchRow } from './monarchRows';
 

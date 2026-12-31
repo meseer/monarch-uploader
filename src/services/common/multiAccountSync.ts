@@ -17,10 +17,8 @@ import { offerMigrationBeforeSync } from '../../ui/components/migrationDialog';
 import { offerSetupCopyBeforeSync, openSetupBeforeSync, saveSetupAfterSync } from '../../ui/components/setupCopy';
 import { ACCOUNT_STATUS } from '../../core/config';
 import type { AccountSource } from '../../integrations/accountSource';
-import type { SyncHooks } from '../../integrations/types';
 import { fistfulSink } from '../../sinks/fistful/accountSink';
-import { isSentToFistful, sendAccountWithProgress } from '../fistfulUploads/sendStep';
-import { isFollowed } from '../fistfulUploads/uploadKeys';
+import { getUploadKeys, isFollowed } from '../fistfulUploads/uploadKeys';
 import { sendChangedAccounts } from '../migration/followMonarch';
 import { openMonarchAccount } from '../migration/monarchSource';
 import { shareSyncOutcome, type SyncProblem } from '../syncReport';
@@ -64,8 +62,8 @@ interface MultiAccountSyncParams {
     uiExtensions?: { showSkippedAccounts?: boolean };
   };
   hooks: unknown;
-  /** Where the accounts come from. Institutions without one still load through `hooks`. */
-  source?: AccountSource | null;
+  /** Where the accounts come from */
+  source: AccountSource;
   api: unknown;
   accounts: AccountToSync[];
   /** Sync every account again from this day (`YYYY-MM-DD`) instead of from its last sync */
@@ -211,8 +209,7 @@ async function runTasks(
     progressDialog.updateProgress(accountId, 'skipped', 'Not listed, left as is'),
   );
 
-  const { bankFacts } = hooks as SyncHooks;
-  const sendsToFistful = isSentToFistful(source ?? bankFacts);
+  const sendsToFistful = getUploadKeys() !== null;
   const closeOutcomes: CloseOutcome[] = [];
   for (const { accountId, accountDisplayName, prepared, closing } of tasks) {
     if (progressDialog.isCancelled()) {
@@ -222,14 +219,12 @@ async function runTasks(
 
     if (prepared) {
       const monarchId = prepared.monarchAccount?.id as string | undefined;
-      const holder =
-        source &&
-        holdAccount(
-          source.open(api as never, { accountId, displayName: accountDisplayName, known: prepared.account }),
-          sendsToFistful ? [fistfulSink] : [],
-          monarchId,
-          monarchId !== undefined && isFollowed(monarchId) ? () => openMonarchAccount(monarchId) : undefined,
-        );
+      const holder = holdAccount(
+        source.open(api as never, { accountId, displayName: accountDisplayName, known: prepared.account }),
+        sendsToFistful ? [fistfulSink] : [],
+        monarchId,
+        monarchId !== undefined && isFollowed(monarchId) ? () => openMonarchAccount(monarchId) : undefined,
+      );
       const outcome = await syncAccount({
         integrationId,
         manifest,
@@ -243,25 +238,16 @@ async function runTasks(
         firstSync: prepared.firstSync,
         finalSync: closing !== undefined,
         sendsToFistful,
-        load: holder ? holder.loadFor : null,
+        load: holder.loadFor,
         progressDialog,
         finalize: false,
       } as Parameters<typeof syncAccount>[0]);
       debugLog(`[${integrationId}] Sync result for ${accountDisplayName}:`, outcome);
       details.transactions += outcome.uploadedCount;
       // Whatever became of the sync to Monarch, and without any effect on it
-      if (holder && !progressDialog.isCancelled()) {
+      if (!progressDialog.isCancelled()) {
         await holder.sendToSinks((step, status, message) =>
           progressDialog.updateStepStatus(accountId, step, status, message),
-        );
-      } else if (bankFacts && sendsToFistful && !progressDialog.isCancelled()) {
-        await sendAccountWithProgress(
-          bankFacts,
-          api,
-          { ...prepared.account, accountId },
-          accountDisplayName,
-          progressDialog.updateStepStatus,
-          monarchId,
         );
       }
 

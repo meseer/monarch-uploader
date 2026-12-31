@@ -15,7 +15,7 @@ import {
   type AccountFacts,
   type RowWithoutId,
   type TransactionKind,
-} from '../../../services/fistfulUploads/bankFacts';
+} from '../../accountFacts';
 import type { InvalidSourceTransaction } from '../../types';
 import type { PcFinancialCurrentDetails, PendingTransactionsResult, PostedTransactionsResult } from './api';
 import { extractUtcTimestamp, shiftDate, toSourceDate } from './transactionValidation';

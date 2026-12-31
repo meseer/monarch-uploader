@@ -1,7 +1,7 @@
 # Adding a New Integration — Step-by-Step Runbook
 
 > **Status:** Active  
-> **Updated:** 2026-12-24  
+> **Updated:** 2026-12-31  
 > **Author:** @meseer  
 
 > **AI agents:** run the `add-integration` skill (`.agents/skills/add-integration/`). It drives discovery in Chrome, the decisions to settle with the user, live UI polish and shipping, and follows this runbook for conventions and code. This runbook stays the source of truth: if the two disagree, fix the skill.
@@ -28,6 +28,8 @@ src/integrations/{name}/
 ├── source/                        # Institution-specific, sink-agnostic
 │   ├── api.ts                     # API client factory
 │   ├── auth.ts                    # Auth/session handler factory
+│   ├── accountSource.ts           # Loads an account once, for every sink
+│   ├── facts.ts                   # The account in the shape that all institutions share
 │   ├── injectionPoint.ts          # UI injection config (selectors, page modes, containerStyle)
 │   └── balanceReconstruction.ts   # (optional) Balance reconstruction logic
 └── sinks/
@@ -362,15 +364,39 @@ export function createAuth(_storage?: StorageAdapter): IntegrationAuth {
 }
 ```
 
-**`src/integrations/{name}/sinks/monarch/syncHooks.ts`** — all required hooks must exist even as stubs:
+**`src/integrations/{name}/source/accountSource.ts`** loads an account once, for every sink ([ADR-021](../decisions/021-load-once-and-give-to-every-sink.md)):
+```ts
+import type { AccountSource } from '../../accountSource';
+
+const source: AccountSource = {
+  open: (_api, { accountId, displayName }) => ({
+    async describe() {
+      return { institution: 'mybank', number: accountId, name: displayName, type: 'other', currency: 'CAD' };
+    },
+    async load(_start, { onProgress }) {
+      onProgress('Fetching...');
+      return {
+        rows: () => ({ settled: [], pending: [], metadata: {} }),
+        balance: () => null,
+        toFacts: async (from) => ({
+          from: from.slice(0, 7),
+          complete: true,
+          transactions: [],
+          balances: [],
+          skipped: [],
+        }),
+      };
+    },
+  }),
+};
+export default source;
+```
+
+**`src/integrations/{name}/sinks/monarch/syncHooks.ts`** has what only Monarch needs, and can't ask the institution for anything. All required hooks must exist even as stubs:
 ```ts
 import type { SyncHooks } from '../../../types';
 
 const syncHooks: SyncHooks = {
-  async fetchTransactions(_api, _accountId, _fromDate, { onProgress }) {
-    onProgress?.('Fetching...');
-    return { settled: [], pending: [], metadata: {} };
-  },
   processTransactions(_settled, _pending, _options) {
     return { settled: [], pending: [] };
   },
@@ -378,7 +404,6 @@ const syncHooks: SyncHooks = {
   getPendingRefId(_tx) { return ''; },
   async resolveCategories(transactions, _accountId) { return transactions; },
   buildTransactionNotes(_tx, _options) { return ''; },
-  bankFacts: null, // until stage 6
 };
 export default syncHooks;
 ```
@@ -398,6 +423,7 @@ export { default as manifest }       from './manifest';
 export { createApi }                 from './source/api';
 export { createAuth }                from './source/auth';
 export { default as injectionPoint } from './source/injectionPoint';
+export { default as source }         from './source/accountSource';
 
 export const monarchMapper = monarchMapperNs;
 export { default as syncHooks }      from './sinks/monarch/syncHooks';
@@ -688,25 +714,21 @@ async getBalance(accountId) {
 },
 ```
 
-The orchestrator calls `api.getBalance(accountId)` directly when `capabilities.hasBalanceHistory` is `true`. No syncHook is needed for balance upload.
+Call it in `load()` of the source, and let `balance()` give what came. `hold()` keeps an error until the balance is needed, so that the other parts still work without it:
 
-### 4.2 Keep syncHooks stubs in place
-
-At this stage `fetchTransactions` still returns empty arrays. The orchestrator skips the transaction step and proceeds to balance upload:
-
-```js
-const syncHooks = {
-  async fetchTransactions(_api, _accountId, _fromDate, { onProgress }) {
-    onProgress('Preparing...');
-    return { settled: [], pending: [], metadata: {} };
-  },
-  processTransactions(settled, pending, _options) { return { settled, pending }; },
-  getSettledRefId(_tx) { return ''; },
-  getPendingRefId(_tx) { return ''; },
-  async resolveCategories(transactions, _accountId) { return transactions; },
-  buildTransactionNotes(_tx, _options) { return ''; },
-};
+```ts
+async load(_start, { onProgress }) {
+  onProgress('Fetching...');
+  const balance = await hold(() => api.getBalance(accountId));
+  return { balance: () => balance().currentBalance, /* the rest as before */ };
+},
 ```
+
+No syncHook is needed for balance upload.
+
+### 4.2 Keep the other stubs in place
+
+At this stage `rows()` still returns empty arrays, and the orchestrator goes on to the balance upload.
 
 Optionally add `{ key: 'invertBalance', default: false }` to `manifest.settings` if users might need to flip the sign.
 
@@ -740,11 +762,9 @@ async getCreditLimit(accountId) {
 },
 ```
 
-The orchestrator's Step 1 calls `api.getCreditLimit(accountId)` automatically. No syncHook needed. If this data comes from the same endpoint as balance, consider consolidating into a single snapshot method to avoid duplicate requests (see MBNA's `getAccountSnapshot()`).
+Call it in `load()` of the source with `hold()`, and return it as `creditLimit`. No syncHook is needed. If this data comes from the same endpoint as the balance, load both with a single snapshot method, so that `load()` asks once (see MBNA's `getAccountSnapshot()`).
 
-When one response holds both the credit limit and the balance, wrap the request in
-`readOnce(key, load)` from `src/core/readCache.ts`. It is then sent once per sync.
-Include the account ID in the key. Nothing is kept after the sync or stored.
+`readOnce(key, load)` from `src/core/readCache.ts` is only for answers that cover several accounts, such as the list of all of them. Nothing is kept after the sync or stored.
 For Monarch's categories, pass `{ reuse: true }` to `getCategoriesAndGroups()`.
 
 ### ✅ Milestone 5 validation
@@ -792,7 +812,7 @@ For paginated endpoints, iterate pages inside this method. For statement-by-stat
 
 **Cursor pagination and late-posting buffers:** When paginating reverse-chronological posted transactions using a continuation token or cursor, do not stop pagination the instant a transaction's date is older than `startDate`. Because transactions often post several days after their original transaction date, subtract a buffer (e.g., 7 days before `startDate`) before stopping pagination early, then filter the returned array to `date >= startDate`.
 
-**Suggesting a default first-sync start date (`suggestStartDate`):** Even when an integration does not implement full balance reconstruction (Stage 7), you can implement `suggestStartDate(api, accountId)` on `syncHooks` if the institution's account details endpoint returns the date the account was opened (e.g., `dateOpened: "2024-03-15"`). Returning `{ date: openedDate, description: 'Account open date' }` pre-populates the date picker on the user's first sync instead of defaulting to 90 days ago.
+**Suggesting a default first-sync start date (`suggestStartDate`):** Even when an integration does not implement full balance reconstruction (Stage 7), you can implement `suggestStartDate(api, accountId)` on the source if the institution's account details endpoint returns the date the account was opened (e.g., `dateOpened: "2024-03-15"`). Returning `{ date: openedDate, description: 'Account open date' }` pre-populates the date picker on the user's first sync instead of defaulting to 90 days ago.
 
 ### 6.3 Create `sinks/monarch/transactions.js`
 
@@ -847,26 +867,42 @@ export async function resolveMybankCategories(transactions, accountId) {
 | Negative = charge, positive = payment | `amount: tx.amount` |
 | Absolute value + debit/credit type field | `amount: tx.type === 'DEBIT' ? -(tx.amount) : tx.amount` |
 
-### 6.4 Wire the syncHooks
+### 6.4 Load the rows in the source
 
-Replace stubs in `sinks/monarch/syncHooks.js`:
+```ts
+async load(start, { onProgress }) {
+  onProgress('Fetching transactions...');
+  const [list, balance] = await Promise.all([
+    hold(() => api.getTransactions(accountId, start)),
+    hold(() => api.getBalance(accountId)),
+  ]);
+  return {
+    rows(from) {
+      const { allSettled, allPending } = list();
+      return {
+        settled: allSettled.filter((tx) => tx.transactionDate >= from),
+        pending: allPending,
+        metadata: {},
+      };
+    },
+    balance: () => balance().currentBalance,
+    toFacts: async (from) => toFacts(accountId, list(), balance(), from),
+  };
+},
+```
+
+A sync loads from the earliest day that any sink needs. So `rows(from)` MUST return exactly what loading from that day would have, `invalid` rows included. `SourceRows` in `src/integrations/accountSource.ts` says what each field means.
+
+What takes requests of its own is loaded when it is needed: `balanceHistory(from)`, `positions()` and `readDetails(what)`. Use `loadOnce()` for those.
+
+### 6.5 Wire the syncHooks
+
+Replace stubs in `sinks/monarch/syncHooks.ts`:
 
 ```js
 import { processMybankTransactions, resolveMybankCategories } from './transactions';
 
 const syncHooks = {
-  async fetchTransactions(api, accountId, fromDate, { onProgress }) {
-    onProgress('Fetching transactions...');
-    const result = await api.getTransactions(accountId, fromDate, {
-      onProgress: (current, total) => onProgress(`Loading statement ${current}/${total}...`),
-    });
-    return {
-      settled: result.allSettled,
-      pending: result.allPending,
-      metadata: {},
-    };
-  },
-
   processTransactions(settled, pending, options) {
     return processMybankTransactions(settled, pending, options);
   },
@@ -897,13 +933,13 @@ export default syncHooks;
 
 **Choosing `getSettledRefId`:** It is called with processed transactions here and, if you add pending support (Stage 8), with raw ones by reconciliation, so read the ID from a field both shapes have. The returned ID is stored in `uploadedTransactions` and compared on every subsequent upload. It must be unique per transaction and stable across fetches **and login sessions** (see [0.5](#05-confirm-ids-are-stable-across-login-sessions)). Use the institution's reference number, transaction ID, or confirmation number; if none is stable, generate one from language-independent fields. Only if that is impossible, set `hasDeduplication: false` in the manifest.
 
-**Invalid rows:** validate each source transaction on its own. Return the ones you can't trust (missing ID, unreadable date or amount, unknown direction) in the optional `invalid` field of `fetchTransactions` instead of throwing: they are skipped, listed in the progress dialog, never marked as uploaded, and `lastSyncDate` is held back so the next sync fetches them again (PC Financial `source/transactionValidation.ts`, iA `rowClassifier.ts`). Never guess a direction.
+**Invalid rows:** validate each source transaction on its own. Return the ones you can't trust (missing ID, unreadable date or amount, unknown direction) in the optional `invalid` field of `rows()` instead of throwing: they are skipped, listed in the progress dialog, never marked as uploaded, and `lastSyncDate` is held back so the next sync fetches them again (PC Financial `source/transactionValidation.ts`, iA `rowClassifier.ts`). Never guess a direction.
 
-### 6.5 Describe the same data without Monarch
+### 6.6 Describe the same data without Monarch
 
-> New institutions load an account once for every sink ([ADR-021](../decisions/021-load-once-and-give-to-every-sink.md)): write an `AccountSource` (`src/integrations/accountSource.ts`) in `source/accountSource.ts`, and export it as `source` from `index.ts`. It replaces `fetchTransactions`, `suggestStartDate` and `bankFacts` in `syncHooks`. Rogers Bank is the example. What follows describes the institutions that have not moved yet.
+Write `toFacts()` in `source/facts.ts`. It turns what was loaded into `AccountFacts` (`src/integrations/accountFacts.ts`), the shape that all institutions share: every transaction since the first of a month as the institution has it. Money in is plus, there is no Monarch category, and a row that can't be read goes into `skipped`. `describe()` of the source says what the account is. Every other sink takes these, without any code for the institution. MBNA is a short example.
 
-Write a `BankFactsReader` in `sinks/fistful/bankFacts.ts` and set it as `bankFacts` in `syncHooks`. `describeAccount()` says what the account is, and `read(api, accountId, from)` returns every transaction since the first of a month as the institution has it: money in is plus, no Monarch category, and a row that can't be read goes into `skipped`. Shared helpers are in `src/services/fistfulUploads/bankFacts.ts`, and the MBNA one is a short example. To leave the institution out on purpose, set `bankFacts: null`.
+Then add the institution to `test/integrations/recordedSyncs/banks/`. That records what two syncs send to each sink, and fails when one asks the institution for the same thing twice. `test/guards/sinksDoNotFetch.test.js` fails when a sink imports something that can ask an institution.
 
 ### ✅ Milestone 6 validation
 
@@ -1077,6 +1113,7 @@ Before calling the integration done, verify every item:
 - [ ] `src/integrations/{name}/index.ts`
 - [ ] `src/integrations/{name}/source/api.ts`
 - [ ] `src/integrations/{name}/source/auth.ts`
+- [ ] `src/integrations/{name}/source/accountSource.ts` and `source/facts.ts`
 - [ ] `src/integrations/{name}/source/injectionPoint.ts`
 - [ ] `src/integrations/{name}/sinks/monarch/syncHooks.ts`
 - [ ] `src/integrations/{name}/sinks/monarch/index.ts`

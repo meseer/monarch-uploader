@@ -1,12 +1,12 @@
 /**
- * Bank Facts
+ * Account Facts
  *
  * What an institution says about an account, in one shape for all of them and
  * without anything that Monarch needs, such as its categories.
  */
 
-import { encodeText, toHex } from '../../core/locking';
-import { getTodayLocal } from '../../core/utils';
+import { encodeText, toHex } from '../core/locking';
+import { getTodayLocal } from '../core/utils';
 
 /** Exact decimal text, such as -12.5. Minus is money that left the account. */
 export type Decimal = string;
@@ -171,19 +171,6 @@ export interface AccountFacts {
   /** Left out when there are none, or not all of them could be read */
   holdings?: Holdings;
   skipped: SkippedRow[];
-}
-
-/** What an institution has to give so that its transactions can go to Fistful as well */
-export interface BankFactsReader<Api = never> {
-  /** @param known - What the sync knows of the account, for one that is not listed any more */
-  describeAccount(
-    api: Api,
-    accountId: string,
-    displayName: string,
-    known?: Record<string, unknown>,
-  ): Promise<BankAccount>;
-  /** @param from - The first month (YYYY-MM) to read. Without it, everything there is. */
-  read(api: Api, accountId: string, from?: string): Promise<AccountFacts>;
 }
 
 const DECIMAL = /^([+-]?)(\d+)(?:\.(\d*))?$/;

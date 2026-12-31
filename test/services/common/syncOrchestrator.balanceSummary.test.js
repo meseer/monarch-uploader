@@ -4,7 +4,7 @@
  * manifest creates the account as, and the count of transactions this sync uploaded.
  */
 
-import { syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { syncAccount } from '../../helpers/syncAccount';
 import accountService from '../../../src/services/common/accountService';
 import { executeBalanceUploadStep } from '../../../src/services/common/balanceUpload';
 

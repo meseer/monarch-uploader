@@ -5,7 +5,7 @@
  */
 
 import { debugLog, formatDate } from '../../../core/utils';
-import { withoutGaps } from '../../../services/fistfulUploads/bankFacts';
+import { withoutGaps } from '../../accountFacts';
 import { hold, loadOnce, type AccountSource, type Day } from '../../accountSource';
 import type { RogersBankApi } from './api';
 import { toFacts } from './facts';

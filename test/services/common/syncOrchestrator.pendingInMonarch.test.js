@@ -10,7 +10,7 @@
  * for real apart from the Phase 1 Monarch fetch.
  */
 
-import { syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { syncAccount } from '../../helpers/syncAccount';
 
 vi.mock('../../../src/core/utils', () => ({
   // Used by the dedup store's retention

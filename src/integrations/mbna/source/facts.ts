@@ -17,7 +17,7 @@ import {
   type RowWithoutId,
   type SkippedRow,
   type TransactionKind,
-} from '../../../services/fistfulUploads/bankFacts';
+} from '../../accountFacts';
 import type { MbnaBalanceData, MbnaTransactionResult } from './api';
 import type { MbnaRawTransaction } from './balanceReconstruction';
 import { extractMbnaCardholder } from './cardholderExtractor';
