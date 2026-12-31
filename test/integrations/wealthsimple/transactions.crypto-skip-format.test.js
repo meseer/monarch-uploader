@@ -1,18 +1,19 @@
 /**
  * Tests for Wealthsimple Transaction Service - Crypto, Skip Categorization & Format
  *
- * Covers: fetchAndProcessInvestmentTransactions - crypto transactions,
+ * Covers: processInvestmentTransactions - crypto transactions,
  * reconcilePendingTransactions - crypto, skip categorization, formatReconciliationMessage
  */
 
 import {
-  fetchAndProcessCreditCardTransactions,
-  fetchAndProcessCashTransactions,
-  fetchAndProcessLineOfCreditTransactions,
-  fetchAndProcessInvestmentTransactions,
+  feed,
+  processCreditCardTransactions,
+  processCashTransactions,
+  processLineOfCreditTransactions,
+  processInvestmentTransactions,
   reconcilePendingTransactions,
   formatReconciliationMessage,
-} from '../../../src/integrations/wealthsimple/sinks/monarch/transactions';
+} from '../../helpers/wealthsimpleTransactions';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import monarchApi from '../../../src/api/monarch';
 import { applyWealthsimpleCategoryMapping } from '../../../src/mappers/category';
@@ -42,7 +43,7 @@ beforeEach(() => {
 });
 
 describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
-  describe('fetchAndProcessInvestmentTransactions - crypto transactions', () => {
+  describe('processInvestmentTransactions - crypto transactions', () => {
     const mockCryptoAccount = {
       wealthsimpleAccount: {
         id: 'crypto-account-id',
@@ -81,10 +82,10 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31');
+      const result = await processInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({
@@ -113,10 +114,10 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31');
+      const result = await processInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({
@@ -145,10 +146,10 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(
+      const result = await processInvestmentTransactions(
         { ...mockCryptoAccount, includePendingTransactions: true },
         '2026-01-01',
         '2026-01-31',
@@ -181,10 +182,10 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(
+      const result = await processInvestmentTransactions(
         { ...mockCryptoAccount, includePendingTransactions: true },
         '2026-01-01',
         '2026-01-31',
@@ -226,10 +227,10 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(
+      const result = await processInvestmentTransactions(
         { ...mockCryptoAccount, includePendingTransactions: false },
         '2026-01-01',
         '2026-01-31',
@@ -265,10 +266,10 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(
+      const result = await processInvestmentTransactions(
         { ...mockCryptoAccount, includePendingTransactions: true },
         '2026-01-01',
         '2026-01-31',
@@ -293,10 +294,10 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(
+      const result = await processInvestmentTransactions(
         { ...mockCryptoAccount, includePendingTransactions: true },
         '2026-01-01',
         '2026-01-31',
@@ -320,10 +321,10 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(
+      const result = await processInvestmentTransactions(
         { ...mockCryptoAccount, includePendingTransactions: true },
         '2026-01-01',
         '2026-01-31',
@@ -367,10 +368,10 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(
+      const result = await processInvestmentTransactions(
         { ...mockCryptoAccount, includePendingTransactions: true },
         '2026-01-01',
         '2026-01-31',
@@ -423,10 +424,10 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
-      const result = await fetchAndProcessInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31');
+      const result = await processInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0].merchant).toBe('Unknown');
@@ -456,12 +457,12 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchSpendTransactions.mockResolvedValue(new Map());
 
       const uploadedIds = new Set(['crypto-already-uploaded']);
 
-      const result = await fetchAndProcessInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31', {
+      const result = await processInvestmentTransactions(mockCryptoAccount, '2026-01-01', '2026-01-31', {
         uploadedTransactionIds: uploadedIds,
       });
 
@@ -623,7 +624,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         ];
 
-        wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+        feed.mockResolvedValue(mockRawTransactions);
         monarchApi.getCategoriesAndGroups.mockResolvedValue({ categories: [] });
 
         const accountWithSkip = {
@@ -635,7 +636,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           skipCategorization: true,
         };
 
-        const result = await fetchAndProcessCreditCardTransactions(accountWithSkip, '2025-01-01', '2025-01-31');
+        const result = await processCreditCardTransactions(accountWithSkip, '2025-01-01', '2025-01-31');
 
         // Should NOT show category selector
         expect(showMonarchCategorySelector).not.toHaveBeenCalled();
@@ -675,7 +676,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         ];
 
-        wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+        feed.mockResolvedValue(mockRawTransactions);
         monarchApi.getCategoriesAndGroups.mockResolvedValue({ categories: [] });
 
         // Both merchants need manual selection
@@ -699,7 +700,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         };
 
-        const result = await fetchAndProcessCreditCardTransactions(accountNoSkip, '2025-01-01', '2025-01-31');
+        const result = await processCreditCardTransactions(accountNoSkip, '2025-01-01', '2025-01-31');
 
         // Both transactions should have Uncategorized
         expect(result).toHaveLength(2);
@@ -744,9 +745,9 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         ];
 
-        wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+        feed.mockResolvedValue(mockRawTransactions);
 
-        const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
+        const result = await processCashTransactions(mockCashAccount, '2026-01-01', '2026-01-31');
 
         // Should NOT show manual categorization dialog
         expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -799,9 +800,9 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         ];
 
-        wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+        feed.mockResolvedValue(mockRawTransactions);
 
-        const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
+        const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
         // Should NOT show manual categorization dialog
         expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -837,7 +838,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         ];
 
-        wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+        feed.mockResolvedValue(mockRawTransactions);
         monarchApi.getCategoriesAndGroups.mockResolvedValue({ categories: [] });
 
         // Account does NOT have skipCategorization set
@@ -850,7 +851,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
         };
 
         // Pass skipCategorization via options (as balance reconstruction would)
-        const result = await fetchAndProcessCreditCardTransactions(accountNoSkip, '2025-01-01', '2025-01-31', {
+        const result = await processCreditCardTransactions(accountNoSkip, '2025-01-01', '2025-01-31', {
           skipCategorization: true,
         });
 
@@ -881,7 +882,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         ];
 
-        wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+        feed.mockResolvedValue(mockRawTransactions);
 
         // Account does NOT have skipCategorization set
         const cashAccount = {
@@ -892,7 +893,7 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         };
 
-        const result = await fetchAndProcessCashTransactions(cashAccount, '2026-01-01', '2026-01-31', {
+        const result = await processCashTransactions(cashAccount, '2026-01-01', '2026-01-31', {
           skipCategorization: true,
         });
 
@@ -935,9 +936,9 @@ describe('Wealthsimple Transaction Service - Crypto, Skip & Format', () => {
           },
         ];
 
-        wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+        feed.mockResolvedValue(mockRawTransactions);
 
-        const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
+        const result = await processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
         // Should NOT show manual categorization dialog
         expect(showManualTransactionCategorization).not.toHaveBeenCalled();

@@ -4,19 +4,16 @@
  * @module integrations/wealthsimple/sinks/monarch/syncHooks
  */
 
-import bankFacts from '../fistful/bankFacts';
 import { getLookbackForInstitution, getTodayLocal } from '../../../../core/utils';
 import accountService from '../../../../services/common/accountService';
-import type { IntegrationApi, SyncHooks } from '../../../types';
+import type { RebuildBalancesHook, SyncHooks } from '../../../types';
 import { needsBalanceReconstruction } from '../../accountTypes';
-import { loadFeed } from '../../source/feed';
-import type { WealthsimpleClient } from '../../source/client';
-import type { ConsolidatedAccountBase } from '../../types';
-import { buildBalancesFromCheckpoint, buildDailyBalances, getFirstSyncDate, pickCheckpoint } from './balance';
+import type { ConsolidatedAccountBase, ReadDetails } from '../../types';
+import { buildBalancesFromCheckpoint, buildDailyBalances, pickCheckpoint } from './balance';
 import { holdingsHooks } from './holdings';
 import { isAlreadyUploaded } from './transactionIdMatching';
 import { getTransactionId } from './transactionRules';
-import { fetchAndProcessTransactions } from './transactions';
+import { processTransactions } from './transactions';
 import {
   filterSyncableTransactions,
   processCreditCardTransaction,
@@ -24,8 +21,7 @@ import {
 } from './transactionsHelpers';
 import { reconcileWealthsimpleFetchedPending } from './transactionsReconciliation';
 import type { WealthsimpleTransaction } from '../../source/transactions';
-import { type BalancePoint, getOpeningDate, loadBalanceHistory } from '../../source/balanceHistory';
-import { fetchPositions } from '../../source/holdings';
+import { type BalancePoint, getOpeningDate } from '../../source/dates';
 
 /** The ID in notes and in Monarch's `Id` column; pending reconciliation reads it back */
 const toMonarchId = (id: string): string => `ws-tx:${id}`;
@@ -62,40 +58,32 @@ function toUploadedTransaction(tx: ProcessedTransaction): Record<string, unknown
   };
 }
 
-/** Dates and signed amounts of a credit card's or line of credit's transactions */
-async function loadAmounts(account: ConsolidatedAccountBase, fromDate: string): Promise<BalancePoint[]> {
-  const transactions = await loadFeed(account.wealthsimpleAccount.id, fromDate);
-  return filterSyncableTransactions(transactions, account.includePendingTransactions !== false).map((transaction) =>
-    processCreditCardTransaction(transaction),
-  );
-}
-
-/** Rebuild the balances of an account that has no history at Wealthsimple */
-async function rebuildBalances(
-  account: ConsolidatedAccountBase,
-  fromDate: string,
-  currentBalance: number,
-): Promise<BalancePoint[]> {
+/**
+ * Rebuild the balances of an account that has no history at Wealthsimple: a
+ * credit card's or line of credit's, from its transactions
+ */
+const rebuildBalances: RebuildBalancesHook = async ({ accountId, fromDate, currentBalance, readRows }) => {
+  const account = getStoredAccount(accountId);
+  const loadAmounts = async (from: string): Promise<BalancePoint[]> => {
+    const { settled } = await readRows(from);
+    return filterSyncableTransactions(
+      settled as WealthsimpleTransaction[],
+      account.includePendingTransactions !== false,
+    ).map((transaction) => processCreditCardTransaction(transaction));
+  };
   const today = getTodayLocal();
   const { balanceCheckpoint: checkpoint } = account;
   const isFirstSync = !account.lastSyncDate && !hasUploads(account);
   if (!isFirstSync) {
     if (!checkpoint) return [{ date: today, amount: currentBalance }];
-    return buildBalancesFromCheckpoint(await loadAmounts(account, checkpoint.date), checkpoint, today, currentBalance);
+    return buildBalancesFromCheckpoint(await loadAmounts(checkpoint.date), checkpoint, today, currentBalance);
   }
 
-  const beforeToday = buildDailyBalances(await loadAmounts(account, fromDate), fromDate, today).slice(0, -1);
+  const beforeToday = buildDailyBalances(await loadAmounts(fromDate), fromDate, today).slice(0, -1);
   return [...beforeToday, { date: today, amount: currentBalance }];
-}
+};
 
 const syncHooks: SyncHooks = {
-  async fetchTransactions(_api: IntegrationApi, accountId: string, fromDate: string) {
-    const feed = await loadFeed(accountId, fromDate);
-    // The feed is newest first. It does not say what is pending in one way for
-    // all account types, so that is decided when transactions are processed.
-    return { settled: [...feed].reverse(), pending: [], metadata: { feed } };
-  },
-
   processTransactions: (transactions: unknown[]) => ({
     settled: (transactions as WealthsimpleTransaction[]).map((raw): FetchedTransaction => ({
       id: getTransactionId(raw),
@@ -109,11 +97,12 @@ const syncHooks: SyncHooks = {
   getPendingRefId: (tx) => String(tx.id || ''),
 
   /** Details and categories, by the rules of the account's type */
-  async enrichTransactions(_api, accountId, transactions, { onProgress }) {
+  async enrichTransactions(_api, accountId, transactions, { onProgress, readDetails }) {
     const fetched = transactions as unknown as FetchedTransaction[];
-    const processed = await fetchAndProcessTransactions(getStoredAccount(accountId), '', '', {
+    const processed = await processTransactions(getStoredAccount(accountId), '', '', {
       rawTransactions: fetched.map(({ raw }) => raw),
       onProgress,
+      readDetails: readDetails as ReadDetails,
     });
     const position = new Map(fetched.map(({ id }, index) => [id, index]));
     return processed.sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0)).map(toUploadedTransaction);
@@ -125,24 +114,18 @@ const syncHooks: SyncHooks = {
   /** Memo, blank line, details. The orchestrator adds the ID of a pending transaction. */
   buildTransactionNotes: ({ memo, technicalDetails }) => [memo, technicalDetails].filter(Boolean).join('\n\n'),
 
-  reconcilePending({ accountId, pendingTag, monarchPendingTransactions, metadata }) {
+  reconcilePending({ accountId, pendingTag, monarchPendingTransactions, metadata, readDetails }) {
     const { wealthsimpleAccount, stripStoreNumbers } = getStoredAccount(accountId);
     return reconcileWealthsimpleFetchedPending(
       pendingTag,
       monarchPendingTransactions,
       metadata.feed as Record<string, unknown>[],
-      wealthsimpleAccount.type,
-      { stripStoreNumbers: stripStoreNumbers !== false },
+      wealthsimpleAccount.type ?? 'CREDIT_CARD',
+      { stripStoreNumbers: stripStoreNumbers !== false, readDetails: readDetails as ReadDetails },
     );
   },
 
-  async fetchBalanceHistory(api: unknown, accountId: string, fromDate: string) {
-    const account = getStoredAccount(accountId);
-    const { currentBalance } = await (api as WealthsimpleClient).getBalance(accountId);
-    return needsBalanceReconstruction(account.wealthsimpleAccount.type)
-      ? rebuildBalances(account, fromDate, currentBalance)
-      : loadBalanceHistory(account.wealthsimpleAccount, fromDate, currentBalance);
-  },
+  rebuildBalances,
 
   /** Save where the next rebuild of the balances starts */
   onBalanceUploaded({ accountId, balances, firstSync }) {
@@ -155,25 +138,10 @@ const syncHooks: SyncHooks = {
     accountService.updateAccountInList('wealthsimple', accountId, { balanceCheckpoint: lookbackStart ?? today });
   },
 
-  /**
-   * The day the account was opened. Only an account whose balances are rebuilt
-   * from transactions asks about it, because the user can leave that out.
-   */
-  async suggestStartDate(_api, accountId) {
-    const account = getStoredAccount(accountId);
-    return {
-      date: getFirstSyncDate(account.wealthsimpleAccount),
-      description: 'Account opening date',
-      confirmed: !needsBalanceReconstruction(account.wealthsimpleAccount.type) || hasUploads(account),
-    };
-  },
-
   /** The fields stored under `wealthsimpleAccount` in the accounts list. */
   buildAccountEntry: ({ accountId: _accountId, displayName: _displayName, ...account }) => account,
 
-  fetchPositions: (_api, accountId) => fetchPositions(accountId, getStoredAccount(accountId).wealthsimpleAccount.type),
   holdingsHooks,
-  bankFacts,
 };
 
 export default syncHooks;

@@ -1,53 +1,41 @@
-/** The activity feed of an account, loaded once for everything in a sync that needs it. */
+/** The activity feed of an account. */
 
-import { extendReadCache } from '../../../core/readCache';
 import { formatDate } from '../../../core/utils';
 import wealthsimpleApi from './api';
 import type { WealthsimpleTransaction } from './transactions';
 
-interface FeedState {
-  endDate: string;
-  cursor: string | null;
-  done: boolean;
-  items: WealthsimpleTransaction[];
-  oldestDate: string | null;
-}
-
 const localDate = (tx: WealthsimpleTransaction): string | null =>
-  tx.occurredAt ? formatDate(new Date(tx.occurredAt as string)) : null;
+  tx.occurredAt ? formatDate(new Date(tx.occurredAt)) : null;
 
 /**
- * The activity feed since `fromDate`, newest first. Full pages are kept so
- * later steps of the same sync that ask for an earlier date continue from
- * where pagination stopped instead of re-fetching already-loaded pages.
+ * @returns The feed since a day, newest first. Every page is loaded once: an
+ * earlier day goes on where the pages stopped.
  */
-export async function loadFeed(accountId: string, fromDate: string): Promise<WealthsimpleTransaction[]> {
-  const state = await extendReadCache<FeedState>(
-    `wealthsimple-feed:${accountId}`,
-    () => ({ endDate: new Date().toISOString(), cursor: null, done: false, items: [], oldestDate: null }),
-    async (cached) => {
-      while (!cached.done && (cached.oldestDate === null || cached.oldestDate >= fromDate)) {
-        const { items, nextCursor } = await wealthsimpleApi.fetchTransactionPage(
-          accountId,
-          cached.endDate,
-          cached.cursor,
-        );
-        if (items.length === 0) {
-          cached.done = true;
-          break;
-        }
-        for (const item of items as unknown as WealthsimpleTransaction[]) {
-          cached.items.push(item);
-          const date = localDate(item);
-          if (date && (cached.oldestDate === null || date < cached.oldestDate)) cached.oldestDate = date;
-        }
-        cached.cursor = nextCursor;
-        cached.done = nextCursor === null;
+export function openFeed(accountId: string): (fromDate: string) => Promise<WealthsimpleTransaction[]> {
+  const endDate = new Date().toISOString();
+  const rows: WealthsimpleTransaction[] = [];
+  let cursor: string | null = null;
+  let isDone = false;
+  let oldest: string | null = null;
+  let last: Promise<void> = Promise.resolve();
+
+  async function loadUntil(fromDate: string): Promise<void> {
+    while (!isDone && (oldest === null || oldest >= fromDate)) {
+      const { items, nextCursor } = await wealthsimpleApi.fetchTransactionPage(accountId, endDate, cursor);
+      for (const item of items as unknown as WealthsimpleTransaction[]) {
+        rows.push(item);
+        const date = localDate(item);
+        if (date && (oldest === null || date < oldest)) oldest = date;
       }
-    },
-  );
-  return state.items.filter((tx) => {
-    const date = localDate(tx);
-    return !date || date >= fromDate;
-  });
+      cursor = nextCursor;
+      isDone = items.length === 0 || nextCursor === null;
+    }
+  }
+
+  return async (fromDate) => {
+    // One after the other, so that two callers never ask for the same page
+    last = last.catch(() => {}).then(() => loadUntil(fromDate));
+    await last;
+    return rows.filter((tx) => (localDate(tx) ?? fromDate) >= fromDate);
+  };
 }

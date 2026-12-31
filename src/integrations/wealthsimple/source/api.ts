@@ -3,7 +3,7 @@
  * Handles API communication with Wealthsimple GraphQL API
  */
 
-import { debugLog, formatDate } from '../../../core/utils';
+import { debugLog } from '../../../core/utils';
 import { getAccountTypeDisplayName } from '../accountTypes';
 import { checkAuth, setupTokenMonitoring } from './auth';
 import { makeGraphQLQuery } from './graphql';
@@ -612,64 +612,6 @@ async function fetchTransactionPage(
   return { items, nextCursor };
 }
 
-/**
- * Fetch account transactions using paginated GraphQL operation
- * Loads all pages until reaching transactions older than startDate
- * @param accountId - Account ID
- * @param startDate - Start date in YYYY-MM-DD format (local timezone)
- * @returns Array of transaction objects with all Activity fields
- */
-async function fetchTransactions(accountId: string, startDate: string): Promise<WealthsimpleTransaction[]> {
-  try {
-    if (!accountId) {
-      throw new Error('Account ID is required');
-    }
-
-    if (!startDate) {
-      throw new Error('Start date is required');
-    }
-
-    // Validate startDate format (YYYY-MM-DD)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
-      throw new Error('Start date must be in YYYY-MM-DD format');
-    }
-
-    debugLog(`Fetching transactions for Wealthsimple account ${accountId} from ${startDate}...`);
-
-    const allTransactions: WealthsimpleTransaction[] = [];
-    let cursor: string | null = null;
-    let pageCount = 0;
-    const endDate = new Date().toISOString();
-
-    do {
-      pageCount += 1;
-      debugLog(`Fetching page ${pageCount} of transactions...`);
-      const { items, nextCursor } = await fetchTransactionPage(accountId, endDate, cursor);
-      if (items.length === 0) break;
-
-      let reachedStart = false;
-      for (const transaction of items) {
-        const transactionDate = formatDate(new Date(transaction.occurredAt as string));
-        if (transactionDate < startDate) {
-          debugLog(`Reached transaction older than startDate: ${transactionDate} < ${startDate}. Stopping pagination.`);
-          reachedStart = true;
-          break;
-        }
-        allTransactions.push(transaction);
-      }
-      debugLog(`Processed ${items.length} transactions from page ${pageCount}`);
-      if (reachedStart) break;
-      cursor = nextCursor;
-    } while (cursor);
-
-    debugLog(`Fetched ${allTransactions.length} transactions across ${pageCount} page(s) for account ${accountId}`);
-    return allTransactions;
-  } catch (error) {
-    debugLog(`Error fetching transactions for account ${accountId}:`, error);
-    throw error;
-  }
-}
-
 // Re-export types and functions from sub-modules for named import consumers
 
 export default {
@@ -681,7 +623,6 @@ export default {
   fetchAccountBalance,
   fetchAccountBalances,
   fetchTransactionPage,
-  fetchTransactions,
   fetchBalanceHistory,
   fetchIdentityPositions,
   fetchAccountCurrentFinancialPositions,

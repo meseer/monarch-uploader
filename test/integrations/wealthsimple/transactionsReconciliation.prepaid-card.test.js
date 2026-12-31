@@ -10,7 +10,7 @@
  * at the 1,500-line limit.
  */
 
-import { reconcileWealthsimpleFetchedPending } from '../../../src/integrations/wealthsimple/sinks/monarch/transactionsReconciliation';
+import { reconcileWealthsimpleFetchedPending } from '../../helpers/wealthsimpleTransactions';
 
 // ── Mocks ───────────────────────────────────────────────────
 

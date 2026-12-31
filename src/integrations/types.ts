@@ -488,10 +488,12 @@ export interface SyncCallbacks {
   finalSync?: boolean;
 }
 
-export interface PrepareRowsContext extends SyncCallbacks {
+export interface DetailsCallbacks extends SyncCallbacks {
   /** `AccountData.readDetails`, for sources that have it */
-  readDetails: (row: unknown) => Promise<unknown>;
+  readDetails: (what: unknown) => Promise<unknown>;
 }
+
+export type PrepareRowsContext = DetailsCallbacks;
 
 /**
  * Minimal set of institution-specific hooks that the generic
@@ -532,6 +534,8 @@ export interface SyncHooks {
   buildBalanceHistory?: BuildBalanceHistoryHook;
   /** Load balance history the institution has to be asked for separately */
   fetchBalanceHistory?: FetchBalanceHistoryHook;
+  /** Balance history of an account that the `source` has none for, from its rows */
+  rebuildBalances?: RebuildBalancesHook;
   /** Remember something about the balances Monarch just accepted */
   onBalanceUploaded?: OnBalanceUploadedHook;
   /** Load details of new transactions only, after the ones already uploaded are left out */
@@ -587,7 +591,7 @@ export type EnrichTransactionsHook = (
   api: IntegrationApi,
   accountId: string,
   transactions: Record<string, unknown>[],
-  callbacks: SyncCallbacks,
+  callbacks: DetailsCallbacks,
 ) => Promise<Record<string, unknown>[]>;
 
 /**
@@ -601,8 +605,9 @@ export type ReconcilePendingHook = (params: {
   accountId: string;
   pendingTag: { id: string; name: string };
   monarchPendingTransactions: Record<string, unknown>[];
-  /** `metadata` returned by `fetchTransactions` */
+  /** `metadata` of the rows */
   metadata: Record<string, unknown>;
+  readDetails: DetailsCallbacks['readDetails'];
 }) => Promise<PendingReconciliationResult>;
 
 export interface PendingReconciliationResult {
@@ -615,6 +620,15 @@ export interface PendingReconciliationResult {
   /** The institution's data could not be trusted, so nothing was changed */
   sourceUnavailable?: boolean;
 }
+
+/** Balances come back oldest first and in the source's own sign, ending with today's. */
+export type RebuildBalancesHook = (params: {
+  accountId: string;
+  fromDate: string;
+  currentBalance: number;
+  /** The rows since any day, also one from before the sync started to load */
+  readRows: (from: string) => Promise<SourceRows>;
+}) => Promise<Array<{ date: string; amount: number }>>;
 
 /** `balances` are the uploaded ones, oldest first and in the source's own sign. */
 export type OnBalanceUploadedHook = (params: {

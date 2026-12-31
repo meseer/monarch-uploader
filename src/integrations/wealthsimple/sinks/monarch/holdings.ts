@@ -11,7 +11,7 @@ import accountService from '../../../../services/common/accountService';
 import { MONARCH_CASH_SECURITY_IDS } from '../../../../services/common/holdingsSync';
 import { showMonarchSecuritySelector } from '../../../../ui/components/securitySelector';
 import type { HoldingsSyncHooks } from '../../../types';
-import { getCurrency, type WealthsimplePosition } from '../../source/holdings';
+import { getCurrency, type WealthsimplePosition } from '../../source/positionRows';
 
 const SECURITY_TYPES: Record<string, string> = {
   EQUITY: 'equity',

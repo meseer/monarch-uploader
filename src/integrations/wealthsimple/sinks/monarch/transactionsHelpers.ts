@@ -3,7 +3,6 @@
  * Common utility functions used across transaction processing modules
  */
 
-import { mapInParallel } from '../../../../core/parallel';
 import { debugLog } from '../../../../core/utils';
 import { applyMerchantMapping } from '../../../../mappers/merchant';
 import {
@@ -76,25 +75,6 @@ interface ProcessCreditCardOptions {
 // ── Functions ────────────────────────────────────────────────────────────────
 
 /**
- * Collect EFT transfer IDs from transactions for batch enrichment
- */
-export function collectEftTransferIds(transactions: WealthsimpleTransaction[]): string[] {
-  const eftTransferIds: string[] = [];
-
-  for (const tx of transactions) {
-    if (
-      (tx.subType === 'EFT' || tx.subType === 'EFT_RECURRING') &&
-      tx.externalCanonicalId &&
-      tx.externalCanonicalId.startsWith('funding_intent-')
-    ) {
-      eftTransferIds.push(tx.externalCanonicalId);
-    }
-  }
-
-  return eftTransferIds;
-}
-
-/**
  * Process credit card transaction to extract relevant data
  */
 export function processCreditCardTransaction(
@@ -126,7 +106,7 @@ export function processCreditCardTransaction(
   let notes = '';
   let foreignCurrency: string | null = null;
   if (transaction.subType === 'PURCHASE' && spendDetailsMap) {
-    const spendDetails = spendDetailsMap.get(transaction.externalCanonicalId ?? '') as Parameters<
+    const spendDetails = spendDetailsMap.get(`spend:${transaction.externalCanonicalId}`) as Parameters<
       typeof formatSpendNotes
     >[0];
     if (spendDetails) {
@@ -418,22 +398,4 @@ export async function resolveCategoriesForTransactions(
 
   debugLog('Category resolution completed for all transactions');
   return resolvedTransactions;
-}
-
-/**
- * Load the details of each item, a few at a time, reporting how far it is.
- *
- * @param label - What is loading, shown before the count
- * @param load - Loads and stores the details of one item
- */
-export async function loadEach<T>(
-  items: readonly T[],
-  label: string,
-  onProgress: ((message: string) => void) | undefined,
-  load: (item: T) => Promise<void>,
-): Promise<void> {
-  await mapInParallel(items, async (item, index) => {
-    onProgress?.(`${label} (${index + 1}/${items.length})`);
-    await load(item);
-  });
 }

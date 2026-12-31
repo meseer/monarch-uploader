@@ -43,8 +43,11 @@ export interface AccountData {
   balanceHistory?(from: Day, callbacks: SyncCallbacks): Promise<Array<{ date: Day; amount: number }>>;
   /** What the account holds today, in the institution's own shape. Loaded when it is needed, and once. */
   positions?(): Promise<unknown>;
-  /** What the institution tells of one row only when asked for it. Loaded when it is needed, and once. */
-  readDetails?(row: unknown): Promise<unknown>;
+  /**
+   * What the institution tells of a row only when asked for it. Loaded when it is needed, and once.
+   * Each institution says what it takes: a row, or several where it can be asked for them together.
+   */
+  readDetails?(what: unknown): Promise<unknown>;
   /** The same in the shape that all institutions share, from the 1st of a month on */
   toFacts(from: Day): Promise<AccountFacts>;
 }

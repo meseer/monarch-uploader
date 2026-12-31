@@ -16,25 +16,6 @@ const ASKS = /^src\/(?:integrations\/[^/]+\/source\/(?:api|client|auraClient|gra
 const TYPES = 'src/sinks/types';
 const SOURCE = /^src\/integrations\/[^/]+\/source\//;
 
-/** What was there before the rule. Entries go away, and none may be added. */
-const STILL_THERE = [
-  'wealthsimple/sinks/fistful/bankFacts.ts imports wealthsimple/source/api',
-  'wealthsimple/sinks/fistful/bankFacts.ts imports wealthsimple/source/balanceHistory',
-  'wealthsimple/sinks/fistful/bankFacts.ts imports wealthsimple/source/client',
-  'wealthsimple/sinks/fistful/bankFacts.ts imports wealthsimple/source/feed',
-  'wealthsimple/sinks/fistful/bankFacts.ts imports wealthsimple/source/holdings',
-  'wealthsimple/sinks/monarch/balance.ts imports wealthsimple/source/balanceHistory',
-  'wealthsimple/sinks/monarch/holdings.ts imports wealthsimple/source/holdings',
-  'wealthsimple/sinks/monarch/syncHooks.ts imports wealthsimple/sinks/fistful/bankFacts',
-  'wealthsimple/sinks/monarch/syncHooks.ts imports wealthsimple/source/balanceHistory',
-  'wealthsimple/sinks/monarch/syncHooks.ts imports wealthsimple/source/client',
-  'wealthsimple/sinks/monarch/syncHooks.ts imports wealthsimple/source/feed',
-  'wealthsimple/sinks/monarch/syncHooks.ts imports wealthsimple/source/holdings',
-  'wealthsimple/sinks/monarch/transactions.ts imports wealthsimple/source/api',
-  'wealthsimple/sinks/monarch/transactionsInvestment.ts imports wealthsimple/source/api',
-  'wealthsimple/sinks/monarch/transactionsReconciliation.ts imports wealthsimple/source/api',
-];
-
 const shorten = (file) => file.replace('src/integrations/', '');
 const resolve = (from, to) => path.posix.normalize(path.posix.join(path.posix.dirname(from), to));
 
@@ -75,7 +56,7 @@ describe('sinks', () => {
   it('get what they send, and ask nobody for it', () => {
     const { files, findings } = scanSourceTree(scan);
     expect(files.filter((file) => SINK.test(file)).length).toBeGreaterThan(50);
-    expect(findings.sort()).toEqual([...STILL_THERE].sort());
+    expect(findings).toEqual([]);
   });
 
   it.each([

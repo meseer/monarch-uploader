@@ -218,6 +218,7 @@ describe('reconcilePending', () => {
       pendingTag: PENDING_TAG,
       monarchPendingTransactions: [{ id: 'x', notes: 'other-id:1' }],
       metadata: { feed: [1] },
+      readDetails: expect.any(Function),
     });
     expect(reconcileFetchedPendingTransactions).not.toHaveBeenCalled();
     expect(monarchApi.uploadTransactions).not.toHaveBeenCalled();

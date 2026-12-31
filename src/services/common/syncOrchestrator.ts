@@ -519,6 +519,7 @@ async function enrichNewTransactions({
   api,
   accountId,
   hooks,
+  readDetails,
   newSettled,
   newPending,
   progressDialog,
@@ -530,6 +531,7 @@ async function enrichNewTransactions({
   const enriched = await hooks.enrichTransactions(api, accountId, transactions, {
     onProgress: (message: string) => progressDialog.updateStepStatus(accountId, 'transactions', 'processing', message),
     signal: abortController.signal,
+    readDetails,
   });
   if (abortController.signal.aborted) throw new Error('Cancelled');
   return {
@@ -575,6 +577,7 @@ async function executeTransactionStep({
   dedupPending,
   cardholderResolution,
   hooks,
+  readDetails,
   invalid = [],
   monarchPendingIds = new Set<string>(),
   progressDialog,
@@ -631,6 +634,7 @@ async function executeTransactionStep({
     api,
     accountId,
     hooks,
+    readDetails,
     ...notUploaded,
     progressDialog,
     abortController,
@@ -784,6 +788,7 @@ async function executePhase2Reconciliation({
   sourceDataComplete,
   txIdPrefix,
   hooks,
+  readDetails,
   progressDialog,
   turn,
 }) {
@@ -794,6 +799,7 @@ async function executePhase2Reconciliation({
           pendingTag: phase1Result.pendingTag,
           monarchPendingTransactions: phase1Result.monarchPendingTransactions,
           metadata,
+          readDetails,
         })
       : await reconcileFetchedPendingTransactions({
           txIdPrefix,
@@ -1058,6 +1064,8 @@ export async function syncAccount({
         }
         progressDialog.updateStepStatus(accountId, 'transactions', 'skipped', NOT_DOWNLOADED);
       }
+    } else {
+      await reads.load(fromDate, { onProgress: () => {}, signal: abortController.signal, finalSync });
     }
     if (capabilities.hasCreditLimit && load) await syncLimit();
     if (pendingCheckError !== null) {
@@ -1093,6 +1101,7 @@ export async function syncAccount({
             sourceDataComplete: fetchData.sourceDataComplete,
             txIdPrefix,
             hooks,
+            readDetails: reads.readDetails,
             progressDialog,
             turn,
           }),
@@ -1171,6 +1180,7 @@ export async function syncAccount({
               ? collectMonarchPendingIds(txIdPrefix, phase1Result?.monarchPendingTransactions)
               : undefined,
             hooks,
+            readDetails: reads.readDetails,
             invalid: fetchData.invalid,
             progressDialog,
             abortController,

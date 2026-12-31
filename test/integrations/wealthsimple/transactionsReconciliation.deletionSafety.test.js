@@ -20,7 +20,7 @@
 import {
   reconcileWealthsimpleFetchedPending,
   formatTransactionIdForNotes,
-} from '../../../src/integrations/wealthsimple/sinks/monarch/transactionsReconciliation';
+} from '../../helpers/wealthsimpleTransactions';
 
 // ── Mocks ───────────────────────────────────────────────────
 

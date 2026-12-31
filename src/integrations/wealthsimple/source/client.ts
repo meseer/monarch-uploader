@@ -1,6 +1,5 @@
 /** The API client the shared sync uses, on top of the Wealthsimple requests. */
 
-import { readOnce } from '../../../core/readCache';
 import type { IntegrationApi } from '../../types';
 import { findKnownAccount, rememberAccounts, type KnownAccount } from '../knownAccounts';
 import wealthsimpleApi from './api';
@@ -41,15 +40,13 @@ export function createApi(): WealthsimpleClient {
     },
 
     async getBalance(accountId) {
-      return readOnce(`wealthsimple-balance:${accountId}`, async () => {
-        const account = findKnownAccount(({ id }) => id === accountId);
-        const { amount, currency } = await wealthsimpleApi.fetchAccountBalance(
-          accountId,
-          account?.type,
-          account?.currency,
-        );
-        return { currentBalance: amount, currency };
-      });
+      const account = findKnownAccount(({ id }) => id === accountId);
+      const { amount, currency } = await wealthsimpleApi.fetchAccountBalance(
+        accountId,
+        account?.type,
+        account?.currency,
+      );
+      return { currentBalance: amount, currency };
     },
 
     async getCreditLimit(accountId) {

@@ -11,5 +11,4 @@ sync: FetchAccountCombinedFinancialsPreload
 sync: FetchAccountsWithBalance
 sync: FetchActivityFeedItems
 sync: FetchIdentityHistoricalFinancials 2026-02-01
-sync: FetchIdentityHistoricalFinancials 2026-02-27
 sync: FetchIdentityPositions

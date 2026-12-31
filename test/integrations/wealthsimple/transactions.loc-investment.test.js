@@ -1,16 +1,17 @@
 /**
  * Tests for Wealthsimple Transaction Service - Line of Credit & Investment Transactions
  *
- * Covers: fetchAndProcessLineOfCreditTransactions, fetchAndProcessInvestmentTransactions,
+ * Covers: processLineOfCreditTransactions, processInvestmentTransactions,
  * reconcilePendingTransactions - investment accounts
  */
 
 import '../../helpers/registerWealthsimple';
 import {
-  fetchAndProcessLineOfCreditTransactions,
-  fetchAndProcessInvestmentTransactions,
+  feed,
+  processLineOfCreditTransactions,
+  processInvestmentTransactions,
   reconcilePendingTransactions,
-} from '../../../src/integrations/wealthsimple/sinks/monarch/transactions';
+} from '../../helpers/wealthsimpleTransactions';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import monarchApi from '../../../src/api/monarch';
 import { showManualTransactionCategorization } from '../../../src/ui/components/categorySelector';
@@ -36,7 +37,7 @@ beforeEach(() => {
 });
 
 describe('Wealthsimple Transaction Service - LoC & Investment', () => {
-  describe('fetchAndProcessLineOfCreditTransactions', () => {
+  describe('processLineOfCreditTransactions', () => {
     const mockLocAccount = {
       wealthsimpleAccount: {
         id: 'loc-account-id',
@@ -62,9 +63,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
+      const result = await processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       // Should NOT call manual categorization (rule matched)
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -95,9 +96,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
+      const result = await processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       // Should NOT call manual categorization (rule matched)
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -126,7 +127,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
       // Mock manual categorization - user provides merchant and category
       showManualTransactionCategorization.mockImplementation((transaction, callback) => {
@@ -136,7 +137,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         });
       });
 
-      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
+      const result = await processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       // Should have called manual categorization for unknown type
       expect(showManualTransactionCategorization).toHaveBeenCalledTimes(1);
@@ -197,9 +198,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(
+      const result = await processLineOfCreditTransactions(
         { ...mockLocAccount, includePendingTransactions: true },
         '2026-01-01',
         '2026-01-31',
@@ -237,9 +238,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(
+      const result = await processLineOfCreditTransactions(
         { ...mockLocAccount, includePendingTransactions: false },
         '2026-01-01',
         '2026-01-31',
@@ -263,9 +264,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
+      const result = await processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       expect(result[0].amount).toBe(-1000.0); // Negative for borrow
@@ -284,22 +285,22 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
       // User cancels
       showManualTransactionCategorization.mockImplementation((transaction, callback) => {
         callback(null);
       });
 
-      await expect(fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31')).rejects.toThrow(
+      await expect(processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31')).rejects.toThrow(
         'Manual categorization cancelled',
       );
     });
 
     it('should return empty array when no transactions found', async () => {
-      wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
+      feed.mockResolvedValue([]);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
+      const result = await processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toEqual([]);
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -327,12 +328,12 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
       // Pass already-uploaded IDs
       const uploadedIds = new Set(['loc-already-uploaded']);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31', {
+      const result = await processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31', {
         uploadedTransactionIds: uploadedIds,
       });
 
@@ -342,9 +343,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
     });
 
     it('should handle API errors gracefully', async () => {
-      wealthsimpleApi.fetchTransactions.mockRejectedValue(new Error('API Error'));
+      feed.mockRejectedValue(new Error('API Error'));
 
-      await expect(fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31')).rejects.toThrow(
+      await expect(processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31')).rejects.toThrow(
         'API Error',
       );
     });
@@ -362,12 +363,12 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31', {
+      const result = await processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31', {
         rawTransactions: providedTransactions,
       });
 
       // Should NOT call API since transactions were provided
-      expect(wealthsimpleApi.fetchTransactions).not.toHaveBeenCalled();
+      expect(feed).not.toHaveBeenCalled();
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('loc-provided');
@@ -405,7 +406,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
       // Mock manual categorization for the interest transaction
       showManualTransactionCategorization.mockImplementation((transaction, callback) => {
@@ -415,7 +416,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         });
       });
 
-      const result = await fetchAndProcessLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
+      const result = await processLineOfCreditTransactions(mockLocAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(3);
 
@@ -448,7 +449,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
     });
   });
 
-  describe('fetchAndProcessInvestmentTransactions', () => {
+  describe('processInvestmentTransactions', () => {
     const mockInvestmentAccount = {
       wealthsimpleAccount: {
         id: 'investment-account-id',
@@ -495,10 +496,10 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       // Should NOT call manual categorization (rule matched)
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -531,10 +532,10 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       // Should NOT call manual categorization (rule matched)
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -565,12 +566,12 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({
         annotation: 'Monthly contribution',
       });
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       // Notes contain only the annotation (no transfer amount prefix per transactionRules.js implementation)
@@ -590,7 +591,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
       // Mock manual categorization
       showManualTransactionCategorization.mockImplementation((transaction, callback) => {
@@ -600,7 +601,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         });
       });
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       // Should have called manual categorization
       expect(showManualTransactionCategorization).toHaveBeenCalledTimes(1);
@@ -656,7 +657,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
       // Mock manual categorization for the unknown type transaction
@@ -667,7 +668,7 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         });
       });
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(3);
 
@@ -712,22 +713,22 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
       // User cancels
       showManualTransactionCategorization.mockImplementation((transaction, callback) => {
         callback(null);
       });
 
-      await expect(
-        fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31'),
-      ).rejects.toThrow('Manual categorization cancelled');
+      await expect(processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31')).rejects.toThrow(
+        'Manual categorization cancelled',
+      );
     });
 
     it('should return empty array when no transactions found', async () => {
-      wealthsimpleApi.fetchTransactions.mockResolvedValue([]);
+      feed.mockResolvedValue([]);
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toEqual([]);
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
@@ -759,13 +760,13 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
       // Pass already-uploaded IDs
       const uploadedIds = new Set(['funding_intent-already-uploaded']);
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31', {
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31', {
         uploadedTransactionIds: uploadedIds,
       });
 
@@ -775,11 +776,11 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
     });
 
     it('should handle API errors gracefully', async () => {
-      wealthsimpleApi.fetchTransactions.mockRejectedValue(new Error('API Error'));
+      feed.mockRejectedValue(new Error('API Error'));
 
-      await expect(
-        fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31'),
-      ).rejects.toThrow('API Error');
+      await expect(processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31')).rejects.toThrow(
+        'API Error',
+      );
     });
 
     it('should use provided raw transactions if passed in options', async () => {
@@ -799,12 +800,12 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
 
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31', {
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31', {
         rawTransactions: providedTransactions,
       });
 
       // Should NOT call API since transactions were provided
-      expect(wealthsimpleApi.fetchTransactions).not.toHaveBeenCalled();
+      expect(feed).not.toHaveBeenCalled();
 
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('funding_intent-provided');
@@ -849,10 +850,10 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
-      const result = await fetchAndProcessInvestmentTransactions(
+      const result = await processInvestmentTransactions(
         { ...mockInvestmentAccount, includePendingTransactions: true },
         '2026-01-01',
         '2026-01-31',
@@ -883,9 +884,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-03-01', '2026-03-31');
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-03-01', '2026-03-31');
 
       expect(result).toHaveLength(1);
       // Date should be the payableDate, not occurredAt
@@ -911,9 +912,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-03-01', '2026-03-31');
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-03-01', '2026-03-31');
 
       expect(result).toHaveLength(1);
       // Date should fall back to occurredAt
@@ -942,9 +943,9 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-03-01', '2026-04-30');
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-03-01', '2026-04-30');
 
       expect(result).toHaveLength(1);
       // Date should be the payableDate even for pending dividends
@@ -969,10 +970,10 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
-      const result = await fetchAndProcessInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
+      const result = await processInvestmentTransactions(mockInvestmentAccount, '2026-01-01', '2026-01-31');
 
       expect(result).toHaveLength(1);
       // Date should be occurredAt, NOT payableDate
@@ -994,10 +995,10 @@ describe('Wealthsimple Transaction Service - LoC & Investment', () => {
         },
       ];
 
-      wealthsimpleApi.fetchTransactions.mockResolvedValue(mockRawTransactions);
+      feed.mockResolvedValue(mockRawTransactions);
       wealthsimpleApi.fetchInternalTransfer.mockResolvedValue({ annotation: '' });
 
-      const result = await fetchAndProcessInvestmentTransactions(
+      const result = await processInvestmentTransactions(
         { ...mockInvestmentAccount, includePendingTransactions: true },
         '2026-01-01',
         '2026-01-31',

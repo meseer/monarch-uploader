@@ -7,10 +7,7 @@
  */
 
 import '../../helpers/registerWealthsimple';
-import {
-  fetchAndProcessCashTransactions,
-  fetchAndProcessInvestmentTransactions,
-} from '../../../src/integrations/wealthsimple/sinks/monarch/transactions';
+import { feed, processCashTransactions, processInvestmentTransactions } from '../../helpers/wealthsimpleTransactions';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import { showManualTransactionCategorization } from '../../../src/ui/components/categorySelector';
 
@@ -44,7 +41,7 @@ const interest = { type: 'INTEREST', subType: null };
 const unknown = { type: 'EXAMPLE_UNKNOWN', subType: 'EXAMPLE' };
 
 const process = async (fetchAndProcess, tx, options = {}) => {
-  wealthsimpleApi.fetchTransactions.mockResolvedValue([buildTx(tx)]);
+  feed.mockResolvedValue([buildTx(tx)]);
   const result = await fetchAndProcess(account, '2026-01-01', '2026-01-31', options);
   expect(result).toHaveLength(1);
   return result[0];
@@ -59,8 +56,8 @@ beforeEach(() => {
 });
 
 describe.each([
-  ['investment', fetchAndProcessInvestmentTransactions],
-  ['cash', fetchAndProcessCashTransactions],
+  ['investment', processInvestmentTransactions],
+  ['cash', processCashTransactions],
 ])('Wealthsimple %s transactions', (_label, fetchAndProcess) => {
   it.each([
     ['matched by a rule', interest, {}],

@@ -2,22 +2,23 @@ import questradeSource from '../../src/integrations/questrade/source/accountSour
 import { createApi } from '../../src/integrations/questrade/source/api';
 import tdSource from '../../src/integrations/tdwebbroker/source/accountSource';
 import { rememberAccounts } from '../../src/integrations/wealthsimple/knownAccounts';
-import wealthsimple from '../../src/integrations/wealthsimple/sinks/fistful/bankFacts';
-import { loadFeed } from '../../src/integrations/wealthsimple/source/feed';
+import wealthsimpleSource from '../../src/integrations/wealthsimple/source/accountSource';
 import webullSource from '../../src/integrations/webull/source/accountSource';
 import { useSource } from '../helpers/accountSource';
 import { useBankDay } from '../helpers/bankFacts';
-import { loadBalanceHistory } from '../../src/integrations/wealthsimple/source/balanceHistory';
 import { fetchPositions } from '../../src/integrations/wealthsimple/source/holdings';
 
-vi.mock('../../src/integrations/wealthsimple/source/feed', () => ({ loadFeed: vi.fn(async () => []) }));
-vi.mock('../../src/integrations/wealthsimple/source/balanceHistory', () => ({ loadBalanceHistory: vi.fn() }));
+vi.mock('../../src/integrations/wealthsimple/source/feed', () => ({ openFeed: () => async () => [] }));
+vi.mock('../../src/integrations/wealthsimple/source/balanceHistory', () => ({
+  openBalanceHistory: () => async () => [],
+}));
 vi.mock('../../src/integrations/wealthsimple/source/holdings', () => ({ fetchPositions: vi.fn() }));
 vi.mock('../../src/integrations/questrade/source/auth', async (original) => ({
   ...(await original()),
   waitForAuthorization: vi.fn(async () => 'Bearer x'),
 }));
 
+const wealthsimple = useSource(wealthsimpleSource);
 const questrade = useSource(questradeSource);
 const td = useSource(tdSource);
 const webull = useSource(webullSource);
@@ -35,8 +36,6 @@ describe('holdings for Fistful', () => {
     let balance;
     beforeEach(() => {
       balance = 500;
-      loadFeed.mockResolvedValue([]);
-      loadBalanceHistory.mockResolvedValue([]);
       rememberAccounts([
         { id: 'inv', type: 'SELF_DIRECTED_TFSA', currency: 'CAD', createdAt: '2026-01-01T00:00:00Z' },
         { id: 'chq', type: 'CASH', currency: 'CAD', createdAt: '2026-01-01T00:00:00Z' },

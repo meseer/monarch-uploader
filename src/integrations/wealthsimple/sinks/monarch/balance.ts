@@ -5,17 +5,10 @@
  * not: theirs is rebuilt from transactions, starting at a balance checkpoint.
  */
 
-import { getTodayLocal } from '../../../../core/utils';
 import type { BalanceCheckpoint } from '../../../../types/monarch';
-import type { WealthsimpleAccountBase } from '../../types';
-import { addDays, type BalancePoint, getOpeningDate, oneYearBefore } from '../../source/balanceHistory';
+import { addDays, type BalancePoint } from '../../source/dates';
 
 const round = (amount: number): number => Math.round(amount * 100) / 100;
-
-/** Where a first sync starts: the opening date, or a year ago when unknown */
-export function getFirstSyncDate(account: Pick<WealthsimpleAccountBase, 'createdAt'>): string {
-  return getOpeningDate(account) ?? oneYearBefore(getTodayLocal());
-}
 
 /**
  * Daily closing balances from transactions, one for every day of the range.

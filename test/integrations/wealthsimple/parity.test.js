@@ -9,6 +9,7 @@
 import { clearRegistry, registerIntegration } from '../../../src/core/integrationRegistry';
 import manifest from '../../../src/integrations/wealthsimple/manifest';
 import syncHooks from '../../../src/integrations/wealthsimple/sinks/monarch/syncHooks';
+import source from '../../../src/integrations/wealthsimple/source/accountSource';
 import { createApi } from '../../../src/integrations/wealthsimple/source/client';
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
 import { showMonarchAccountSelectorWithCreate } from '../../../src/ui/components/accountSelectorWithCreate';
@@ -114,12 +115,13 @@ afterEach(() => {
 /** Sync every account, as the upload button does */
 async function syncAll() {
   const api = createApi();
-  registerIntegration({ manifest, api, auth: {}, injectionPoint: {}, monarchMapper: {}, syncHooks });
+  registerIntegration({ manifest, api, auth: {}, injectionPoint: {}, monarchMapper: {}, syncHooks, source });
   const accounts = await api.getAccounts();
   await syncAccountsTogether({
     integrationId: manifest.id,
     manifest,
     hooks: syncHooks,
+    source,
     api,
     accounts: accounts.map((account) => ({ account, accountDisplayName: account.displayName })),
   });

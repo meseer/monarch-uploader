@@ -14,7 +14,7 @@ import {
   getSettlementDate,
   formatReconciliationMessage,
   formatTransactionIdForNotes,
-} from '../../../src/integrations/wealthsimple/sinks/monarch/transactionsReconciliation';
+} from '../../helpers/wealthsimpleTransactions';
 
 // ── Mocks ───────────────────────────────────────────────────
 
@@ -164,26 +164,6 @@ describe('regenerateSettledNotes', () => {
     expect(notes).toContain('Filled 10');
     expect(notes).toContain('CAD$45.23');
     expect(notes).toContain('CAD$452.3');
-  });
-
-  it('generates minimal notes when enrichment API fails', async () => {
-    const wsTx = {
-      externalCanonicalId: 'order-fail',
-      type: 'DIY_BUY',
-      subType: 'LIMIT_ORDER',
-      amount: 100,
-      currency: 'CAD',
-      assetSymbol: 'VFV',
-      amountSign: 'negative',
-    };
-
-    mockWealthsimpleApi.fetchExtendedOrder.mockRejectedValue(new Error('API error'));
-
-    const notes = await regenerateSettledNotes(wsTx);
-
-    // Should still produce notes (minimal, without enrichment)
-    expect(notes).not.toBeNull();
-    expect(notes).toContain('VFV');
   });
 
   it('generates minimal notes when enrichment returns null', async () => {
@@ -730,6 +710,22 @@ describe('reconcileWealthsimpleFetchedPending', () => {
   });
 
   describe('error handling', () => {
+    it('settles a transaction without its details when they cannot be loaded', async () => {
+      mockMonarchApi.updateTransaction.mockResolvedValue({});
+      mockWealthsimpleApi.fetchExtendedOrder.mockRejectedValue(new Error('API error'));
+      const order = { type: 'DIY_BUY', subType: 'LIMIT_ORDER', status: null, unifiedStatus: 'COMPLETED', amount: 100 };
+
+      const result = await reconcileWealthsimpleFetchedPending(
+        pendingTag,
+        [makeMonarchTx('mtx-1', 'ws-tx:order-fail')],
+        [makeWsTx('order-fail', { ...order, currency: 'CAD', assetSymbol: 'VFV', amountSign: 'negative' })],
+        'SELF_DIRECTED_TFSA',
+      );
+
+      expect(result.settled).toBe(1);
+      expect(mockMonarchApi.updateTransaction.mock.calls[0][1].notes).toContain('VFV');
+    });
+
     it('counts failed on per-transaction errors', async () => {
       mockMonarchApi.deleteTransaction.mockRejectedValue(new Error('API error'));
 

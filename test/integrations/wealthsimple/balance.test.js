@@ -1,12 +1,11 @@
-import { withReadCache } from '../../../src/core/readCache';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import {
   buildBalancesFromCheckpoint,
   buildDailyBalances,
-  getFirstSyncDate,
   pickCheckpoint,
 } from '../../../src/integrations/wealthsimple/sinks/monarch/balance';
-import { getOpeningDate, loadBalanceHistory } from '../../../src/integrations/wealthsimple/source/balanceHistory';
+import { openBalanceHistory } from '../../../src/integrations/wealthsimple/source/balanceHistory';
+import { getFirstSyncDate, getOpeningDate } from '../../../src/integrations/wealthsimple/source/dates';
 
 vi.mock('../../../src/integrations/wealthsimple/source/api', () => ({ default: { fetchBalanceHistory: vi.fn() } }));
 
@@ -81,12 +80,13 @@ describe('pickCheckpoint', () => {
   });
 });
 
-describe('loadBalanceHistory', () => {
+describe('openBalanceHistory', () => {
+  const load = (one, from, balance) => openBalanceHistory(one, from)(from, balance);
   const account = { id: 'a', type: 'SELF_DIRECTED_TFSA', currency: 'CAD', createdAt: '2020-06-01T00:00:00Z' };
 
   it('ends with the current balance', async () => {
     wealthsimpleApi.fetchBalanceHistory.mockResolvedValue([point('2026-03-09', 5), point(TODAY, 6)]);
-    expect(await loadBalanceHistory(account, '2026-03-01', 7)).toEqual([point('2026-03-09', 5), point(TODAY, 7)]);
+    expect(await load(account, '2026-03-01', 7)).toEqual([point('2026-03-09', 5), point(TODAY, 7)]);
     expect(wealthsimpleApi.fetchBalanceHistory).toHaveBeenCalledExactlyOnceWith(['a'], 'CAD', '2026-03-01', TODAY);
   });
 
@@ -94,7 +94,7 @@ describe('loadBalanceHistory', () => {
     wealthsimpleApi.fetchBalanceHistory
       .mockResolvedValueOnce([point('2021-01-01', 1), point('2025-03-10', 2)])
       .mockResolvedValueOnce([point('2025-03-10', 3)]);
-    expect(await loadBalanceHistory(account, '2020-01-01', 7)).toEqual([
+    expect(await load(account, '2020-01-01', 7)).toEqual([
       point('2021-01-01', 1),
       point('2025-03-10', 3),
       point(TODAY, 7),
@@ -107,34 +107,41 @@ describe('loadBalanceHistory', () => {
 
   it('leaves out negative balances of cash accounts only', async () => {
     wealthsimpleApi.fetchBalanceHistory.mockResolvedValue([point('2026-03-08', -1), point('2026-03-09', 5)]);
-    expect(await loadBalanceHistory({ ...account, type: 'CASH' }, '2026-03-01', 7)).toHaveLength(2);
-    expect(await loadBalanceHistory(account, '2026-03-01', 7)).toHaveLength(3);
+    expect(await load({ ...account, type: 'CASH' }, '2026-03-01', 7)).toHaveLength(2);
+    expect(await load(account, '2026-03-01', 7)).toHaveLength(3);
   });
 
   it('fails when there is no history', async () => {
     wealthsimpleApi.fetchBalanceHistory.mockResolvedValue([]);
-    await expect(loadBalanceHistory(account, '2026-03-01', 7)).rejects.toThrow('No balance history available');
+    await expect(load(account, '2026-03-01', 7)).rejects.toThrow('No balance history available');
   });
 
-  it('reuses cached history for a narrower range and refreshes for an earlier start date', async () => {
+  it('loads what everyone needs at once, and again only for an earlier day', async () => {
     wealthsimpleApi.fetchBalanceHistory
       .mockResolvedValueOnce([point('2026-03-02', 4), point('2026-03-08', 5)])
       .mockResolvedValueOnce([point('2026-02-01', 3), point('2026-03-02', 4), point('2026-03-08', 5)]);
 
-    await withReadCache(async () => {
-      expect(await loadBalanceHistory(account, '2026-03-01', 7)).toEqual([
-        point('2026-03-02', 4),
-        point('2026-03-08', 5),
-        point(TODAY, 7),
-      ]);
-      expect(await loadBalanceHistory(account, '2026-03-05', 7)).toEqual([point('2026-03-08', 5), point(TODAY, 7)]);
-      expect(await loadBalanceHistory(account, '2026-02-01', 7)).toEqual([
-        point('2026-02-01', 3),
-        point('2026-03-02', 4),
-        point('2026-03-08', 5),
-        point(TODAY, 7),
-      ]);
-    });
+    const since = openBalanceHistory(account, '2026-03-01');
+    expect(await since('2026-03-01', 7)).toEqual([point('2026-03-02', 4), point('2026-03-08', 5), point(TODAY, 7)]);
+    expect(await since('2026-03-05', 7)).toEqual([point('2026-03-08', 5), point(TODAY, 7)]);
+    expect(await since('2026-02-01', 7)).toEqual([
+      point('2026-02-01', 3),
+      point('2026-03-02', 4),
+      point('2026-03-08', 5),
+      point(TODAY, 7),
+    ]);
     expect(wealthsimpleApi.fetchBalanceHistory).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the days of one sink when those of all fail', async () => {
+    wealthsimpleApi.fetchBalanceHistory
+      .mockRejectedValueOnce(new Error('too long'))
+      .mockResolvedValueOnce([point('2026-03-08', 5)]);
+    const since = openBalanceHistory(account, '2026-01-01');
+    expect(await since('2026-03-05', 7)).toEqual([point('2026-03-08', 5), point(TODAY, 7)]);
+    expect(wealthsimpleApi.fetchBalanceHistory.mock.calls.map(([, , from]) => from)).toEqual([
+      '2026-01-01',
+      '2026-03-05',
+    ]);
   });
 });

@@ -8,7 +8,7 @@ import { debugLog } from '../../../../core/utils';
 import { getForeignCurrencyTag } from '../../../../core/currency';
 import { isCashLikeType } from '../../accountTypes';
 import monarchApi from '../../../../api/monarch';
-import wealthsimpleApi from '../../source/api';
+import type { ReadDetails, TransactionDetails } from '../../types';
 import { INVESTMENT_TRANSACTION_RULES } from './transactionsInvestment';
 import { CASH_TRANSACTION_RULES, formatSpendNotes, getForeignCurrencyCode } from './transactionRules';
 import { processCreditCardTransaction } from './transactionsHelpers';
@@ -172,157 +172,19 @@ function getTransactionStatusForReconciliation(
 // ── Notes regeneration ────────────────────────────────────────────────────────
 
 /**
- * Transaction types that are investment buy/sell orders needing enrichment data.
- */
-const INVESTMENT_BUY_SELL_TYPES = new Set([
-  'MANAGED_BUY',
-  'DIY_BUY',
-  'MANAGED_SELL',
-  'DIY_SELL',
-  'OPTIONS_BUY',
-  'OPTIONS_SELL',
-  'OPTIONS_ASSIGN',
-  'OPTIONS_SHORT_EXPIRY',
-  'CRYPTO_BUY',
-  'CRYPTO_SELL',
-]);
-
-/** Static security IDs that don't need API fetching (cash currencies) */
-const STATIC_SECURITY_IDS = new Set(['sec-s-cad', 'sec-s-usd']);
-
-/**
- * Fetch spend/card-activity enrichment for a card transaction.
- *
- * Two distinct sources depending on the account type:
- * - CREDIT_CARD purchases → `FetchCreditCardActivity` (`FetchSpendTransactions`
- *   returns 403 for credit card accounts, and this is the only source of the
- *   precise `originalAmount`)
- * - CASH SPEND/PREPAID → `FetchSpendTransactions` (it returns no details for
- *   the newer PREPAID_CARD/PURCHASE card-activity IDs, so those are skipped)
- *
- * Both are stored under the `spend:{id}` key so the rules engine and the note
- * formatter can consume either source interchangeably.
- *
- * @param wsTx - Settled Wealthsimple transaction
- * @param accountType - WS account type
- * @param enrichmentMap - Map to populate
- */
-async function addCardEnrichment(
-  wsTx: Record<string, unknown>,
-  accountType: string,
-  enrichmentMap: Map<string, unknown>,
-): Promise<void> {
-  const externalCanonicalId = wsTx.externalCanonicalId as string | undefined;
-  if (!externalCanonicalId) return;
-
-  if (accountType === 'CREDIT_CARD' && wsTx.subType === 'PURCHASE') {
-    const activity = await wealthsimpleApi.fetchCreditCardActivity(externalCanonicalId);
-    if (activity) {
-      enrichmentMap.set(`spend:${externalCanonicalId}`, activity);
-    }
-    return;
-  }
-
-  if (wsTx.type === 'SPEND') {
-    const accountId = wsTx.accountId as string | undefined;
-    if (!accountId) return;
-    const spendMap = await wealthsimpleApi.fetchSpendTransactions(accountId, [externalCanonicalId]);
-    const details = spendMap.get(externalCanonicalId);
-    if (details) {
-      enrichmentMap.set(`spend:${externalCanonicalId}`, details);
-    }
-  }
-}
-
-/**
- * Fetch enrichment data for a single settled transaction.
- * Mirrors the enrichment logic from transactionsInvestment.ts but for a single tx.
- *
- * @param wsTx - Settled Wealthsimple transaction
- * @param accountType - WS account type (selects the card-activity API to use)
- * @returns Enrichment map keyed by the transaction's canonical ID (or `spend:{id}`)
- */
-async function fetchEnrichmentForTransaction(
-  wsTx: Record<string, unknown>,
-  accountType: string = 'CREDIT_CARD',
-): Promise<Map<string, unknown>> {
-  const enrichmentMap = new Map<string, unknown>();
-  const txType = wsTx.type as string | undefined;
-  const externalCanonicalId = wsTx.externalCanonicalId as string | undefined;
-  const canonicalId = wsTx.canonicalId as string | undefined;
-
-  if (!txType) return enrichmentMap;
-
-  // Card spend transactions need FX/reward details
-  await addCardEnrichment(wsTx, accountType, enrichmentMap);
-
-  // Buy/sell orders need extended order data
-  if (INVESTMENT_BUY_SELL_TYPES.has(txType) && externalCanonicalId) {
-    const isOrdersService = externalCanonicalId.startsWith('order-');
-
-    if ((txType === 'MANAGED_BUY' || txType === 'MANAGED_SELL') && isOrdersService) {
-      const accountId = wsTx.accountId as string;
-      const activityData = await wealthsimpleApi.fetchActivityByOrdersServiceOrderId(accountId, externalCanonicalId);
-      if (activityData) {
-        enrichmentMap.set(externalCanonicalId, { ...(activityData as object), isManagedOrderData: true });
-      }
-    } else if ((txType === 'CRYPTO_BUY' || txType === 'CRYPTO_SELL') && isOrdersService) {
-      const cryptoOrder = await wealthsimpleApi.fetchCryptoOrder(externalCanonicalId);
-      if (cryptoOrder) {
-        enrichmentMap.set(externalCanonicalId, { ...(cryptoOrder as object), isCryptoOrderData: true });
-      }
-    } else if (txType === 'OPTIONS_SHORT_EXPIRY' || txType === 'OPTIONS_ASSIGN') {
-      const expiryDetail = await wealthsimpleApi.fetchShortOptionPositionExpiryDetail(externalCanonicalId);
-      if (expiryDetail) {
-        const securityCache = new Map<string, unknown>();
-        const deliverables = (expiryDetail as Record<string, unknown>).deliverables;
-        if (deliverables && Array.isArray(deliverables)) {
-          for (const deliverable of deliverables) {
-            const secId = (deliverable as Record<string, unknown>).securityId as string | undefined;
-            if (secId && !STATIC_SECURITY_IDS.has(secId)) {
-              const security = await wealthsimpleApi.fetchSecurity(secId);
-              if (security) {
-                securityCache.set(secId, security);
-              }
-            }
-          }
-        }
-        enrichmentMap.set(externalCanonicalId, { expiryDetail, securityCache });
-      }
-    } else {
-      // DIY orders and other types — FetchSoOrdersExtendedOrder
-      const extendedOrder = await wealthsimpleApi.fetchExtendedOrder(externalCanonicalId);
-      if (extendedOrder) {
-        enrichmentMap.set(externalCanonicalId, extendedOrder);
-      }
-    }
-  }
-
-  // Corporate actions need child activities
-  if (txType === 'CORPORATE_ACTION' && canonicalId) {
-    const childActivities = await wealthsimpleApi.fetchCorporateActionChildActivities(canonicalId);
-    if (childActivities && childActivities.length > 0) {
-      enrichmentMap.set(canonicalId, childActivities);
-    }
-  }
-
-  return enrichmentMap;
-}
-
-/**
  * Regenerate notes for a settled transaction using the same rules engine
  * that was used at upload time. Fetches enrichment data if needed.
  *
  * @param wsTx - Settled Wealthsimple transaction
- * @param prefetchedEnrichment - Optional pre-fetched enrichment map to avoid duplicate API calls.
+ * @param details - What Wealthsimple tells of it
  *   When provided, the function skips the enrichment fetch and uses this map directly.
  * @returns Regenerated notes string, or null if no rule matched or notes are empty
  */
 export async function regenerateSettledNotes(
   wsTx: Record<string, unknown>,
-  prefetchedEnrichment?: Map<string, unknown>,
+  details: TransactionDetails = new Map(),
 ): Promise<string | null> {
-  const ruleResult = await applySettledTransactionRules(wsTx, prefetchedEnrichment);
+  const ruleResult = await applySettledTransactionRules(wsTx, details);
 
   if (!ruleResult) {
     return null;
@@ -355,12 +217,12 @@ interface SettledRuleResult {
  * engine is only matched once per settled transaction.
  *
  * @param wsTx - Settled Wealthsimple transaction
- * @param prefetchedEnrichment - Optional pre-fetched enrichment map
+ * @param details - What Wealthsimple tells of it
  * @returns Rule result (id, merchant, notes) or null when no rule matched
  */
 async function applySettledTransactionRules(
   wsTx: Record<string, unknown>,
-  prefetchedEnrichment?: Map<string, unknown>,
+  details: TransactionDetails = new Map(),
 ): Promise<SettledRuleResult | null> {
   const tx = wsTx as unknown as WealthsimpleTransaction;
 
@@ -380,24 +242,8 @@ async function applySettledTransactionRules(
     return null;
   }
 
-  // Fetch enrichment data (e.g., extended order details for buy/sell) unless caller pre-fetched
-  let enrichmentMap: Map<string, unknown>;
-  if (prefetchedEnrichment) {
-    enrichmentMap = prefetchedEnrichment;
-    debugLog(
-      `[ws-reconciliation:notes] Matched rule "${matchedRule.id}" for type=${tx.type}, using prefetched enrichment`,
-    );
-  } else {
-    debugLog(`[ws-reconciliation:notes] Matched rule "${matchedRule.id}" for type=${tx.type}, fetching enrichment...`);
-    try {
-      enrichmentMap = await fetchEnrichmentForTransaction(wsTx);
-    } catch (error) {
-      debugLog('[ws-reconciliation:notes] Failed to fetch enrichment, proceeding without it:', error);
-      enrichmentMap = new Map();
-    }
-  }
-
-  const result = matchedRule.process(tx, enrichmentMap);
+  debugLog(`[ws-reconciliation:notes] Matched rule "${matchedRule.id}" for type=${tx.type}`);
+  const result = matchedRule.process(tx, details);
 
   return {
     ruleId: matchedRule.id,
@@ -611,6 +457,7 @@ export interface ReconciliationResult {
 
 /** Options for reconcileWealthsimpleFetchedPending */
 export interface WealthsimpleReconcileOptions {
+  readDetails: ReadDetails;
   /** Account setting controlling merchant name cleanup (default: true) */
   stripStoreNumbers?: boolean;
   /** True when the Wealthsimple transaction fetch failed — forces the skip path */
@@ -681,6 +528,7 @@ async function settleMonarchTransaction({
   accountType,
   stripStoreNumbers,
   pendingTagId,
+  readDetails,
 }: {
   monarchTx: Record<string, unknown>;
   wsTx: Record<string, unknown>;
@@ -688,6 +536,7 @@ async function settleMonarchTransaction({
   accountType: string;
   stripStoreNumbers: boolean;
   pendingTagId: string;
+  readDetails: ReadDetails;
 }): Promise<void> {
   const monarchTxId = monarchTx.id as string;
   const notes = (monarchTx.notes as string) || '';
@@ -705,7 +554,7 @@ async function settleMonarchTransaction({
   // and settlement date computation to avoid duplicate API calls.
   let enrichmentMap: Map<string, unknown> = new Map();
   try {
-    enrichmentMap = await fetchEnrichmentForTransaction(wsTx, accountType);
+    enrichmentMap = await readDetails({ rows: [wsTx as WealthsimpleTransaction], haveSettled: true });
   } catch (enrichError) {
     debugLog(`[ws-reconciliation] Failed to fetch enrichment for ${wsTransactionId}:`, enrichError);
   }
@@ -844,8 +693,8 @@ export async function reconcileWealthsimpleFetchedPending(
   pendingTag: { id: string; name: string },
   monarchPendingTransactions: Array<Record<string, unknown>>,
   wealthsimpleTransactions: Record<string, unknown>[],
-  accountType = 'CREDIT_CARD',
-  options: WealthsimpleReconcileOptions = {},
+  accountType: string,
+  options: WealthsimpleReconcileOptions,
 ): Promise<ReconciliationResult> {
   const result = emptyReconciliationResult();
   const stripStoreNumbers = options.stripStoreNumbers !== false;
@@ -913,6 +762,7 @@ export async function reconcileWealthsimpleFetchedPending(
             accountType,
             stripStoreNumbers,
             pendingTagId: pendingTag.id,
+            readDetails: options.readDetails,
           });
 
           // Record the CURRENT (settled) ID so the caller can persist it to the
@@ -952,8 +802,8 @@ export async function reconcilePendingTransactions(
   monarchAccountId: string,
   wealthsimpleTransactions: Record<string, unknown>[],
   lookbackDays: number,
-  accountType = 'CREDIT_CARD',
-  options: WealthsimpleReconcileOptions = {},
+  accountType: string,
+  options: WealthsimpleReconcileOptions,
 ): Promise<ReconciliationResult> {
   const emptyResult = emptyReconciliationResult();
 

@@ -14,7 +14,7 @@ import {
   applyTransactionRule,
   hasRuleForTransaction,
 } from '../../../src/integrations/wealthsimple/sinks/monarch/transactionRules';
-import { fetchAndProcessLineOfCreditTransactions } from '../../../src/integrations/wealthsimple/sinks/monarch/transactions';
+import { feed, processLineOfCreditTransactions } from '../../helpers/wealthsimpleTransactions';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import { showManualTransactionCategorization } from '../../../src/ui/components/categorySelector';
 import { STORAGE } from '../../../src/core/config';
@@ -119,9 +119,9 @@ describe('Wealthsimple OVERDRAFT_TRANSFER', () => {
     };
 
     it('auto-categorizes OVERDRAFT_TRANSFER/SOURCE as a Transfer without manual prompt', async () => {
-      wealthsimpleApi.fetchTransactions.mockResolvedValue([plocLeg]);
+      feed.mockResolvedValue([plocLeg]);
 
-      const result = await fetchAndProcessLineOfCreditTransactions(locAccount, '2026-09-01', '2026-09-30');
+      const result = await processLineOfCreditTransactions(locAccount, '2026-09-01', '2026-09-30');
 
       expect(showManualTransactionCategorization).not.toHaveBeenCalled();
       expect(result).toHaveLength(1);
@@ -137,12 +137,12 @@ describe('Wealthsimple OVERDRAFT_TRANSFER', () => {
     });
 
     it('still prompts for an unrecognized OVERDRAFT_TRANSFER subtype on the LOC', async () => {
-      wealthsimpleApi.fetchTransactions.mockResolvedValue([{ ...plocLeg, subType: 'DESTINATION' }]);
+      feed.mockResolvedValue([{ ...plocLeg, subType: 'DESTINATION' }]);
       showManualTransactionCategorization.mockImplementation((tx, resolve) => {
         resolve({ merchant: 'Manual', category: { name: 'Transfer' } });
       });
 
-      const result = await fetchAndProcessLineOfCreditTransactions(locAccount, '2026-09-01', '2026-09-30');
+      const result = await processLineOfCreditTransactions(locAccount, '2026-09-01', '2026-09-30');
 
       expect(showManualTransactionCategorization).toHaveBeenCalledTimes(1);
       expect(result[0].ruleId).toBe('manual');
