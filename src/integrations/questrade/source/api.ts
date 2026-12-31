@@ -9,16 +9,16 @@
 
 import type { HttpClient } from '../../../core/httpClient';
 import { parseJsonBody } from '../../../core/httpResponse';
-import { extendReadCache, readOnce } from '../../../core/readCache';
+import { readOnce } from '../../../core/readCache';
 import { SourceNoDataError } from '../../../core/sourceErrors';
 import { debugLog } from '../../../core/utils';
 import { SCOPES, waitForAuthorization } from './auth';
+import { QuestradeAuthError } from './errors';
 import type {
   QuestradeAccount,
   QuestradeActivity,
   QuestradeBalances,
   QuestradeEquityPoint,
-  QuestradeMoney,
   QuestradeOrder,
   QuestradeRawAccount,
 } from './types';
@@ -27,26 +27,9 @@ const BASE_URL = 'https://api.questrade.com';
 const ACTIVITY_PAGE_SIZE = 100;
 const ORDERS_LIMIT = 1000;
 
-/** The session is missing or was rejected; nothing else will work either. */
-export class QuestradeAuthError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'QuestradeAuthError';
-  }
-}
-
 interface ActivityPage {
   data?: QuestradeActivity[];
   metadata?: { nextLink?: string | null };
-}
-
-interface ActivityCacheState {
-  nextPath: string | null;
-  done: boolean;
-  rows: QuestradeActivity[];
-  /** Oldest date reached while every page so far stayed newest-first; null once out of order */
-  reachedDate: string | null;
-  ordered: boolean;
 }
 
 export interface QuestradeApi {
@@ -54,8 +37,7 @@ export interface QuestradeApi {
   checkConnection(): Promise<void>;
   getAccounts(): Promise<QuestradeAccount[]>;
   getAccountsSummary(): Promise<QuestradeAccount[]>;
-  getBalance(accountId: string): Promise<{ currentBalance: number }>;
-  getCash(accountId: string): Promise<QuestradeMoney[]>;
+  getBalances(accountId: string): Promise<QuestradeBalances>;
   getEquityHistory(accountId: string, fromDate: string, toDate: string): Promise<QuestradeEquityPoint[]>;
   getOrders(accountId: string, fromDate: string): Promise<QuestradeOrder[]>;
   getActivity(accountId: string, fromDate: string): Promise<QuestradeActivity[]>;
@@ -118,53 +100,29 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
    * The API takes no start date or sort order, so pages are read until one
    * reaches past `fromDate`. That relies on newest-first order, which is
    * checked per page: a page in any other order is read on to the end.
-   * Pages fetched during a sync are kept so later steps continue from `nextPath`.
    */
   async function getActivity(accountId: string, fromDate: string): Promise<QuestradeActivity[]> {
-    const firstPath =
+    let path: string | null =
       `/v3/brokerage-accounts-transactions/${accountId}/transactions` +
       `?fields=AccountDetailType&fields=Action&fields=Symbol&fields=Quantity&fields=Price&limit=${ACTIVITY_PAGE_SIZE}`;
+    const activity: QuestradeActivity[] = [];
+    let isNewestFirst = true;
 
-    const state = await extendReadCache<ActivityCacheState>(
-      `questrade:activity:${accountId}`,
-      () => ({ nextPath: firstPath, done: false, rows: [], reachedDate: null, ordered: true }),
-      async (cached) => {
-        while (!cached.done && (!cached.ordered || cached.reachedDate === null || cached.reachedDate >= fromDate)) {
-          if (!cached.nextPath) {
-            cached.done = true;
-            break;
-          }
-          const page = await get<ActivityPage>(cached.nextPath, SCOPES.TRANSACTIONS);
-          const rows = requireList(page, 'transaction');
-          const dated = rows.filter((row) => row.transactionDate);
-          if (dated.length < rows.length) {
-            debugLog(`[Questrade] ${rows.length - dated.length} transaction(s) without a date skipped`);
-          }
-          cached.rows.push(...dated);
-          const dates = dated.map((row) => row.transactionDate as string);
-          const isPageNewestFirst = dates.every((date, i) => i === 0 || date <= dates[i - 1]);
-          if (!isPageNewestFirst) cached.ordered = false;
-          if (cached.ordered) {
-            for (const date of dates) {
-              if (cached.reachedDate === null || date < cached.reachedDate) cached.reachedDate = date;
-            }
-          }
-          cached.nextPath = page.metadata?.nextLink || null;
-          if (!cached.nextPath) cached.done = true;
-        }
-      },
-    );
-
-    return state.rows.filter((row) => (row.transactionDate as string) >= fromDate);
+    while (path) {
+      const page: ActivityPage = await get<ActivityPage>(path, SCOPES.TRANSACTIONS);
+      const rows = requireList(page, 'transaction');
+      const dated = rows.filter((row) => row.transactionDate);
+      if (dated.length < rows.length) {
+        debugLog(`[Questrade] ${rows.length - dated.length} transaction(s) without a date skipped`);
+      }
+      activity.push(...dated);
+      const dates = dated.map((row) => row.transactionDate as string);
+      isNewestFirst &&= dates.every((date, i) => i === 0 || date <= dates[i - 1]);
+      const reachedPast = isNewestFirst && dates.some((date) => date < fromDate);
+      path = reachedPast ? null : page.metadata?.nextLink || null;
+    }
+    return activity.filter((row) => (row.transactionDate as string) >= fromDate);
   }
-
-  const getBalances = (accountId: string): Promise<QuestradeBalances> =>
-    readOnce(`questrade:balances:${accountId}`, () =>
-      get<QuestradeBalances>(
-        `/v2/brokerage-accounts-balances/${accountId}/balances?timeOfDay=current`,
-        SCOPES.BALANCES,
-      ),
-    );
 
   return {
     async checkConnection() {
@@ -176,86 +134,43 @@ export function createApi(httpClient: HttpClient): QuestradeApi {
     getAccounts,
     getAccountsSummary: getAccounts,
 
-    async getBalance(accountId) {
-      const body = await getBalances(accountId);
-      const amount = body?.totalEquity?.combined?.find((entry) => entry.currencyCode === 'CAD')?.amount;
-      const currentBalance = Number(amount ?? NaN);
-      if (!Number.isFinite(currentBalance)) {
-        throw new SourceNoDataError('Questrade returned no CAD balance for the account');
-      }
-      return { currentBalance };
-    },
+    getBalances: (accountId) =>
+      get<QuestradeBalances>(
+        `/v2/brokerage-accounts-balances/${accountId}/balances?timeOfDay=current`,
+        SCOPES.BALANCES,
+      ),
 
-    /** The cash of each currency on its own */
-    async getCash(accountId) {
-      const body = await getBalances(accountId);
-      const lists = Object.entries(body?.cash ?? {}).filter(
-        ([name, list]) => name !== 'combined' && Array.isArray(list),
-      );
-      if (lists.length !== 1) {
-        debugLog('[Questrade] No cash by currency. Keys:', Object.keys(body ?? {}), Object.keys(body?.cash ?? {}));
-        throw new SourceNoDataError('Questrade returned no cash by currency');
-      }
-      return lists[0][1] as QuestradeMoney[];
-    },
+    getEquityHistory: async (accountId, fromDate, toDate) =>
+      requireList(
+        await get<{ data?: QuestradeEquityPoint[] }>(
+          `/v2/brokerage-accounts-balances/${accountId}/historical-balance?granularity=1d&to=${toDate}&from=${fromDate}`,
+          SCOPES.BALANCES,
+        ),
+        'balance history',
+      ),
 
-    async getEquityHistory(accountId, fromDate, toDate) {
-      const cached = await readOnce(
-        `questrade:equity-history:${accountId}:${toDate}`,
-        async () => ({
-          fromDate,
-          points: requireList(
-            await get<{ data?: QuestradeEquityPoint[] }>(
-              `/v2/brokerage-accounts-balances/${accountId}/historical-balance?granularity=1d&to=${toDate}&from=${fromDate}`,
-              SCOPES.BALANCES,
-            ),
-            'balance history',
-          ),
-        }),
-        (earlier) => earlier.fromDate <= fromDate,
-      );
-      return cached.fromDate === fromDate
-        ? cached.points
-        : cached.points.filter(({ date }) => !date || date.slice(0, 10) >= fromDate);
-    },
-
-    async getOrders(accountId, fromDate) {
-      const cached = await readOnce(
-        `questrade:orders:${accountId}`,
-        async () => ({
-          fromDate,
-          rows: requireList(
-            await get<{ data?: QuestradeOrder[] }>(
-              `/v1/orders?from-date=${fromDate}T00:00:00.000Z&status-group=All&limit=${ORDERS_LIMIT}` +
-                `&sort-by=-createdDateTime&account-uuid=${accountId}`,
-              SCOPES.ORDERS,
-            ),
-            'order',
-          ),
-        }),
-        (earlier) => earlier.fromDate <= fromDate,
-      );
-      return cached.rows;
-    },
+    getOrders: async (accountId, fromDate) =>
+      requireList(
+        await get<{ data?: QuestradeOrder[] }>(
+          `/v1/orders?from-date=${fromDate}T00:00:00.000Z&status-group=All&limit=${ORDERS_LIMIT}` +
+            `&sort-by=-createdDateTime&account-uuid=${accountId}`,
+          SCOPES.ORDERS,
+        ),
+        'order',
+      ),
 
     getActivity,
 
-    getActivityDetails: (transactionUrl) =>
-      readOnce(`questrade:activity-detail:${transactionUrl}`, () =>
-        get<QuestradeActivity>(transactionUrl, SCOPES.TRANSACTIONS),
-      ),
+    getActivityDetails: (transactionUrl) => get<QuestradeActivity>(transactionUrl, SCOPES.TRANSACTIONS),
 
-    async getPositions(accountId) {
-      return readOnce(`questrade:positions:${accountId}`, async () =>
-        requireList(
-          await get<{ data?: Record<string, unknown>[] }>(
-            `/v1/positions?sort-by=%2BmarketValue&account-uuid=${accountId}`,
-            SCOPES.POSITIONS,
-          ),
-          'position',
+    getPositions: async (accountId) =>
+      requireList(
+        await get<{ data?: Record<string, unknown>[] }>(
+          `/v1/positions?sort-by=%2BmarketValue&account-uuid=${accountId}`,
+          SCOPES.POSITIONS,
         ),
-      );
-    },
+        'position',
+      ),
   };
 }
 

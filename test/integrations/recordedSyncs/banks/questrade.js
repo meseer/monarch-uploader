@@ -76,10 +76,9 @@ export default {
     }
     if (path.endsWith('/historical-balance')) {
       return {
-        data: HISTORY.filter((date) => date >= query.from && date < day.now.slice(0, 10)).map((date, index) => ({
-          date,
-          totalEquity: 1000 + index,
-        })),
+        data: HISTORY.map((date, index) => ({ date, totalEquity: 1000 + index })).filter(
+          ({ date }) => date >= query.from && date < day.now.slice(0, 10),
+        ),
       };
     }
     if (path.endsWith('/balances')) {

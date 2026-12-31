@@ -1,8 +1,11 @@
 import { webcrypto } from 'node:crypto';
-import bankFacts from '../../../src/integrations/questrade/sinks/fistful/bankFacts';
-import { QuestradeAuthError } from '../../../src/integrations/questrade/source/api';
+import source from '../../../src/integrations/questrade/source/accountSource';
+import { QuestradeAuthError } from '../../../src/integrations/questrade/source/errors';
 import { SourceNoDataError } from '../../../src/core/sourceErrors';
+import { useSource } from '../../helpers/accountSource';
 import { activity, order } from './helpers';
+
+const { read: readFacts, describeAccount } = useSource(source);
 
 describe('Questrade for Fistful', () => {
   let api;
@@ -26,19 +29,23 @@ describe('Questrade for Fistful', () => {
       getActivityDetails: vi.fn(async () => ({})),
       getOrders: vi.fn(async () => []),
       getEquityHistory: vi.fn(async () => []),
-      getBalance: vi.fn(async () => ({ currentBalance: 105 })),
+      getBalances: vi.fn(async () => ({
+        totalEquity: { combined: [{ currencyCode: 'CAD', amount: 105 }] },
+        cash: { perCurrency: [{ currencyCode: 'CAD', amount: 25 }] },
+      })),
+      getPositions: vi.fn(async () => []),
     };
   });
   afterEach(() => vi.useRealTimers());
 
-  const read = (from = '2026-02') => bankFacts.read(api, 'k', from);
+  const read = (from = '2026-02') => readFacts(api, 'k', from);
   const readOne = async (over) => {
     api.getActivity.mockResolvedValueOnce([activity(over)]);
     return (await read()).transactions[0];
   };
 
   it('describes the account and its plan', async () => {
-    expect(await bankFacts.describeAccount(api, 'k', 'Mine')).toEqual({
+    expect(await describeAccount(api, 'k', 'Mine')).toEqual({
       institution: 'questrade',
       number: 'k',
       name: 'Individual TFSA',
@@ -56,12 +63,12 @@ describe('Questrade for Fistful', () => {
 
     it('is described with what was known of it', async () => {
       const known = { name: 'My RRSP', number: '88', nickname: 'Old', accountDetailType: 'Margin', createdOn: '' };
-      expect(await bankFacts.describeAccount(api, 'k', 'Mine', known)).toMatchObject({
+      expect(await describeAccount(api, 'k', 'Mine', known)).toMatchObject({
         name: 'Old',
         plan: 'rrsp',
         bankType: 'Margin',
       });
-      expect(await bankFacts.describeAccount(api, 'k', 'Mine')).toMatchObject({ name: 'Mine', currency: 'CAD' });
+      expect(await describeAccount(api, 'k', 'Mine')).toMatchObject({ name: 'Mine', currency: 'CAD' });
     });
 
     it('sends what Questrade still has', async () => {
@@ -71,20 +78,15 @@ describe('Questrade for Fistful', () => {
       api.getActivity.mockResolvedValue([activity()]);
       api.getOrders.mockImplementation(gone);
       api.getEquityHistory.mockImplementation(gone);
-      api.getBalance.mockImplementation(gone);
-      const facts = await bankFacts.read(api, 'k');
-      expect(facts).toMatchObject({ from: '1999-01', complete: false, balances: [] });
+      api.getBalances.mockImplementation(gone);
+      const facts = await read();
+      expect(facts).toMatchObject({ complete: false, balances: [] });
       expect(facts.transactions).toHaveLength(1);
       api.getActivity.mockImplementation(gone);
       expect(await read()).toMatchObject({ complete: false, transactions: [] });
       api.getOrders.mockRejectedValue(new Error('500'));
       await expect(read()).rejects.toThrow('500');
     });
-  });
-
-  it('reads everything since the account was opened when no month is given', async () => {
-    expect((await bankFacts.read(api, 'k')).from).toBe('2025-04');
-    expect(api.getActivity).toHaveBeenCalledWith('k', '2025-04-01');
   });
 
   it('reads a dividend, which names its security and moves none', async () => {

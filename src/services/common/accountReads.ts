@@ -9,7 +9,7 @@
  */
 
 import type { AccountData, SourceRows } from '../../integrations/accountSource';
-import type { IntegrationApi, SyncCallbacks, SyncHooks } from '../../integrations/types';
+import type { IntegrationApi, PartialPositions, SyncCallbacks, SyncHooks } from '../../integrations/types';
 
 export type LoadAccount = (from: string, callbacks: SyncCallbacks) => Promise<AccountData>;
 
@@ -19,6 +19,8 @@ export interface AccountReads {
   creditLimit(): Promise<number | null>;
   /** null when the institution has none to ask for */
   balanceHistory(from: string, callbacks: SyncCallbacks): Promise<Array<{ date: string; amount: number }> | null>;
+  /** null when the institution has no list of them */
+  positions(): Promise<Record<string, unknown>[] | PartialPositions | null>;
 }
 
 export function readHeld(load: LoadAccount, hooks: SyncHooks, accountId: string): AccountReads {
@@ -32,11 +34,14 @@ export function readHeld(load: LoadAccount, hooks: SyncHooks, accountId: string)
     async rows(from, callbacks) {
       data = await load(from, callbacks);
       const rows = data.rows(from);
-      return hooks.prepareRows ? hooks.prepareRows(rows, accountId) : rows;
+      if (!hooks.prepareRows) return rows;
+      const { readDetails = async () => null } = data;
+      return hooks.prepareRows(rows, accountId, { ...callbacks, readDetails });
     },
     balance: async () => getData().balance(),
     creditLimit: async () => getData().creditLimit?.() ?? null,
     balanceHistory: async (from, callbacks) => (await getData().balanceHistory?.(from, callbacks)) ?? null,
+    positions: async () => (await getData().positions?.()) ?? null,
   };
 }
 
@@ -46,4 +51,5 @@ export const readFromInstitution = (api: IntegrationApi, hooks: SyncHooks, accou
   creditLimit: async () => api.getCreditLimit!(accountId),
   balanceHistory: async (from, callbacks) =>
     (await hooks.fetchBalanceHistory?.(api, accountId, from, callbacks)) ?? null,
+  positions: async () => (await hooks.fetchPositions?.(api, accountId)) ?? null,
 });

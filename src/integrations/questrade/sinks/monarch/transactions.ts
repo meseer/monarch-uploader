@@ -78,6 +78,30 @@ export function withoutOrderedTrades(activity: QuestradeActivity[], orders: Ques
   });
 }
 
+/**
+ * Leave out orders whose trade was uploaded before the order was known.
+ *
+ * It can take long until an order is filled. A sync that did not see such an
+ * order yet uploaded its trade, and the order would be the same again.
+ */
+export function withoutUploadedTrades(
+  orders: QuestradeOrder[],
+  activity: QuestradeActivity[],
+  uploadedIds: Set<string>,
+): QuestradeOrder[] {
+  const uploaded = activity
+    .filter((row) => row.transactionType === 'Trades' && uploadedIds.has(getTransactionId(row)))
+    .map((row) => tradeSignature(row.symbol, getTransactionDate(row), row.action));
+  // Each trade stands for one order
+  return orders.filter((order) => {
+    if (order.status !== 'Executed' || uploadedIds.has(order.orderUuid)) return true;
+    const signature = tradeSignature(order.security?.symbol, orderDate(order), order.action);
+    const index = signature ? uploaded.indexOf(signature) : -1;
+    if (index >= 0) uploaded.splice(index, 1);
+    return index < 0;
+  });
+}
+
 /** An activity row with its details (or the row itself when they are not needed). */
 export function toActivityTransaction(
   activity: QuestradeActivity,

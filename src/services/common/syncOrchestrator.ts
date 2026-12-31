@@ -1218,7 +1218,7 @@ export async function syncAccount({
           integrationId,
           accountId,
           monarchAccountId,
-          api,
+          reads,
           hooks,
           progressDialog,
           monarchAccount,

@@ -3,7 +3,7 @@
  *
  * Runs the shared holdings orchestrator (`holdingsSync`) for modular
  * integrations that opt in: `capabilities.hasHoldings` plus the
- * `fetchPositions` and `holdingsHooks` sync hooks. An integration can also
+ * `holdingsHooks` sync hooks. An integration can also
  * call `holdingsSync` itself.
  *
  * The step never fails the sync: an error is reported on the step and the
@@ -16,7 +16,8 @@ import { debugLog } from '../../core/utils';
 import monarchApi from '../../api/monarch';
 import accountService from './accountService';
 import { processAccountPositions } from './holdingsSync';
-import type { HoldingsSyncResult, IntegrationApi, IntegrationCapabilities, SyncHooks } from '../../integrations/types';
+import type { AccountReads } from './accountReads';
+import type { HoldingsSyncResult, IntegrationCapabilities, SyncHooks } from '../../integrations/types';
 
 interface StepProgressDialog {
   updateStepStatus: (accountId: string, step: string, status: string, message: string) => void;
@@ -30,13 +31,13 @@ export const HOLDINGS_STEP_KEY = 'holdings';
  *
  * @param capabilities - Manifest capabilities
  * @param hooks - Integration sync hooks
- * @returns True when the integration declares holdings and supplies both hooks
+ * @returns True when the integration declares holdings and supplies the hooks
  */
 export function isHoldingsStepEnabled(
   capabilities: Partial<IntegrationCapabilities> | undefined,
   hooks: Partial<SyncHooks> | undefined,
 ): boolean {
-  return Boolean(capabilities?.hasHoldings && hooks?.fetchPositions && hooks?.holdingsHooks);
+  return Boolean(capabilities?.hasHoldings && hooks?.holdingsHooks);
 }
 
 /**
@@ -97,8 +98,8 @@ async function resolveMonarchAccountForHoldings(
  * @param params.integrationId - Integration ID
  * @param params.accountId - Source account ID
  * @param params.monarchAccountId - Monarch account ID
- * @param params.api - Integration API client
- * @param params.hooks - Integration sync hooks (with `fetchPositions` and `holdingsHooks`)
+ * @param params.reads - Gives the positions
+ * @param params.hooks - Integration sync hooks (with `holdingsHooks`)
  * @param params.progressDialog - Progress dialog
  * @param params.monarchAccount - Stored Monarch account mapping, to skip balance-only accounts
  * @returns The holdings result, or null when the positions could not be fetched
@@ -107,7 +108,7 @@ export async function executeHoldingsStep({
   integrationId,
   accountId,
   monarchAccountId,
-  api,
+  reads,
   hooks,
   progressDialog,
   monarchAccount,
@@ -115,14 +116,14 @@ export async function executeHoldingsStep({
   integrationId: string;
   accountId: string;
   monarchAccountId: string;
-  api: IntegrationApi;
+  reads: Pick<AccountReads, 'positions'>;
   hooks: SyncHooks;
   progressDialog: StepProgressDialog;
   monarchAccount?: Record<string, unknown> | null;
 }): Promise<HoldingsSyncResult | null> {
   const report = (status: string, message: string) =>
     progressDialog.updateStepStatus(accountId, HOLDINGS_STEP_KEY, status, message);
-  if (!hooks.fetchPositions || !hooks.holdingsHooks) {
+  if (!hooks.holdingsHooks) {
     report('skipped', 'Not available');
     return null;
   }
@@ -141,12 +142,17 @@ export async function executeHoldingsStep({
   }
 
   report('processing', 'Fetching positions...');
-  let fetched: Awaited<ReturnType<NonNullable<SyncHooks['fetchPositions']>>>;
+  let fetched: Awaited<ReturnType<AccountReads['positions']>>;
   try {
-    fetched = await hooks.fetchPositions(api, accountId);
+    fetched = await reads.positions();
   } catch (error) {
     debugLog(`[holdingsStep] Could not fetch positions for ${integrationId}/${accountId}:`, error);
     report('error', (error as Error).message);
+    return null;
+  }
+
+  if (!fetched) {
+    report('skipped', 'Not available');
     return null;
   }
 
