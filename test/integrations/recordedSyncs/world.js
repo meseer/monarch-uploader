@@ -71,10 +71,9 @@ function fakeMonarch(log) {
     return true;
   });
   told('deleteTransaction', (id) => {
-    rows.splice(
-      rows.findIndex((row) => row.id === id),
-      1,
-    );
+    const index = rows.findIndex((row) => row.id === id);
+    if (index === -1) throw new Error(`Monarch has no transaction ${id}`);
+    rows.splice(index, 1);
     return true;
   });
   told('createManualHolding', (_account, security, quantity) => {

@@ -49,5 +49,8 @@ export function findRepeats(requests) {
   requests
     .filter(({ isNextPage, isSyncing }) => isSyncing && !isNextPage)
     .forEach(({ what }) => starts.set(what, (starts.get(what) ?? 0) + 1));
-  return [...starts].filter(([, count]) => count > 1).map(([what, count]) => `${what} (${count})`);
+  return [...starts]
+    .filter(([, count]) => count > 1)
+    .map(([what, count]) => `${what} (${count})`)
+    .sort();
 }

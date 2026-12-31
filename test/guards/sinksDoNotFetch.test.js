@@ -6,12 +6,13 @@
  * given one. It imports nothing of another sink.
  */
 
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { scanSourceTree, parseSource } from './sourceScanner';
 
 const SINK = /^src\/(?:integrations\/([^/]+)\/)?sinks\/([^/]+)\//;
-const ASKS =
-  /^src\/(?:integrations\/[^/]+\/source\/(?:api|client|auraClient|graphql|activityReports|feed)|core\/(?:httpClient|readCache))$/;
+const ASKS = /^src\/(?:integrations\/[^/]+\/source\/(?:api|client|auraClient|graphql)|core\/(?:httpClient|readCache))$/;
+const SOURCE = /^src\/integrations\/[^/]+\/source\//;
 
 /** What was there before the rule. Entries go away, and none may be added. */
 const STILL_THERE = [
@@ -33,6 +34,8 @@ const STILL_THERE = [
   'neo/sinks/monarch/transactions.ts imports neo/source/api',
   'pcfinancial/sinks/fistful/bankFacts.ts imports pcfinancial/sinks/monarch/pendingMatching',
   'pcfinancial/sinks/fistful/bankFacts.ts imports pcfinancial/source/api',
+  'pcfinancial/sinks/fistful/bankFacts.ts imports pcfinancial/source/transactionValidation',
+  'pcfinancial/sinks/monarch/pendingMatching.ts imports pcfinancial/source/transactionValidation',
   'pcfinancial/sinks/monarch/syncHooks.ts imports pcfinancial/sinks/fistful/bankFacts',
   'pcfinancial/sinks/monarch/syncHooks.ts imports pcfinancial/source/api',
   'questrade/sinks/fistful/bankFacts.ts imports questrade/sinks/monarch/transactionRules',
@@ -47,9 +50,11 @@ const STILL_THERE = [
   'tdwebbroker/sinks/fistful/bankFacts.ts imports tdwebbroker/sinks/monarch/balanceHistory',
   'tdwebbroker/sinks/fistful/bankFacts.ts imports tdwebbroker/sinks/monarch/holdings',
   'tdwebbroker/sinks/fistful/bankFacts.ts imports tdwebbroker/sinks/monarch/pendingOrders',
+  'tdwebbroker/sinks/fistful/bankFacts.ts imports tdwebbroker/source/activity',
   'tdwebbroker/sinks/fistful/bankFacts.ts imports tdwebbroker/source/api',
   'tdwebbroker/sinks/monarch/holdings.ts imports tdwebbroker/source/api',
   'tdwebbroker/sinks/monarch/syncHooks.ts imports tdwebbroker/sinks/fistful/bankFacts',
+  'tdwebbroker/sinks/monarch/syncHooks.ts imports tdwebbroker/source/activity',
   'tdwebbroker/sinks/monarch/syncHooks.ts imports tdwebbroker/source/api',
   'wealthsimple/sinks/fistful/bankFacts.ts imports wealthsimple/sinks/monarch/balance',
   'wealthsimple/sinks/fistful/bankFacts.ts imports wealthsimple/sinks/monarch/holdings',
@@ -81,18 +86,36 @@ const STILL_THERE = [
 const shorten = (file) => file.replace('src/integrations/', '');
 const resolve = (from, to) => path.posix.normalize(path.posix.join(path.posix.dirname(from), to));
 
-/** Imports, and exports of what another file has */
-const listSources = ({ program }) => program.body.flatMap(({ source }) => (source ? [source.value] : []));
+/** The files that this one imports, or exports something of */
+const listTargets = (sourceText, file) =>
+  parseSource(sourceText, file).program.body.flatMap((node) =>
+    node.source?.value.startsWith('.') ? [resolve(file, node.source.value)] : [],
+  );
+
+const known = new Map();
+/**
+ * Whether it asks a bank itself, or a file of the source that it uses does. A type
+ * counts: code that names a client is given one, and asks with it.
+ */
+function canAsk(target) {
+  if (ASKS.test(target)) return true;
+  if (!SOURCE.test(target)) return false;
+  if (!known.has(target)) {
+    known.set(target, false);
+    const file = `${target}.ts`;
+    const targets = existsSync(file) ? listTargets(readFileSync(file, 'utf8'), file) : [];
+    known.set(target, targets.some(canAsk));
+  }
+  return known.get(target);
+}
 
 function scan(sourceText, file) {
   const [, bank, sink] = SINK.exec(file) ?? [];
   if (!sink) return [];
-  return listSources(parseSource(sourceText, file)).flatMap((source) => {
-    if (!source.startsWith('.')) return [];
-    const target = resolve(file, source);
+  return listTargets(sourceText, file).flatMap((target) => {
     const [, otherBank, otherSink] = SINK.exec(`${target}/`) ?? [];
     const isOther = otherSink !== undefined && (otherSink !== sink || otherBank !== bank);
-    return ASKS.test(target) || isOther ? [`${shorten(file)} imports ${shorten(target)}`] : [];
+    return canAsk(target) || isOther ? [`${shorten(file)} imports ${shorten(target)}`] : [];
   });
 }
 
@@ -109,6 +132,8 @@ describe('sinks', () => {
     ["export { readOnce } from '../../../../core/readCache';", 1],
     ["import { toRow } from '../fistful/rows';", 1],
     ["import type { Api } from '../../source/api';", 1],
+    ["import { loadFeed } from '../../../wealthsimple/source/feed';", 1],
+    ["import { fetchActivity } from '../../../tdwebbroker/source/activity';", 1],
     ["import { toRow } from './rows';", 0],
     ["import { splitRows } from '../../source/transactions';", 0],
   ])('finds what is wrong with %s', (text, count) => {
