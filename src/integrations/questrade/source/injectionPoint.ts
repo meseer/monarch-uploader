@@ -66,7 +66,7 @@ const CARD_CSS = `
  * the site's own components, not inside them: the site hides them when empty.
  */
 const injectionPoint: IntegrationInjectionPoint = {
-  selectors: [],
+  selectors: [{ selector: 'app-general-account-sidebar', insertMethod: 'insertBefore' }],
   isSPA: true,
   shadowDom: true,
   pageModes: [
@@ -74,17 +74,12 @@ const injectionPoint: IntegrationInjectionPoint = {
       id: 'home',
       urlPattern: /^\/investing\/summary\/?$/,
       uiType: 'all-accounts',
-      selectors: [
-        { selector: 'app-content-cards-container[placement="home_sidebar"].d-lg-block', insertMethod: 'insertBefore' },
-        { selector: 'app-content-cards-container[placement="home_sidebar"]', insertMethod: 'insertBefore' },
-      ],
     },
     {
       id: 'account',
       urlPattern: ACCOUNT_PAGE,
       uiType: 'single-account',
       selectAccounts: selectAccountPageAccounts,
-      selectors: [{ selector: 'app-general-account-sidebar', insertMethod: 'insertBefore' }],
     },
   ],
   appPagePatterns: [/^\/investing\/summary/],
