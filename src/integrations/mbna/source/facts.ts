@@ -1,7 +1,7 @@
 /**
- * MBNA → Fistful: what the bank says about the card and its transactions
+ * What MBNA says about the card and its transactions
  *
- * @module integrations/mbna/sinks/fistful/bankFacts
+ * @module integrations/mbna/source/facts
  */
 
 import {
@@ -13,14 +13,14 @@ import {
   withIds,
   withoutGaps,
   type Balances,
-  type BankFactsReader,
+  type AccountFacts,
   type RowWithoutId,
   type SkippedRow,
   type TransactionKind,
-} from '../../../../services/fistfulUploads/bankFacts';
-import type { MbnaApiClient, MbnaTransactionResult } from '../../source/api';
-import type { MbnaRawTransaction } from '../../source/balanceReconstruction';
-import { extractMbnaCardholder } from '../../source/cardholderExtractor';
+} from '../../../services/fistfulUploads/bankFacts';
+import type { MbnaBalanceData, MbnaTransactionResult } from './api';
+import type { MbnaRawTransaction } from './balanceReconstruction';
+import { extractMbnaCardholder } from './cardholderExtractor';
 
 /** What follows the asterisk differs between the pending and the posted version */
 const getShop = (description: string): string => description.split('*')[0].trim() || description;
@@ -75,49 +75,35 @@ const readStatementBalances = ({ statements }: MbnaTransactionResult): Balances[
     ];
   });
 
-const bankFacts: BankFactsReader<MbnaApiClient> = {
-  async describeAccount(_api, accountId, displayName, known) {
-    const endingIn = toWords(known?.endingIn);
-    return withoutGaps({
-      institution: 'mbna',
-      number: accountId,
-      name: toWords(known?.cardName) ?? displayName,
-      type: 'credit_card' as const,
-      currency: 'CAD',
-      last4: endingIn && /^\w{1,4}$/.test(endingIn) ? endingIn : undefined,
-    });
-  },
-
-  async read(api, accountId, from) {
-    const result = await api.getTransactions(accountId, from ? `${from}-01` : '');
-    const skipped: SkippedRow[] = [];
-    const rows = [
-      ...result.allSettled.map((tx) => [tx, 'posted'] as const),
-      ...result.allPending.map((tx) => [tx, 'pending'] as const),
-    ].flatMap(([tx, status]) => {
-      const row = readTransaction(tx, status);
-      if (row) return [row];
-      skipped.push(
-        withoutGaps({
-          date: tx.transactionDate || tx.postingDate || undefined,
-          description: toWords(tx.description),
-          reason: 'It has no date, amount or description.',
-        }),
-      );
-      return [];
-    });
-    const { currentBalance, creditLimit } = await api.getBalance(accountId);
-    const owed = toDecimal(currentBalance);
-    const today = balanceToday(owed && negate(owed), toDecimal(creditLimit));
-    const earliest = rows.map(({ date }) => date).sort()[0];
-    return {
-      from: from ?? (earliest ?? today[0]?.period ?? new Date().toISOString()).slice(0, 7),
-      complete: result.complete,
-      transactions: await withIds(rows),
-      balances: [...readStatementBalances(result).filter(({ period }) => period !== today[0]?.period), ...today],
-      skipped,
-    };
-  },
-};
-
-export default bankFacts;
+/** MBNA's transactions in the shape that all institutions share */
+export async function toFacts(
+  result: MbnaTransactionResult,
+  { currentBalance, creditLimit }: MbnaBalanceData,
+  from: string,
+): Promise<AccountFacts> {
+  const skipped: SkippedRow[] = [];
+  const rows = [
+    ...result.allSettled.map((tx) => [tx, 'posted'] as const),
+    ...result.allPending.map((tx) => [tx, 'pending'] as const),
+  ].flatMap(([tx, status]) => {
+    const row = readTransaction(tx, status);
+    if (row) return [row];
+    skipped.push(
+      withoutGaps({
+        date: tx.transactionDate || tx.postingDate || undefined,
+        description: toWords(tx.description),
+        reason: 'It has no date, amount or description.',
+      }),
+    );
+    return [];
+  });
+  const owed = toDecimal(currentBalance);
+  const today = balanceToday(owed && negate(owed), toDecimal(creditLimit));
+  return {
+    from,
+    complete: result.complete,
+    transactions: await withIds(rows),
+    balances: [...readStatementBalances(result).filter(({ period }) => period !== today[0]?.period), ...today],
+    skipped,
+  };
+}

@@ -18,7 +18,7 @@
 
 import type { HttpClient } from '../core/httpClient';
 import type { StorageAdapter } from '../core/storageAdapter';
-import type { AccountSource } from './accountSource';
+import type { AccountSource, SourceRows } from './accountSource';
 import type { BankFactsReader } from '../services/fistfulUploads/bankFacts';
 
 export type { HttpClient };
@@ -513,6 +513,8 @@ export interface SyncHooks {
   buildTransactionNotes: BuildTransactionNotesHook;
 
   // Optional hooks (capability-dependent)
+  /** Add what only Monarch needs to the rows of the `source`, such as which of them it has already */
+  prepareRows?: (rows: SourceRows, accountId: string) => Promise<SourceRows>;
   /** Stable fields for pending transaction ID hashing */
   getPendingIdFields?: GetPendingIdFieldsHook;
   /** Extract cardholder identity from a raw transaction (requires hasCardholders) */

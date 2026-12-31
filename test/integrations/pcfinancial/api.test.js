@@ -1,4 +1,3 @@
-import { withReadCache } from '../../../src/core/readCache';
 import {
   createApi,
   parseTransactionPage,
@@ -209,59 +208,44 @@ describe('PC Financial API client', () => {
 
     await expect(api.getAccountOpenedDate(ledgerCreditId)).resolves.toBe('2026-11-14');
 
-    const { transactions, invalid } = await api.getPostedTransactions(ledgerCreditId, '2026-09-01');
+    const { transactions, invalid } = (await api.getPostedTransactions(ledgerCreditId, '2026-09-01'))('2026-09-01');
     expect(transactions).toHaveLength(1);
     expect(invalid).toEqual([]);
     expect(httpClient.request).toHaveBeenCalledTimes(5);
     expect(httpClient.request.mock.calls[4][0].url).toContain(`/${accountId}/posted-transactions?`);
   });
 
-  it('reads the balance and credit limit again for every sync, once per sync', async () => {
-    let balance = 10;
-    let creditLimit = 5000;
+  it('reads the balance again every time, with the limit and the kind of account', async () => {
+    const details = { accountId, productType: 'CREDIT-CARD', maskedCardNumber: '5570', currency: 'CAD' };
+    let now = { balance: 10, creditLimit: 5000 };
     httpClient.request.mockImplementation(async ({ url }) => {
       if (url.endsWith('/config')) return jsonResponse({ accountConfigurationList: [{ accountId }] });
       if (url.endsWith('/cards')) return jsonResponse({ cards: [] });
-      return jsonResponse({
-        accountId,
-        productType: 'CREDIT-CARD',
-        maskedCardNumber: '5570',
-        balance,
-        currency: 'CAD',
-        creditLimit,
-      });
+      return jsonResponse({ ...details, ...now });
     });
-    const sync = () =>
-      withReadCache(async () => [
-        await api.getCreditLimit(accountId),
-        (await api.getBalance(accountId)).currentBalance,
-      ]);
     // The page loads the account list, and its tab stays open
     await api.getAccountsSummary();
     httpClient.request.mockClear();
 
-    balance = 20;
-    creditLimit = 6000;
-    expect(await sync()).toEqual([6000, 20]);
+    now = { balance: 20, creditLimit: 6000 };
+    const balance = { currentBalance: 20, currency: 'CAD', creditLimit: 6000, isCreditCard: true };
+    await expect(api.getBalance(accountId)).resolves.toEqual(balance);
     expect(httpClient.request).toHaveBeenCalledTimes(1);
 
-    balance = 0;
-    expect(await sync()).toEqual([6000, 0]);
-    expect(httpClient.request).toHaveBeenCalledTimes(2);
+    now = { balance: 0, creditLimit: 'n/a' };
+    await expect(api.getBalance(accountId)).resolves.toEqual({ ...balance, currentBalance: 0, creditLimit: null });
   });
 
   it('has no credit limit for an account that is not a card, and looks up an unknown opening date', async () => {
     httpClient.request.mockResolvedValue(
-      jsonResponse({
-        accountId,
-        productType: 'PC-MONEY',
-        balance: 5,
-        currency: 'CAD',
-        dateOpened: '2026-11-14',
-      }),
+      jsonResponse({ accountId, productType: 'PC-MONEY', balance: 5, creditLimit: 100, dateOpened: '2026-11-14' }),
     );
-    await expect(api.getCreditLimit(accountId)).resolves.toBeNull();
-    await expect(api.isCreditCard(accountId)).resolves.toBe(false);
+    await expect(api.getBalance(accountId)).resolves.toEqual({
+      currentBalance: 5,
+      currency: 'CAD',
+      creditLimit: null,
+      isCreditCard: false,
+    });
     await expect(createApi(httpClient).getAccountOpenedDate(accountId)).resolves.toBe('2026-11-14');
   });
 
@@ -310,7 +294,7 @@ describe('PC Financial API client', () => {
         }),
       );
 
-    await expect(api.getBalance(accountId)).resolves.toEqual({ currentBalance: 25.5, currency: 'CAD' });
+    await expect(api.getBalance(accountId)).resolves.toMatchObject({ currentBalance: 25.5, currency: 'CAD' });
     expect(httpClient.request).toHaveBeenCalledTimes(2);
     expect(httpClient.request.mock.calls[0][0].headers['x-nonce']).not.toBe(
       httpClient.request.mock.calls[1][0].headers['x-nonce'],
@@ -344,7 +328,7 @@ describe('PC Financial API client', () => {
         ),
       );
 
-    const result = await api.getPostedTransactions(accountId, '2026-09-20');
+    const result = (await api.getPostedTransactions(accountId, '2026-09-20'))('2026-09-20');
 
     expect(result.transactions.map((tx) => tx.transactionId)).toEqual(['late-posting', 'newest']);
     expect(result.invalid).toEqual([]);
@@ -413,7 +397,7 @@ describe('PC Financial posted transactions with invalid entries', () => {
       ),
     );
 
-    const result = await api.getPostedTransactions(accountId, '2026-11-01');
+    const result = (await api.getPostedTransactions(accountId, '2026-11-01'))('2026-11-01');
 
     expect(result.transactions.map((tx) => tx.transactionId)).toEqual(['oldest', 'newest']);
     expect(result.invalid).toEqual([
@@ -434,7 +418,7 @@ describe('PC Financial posted transactions with invalid entries', () => {
       )
       .mockResolvedValueOnce(jsonResponse(page([transaction('last', '2026-09-21', -1)], 3)));
 
-    const result = await api.getPostedTransactions(accountId, '2026-09-20');
+    const result = (await api.getPostedTransactions(accountId, '2026-09-20'))('2026-09-20');
 
     expect(httpClient.request).toHaveBeenCalledTimes(2);
     expect(result.transactions.map((tx) => tx.transactionId)).toEqual(['last', 'first']);
@@ -443,43 +427,21 @@ describe('PC Financial posted transactions with invalid entries', () => {
     ]);
   });
 
-  it('reuses details, pending transactions and already-fetched posted pages within a sync', async () => {
-    httpClient.request.mockImplementation(async ({ url }) => {
-      if (url.includes('/details')) {
-        return jsonResponse({
-          accountId,
-          productType: 'CREDIT-CARD',
-          balance: 42,
-          creditLimit: 2000,
-          dateOpened: '2020-01-15',
-        });
-      }
-      if (url.includes('/authorized-transactions')) {
-        return jsonResponse({ data: [] });
-      }
-      if (url.includes('offset=0')) {
-        return jsonResponse(
-          page([transaction('p1-new', '2026-09-25', -10), transaction('p1-old', '2026-09-10', -5)], 3, 'm1'),
-        );
-      }
-      return jsonResponse(page([transaction('p2-old', '2026-08-20', -1)], 3, 'm1'));
-    });
-
-    await withReadCache(async () => {
-      await api.getBalance(accountId);
-      expect(await api.getAccountOpenedDate(accountId)).toBe('2020-01-15');
-      await api.getPendingTransactions(accountId);
-      await api.getPendingTransactions(accountId);
-      const recent = await api.getPostedTransactions(accountId, '2026-09-20');
-      const older = await api.getPostedTransactions(accountId, '2026-08-15');
-      expect(recent.transactions.map((tx) => tx.transactionId)).toEqual(['p1-new']);
-      expect(older.transactions.map((tx) => tx.transactionId)).toEqual(['p2-old', 'p1-old', 'p1-new']);
-    });
-
-    const urls = httpClient.request.mock.calls.map(([req]) => req.url);
-    expect(urls.filter((u) => u.includes('/details'))).toHaveLength(1);
-    expect(urls.filter((u) => u.includes('/authorized-transactions'))).toHaveLength(1);
-    expect(urls.filter((u) => u.includes('/posted-transactions'))).toHaveLength(2);
+  it('reads the rows of a later day as if only the pages for it had been loaded', async () => {
+    const pages = {
+      0: [transaction('new', '2026-09-25', -10), transaction('old', '2026-09-10', -5)],
+      // It has no day, so it would be reported for ever if every load looked at this page
+      2: [transaction('undated', 'not-a-date', -5), transaction('older', '2026-08-20', -1)],
+    };
+    httpClient.request.mockImplementation(async ({ url }) =>
+      jsonResponse(page(pages[new URL(url).searchParams.get('offset')], 4)),
+    );
+    const read = async (from) => api.getPostedTransactions(accountId, from);
+    const all = await read('2026-08-15');
+    const ids = ({ transactions, invalid }) => [...transactions, ...invalid].map((tx) => tx.transactionId ?? tx.id);
+    expect(ids(all('2026-08-15'))).toEqual(['older', 'old', 'new', 'undated']);
+    expect(ids(all('2026-09-20'))).toEqual(['new']);
+    expect(all('2026-09-20')).toEqual((await read('2026-09-20'))('2026-09-20'));
   });
 });
 

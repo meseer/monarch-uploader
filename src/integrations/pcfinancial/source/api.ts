@@ -10,7 +10,6 @@
 
 import type { HttpClient, HttpResponse } from '../../../core/httpClient';
 import { extractResponseErrorDetail, parseJsonBody } from '../../../core/httpResponse';
-import { extendReadCache, readOnce } from '../../../core/readCache';
 import { debugLog, formatDate } from '../../../core/utils';
 import type { InvalidSourceTransaction } from '../../types';
 import { readSessionCredentials } from './auth';
@@ -20,7 +19,7 @@ import {
   validatePendingTransaction,
   validateTransaction,
 } from './transactionValidation';
-import type { PcFinancialPendingTransaction, PcFinancialTransaction } from './types';
+import type { PcFinancialAccount, PcFinancialPendingTransaction, PcFinancialTransaction } from './types';
 
 const BASE_URL = 'https://app.pcfinancial.ca/inet/banking/v2.0/accounts';
 const PAGE_SIZE = 20;
@@ -33,20 +32,6 @@ const VERIFIER_RETRY_DELAY_MS = 250;
  * while filtering uses `postedDate`.
  */
 export const LATE_POSTING_BUFFER_DAYS = 7;
-
-export type PcFinancialAccountType = 'credit' | 'depository';
-
-export interface PcFinancialAccount extends Record<string, unknown> {
-  accountId: string;
-  accountType: PcFinancialAccountType;
-  accountSubtype: 'credit_card' | 'checking';
-  productType: string;
-  productCode: string;
-  maskedCardNumber?: string;
-  endingIn?: string;
-  dateOpened?: string;
-  displayName: string;
-}
 
 export interface PcFinancialAccountDetails {
   accountId: string;
@@ -104,14 +89,25 @@ export interface PendingTransactionsResult {
   invalid: InvalidSourceTransaction[];
 }
 
+export interface PcFinancialCurrentDetails {
+  currentBalance: number;
+  currency: string;
+  /** null for an account without one */
+  creditLimit: number | null;
+  isCreditCard: boolean;
+}
+
 export interface PcFinancialApiClient {
   getAccounts(): Promise<PcFinancialAccount[]>;
   getAccountsSummary(): Promise<PcFinancialAccount[]>;
   getAccountOpenedDate(accountId: string): Promise<string | null>;
-  getBalance(accountId: string): Promise<{ currentBalance: number; currency: string }>;
-  getCreditLimit(accountId: string): Promise<number | null>;
-  isCreditCard(accountId: string): Promise<boolean>;
-  getPostedTransactions(accountId: string, fromDate: string): Promise<PostedTransactionsResult>;
+  /** Balance, credit limit and kind of account, from one request */
+  getBalance(accountId: string): Promise<PcFinancialCurrentDetails>;
+  /**
+   * Load the posted transactions from this day on. What comes back reads them
+   * from the same day or a later one, as if only those had been loaded.
+   */
+  getPostedTransactions(accountId: string, fromDate: string): Promise<(from: string) => PostedTransactionsResult>;
   getPendingTransactions(accountId: string): Promise<PendingTransactionsResult>;
 }
 
@@ -220,6 +216,25 @@ export function validateTransactions(
     }
   }
   return { transactions, unsettled, invalid };
+}
+
+/**
+ * The rows of the pages that a load from this day needs, newest first. The
+ * pages after them hold only what was posted before, and rows that can't be
+ * read there would be reported again on every sync.
+ *
+ * @returns The rows, and whether the next page is needed too
+ */
+function takePages(pages: unknown[][], fromDate: string): { rows: unknown[]; goesOn: boolean } {
+  const cutoffDate = subtractDays(fromDate, LATE_POSTING_BUFFER_DAYS);
+  const rows: unknown[] = [];
+  for (const page of pages) {
+    rows.push(...page);
+    // An unreadable date never stops it early
+    const oldestDate = extractPostedDate((page.at(-1) as Record<string, unknown> | undefined)?.postedDate);
+    if (oldestDate && oldestDate < cutoffDate) return { rows, goesOn: false };
+  }
+  return { rows, goesOn: true };
 }
 
 /**
@@ -353,12 +368,6 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
     return details;
   }
 
-  /** Current details, which hold both the balance and the credit limit; loaded once per sync. */
-  function readCurrentDetails(accountId: string): Promise<PcFinancialAccountDetails> {
-    const sessionAccountId = resolveSessionAccountId(accountId);
-    return readOnce(`pcfinancial-details:${sessionAccountId}`, () => fetchAccountDetails(sessionAccountId));
-  }
-
   async function getPage(
     accountId: string,
     offset: number,
@@ -439,79 +448,51 @@ export function createApi(httpClient: HttpClient, _storage?: unknown): PcFinanci
 
     async getAccountOpenedDate(accountId: string): Promise<string | null> {
       const sessionAccountId = resolveSessionAccountId(accountId);
-      if (!openedDates.has(sessionAccountId)) await readCurrentDetails(accountId);
+      if (!openedDates.has(sessionAccountId)) await fetchAccountDetails(sessionAccountId);
       return openedDates.get(sessionAccountId) ?? null;
     },
 
-    async getBalance(accountId: string): Promise<{ currentBalance: number; currency: string }> {
-      const details = await readCurrentDetails(accountId);
+    async getBalance(accountId: string): Promise<PcFinancialCurrentDetails> {
+      const { balance, currency, creditLimit, productType } = await fetchAccountDetails(
+        resolveSessionAccountId(accountId),
+      );
+      const isCreditCard = productType === 'CREDIT-CARD';
+      const hasLimit = isCreditCard && typeof creditLimit === 'number' && Number.isFinite(creditLimit);
       return {
-        currentBalance: details.balance,
-        currency: details.currency || 'CAD',
+        currentBalance: balance,
+        currency: currency || 'CAD',
+        creditLimit: hasLimit ? creditLimit : null,
+        isCreditCard,
       };
     },
 
-    async isCreditCard(accountId: string): Promise<boolean> {
-      return (await readCurrentDetails(accountId)).productType === 'CREDIT-CARD';
-    },
-
-    async getCreditLimit(accountId: string): Promise<number | null> {
-      const details = await readCurrentDetails(accountId);
-      if (details.productType !== 'CREDIT-CARD') {
-        return null;
-      }
-      if (typeof details.creditLimit !== 'number' || !Number.isFinite(details.creditLimit)) {
-        return null;
-      }
-      return details.creditLimit;
-    },
-
-    async getPostedTransactions(accountId: string, fromDate: string): Promise<PostedTransactionsResult> {
+    async getPostedTransactions(accountId, fromDate) {
       const sessionAccountId = resolveSessionAccountId(accountId);
-      const cutoffDate = subtractDays(fromDate, LATE_POSTING_BUFFER_DAYS);
-
-      const state = await extendReadCache(
-        `pcfinancial-posted:${sessionAccountId}`,
-        () => ({
-          raw: [] as unknown[],
-          offset: 0,
-          freezeMarker: undefined as string | undefined,
-          oldestDate: null as string | null,
-          done: false,
-        }),
-        async (cached) => {
-          while (!cached.done && (cached.oldestDate === null || cached.oldestDate >= cutoffDate)) {
-            const page = await getPage(sessionAccountId, cached.offset, PAGE_SIZE, cached.freezeMarker);
-            const totalCount = page.pagination.totalCount;
-            if (page.transactions.length === 0 && cached.offset < totalCount) {
-              throw new Error('PC Financial returned an empty page before all transactions were fetched');
-            }
-            cached.raw.push(...page.transactions);
-            cached.freezeMarker = page.pagination.freezeMarker;
-            cached.offset += page.transactions.length;
-
-            // An unreadable date never stops pagination early.
-            const oldestDate = extractPostedDate(
-              (page.transactions.at(-1) as Record<string, unknown> | undefined)?.postedDate,
-            );
-            if (oldestDate) cached.oldestDate = oldestDate;
-            if (cached.offset >= totalCount) cached.done = true;
-          }
-        },
-      );
-
-      return validateTransactions([...state.raw].reverse(), sessionAccountId, fromDate);
+      const pages: unknown[][] = [];
+      let offset = 0;
+      let freezeMarker: string | undefined;
+      let hasMore = true;
+      while (hasMore && takePages(pages, fromDate).goesOn) {
+        const page = await getPage(sessionAccountId, offset, PAGE_SIZE, freezeMarker);
+        const { totalCount } = page.pagination;
+        if (page.transactions.length === 0 && offset < totalCount) {
+          throw new Error('PC Financial returned an empty page before all transactions were fetched');
+        }
+        pages.push(page.transactions);
+        ({ freezeMarker } = page.pagination);
+        offset += page.transactions.length;
+        hasMore = offset < totalCount;
+      }
+      return (from) => validateTransactions(takePages(pages, from).rows.reverse(), sessionAccountId, from);
     },
 
     async getPendingTransactions(accountId: string): Promise<PendingTransactionsResult> {
       const sessionAccountId = resolveSessionAccountId(accountId);
-      return readOnce(`pcfinancial-pending:${sessionAccountId}`, async () => {
-        const data = await requestJson<unknown>(
-          `/${encodeURIComponent(sessionAccountId)}/authorized-transactions`,
-          'PendingTransactions',
-        );
-        return parsePendingTransactions(data, sessionAccountId);
-      });
+      const data = await requestJson<unknown>(
+        `/${encodeURIComponent(sessionAccountId)}/authorized-transactions`,
+        'PendingTransactions',
+      );
+      return parsePendingTransactions(data, sessionAccountId);
     },
   };
 }

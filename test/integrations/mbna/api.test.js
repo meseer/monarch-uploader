@@ -2,8 +2,7 @@
  * Tests for MBNA API Client
  */
 
-import { withReadCache } from '../../../src/core/readCache';
-import { createApi } from '../../../src/integrations/mbna/source/api';
+import { createApi, cutTransactions, readCurrentCycle } from '../../../src/integrations/mbna/source/api';
 
 // Sample response matching the real MBNA /accounts/summary endpoint
 const SAMPLE_ACCOUNTS_SUMMARY = [
@@ -140,20 +139,6 @@ describe('MBNA API Client', () => {
     mockAuth = createMockAuth();
     mockHttpClient = createMockHttpClient();
     api = createApi(mockHttpClient, mockAuth);
-  });
-
-  it('requests the snapshot of an account once per sync', async () => {
-    const body = { accountBalances: { currentBalance: 100 }, accountSnapshotBalances: { creditLimit: 5000 } };
-    mockHttpClient = createMockHttpClient({ status: 200, responseText: JSON.stringify(body) });
-    api = createApi(mockHttpClient, mockAuth);
-    await withReadCache(async () => {
-      expect(await api.getCreditLimit('acc-1')).toBe(5000);
-      await api.getCurrentCycleTransactions('acc-1');
-      expect((await api.getBalance('acc-1')).currentBalance).toBe(100);
-      expect(mockHttpClient.request).toHaveBeenCalledTimes(1);
-      await api.getBalance('acc-2');
-    });
-    expect(mockHttpClient.request).toHaveBeenCalledTimes(2);
   });
 
   describe('mbnaGet (via getAccountInfo)', () => {
@@ -338,30 +323,6 @@ describe('MBNA API Client', () => {
     });
   });
 
-  describe('getCreditLimit', () => {
-    it('should extract creditLimit from snapshot response', async () => {
-      mockHttpClient = createMockHttpClient({
-        responseText: JSON.stringify({ accountSnapshotBalances: { creditLimit: 29900.0 } }),
-      });
-      api = createApi(mockHttpClient, mockAuth);
-      expect(await api.getCreditLimit('00240691635')).toBe(29900.0);
-    });
-
-    it('should return null when accountSnapshotBalances is missing', async () => {
-      mockHttpClient = createMockHttpClient({ responseText: JSON.stringify({}) });
-      api = createApi(mockHttpClient, mockAuth);
-      expect(await api.getCreditLimit('00240691635')).toBeNull();
-    });
-
-    it('should return 0 when credit limit is explicitly 0', async () => {
-      mockHttpClient = createMockHttpClient({
-        responseText: JSON.stringify({ accountSnapshotBalances: { creditLimit: 0 } }),
-      });
-      api = createApi(mockHttpClient, mockAuth);
-      expect(await api.getCreditLimit('00240691635')).toBe(0);
-    });
-  });
-
   describe('getBalance', () => {
     it('should extract all balance fields from snapshot', async () => {
       mockHttpClient = createMockHttpClient({
@@ -387,56 +348,17 @@ describe('MBNA API Client', () => {
     });
   });
 
-  describe('getCurrentCycleTransactions', () => {
-    it('should extract pending and settled transactions from snapshot', async () => {
-      mockHttpClient = createMockHttpClient({
-        responseText: JSON.stringify(SAMPLE_SNAPSHOT_WITH_TRANSACTIONS),
-      });
-      api = createApi(mockHttpClient, mockAuth);
-      const result = await api.getCurrentCycleTransactions('00240691635');
-      expect(result.pending).toHaveLength(1);
-      expect(result.settled).toHaveLength(2);
-      expect(result.pending[0].referenceNumber).toBe('TEMP');
-      expect(result.settled[0].referenceNumber).toBe('55490535351206796539264');
+  describe('readCurrentCycle', () => {
+    it('finds the pending and settled transactions of a snapshot', () => {
+      const { pending, settled } = readCurrentCycle(SAMPLE_SNAPSHOT_WITH_TRANSACTIONS);
+      expect(pending.map(({ referenceNumber }) => referenceNumber)).toEqual(['TEMP']);
+      expect(settled).toHaveLength(2);
+      expect(settled[0].referenceNumber).toBe('55490535351206796539264');
     });
 
-    it('should return empty arrays when no transactions', async () => {
-      mockHttpClient = createMockHttpClient({
-        responseText: JSON.stringify({ accountTransactions: { pendingTransactions: [], recentTransactions: [] } }),
-      });
-      api = createApi(mockHttpClient, mockAuth);
-      const result = await api.getCurrentCycleTransactions('00240691635');
-      expect(result.pending).toEqual([]);
-      expect(result.settled).toEqual([]);
-    });
-
-    it('should handle missing accountTransactions', async () => {
-      mockHttpClient = createMockHttpClient({ responseText: JSON.stringify({}) });
-      api = createApi(mockHttpClient, mockAuth);
-      const result = await api.getCurrentCycleTransactions('00240691635');
-      expect(result.pending).toEqual([]);
-      expect(result.settled).toEqual([]);
-    });
-
-    it('should handle missing pendingTransactions key', async () => {
-      mockHttpClient = createMockHttpClient({
-        responseText: JSON.stringify({
-          accountTransactions: { recentTransactions: [{ referenceNumber: 'abc', amount: 10 }] },
-        }),
-      });
-      api = createApi(mockHttpClient, mockAuth);
-      const result = await api.getCurrentCycleTransactions('00240691635');
-      expect(result.pending).toEqual([]);
-      expect(result.settled).toHaveLength(1);
-    });
-
-    it('should call correct URL (snapshot)', async () => {
-      mockHttpClient = createMockHttpClient({ responseText: JSON.stringify(SAMPLE_SNAPSHOT_WITH_TRANSACTIONS) });
-      api = createApi(mockHttpClient, mockAuth);
-      await api.getCurrentCycleTransactions('00240691635');
-      expect(mockHttpClient.request).toHaveBeenCalledWith(
-        expect.objectContaining({ url: 'https://service.mbna.ca/waw/mbna/accounts/00240691635/snapshot' }),
-      );
+    it('is empty when the snapshot has none', () => {
+      expect(readCurrentCycle({})).toEqual({ pending: [], settled: [] });
+      expect(readCurrentCycle({ accountTransactions: {} })).toEqual({ pending: [], settled: [] });
     });
   });
 
@@ -576,6 +498,9 @@ describe('MBNA API Client', () => {
   });
 
   describe('getTransactions', () => {
+    const getTransactions = async (accountId, from, options) =>
+      api.getTransactions(accountId, from, (await api.getBalance(accountId)).raw, options);
+
     /**
      * Helper to create a mock that returns different responses based on URL.
      * Maps URL patterns to response objects.
@@ -598,7 +523,7 @@ describe('MBNA API Client', () => {
     }
 
     it('should throw when accountId is missing', async () => {
-      await expect(api.getTransactions('', '2025-01-01')).rejects.toThrow('Account ID is required');
+      await expect(api.getTransactions('', '2025-01-01', {})).rejects.toThrow('Account ID is required');
     });
 
     it('should combine current cycle and statement transactions', async () => {
@@ -639,7 +564,7 @@ describe('MBNA API Client', () => {
       });
       api = createApi(mockHttpClient, mockAuth);
 
-      const result = await api.getTransactions('00240691635', '2025-11-01');
+      const result = await getTransactions('00240691635', '2025-11-01');
 
       // Should have allPending from current cycle
       expect(result.allPending).toHaveLength(1);
@@ -662,7 +587,7 @@ describe('MBNA API Client', () => {
       });
       api = createApi(mockHttpClient, mockAuth);
 
-      const result = await api.getTransactions('00240691635', '2025-12-01');
+      const result = await getTransactions('00240691635', '2025-12-01');
 
       // Count how many times sharedRef appears
       const matchingRefs = result.allSettled.filter((tx) => tx.referenceNumber === sharedRef);
@@ -691,7 +616,7 @@ describe('MBNA API Client', () => {
       });
       api = createApi(mockHttpClient, mockAuth);
 
-      const result = await api.getTransactions('00240691635', '2026-01-01');
+      const result = await getTransactions('00240691635', '2026-01-01');
 
       // Only transactions on or after 2026-01-01
       const refs = result.allSettled.map((tx) => tx.referenceNumber);
@@ -707,7 +632,7 @@ describe('MBNA API Client', () => {
       });
       api = createApi(mockHttpClient, mockAuth);
 
-      const result = await api.getTransactions('00240691635', '2025-01-01');
+      const result = await getTransactions('00240691635', '2025-01-01');
 
       expect(result.statements).toEqual([]);
       expect(result.allSettled).toHaveLength(2); // Only current cycle settled
@@ -724,7 +649,7 @@ describe('MBNA API Client', () => {
       });
       api = createApi(mockHttpClient, mockAuth);
 
-      const result = await api.getTransactions('00240691635', '2025-01-01');
+      const result = await getTransactions('00240691635', '2025-01-01');
 
       expect(result.complete).toBe(false);
     });
@@ -737,7 +662,7 @@ describe('MBNA API Client', () => {
       });
       api = createApi(mockHttpClient, mockAuth);
 
-      const result = await api.getTransactions('00240691635', '2025-01-01');
+      const result = await getTransactions('00240691635', '2025-01-01');
 
       expect(result.complete).toBe(true);
     });
@@ -749,7 +674,7 @@ describe('MBNA API Client', () => {
       });
       api = createApi(mockHttpClient, mockAuth);
 
-      const result = await api.getTransactions('00240691635', '2025-01-01');
+      const result = await getTransactions('00240691635', '2025-01-01');
 
       const tempRefs = result.allSettled.filter((tx) => tx.referenceNumber === 'TEMP');
       expect(tempRefs).toHaveLength(0);
@@ -764,7 +689,7 @@ describe('MBNA API Client', () => {
       });
       api = createApi(mockHttpClient, mockAuth);
 
-      const result = await api.getTransactions('00240691635', '2026-01-01');
+      const result = await getTransactions('00240691635', '2026-01-01');
 
       // Should only have fetched 1 statement (2026-01-14 >= 2026-01-01)
       expect(result.statements).toHaveLength(1);
@@ -779,7 +704,7 @@ describe('MBNA API Client', () => {
       });
       api = createApi(mockHttpClient, mockAuth);
 
-      const result = await api.getTransactions('00240691635', '2025-12-01');
+      const result = await getTransactions('00240691635', '2025-12-01');
 
       expect(result.statements[0].statementBalance).toBe(158.41);
       expect(result.statements[0].closingDate).toBe('2026-01-14');
@@ -812,7 +737,7 @@ describe('MBNA API Client', () => {
         mockAuth,
       );
 
-      const result = await api.getTransactions('00240691635', '2025-11-01');
+      const result = await getTransactions('00240691635', '2025-11-01');
       expect(result.statements.map(({ closingDate }) => closingDate)).toEqual(['2026-01-14', '2025-12-15']);
     });
 
@@ -830,7 +755,7 @@ describe('MBNA API Client', () => {
       api = createApi(mockHttpClient, mockAuth);
 
       const onProgress = vi.fn();
-      await api.getTransactions('00240691635', '2025-11-01', { onProgress });
+      await getTransactions('00240691635', '2025-11-01', { onProgress });
 
       expect(onProgress).toHaveBeenCalledTimes(2);
       expect(onProgress).toHaveBeenNthCalledWith(1, 1, 2, '2026-01-14');
@@ -846,7 +771,7 @@ describe('MBNA API Client', () => {
       api = createApi(mockHttpClient, mockAuth);
 
       // Should not throw when no onProgress option is passed
-      await expect(api.getTransactions('00240691635', '2025-12-01')).resolves.toBeDefined();
+      await expect(getTransactions('00240691635', '2025-12-01')).resolves.toBeDefined();
     });
 
     it('should handle no startDate (fetch all available)', async () => {
@@ -862,33 +787,37 @@ describe('MBNA API Client', () => {
       });
       api = createApi(mockHttpClient, mockAuth);
 
-      const result = await api.getTransactions('00240691635', null);
+      const result = await getTransactions('00240691635', null);
 
       expect(result.statements).toHaveLength(2);
     });
 
-    it('reuses closing dates and already-fetched statements within a sync', async () => {
-      mockHttpClient = createRoutedMockHttpClient({
-        '/snapshot': { accountTransactions: { pendingTransactions: [], recentTransactions: [] } },
-        '/closingdatedropdown': {
-          closingDate: { mostRecentTransactions: 'x', '2026-01-14': 'Jan', '2025-12-15': 'Dec' },
+    describe('cut to a later day', () => {
+      const tx = (referenceNumber, transactionDate) => ({ referenceNumber, transactionDate, amount: 1 });
+      const routes = {
+        '/snapshot': { accountTransactions: { recentTransactions: [tx('A', '2026-01-20'), tx('B', '2025-12-30')] } },
+        '/closingdatedropdown': { closingDate: { '2026-01-14': 'Jan', '2025-12-15': 'Dec' } },
+        '/closingdate/2026-01-14': {
+          statement: { accountTransactions: [tx('B', '2025-12-30'), tx('C', '2025-12-20')] },
         },
-        '/closingdate/2026-01-14': SAMPLE_STATEMENT_RESPONSE,
-        '/closingdate/2025-12-15': {
-          statement: { statementBalance: 50, statementClosingDate: '2025-12-15', accountTransactions: [] },
-        },
-      });
-      api = createApi(mockHttpClient, mockAuth);
+        // Listed after the statement closed. A load from a later day would not open this one
+        '/closingdate/2025-12-15': { statement: { accountTransactions: [tx('D', '2025-12-31')] } },
+      };
 
-      await withReadCache(async () => {
-        await api.getTransactions('00240691635', '2026-01-01');
-        await api.getTransactions('00240691635', '2025-12-01');
+      it('is what a load from that day gives', async () => {
+        api = createApi(createRoutedMockHttpClient(routes), mockAuth);
+        const all = await getTransactions('1', '2025-12-01');
+        expect(cutTransactions(all, '2025-12-25')).toEqual(await getTransactions('1', '2025-12-25'));
+        expect(all.allSettled.map(({ referenceNumber }) => referenceNumber)).toEqual(['A', 'B', 'C', 'D']);
       });
 
-      const urls = mockHttpClient.request.mock.calls.map(([req]) => req.url);
-      expect(urls.filter((u) => u.includes('/closingdatedropdown'))).toHaveLength(1);
-      expect(urls.filter((u) => u.includes('/closingdate/2026-01-14'))).toHaveLength(1);
-      expect(urls.filter((u) => u.includes('/closingdate/2025-12-15'))).toHaveLength(1);
+      it('stays incomplete without the list of statements', async () => {
+        const { '/closingdatedropdown': _list, ...rest } = routes;
+        api = createApi(createRoutedMockHttpClient(rest), mockAuth);
+        const all = await getTransactions('1', '2025-12-01');
+        expect(cutTransactions(all, '2026-01-01')).toEqual(all);
+        expect(all.complete).toBe(false);
+      });
     });
   });
 });

@@ -26,8 +26,8 @@ uploadTransactions m-1 pcfinancial_transactions_2026-01-15_to_2026-03-06.csv
   {"Date":"2026-02-28","Merchant":"Example Coffee","Category":"Shopping","Account":"PC Mastercard (5570)","Original Statement":"EXAMPLE COFFEE","Amount":"-3","Id":"pcf-tx:32c4ad2d5cca071a"}
   {"Date":"2026-03-02","Merchant":"Payment Received","Category":"Shopping","Account":"PC Mastercard (5570)","Original Statement":"PAYMENT RECEIVED","Amount":"150","Id":"pcf-tx:bae819f7bb880f37"}
   {"Date":"2026-03-05","Merchant":"Example Bakery","Category":"Shopping","Account":"PC Mastercard (5570)","Original Statement":"EXAMPLE BAKERY","Notes":"pcf-tx:52fb1895c7b95b68","Amount":"-20","Tags":"Pending","Id":"pcf-tx:52fb1895c7b95b68"}
-step creditLimit: success: $5,000
 step download: success
+step creditLimit: success: $5,000
 step pending: success: No pending transactions
 step balance: success: $3.25
 step transactions: success: 22 settled, 1 pending uploaded
@@ -42,8 +42,8 @@ uploadBalance m-1
 uploadTransactions m-1 pcfinancial_transactions_2026-02-27_to_2026-03-10.csv
   {"Date":"2026-03-08","Merchant":"Example Hotel","Category":"Shopping","Account":"PC Mastercard (5570)","Original Statement":"EXAMPLE HOTEL","Amount":"-60","Id":"pcf-tx:3369579b06e3af47"}
   {"Date":"2026-03-09","Merchant":"Example Cinema","Category":"Shopping","Account":"PC Mastercard (5570)","Original Statement":"EXAMPLE CINEMA","Notes":"pcf-tx:e6b4aa6b99a741d2","Amount":"-7.5","Tags":"Pending","Id":"pcf-tx:e6b4aa6b99a741d2"}
-step creditLimit: success: $5,000 (unchanged)
 step download: success
+step creditLimit: success: $5,000 (unchanged)
 step pending: success: 1 settled
 step balance: success: $83.25
 step transactions: success: 1 settled, 1 pending uploaded (3 skipped)

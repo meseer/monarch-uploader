@@ -19,7 +19,7 @@ export interface AccountReads {
   creditLimit(): Promise<number | null>;
 }
 
-export function readHeld(load: LoadAccount): AccountReads {
+export function readHeld(load: LoadAccount, hooks: SyncHooks, accountId: string): AccountReads {
   let data: AccountData | null = null;
   // The rows come first in a sync, and everything else comes with them
   const getData = (): AccountData => {
@@ -29,7 +29,8 @@ export function readHeld(load: LoadAccount): AccountReads {
   return {
     async rows(from, callbacks) {
       data = await load(from, callbacks);
-      return data.rows(from);
+      const rows = data.rows(from);
+      return hooks.prepareRows ? hooks.prepareRows(rows, accountId) : rows;
     },
     balance: async () => getData().balance(),
     creditLimit: async () => getData().creditLimit?.() ?? null,

@@ -1,21 +1,6 @@
-import bankFacts from '../fistful/bankFacts';
-import { getTodayLocal } from '../../../../core/utils';
-import type { SyncCallbacks, SyncHooks } from '../../../types';
-import type { NeoAccount, NeoApiClient, NeoTransaction } from '../../source/api';
+import type { SyncHooks } from '../../../types';
 import { processNeoTransactions, type ProcessedNeoTransaction } from './transactions';
-
-async function fetchTransactions(
-  api: NeoApiClient,
-  accountId: string,
-  fromDate: string,
-  { onProgress }: SyncCallbacks,
-): Promise<{ settled: NeoTransaction[]; pending: []; metadata: Record<string, unknown> }> {
-  onProgress('Fetching Neo transactions...');
-  const transactions = await api.getTransactions(accountId, fromDate, getTodayLocal());
-  const settled = transactions.filter((transaction) => transaction.status === 'CONFIRMED').reverse();
-
-  return { settled, pending: [], metadata: {} };
-}
+import type { NeoAccount, NeoTransaction } from '../../source/types';
 
 function processTransactions(
   settled: NeoTransaction[],
@@ -56,14 +41,12 @@ function buildAccountEntry(account: NeoAccount): Record<string, unknown> {
 }
 
 const syncHooks: SyncHooks = {
-  fetchTransactions,
   processTransactions,
   getSettledRefId,
   getPendingRefId,
   resolveCategories,
   buildTransactionNotes,
   buildAccountEntry,
-  bankFacts,
 };
 
 export default syncHooks;

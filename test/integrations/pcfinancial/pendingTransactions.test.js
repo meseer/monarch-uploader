@@ -15,6 +15,8 @@ import syncHooks, {
   getPendingIdFields,
   processTransaction,
 } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
+import source from '../../../src/integrations/pcfinancial/source/accountSource';
+import { useSource } from '../../helpers/accountSource';
 import manifest from '../../../src/integrations/pcfinancial/manifest';
 import { separateAndDeduplicateTransactions } from '../../../src/services/common/pendingReconciliation';
 import { generatePendingTransactionId } from '../../../src/core/transactionIds';
@@ -305,14 +307,17 @@ describe('PC Financial pending sync hooks', () => {
   it('returns posted and pending transactions and merges invalid reports', async () => {
     const pendingTx = validatePendingTransaction(pendingRaw(), accountId).transaction;
     const api = {
+      getBalance: vi.fn(),
       getPostedTransactions: vi
         .fn()
-        .mockResolvedValue({ transactions: [], unsettled: [], invalid: [{ id: 'p', reasons: ['x'] }] }),
+        .mockResolvedValue(() => ({ transactions: [], unsettled: [], invalid: [{ id: 'p', reasons: ['x'] }] })),
       getPendingTransactions: vi
         .fn()
         .mockResolvedValue({ transactions: [pendingTx], invalid: [{ id: 'q', reasons: ['y'] }] }),
     };
-    const fetched = await syncHooks.fetchTransactions(api, accountId, '2026-12-01', { onProgress: vi.fn() });
+    const fetched = await useSource(source, syncHooks).fetchTransactions(api, accountId, '2026-12-01', {
+      onProgress: vi.fn(),
+    });
     expect(fetched.pending).toEqual([{ ...pendingTx, matchDate: '2026-12-01' }]);
     expect(fetched.invalid.map((tx) => tx.id)).toEqual(['p', 'q']);
   });
@@ -460,11 +465,16 @@ describe('PC Financial posted transactions awaiting settlement', () => {
       accountId,
     ).transaction;
     const api = {
-      getPostedTransactions: vi.fn().mockResolvedValue({ transactions: [], unsettled: [unsettledTx], invalid: [] }),
+      getBalance: vi.fn(),
+      getPostedTransactions: vi
+        .fn()
+        .mockResolvedValue(() => ({ transactions: [], unsettled: [unsettledTx], invalid: [] })),
       getPendingTransactions: vi.fn().mockResolvedValue({ transactions: [pendingTx], invalid: [] }),
     };
 
-    const fetched = await syncHooks.fetchTransactions(api, accountId, '2026-12-01', { onProgress: vi.fn() });
+    const fetched = await useSource(source, syncHooks).fetchTransactions(api, accountId, '2026-12-01', {
+      onProgress: vi.fn(),
+    });
 
     expect(fetched.pending.map((tx) => tx.authorizationCode)).toEqual(['OLD001', 'NEW001']);
     expect(fetched.invalid).toEqual([]);

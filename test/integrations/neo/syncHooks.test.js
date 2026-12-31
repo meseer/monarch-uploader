@@ -5,6 +5,8 @@ vi.mock('../../../src/core/utils', () => ({
 }));
 
 import syncHooks from '../../../src/integrations/neo/sinks/monarch/syncHooks';
+import source from '../../../src/integrations/neo/source/accountSource';
+import { useSource } from '../../helpers/accountSource';
 
 describe('Neo sync hooks', () => {
   beforeEach(() => {
@@ -13,6 +15,8 @@ describe('Neo sync hooks', () => {
 
   it('returns confirmed transactions oldest-first and excludes declined activity', async () => {
     const api = {
+      getBalance: vi.fn(),
+      getCreditLimit: vi.fn(),
       getTransactions: vi.fn().mockResolvedValue([
         { id: 'new', status: 'CONFIRMED', authorizationProcessedAt: '2026-01-20T12:00:00Z' },
         { id: 'declined', status: 'DECLINED', authorizationProcessedAt: '2026-01-15T12:00:00Z' },
@@ -20,7 +24,7 @@ describe('Neo sync hooks', () => {
       ]),
     };
 
-    const result = await syncHooks.fetchTransactions(api, 'account-1', '2026-01-01', { onProgress: vi.fn() });
+    const result = await useSource(source).fetchTransactions(api, 'account-1', '2026-01-01', { onProgress: vi.fn() });
 
     expect(api.getTransactions).toHaveBeenCalledWith('account-1', '2026-01-01', '2026-01-31');
     expect(result.settled.map((transaction) => transaction.id)).toEqual(['old', 'new']);
@@ -29,9 +33,9 @@ describe('Neo sync hooks', () => {
   });
 
   it('always honours the date picked by the user', async () => {
-    const api = { getTransactions: vi.fn().mockResolvedValue([]) };
+    const api = { getBalance: vi.fn(), getCreditLimit: vi.fn(), getTransactions: vi.fn().mockResolvedValue([]) };
 
-    await syncHooks.fetchTransactions(api, 'account-1', '2026-01-20', { onProgress: vi.fn() });
+    await useSource(source).fetchTransactions(api, 'account-1', '2026-01-20', { onProgress: vi.fn() });
 
     expect(api.getTransactions).toHaveBeenCalledWith('account-1', '2026-01-20', '2026-01-31');
   });

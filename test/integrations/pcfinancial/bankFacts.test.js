@@ -1,6 +1,8 @@
-import bankFacts from '../../../src/integrations/pcfinancial/sinks/fistful/bankFacts';
+import source from '../../../src/integrations/pcfinancial/source/accountSource';
+import { useSource } from '../../helpers/accountSource';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
 
+const bankFacts = useSource(source);
 const purchase = (over = {}) => ({
   transactionId: 't-1',
   postedDate: '2026-03-03',
@@ -22,18 +24,18 @@ describe('PC Financial for Fistful', () => {
 
   let posted;
   let pending;
+  let details;
   let api;
   beforeEach(() => {
     posted = { transactions: [], unsettled: [], invalid: [] };
     pending = { transactions: [], invalid: [] };
     api = {
       getAccountOpenedDate: vi.fn(async () => '2024-02-01'),
-      getPostedTransactions: vi.fn(async () => posted),
+      getPostedTransactions: vi.fn(async () => () => posted),
       getPendingTransactions: vi.fn(async () => pending),
-      getBalance: vi.fn(async () => ({ currentBalance: 69 })),
-      getCreditLimit: vi.fn(async () => 3000),
-      isCreditCard: vi.fn(async () => true),
+      getBalance: vi.fn(async () => details),
     };
+    details = { currentBalance: 69, creditLimit: 3000, isCreditCard: true };
   });
   const read = () => bankFacts.read(api, 'p1', '2026-03');
   const readOne = async (over) => {
@@ -99,8 +101,7 @@ describe('PC Financial for Fistful', () => {
     [{ description: 'SENT TO SAM' }, 'transfer'],
     [{ merchantCategoryCode: '1', debitCredit: 'CREDIT', signedFinalAmount: -5 }, 'refund'],
   ])('and one of a cash account: %j', async (over, kind) => {
-    api.getCreditLimit.mockResolvedValue(null);
-    api.isCreditCard.mockResolvedValue(false);
+    details = { ...details, creditLimit: null, isCreditCard: false };
     const row = await readOne({ ...plain, ...over });
     expect(row.kind).toBe(kind);
     expect(row.amount.amount.startsWith('-')).toBe(over.debitCredit !== 'CREDIT');
@@ -120,20 +121,18 @@ describe('PC Financial for Fistful', () => {
   it('gives what is owed as minus, and money that is there as plus', async () => {
     expect((await read()).balances[0].points).toEqual([{ date: '2026-03-15', amount: '-69', limit: '3000' }]);
     // A card without a limit is still a card
-    api.getCreditLimit.mockResolvedValue(null);
+    details = { ...details, creditLimit: null };
     expect((await read()).balances[0].points).toEqual([{ date: '2026-03-15', amount: '-69' }]);
-    api.isCreditCard.mockResolvedValue(false);
+    details = { ...details, isCreditCard: false };
     expect((await read()).balances[0].points).toEqual([{ date: '2026-03-15', amount: '69' }]);
   });
 
-  it('reads everything since the account was opened, and tells what it could not read', async () => {
+  it('tells what it could not read', async () => {
     posted.invalid = [{ date: '2026-03-01', description: 'ODD', reasons: ['No amount', 'No type'] }];
     pending.invalid = [{ reasons: [] }];
-    expect(await bankFacts.read(api, 'p1')).toMatchObject({
-      from: '2024-02',
+    expect(await read()).toMatchObject({
+      from: '2026-03',
       skipped: [{ date: '2026-03-01', description: 'ODD', reason: 'No amount. No type' }, { reason: 'Unreadable.' }],
     });
-    api.getAccountOpenedDate.mockResolvedValue(null);
-    expect((await bankFacts.read(api, 'p1')).from).toBe('1998-01');
   });
 });

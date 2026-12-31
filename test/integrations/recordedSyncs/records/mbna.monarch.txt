@@ -15,8 +15,8 @@ uploadTransactions m-1 mbna_transactions_2026-01-15_to_2026-03-06.csv
   {"Date":"2026-02-27","Merchant":"Example Parking Toronto on","Category":"Shopping","Account":"Example Mastercard (4201)","Original Statement":"EXAMPLE PARKING TORONTO ON","Amount":"-3.25","Id":"mbna-tx:2218cdafc60f9e8d"}
   {"Date":"2026-03-02","Merchant":"MBNA Credit Card Payment","Category":"Credit Card Payment","Account":"Example Mastercard (4201)","Original Statement":"PAYMENT","Amount":"150","Id":"mbna-tx:370f7c4622355b24"}
   {"Date":"2026-03-05","Merchant":"Example Bakery Toronto on","Category":"Shopping","Account":"Example Mastercard (4201)","Original Statement":"EXAMPLE BAKERY TORONTO ON","Notes":"mbna-tx:665fd023bfbaa1d1","Amount":"-20","Tags":"Pending","Id":"mbna-tx:665fd023bfbaa1d1"}
-step creditLimit: success: $5,000
 step download: success
+step creditLimit: success: $5,000
 step pending: success: No pending transactions
 step balance: success: 47 days
 step transactions: success: 4 settled, 1 pending uploaded
@@ -35,8 +35,8 @@ uploadBalance m-1
 uploadTransactions m-1 mbna_transactions_2026-02-27_to_2026-03-10.csv
   {"Date":"2026-03-08","Merchant":"Example Hotel Toronto on","Category":"Shopping","Account":"Example Mastercard (4201)","Original Statement":"EXAMPLE HOTEL TORONTO ON","Amount":"-60","Id":"mbna-tx:42116704c6570390"}
   {"Date":"2026-03-09","Merchant":"Example Cinema Toronto on","Category":"Shopping","Account":"Example Mastercard (4201)","Original Statement":"EXAMPLE CINEMA TORONTO ON","Notes":"mbna-tx:0166a52bca018d47","Amount":"-7.5","Tags":"Pending","Id":"mbna-tx:0166a52bca018d47"}
-step creditLimit: success: $5,000 (unchanged)
 step download: success
+step creditLimit: success: $5,000 (unchanged)
 step pending: success: 1 settled
 step balance: success: 12 days
 step transactions: success: 1 settled, 1 pending uploaded (3 skipped)

@@ -149,3 +149,25 @@ it.each(Object.keys(BANKS))('%s: Monarch gets the same without Fistful', async (
   expect(syncs.map(({ fistful }) => fistful)).toEqual([null, null]);
   await expect(toText(syncs).monarch).toMatchFileSnapshot(`./records/${name}.monarch.txt`);
 });
+
+const withSource = Object.keys(BANKS).filter((name) => modules[BANKS[name].id].source);
+
+it.each(withSource)('%s: rows cut from a longer load are those of a load from that day', async (name) => {
+  const bank = BANKS[name];
+  const world = setUpWorld(bank, modules[bank.id]);
+  world.startDay(DAYS[1]);
+  const { accountId, displayName, ...known } = (await world.api.getAccountsSummary()).find(
+    (account) => account.accountId === bank.accountId,
+  );
+  const load = (from) =>
+    modules[bank.id].source
+      .open(world.api, { accountId, displayName, known })
+      .load(from, { onProgress: () => {}, signal: new AbortController().signal });
+  const all = await load('2026-01-01');
+  for (const day of ['2026-02-27', '2026-03-01']) {
+    const some = await load(day);
+    expect(all.rows(day)).toEqual(some.rows(day));
+    expect(all.rows('2026-01-01').settled.length).toBeGreaterThan(some.rows(day).settled.length);
+  }
+  expect(await all.toFacts('2026-03-01')).toEqual(await (await load('2026-03-01')).toFacts('2026-03-01'));
+});

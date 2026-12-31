@@ -1,6 +1,8 @@
-import bankFacts from '../../../src/integrations/mbna/sinks/fistful/bankFacts';
+import source from '../../../src/integrations/mbna/source/accountSource';
+import { useSource } from '../../helpers/accountSource';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
 
+const bankFacts = useSource(source);
 const purchase = (over = {}) => ({
   transactionDate: '2026-03-02',
   postingDate: '2026-03-03',
@@ -20,7 +22,10 @@ describe('MBNA for Fistful', () => {
   beforeEach(() => {
     list = { allSettled: [], allPending: [], statements: [], complete: true };
     api = {
-      getTransactions: vi.fn(async () => list),
+      getTransactions: vi.fn(async () => ({
+        ...list,
+        currentCycle: { settled: list.allSettled, pending: list.allPending },
+      })),
       getBalance: vi.fn(async () => ({ currentBalance: 50.5, creditLimit: 1000 })),
     };
   });
@@ -82,22 +87,22 @@ describe('MBNA for Fistful', () => {
       { closingDate: '2026-01-20', statementBalance: null },
       { closingDate: '2026-03-15', statementBalance: 1 },
     ];
-    expect((await read()).balances.map(({ points }) => points[0])).toEqual([
+    list.statements.forEach((statement) => Object.assign(statement, { transactions: [] }));
+    expect((await bankFacts.read(api, 'acc', '2026-01')).balances.map(({ points }) => points[0])).toEqual([
       { date: '2026-02-20', amount: '-40', limit: '900' },
       { date: '2026-03-15', amount: '-50.5', limit: '1000' },
     ]);
   });
 
-  it('reads everything without a month, and tells what it could not read', async () => {
+  it('tells what it could not read', async () => {
     list = { ...list, allSettled: [purchase(), purchase({ amount: undefined })], complete: false };
-    expect(await bankFacts.read(api, 'acc')).toMatchObject({
+    expect(await read()).toMatchObject({
       from: '2026-03',
       complete: false,
       skipped: [{ date: '2026-03-02', reason: 'It has no date, amount or description.' }],
     });
-    expect(api.getTransactions).toHaveBeenLastCalledWith('acc', '');
     list = { ...list, allSettled: [] };
     api.getBalance.mockResolvedValue({ currentBalance: null });
-    expect(await bankFacts.read(api, 'acc')).toMatchObject({ from: '2026-03', balances: [] });
+    expect(await read()).toMatchObject({ balances: [] });
   });
 });

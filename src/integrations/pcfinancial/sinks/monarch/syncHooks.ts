@@ -1,11 +1,9 @@
-import bankFacts from '../fistful/bankFacts';
 import { debugLog } from '../../../../core/utils';
 import { applyMerchantMapping } from '../../../../mappers/merchant';
-import type { SyncCallbacks, SyncHooks } from '../../../types';
+import type { SyncHooks } from '../../../types';
 import { resolvePcFinancialCategories, type CategorizableTransaction } from './categories';
 import { getPendingIdFields, loadUploadedPendingIds, resolveMatchDates } from './pendingMatching';
-import type { PcFinancialAccount, PcFinancialApiClient } from '../../source/api';
-import type { PcFinancialPendingTransaction, PcFinancialTransaction } from '../../source/types';
+import type { PcFinancialAccount, PcFinancialPendingTransaction, PcFinancialTransaction } from '../../source/types';
 
 export interface ProcessedPcFinancialTransaction extends Record<string, unknown> {
   date: string;
@@ -100,22 +98,13 @@ export function processTransaction(
 export { getPendingIdFields };
 
 const syncHooks: SyncHooks = {
-  async fetchTransactions(api: unknown, accountId: string, fromDate: string, { onProgress }: SyncCallbacks) {
-    const client = api as PcFinancialApiClient;
-    onProgress('Fetching posted transactions...');
-    const posted = await client.getPostedTransactions(accountId, fromDate);
-    onProgress('Fetching pending transactions...');
-    const pending = await client.getPendingTransactions(accountId);
-    // Posted-but-unsettled records join the authorizations, oldest-first.
-    const allPending = [...posted.unsettled, ...pending.transactions].sort((a, b) =>
-      a.authorizedTimestamp.localeCompare(b.authorizedTimestamp),
-    );
+  /** One purchase can be a day off between pending and settled, so look which day Monarch knows it by */
+  async prepareRows({ settled, pending, ...rest }, accountId) {
     const uploadedIds = loadUploadedPendingIds(accountId);
     return {
-      settled: await resolveMatchDates(posted.transactions, uploadedIds),
-      pending: await resolveMatchDates(allPending, uploadedIds),
-      metadata: {},
-      invalid: [...posted.invalid, ...pending.invalid],
+      ...rest,
+      settled: await resolveMatchDates(settled as PcFinancialTransaction[], uploadedIds),
+      pending: await resolveMatchDates(pending as PcFinancialPendingTransaction[], uploadedIds),
     };
   },
   processTransactions(settled: unknown[], pending: unknown[], { includePending }: { includePending: boolean }) {
@@ -165,18 +154,6 @@ const syncHooks: SyncHooks = {
     if (tx.isPending) return tx.pendingId ? String(tx.pendingId) : '';
     return storeTransactionDetailsInNotes && tx.referenceNumber ? String(tx.referenceNumber) : '';
   },
-  async suggestStartDate(api: unknown, accountId: string) {
-    try {
-      const client = api as PcFinancialApiClient;
-      const dateOpened = await client.getAccountOpenedDate(accountId);
-      if (dateOpened) {
-        return { date: dateOpened, description: 'Account opening date' };
-      }
-    } catch (error) {
-      debugLog('[PC Financial hooks] Could not fetch account opening date:', (error as Error).message);
-    }
-    return null;
-  },
   buildAccountEntry(account: Record<string, unknown>) {
     const pcAccount = account as PcFinancialAccount;
     return {
@@ -194,7 +171,6 @@ const syncHooks: SyncHooks = {
       displayName: pcAccount.displayName,
     };
   },
-  bankFacts,
 };
 
 export default syncHooks;
