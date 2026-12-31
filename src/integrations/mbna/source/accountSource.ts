@@ -6,7 +6,7 @@
 
 import { debugLog, formatDate } from '../../../core/utils';
 import { toWords, withoutGaps } from '../../../services/fistfulUploads/bankFacts';
-import { hold, loadOnce, type AccountSource } from '../../accountSource';
+import { hold, type AccountSource } from '../../accountSource';
 import { cutTransactions, type MbnaApiClient } from './api';
 import { toFacts } from './facts';
 import type { MbnaMetadata } from './types';
@@ -28,10 +28,9 @@ const source: AccountSource<MbnaApiClient> = {
     async load(start, { onProgress }) {
       onProgress('Fetching current cycle...');
       // The balance and the current cycle are in one snapshot
-      const loadBalance = loadOnce(() => api.getBalance(accountId));
-      const balance = await hold(loadBalance);
+      const balance = await hold(() => api.getBalance(accountId));
       const transactions = await hold(async () =>
-        api.getTransactions(accountId, start, (await loadBalance()).raw, {
+        api.getTransactions(accountId, start, balance().raw, {
           onProgress: (current, total) => onProgress(`Loading statement ${current}/${total}...`),
         }),
       );

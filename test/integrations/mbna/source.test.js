@@ -53,6 +53,17 @@ describe('MBNA as a source', () => {
     expect(() => data.rows('2024-01-01')).toThrow('statement down');
   });
 
+  it('asks for the snapshot once when it can not be loaded, and has nothing then', async () => {
+    const api = createApi();
+    api.getBalance.mockRejectedValueOnce(new Error('snapshot down'));
+    const reader = source.open(api, { accountId: 'acc-1', displayName: 'Card', known: {} });
+    const data = await reader.load('2024-01-01', { onProgress: vi.fn() });
+    expect(() => data.balance()).toThrow('snapshot down');
+    expect(() => data.rows('2024-01-01')).toThrow('snapshot down');
+    expect(api.getBalance).toHaveBeenCalledTimes(1);
+    expect(api.getTransactions).not.toHaveBeenCalled();
+  });
+
   describe('suggestStartDate', () => {
     it('should return date 30 days before oldest closing date', async () => {
       const mockApi = {
