@@ -8,7 +8,14 @@
  */
 
 import { debugLog } from '../../core/utils';
-import type { AccountData, AccountReader, Day, SourceRows } from '../../integrations/accountSource';
+import {
+  loadOnce,
+  type AccountData,
+  type AccountReader,
+  type Day,
+  type FactsReader,
+  type SourceRows,
+} from '../../integrations/accountSource';
 import type { SyncCallbacks } from '../../integrations/types';
 import type { AccountSink, SinkSync } from '../../sinks/types';
 
@@ -91,11 +98,27 @@ export interface AccountHolder {
 /**
  * @param sinks - The sinks besides Monarch. They are asked right away how far back they need the account.
  * @param monarchId - Where Monarch has the account
+ * @param openAtMonarch - Opens it there as well, for the sinks to get what the user made of it. That is after
+ *   they got the institution's part, and so after the sync to Monarch.
  */
-export function holdAccount(reader: AccountReader, sinks: AccountSink[], monarchId?: string): AccountHolder {
+export function holdAccount(
+  reader: AccountReader,
+  sinks: AccountSink[],
+  monarchId?: string,
+  openAtMonarch: () => Promise<FactsReader | null> = async () => null,
+): AccountHolder {
+  const openOnce = loadOnce(openAtMonarch);
   const asked = Promise.all(sinks.map((sink) => openPart(sink, reader, monarchId)));
   const getDays = async (): Promise<Day[]> => (await asked).flatMap(({ sync }) => (sync ? [sync.from] : []));
   let held: AccountData | null = null;
+
+  async function sendMonarchPart(sink: AccountSink): Promise<void> {
+    const atMonarch = await openOnce();
+    const sync = atMonarch && (await sink.open(await atMonarch.describe(), monarchId));
+    if (!sync) return;
+    const data = await atMonarch.load(sync.from, { onProgress: () => {} });
+    await sync.send(await data.toFacts(sync.from));
+  }
 
   return {
     async loadFor(monarchFrom, callbacks) {
@@ -120,7 +143,9 @@ export function holdAccount(reader: AccountReader, sinks: AccountSink[], monarch
         try {
           // The sync to Monarch can end before it loads anything
           held ??= await reader.load(findEarliest(await getDays()), { onProgress: () => {} });
-          updateStep(key, 'success', await sync.send(await held.toFacts(sync.from)));
+          const message = await sync.send(await held.toFacts(sync.from));
+          await sendMonarchPart(sink);
+          updateStep(key, 'success', message);
         } catch (failure) {
           debugLog(`[accountHolder] ${sink.step.name} failed:`, failure);
           updateStep(key, 'error', sink.describeProblem(failure as Error));

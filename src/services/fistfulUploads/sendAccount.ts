@@ -108,13 +108,3 @@ async function sendFacts(
   });
   return result;
 }
-
-/** @param read - Reads the account from this month (YYYY-MM) on, or all of it */
-export async function sendAccount(
-  keys: UploadKeys,
-  account: BankAccount,
-  read: (from?: string) => Promise<AccountFacts>,
-): Promise<SendResult> {
-  const { fetchFrom, send } = await openSync(keys, account);
-  return send(await read(fetchFrom));
-}

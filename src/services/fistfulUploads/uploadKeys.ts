@@ -84,6 +84,9 @@ export function storeUploadKeys(uploads: UploadKeys | null): void {
   write(uploads ? { ...stored, uploads, since: getTodayLocal().slice(0, 7) } : stored);
 }
 
+/** What the history from Monarch goes under */
+export const MONARCH = 'monarch';
+
 export const isMigrationAnswered = (): boolean => read().isMigrationAnswered === true;
 
 export const answerMigration = (): void => write({ ...read(), isMigrationAnswered: true });
@@ -99,6 +102,12 @@ export function getMigrated(): Map<string, MigratedAccount> {
     }),
   );
 }
+
+/** An account that is only copied in part goes on in the migration */
+export const isFollowed = (monarchId: string): boolean => {
+  const migrated = getMigrated().get(monarchId);
+  return !migrated || migrated.finished !== undefined;
+};
 
 /** @param account - undefined forgets it */
 export const storeMigrated = (monarchId: string, account: MigratedAccount | undefined): void =>

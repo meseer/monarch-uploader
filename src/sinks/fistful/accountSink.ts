@@ -6,9 +6,7 @@
 
 import { FistfulRefusedError } from '../../api/fistfulSetup';
 import { openSync } from '../../services/fistfulUploads/sendAccount';
-import { getFirstMonth, getUploadKeys } from '../../services/fistfulUploads/uploadKeys';
-import { isFollowed, sendMonarchSide } from '../../services/migration/followMonarch';
-import { MONARCH } from '../../services/migration/monarchAccounts';
+import { getFirstMonth, getUploadKeys, isFollowed, MONARCH } from '../../services/fistfulUploads/uploadKeys';
 import type { AccountSink } from '../types';
 
 const PROBLEMS: Record<string, string> = {
@@ -24,17 +22,16 @@ export const fistfulSink: AccountSink = {
   async open(account, monarchId) {
     const keys = getUploadKeys();
     if (!keys) return null;
-    const followed = monarchId !== undefined && isFollowed(monarchId) ? monarchId : undefined;
+    // Monarch's own account does not go on from itself
+    const isContinued = monarchId !== undefined && monarchId !== account.number && isFollowed(monarchId);
     const { fetchFrom, send } = await openSync(
       keys,
-      followed ? { ...account, continues: { institution: MONARCH, number: followed } } : account,
+      isContinued ? { ...account, continues: { institution: MONARCH, number: monarchId } } : account,
     );
     return {
       from: `${fetchFrom ?? getFirstMonth(monarchId)}-01`,
       async send(facts) {
         const { added, changed } = await send(facts);
-        // Categories, tags and notes are the user's, and only Monarch has them
-        if (followed) await sendMonarchSide(keys, followed);
         const parts = [...(added > 0 ? [`${added} new`] : []), ...(changed > 0 ? [`${changed} updated`] : [])];
         return parts.join(', ') || 'Up to date';
       },

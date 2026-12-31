@@ -52,9 +52,14 @@ export interface AccountData {
   toFacts(from: Day): Promise<AccountFacts>;
 }
 
-/** One account during one sync. It may keep what describing it needed, so that loading does not ask again. */
-export interface AccountReader {
+/** An account for sinks that take the shape that all institutions share */
+export interface FactsReader {
   describe(): Promise<BankAccount>;
+  load(from: Day, callbacks: SyncCallbacks): Promise<Pick<AccountData, 'toFacts'>>;
+}
+
+/** One account during one sync. It may keep what describing it needed, so that loading does not ask again. */
+export interface AccountReader extends FactsReader {
   load(from: Day, callbacks: SyncCallbacks): Promise<AccountData>;
 }
 

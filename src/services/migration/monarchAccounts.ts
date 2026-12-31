@@ -6,11 +6,9 @@
 import { countHistory, getHistoryAccounts, type HistoryAccount } from '../../api/monarchHistory';
 import { readOnce } from '../../core/readCache';
 import { getTodayLocal } from '../../core/utils';
+import { MONARCH } from '../fistfulUploads/uploadKeys';
 import { listMappings, type Mapping } from '../setup/setupParts';
 import { toDecimal, toWords, type BankAccount, type Decimal } from '../fistfulUploads/bankFacts';
-
-/** What the history from there goes under */
-export const MONARCH = 'monarch';
 
 /** What Monarch says about an account */
 export interface MonarchAccountFacts {

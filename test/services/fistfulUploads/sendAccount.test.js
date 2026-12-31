@@ -1,6 +1,6 @@
 import { webcrypto } from 'node:crypto';
 import { CompressionStream } from 'node:stream/web';
-import { sendAccount } from '../../../src/services/fistfulUploads/sendAccount';
+import { openSync } from '../../../src/services/fistfulUploads/sendAccount';
 import { createFakeFistful } from '../../helpers/fakeFistful';
 import { openSent, UPLOAD_KEYS } from '../../helpers/uploadKeys';
 
@@ -35,22 +35,20 @@ describe('sending an account', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  const send = (over) => sendAccount(UPLOAD_KEYS, ACCOUNT, async () => facts(over));
+  const send = async (over) => (await openSync(UPLOAD_KEYS, ACCOUNT)).send(facts(over));
   const stepsOf = () => fistful.sent.map(({ step }) => step.replace(/^[0-9a-f-]{36}\/?/, '') || 'start');
 
   it('asks for the permission by itself, and sends the account, the rows and the end', async () => {
-    const read = vi.fn(async () => facts());
-    expect(await sendAccount(UPLOAD_KEYS, ACCOUNT, read)).toEqual({ added: 1, changed: 0 });
+    const sync = await openSync(UPLOAD_KEYS, ACCOUNT);
+    expect(sync.fetchFrom).toBeUndefined();
+    expect(await sync.send(facts())).toEqual({ added: 1, changed: 0 });
     expect(fistful.state.mayUpload).toBe('house');
     expect(stepsOf()).toEqual(['start', 'parts/1', 'finish']);
-    expect(read).toHaveBeenCalledWith(undefined);
   });
 
-  it('reads from the month that Fistful asks for', async () => {
+  it('knows from which month Fistful wants it', async () => {
     fistful.state.fetchFrom = '2026-02';
-    const read = vi.fn(async () => facts());
-    await sendAccount(UPLOAD_KEYS, ACCOUNT, read);
-    expect(read).toHaveBeenCalledWith('2026-02');
+    expect((await openSync(UPLOAD_KEYS, ACCOUNT)).fetchFrom).toBe('2026-02');
   });
 
   it("locks everything, and only the user's own devices can open it", async () => {
