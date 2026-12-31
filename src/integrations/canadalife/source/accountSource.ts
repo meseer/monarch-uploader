@@ -5,10 +5,11 @@
  */
 
 import { debugLog, getTodayLocal } from '../../../core/utils';
-import { hold, loadOnce, type AccountSource } from '../../accountSource';
+import { hold, type AccountSource } from '../../accountSource';
 import { cutActivities, isPendingActivity, loadActivities } from './activities';
 import type { CanadaLifeApi } from './api';
 import { lastBusinessDay, loadBalanceHistory } from './balanceHistory';
+import { CanadaLifeTokenExpiredError } from './errors';
 import { describePlan, toFacts } from './facts';
 import { buildMissingAccountsPrompt } from './missingAccounts';
 import type { ActivityReport, CanadaLifeAccount } from './types';
@@ -27,14 +28,29 @@ async function clampToEnrollment(api: CanadaLifeApi, accountId: string, from: st
   return enrollmentDate && enrollmentDate > from ? enrollmentDate : from;
 }
 
+/** Throw what went wrong if every other request would fail as well: the user cancelled, or is signed out */
+function throwIfOver(part: () => unknown, signal?: AbortSignal): void {
+  try {
+    part();
+  } catch (error) {
+    if (signal?.aborted || error instanceof CanadaLifeTokenExpiredError) throw error;
+  }
+}
+
 const source: AccountSource<CanadaLifeApi> = {
   open(api, { accountId, displayName, known }) {
     // One day can be all three: today's balance, the last of the history, and all there is to load
-    const days = new Map<string, () => Promise<ActivityReport>>();
-    const loadDay = async (day: string, signal?: AbortSignal): Promise<ActivityReport> => {
-      const load = days.get(day) ?? loadOnce(() => api.loadActivityReport(accountId, day, day, signal));
-      days.set(day, load);
-      return load();
+    const days = new Map<string, Promise<ActivityReport>>();
+    const loadDay = (day: string, signal?: AbortSignal): Promise<ActivityReport> => {
+      const loading = days.get(day);
+      if (loading !== undefined) return loading;
+      const report = api.loadActivityReport(accountId, day, day, signal).catch((error: unknown) => {
+        // A failed day is worth another try
+        days.delete(day);
+        throw error;
+      });
+      days.set(day, report);
+      return report;
     };
 
     return {
@@ -50,7 +66,10 @@ const source: AccountSource<CanadaLifeApi> = {
             callbacks,
           ),
         );
-        const today = await hold(() => loadDay(lastBusinessDay(getTodayLocal()), callbacks.signal));
+        const today = await hold(async () => {
+          throwIfOver(parts, callbacks.signal);
+          return loadDay(lastBusinessDay(getTodayLocal()), callbacks.signal);
+        });
         return {
           rows(from) {
             const { activities, missing } = cutActivities(parts(), from);

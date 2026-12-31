@@ -135,4 +135,45 @@ describe('Canada Life for Fistful', () => {
     api.loadActivityReport.mockRejectedValue(new CanadaLifeTokenExpiredError('expired'));
     await expect(read('2024-01')).rejects.toThrow('expired');
   });
+
+  describe('when the sync is over', () => {
+    const load = (signal) =>
+      source
+        .open(api, { accountId: 'p', displayName: 'x', known: {} })
+        .load('2026-02-01', { onProgress: () => {}, signal });
+
+    it('does not ask for the balance after the sign-in ran out', async () => {
+      api.loadActivityReport.mockRejectedValue(new CanadaLifeTokenExpiredError('expired'));
+      const data = await load();
+      expect(() => data.balance()).toThrow('expired');
+      expect(() => data.rows('2026-02-01')).toThrow('expired');
+      expect(api.loadActivityReport).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask for the balance after a cancel', async () => {
+      const cancel = new AbortController();
+      api.loadActivityReport.mockImplementation(async () => {
+        cancel.abort();
+        throw new Error('aborted');
+      });
+      const data = await load(cancel.signal);
+      expect(() => data.balance()).toThrow('Cancelled');
+      expect(api.loadActivityReport).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('still has the balance when the plans could not be listed, and asks again for a day that failed', async () => {
+    const reader = source.open(api, { accountId: 'p', displayName: 'x', known: {} });
+    api.getAccounts.mockRejectedValueOnce(new Error('list down'));
+    const callbacks = { onProgress: () => {} };
+    const data = await reader.load('2026-02-01', callbacks);
+    expect(data.balance()).toBe(50000);
+    expect(() => data.rows('2026-02-01')).toThrow('list down');
+
+    api.loadActivityReport.mockRejectedValueOnce(new Error('day down'));
+    const { signal } = new AbortController();
+    const history = await data.balanceHistory('2026-03-12', { ...callbacks, signal });
+    expect(history.map(({ date }) => date)).toContain('2026-03-12');
+    expect(api.loadActivityReport.mock.lastCall[3]).toBe(signal);
+  });
 });
