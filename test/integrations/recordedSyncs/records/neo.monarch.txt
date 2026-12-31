@@ -1,0 +1,34 @@
+## Sync 1
+setCreditLimit m-1 5000
+uploadBalance m-1
+  {"Date":"2026-03-06","Total Equity":"-23.25","Account Name":"Example Mastercard (1234)"}
+uploadTransactions m-1 neo_transactions_2026-01-15_to_2026-03-06.csv
+  {"Date":"2026-01-20","Merchant":"Example Garage","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Garage","Amount":"-107.9"}
+  {"Date":"2026-02-10","Merchant":"Example Grocer","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Grocer","Amount":"-42.1"}
+  {"Date":"2026-02-21","Merchant":"Example Coffee","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Coffee","Amount":"-3.32"}
+  {"Date":"2026-02-22","Merchant":"Example Coffee","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Coffee","Amount":"-3.31"}
+  {"Date":"2026-02-23","Merchant":"Example Coffee","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Coffee","Amount":"-3.3"}
+  {"Date":"2026-02-24","Merchant":"Example Coffee","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Coffee","Amount":"-3.29"}
+  {"Date":"2026-02-25","Merchant":"Example Coffee","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Coffee","Amount":"-3.28"}
+  {"Date":"2026-02-26","Merchant":"Example Coffee","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Coffee","Amount":"-3.27"}
+  {"Date":"2026-02-27","Merchant":"Example Coffee","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Coffee","Amount":"-3.26"}
+  {"Date":"2026-02-28","Merchant":"Example Coffee","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Coffee","Amount":"-3.25"}
+  {"Date":"2026-03-02","Merchant":"Payment Received","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Payment received","Amount":"150"}
+  {"Date":"2026-03-05","Merchant":"Example Bakery","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Bakery","Amount":"-20"}
+step creditLimit: success: $5,000
+step download: success
+step balance: success: $23.25
+step transactions: success: 12 settled uploaded
+synced up to 2026-03-06
+
+## Sync 2
+uploadBalance m-1
+  {"Date":"2026-03-10","Total Equity":"-83.25","Account Name":"Example Mastercard (1234)"}
+uploadTransactions m-1 neo_transactions_2025-12-05_to_2026-03-10.csv
+  {"Date":"2025-12-20","Merchant":"Example Cafe","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Cafe","Amount":"-9.9"}
+  {"Date":"2026-03-08","Merchant":"Example Hotel","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Hotel","Amount":"-60"}
+step creditLimit: success: $5,000 (unchanged)
+step download: success
+step balance: success: $83.25
+step transactions: success: 2 settled uploaded (12 skipped)
+synced up to 2026-03-10

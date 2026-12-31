@@ -1,0 +1,22 @@
+## Sync 1
+before: funding/transfer/list INCOMING
+before: funding/transfer/list OUTGOING
+before: order/list
+before: order/list after order-2-48
+before: statement/web/getStatementDate
+sync: assets/summary
+sync: funding/transfer/list INCOMING
+sync: funding/transfer/list OUTGOING
+sync: global/tradetab/display
+sync: order/list
+sync: order/list after order-2-48
+sync: statement/listStatement
+
+## Sync 2
+sync: assets/summary
+sync: funding/transfer/list INCOMING
+sync: funding/transfer/list OUTGOING
+sync: global/tradetab/display
+sync: order/list
+sync: order/list after order-2-47
+sync: statement/listStatement

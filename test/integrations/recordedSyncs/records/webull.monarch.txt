@@ -1,0 +1,142 @@
+## Sync 1
+uploadBalance m-1
+  {"Date":"2026-01-15","Total Equity":"701.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-16","Total Equity":"701.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-17","Total Equity":"701.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-18","Total Equity":"701.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-19","Total Equity":"701.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-20","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-21","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-22","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-23","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-24","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-25","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-26","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-27","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-28","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-29","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-30","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-01-31","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-01","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-02","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-03","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-04","Total Equity":"700.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-05","Total Equity":"1100.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-06","Total Equity":"1100.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-07","Total Equity":"1100.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-08","Total Equity":"1100.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-09","Total Equity":"1100.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-10","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-11","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-12","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-13","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-14","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-15","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-16","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-17","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-18","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-19","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-20","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-21","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-22","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-23","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-24","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-25","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-26","Total Equity":"1051.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-27","Total Equity":"1001.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-02-28","Total Equity":"1001.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-03-01","Total Equity":"1001.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-03-02","Total Equity":"1501.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-03-03","Total Equity":"1501.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-03-04","Total Equity":"1501.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-03-05","Total Equity":"1500.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-03-06","Total Equity":"1500.5","Account Name":"Webull TFSA (1234)"}
+uploadTransactions m-1 webull_transactions_2026-01-15_to_2026-03-06.csv
+  {"Date":"2026-01-20","Merchant":"CCC","Category":"Sell","Account":"Webull TFSA (1234)","Original Statement":"SELL CCC - Example CCC","Notes":"SELL 10 CCC (LMT @ 20, Filled), fee 1.00","Amount":"199"}
+  {"Date":"2026-02-05","Merchant":"Transfer In","Category":"Transfer","Account":"Webull TFSA (1234)","Original Statement":"DEPOSIT EFT","Notes":"Deposit (EFT)","Amount":"400"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY BBB - Example BBB","Notes":"BUY 10 BBB (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+  {"Date":"2026-02-27","Merchant":"Transfer Out","Category":"Transfer","Account":"Webull TFSA (1234)","Original Statement":"WITHDRAWAL EFT","Notes":"Withdrawal (EFT)","Amount":"-50"}
+  {"Date":"2026-03-02","Merchant":"Transfer In","Category":"Transfer","Account":"Webull TFSA (1234)","Original Statement":"DEPOSIT EFT","Notes":"Deposit (EFT)","Amount":"500"}
+  {"Date":"2026-03-05","Merchant":"AAA","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY AAA - Example AAA","Notes":"BUY 10 AAA (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+createManualHolding m-1 ms-AAA 10
+createManualHolding m-1 207574838264130301 100.5
+createManualHolding m-1 77359007714940929 70
+updateHolding holding-1
+  {"quantity":10,"costBasis":20}
+updateHolding holding-2
+  {"quantity":100.5,"costBasis":1,"securityType":"cash"}
+updateHolding holding-3
+  {"quantity":70,"costBasis":1,"securityType":"cash"}
+step download: success
+step balance: success: 51 days
+step transactions: success: 54 settled uploaded
+step holdings: success: 3 synced
+synced up to 2026-03-06
+
+## Sync 2
+uploadBalance m-1
+  {"Date":"2026-03-07","Total Equity":"1500.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-03-08","Total Equity":"1500.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-03-09","Total Equity":"1499.5","Account Name":"Webull TFSA (1234)"}
+  {"Date":"2026-03-10","Total Equity":"1500.5","Account Name":"Webull TFSA (1234)"}
+uploadTransactions m-1 webull_transactions_2026-02-04_to_2026-03-10.csv
+  {"Date":"2026-03-09","Merchant":"AAA","Category":"Buy","Account":"Webull TFSA (1234)","Original Statement":"BUY AAA - Example AAA","Notes":"BUY 10 AAA (LMT @ 20, Filled), fee 1.00","Amount":"-201"}
+updateHolding holding-1
+  {"quantity":10,"costBasis":20}
+updateHolding holding-2
+  {"quantity":100.5,"costBasis":1,"securityType":"cash"}
+updateHolding holding-3
+  {"quantity":70,"costBasis":1,"securityType":"cash"}
+step download: success
+step balance: success: 4 days
+step transactions: success: 1 settled uploaded (53 skipped)
+step holdings: success: 3 synced
+synced up to 2026-03-10

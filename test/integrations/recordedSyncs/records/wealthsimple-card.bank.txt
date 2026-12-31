@@ -1,0 +1,13 @@
+## Sync 1
+sync: FetchActivityFeedItems
+sync: FetchCreditCardAccountSummary acc
+sync: FetchCreditCardActivity cc-bakery
+sync: FetchCreditCardActivity cc-garage
+sync: FetchCreditCardActivity cc-grocer
+
+## Sync 2
+sync: FetchActivityFeedItems
+sync: FetchCreditCardAccountSummary acc
+sync: FetchCreditCardActivity cc-bakery-0tk4
+sync: FetchCreditCardActivity cc-cinema
+sync: FetchCreditCardActivity cc-hotel

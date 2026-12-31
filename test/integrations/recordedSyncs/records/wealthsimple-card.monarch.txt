@@ -1,0 +1,92 @@
+## Sync 1
+setCreditLimit m-1 5000
+uploadBalance m-1
+  {"Date":"2026-01-15","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-01-16","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-01-17","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-01-18","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-01-19","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-01-20","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-21","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-22","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-23","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-24","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-25","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-26","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-27","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-28","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-29","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-30","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-01-31","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-02-01","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-02-02","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-02-03","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-02-04","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-02-05","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-02-06","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-02-07","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-02-08","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-02-09","Total Equity":"-107.9","Account Name":"My Account"}
+  {"Date":"2026-02-10","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-11","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-12","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-13","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-14","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-15","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-16","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-17","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-18","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-19","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-20","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-21","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-22","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-23","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-24","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-25","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-26","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-27","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-28","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-03-01","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-03-02","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-03-03","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-03-04","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-03-05","Total Equity":"-20","Account Name":"My Account"}
+  {"Date":"2026-03-06","Total Equity":"-60","Account Name":"My Account"}
+uploadTransactions m-1 wealthsimple_transactions_2026-01-15_to_2026-03-06.csv
+  {"Date":"2026-01-20","Merchant":"Example Garage","Category":"Shopping","Account":"My Account","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE GARAGE","Amount":"-107.9","Id":"ws-tx:cc-garage"}
+  {"Date":"2026-02-10","Merchant":"Example Grocer","Category":"Shopping","Account":"My Account","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE GROCER","Amount":"-42.1","Id":"ws-tx:cc-grocer"}
+  {"Date":"2026-03-02","Merchant":"Credit Card Payment","Category":"Credit Card Payment","Account":"My Account","Original Statement":"CREDIT_CARD:PAYMENT:Credit Card Payment","Amount":"150","Id":"ws-tx:cc-paid"}
+  {"Date":"2026-03-05","Merchant":"Example Bakery","Category":"Shopping","Account":"My Account","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE BAKERY","Notes":"ws-tx:cc-bakery","Amount":"-20","Tags":"Pending","Id":"ws-tx:cc-bakery"}
+step creditLimit: success: $5,000
+step download: success
+step pending: success: No pending transactions
+step balance: success: 51 days
+step transactions: success: 3 settled, 1 pending uploaded
+synced up to 2026-03-06
+
+## Sync 2
+updateTransaction row-4
+  {"notes":"","ownerUserId":"user-1"}
+setTransactionTags row-4 []
+uploadBalance m-1
+  {"Date":"2026-02-27","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-02-28","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-03-01","Total Equity":"-150","Account Name":"My Account"}
+  {"Date":"2026-03-02","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-03-03","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-03-04","Total Equity":"0","Account Name":"My Account"}
+  {"Date":"2026-03-05","Total Equity":"-20","Account Name":"My Account"}
+  {"Date":"2026-03-06","Total Equity":"-20","Account Name":"My Account"}
+  {"Date":"2026-03-07","Total Equity":"-20","Account Name":"My Account"}
+  {"Date":"2026-03-08","Total Equity":"-80","Account Name":"My Account"}
+  {"Date":"2026-03-09","Total Equity":"-87.5","Account Name":"My Account"}
+  {"Date":"2026-03-10","Total Equity":"-60","Account Name":"My Account"}
+uploadTransactions m-1 wealthsimple_transactions_2026-02-27_to_2026-03-10.csv
+  {"Date":"2026-03-08","Merchant":"Example Hotel","Category":"Shopping","Account":"My Account","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE HOTEL","Notes":"Amount: 43 USD (rate: 1.3953)","Amount":"-60","Tags":"USD","Id":"ws-tx:cc-hotel"}
+  {"Date":"2026-03-09","Merchant":"Example Cinema","Category":"Shopping","Account":"My Account","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE CINEMA","Notes":"ws-tx:cc-cinema","Amount":"-7.5","Tags":"Pending","Id":"ws-tx:cc-cinema"}
+step creditLimit: success: $5,000 (unchanged)
+step download: success
+step pending: success: 1 settled
+step balance: success: 12 days
+step transactions: success: 1 settled, 1 pending uploaded (2 skipped)
+synced up to 2026-03-10

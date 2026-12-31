@@ -1,0 +1,10 @@
+## Sync 1
+before: accounts/statement/00240000000/closingdatedropdown
+sync: accounts/00240000000/snapshot
+sync: accounts/00240000000/statement/closingdate/2026-02-14
+sync: accounts/statement/00240000000/closingdatedropdown
+
+## Sync 2
+sync: accounts/00240000000/snapshot
+sync: accounts/00240000000/statement/closingdate/2026-02-14
+sync: accounts/statement/00240000000/closingdatedropdown

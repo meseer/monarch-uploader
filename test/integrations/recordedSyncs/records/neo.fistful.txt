@@ -1,0 +1,23 @@
+## Sync 1
+account {"bankType":"CREDIT","continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"neo","last4":"1234","name":"Example Mastercard (1234)","type":"credit_card"}
+row {"amount":{"amount":"-20","currency":"CAD"},"date":"2026-03-05","description":"Example Bakery","id":"neo-2026-03-05-2000","idFrom":"bank","kind":"purchase","settled":"2026-03-05","status":"posted","raw":"fd3a144826bc"}
+row {"amount":{"amount":"150","currency":"CAD"},"date":"2026-03-02","description":"Payment received","id":"neo-2026-03-02-15000","idFrom":"bank","kind":"card_payment","settled":"2026-03-02","status":"posted","raw":"f999aadfb612"}
+snapshot {"currency":"CAD","period":"2026-03-06","points":[{"amount":"-23.25","date":"2026-03-06","limit":"5000"}],"what":"balances"}
+finish {"from":"2026-03","complete":true,"rows":2,"open":0}
+
+## Sync 2
+account {"bankType":"CREDIT","continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"neo","last4":"1234","name":"Example Mastercard (1234)","type":"credit_card"}
+row {"amount":{"amount":"-60","currency":"CAD"},"date":"2026-03-08","description":"Example Hotel","id":"neo-2026-03-08-6000","idFrom":"bank","kind":"purchase","settled":"2026-03-08","status":"posted","raw":"001d614bfa83"}
+row {"amount":{"amount":"-20","currency":"CAD"},"date":"2026-03-05","description":"Example Bakery","id":"neo-2026-03-05-2000","idFrom":"bank","kind":"purchase","settled":"2026-03-05","status":"posted","raw":"fd3a144826bc"}
+row {"amount":{"amount":"150","currency":"CAD"},"date":"2026-03-02","description":"Payment received","id":"neo-2026-03-02-15000","idFrom":"bank","kind":"card_payment","settled":"2026-03-02","status":"posted","raw":"f999aadfb612"}
+row {"amount":{"amount":"-3.25","currency":"CAD"},"date":"2026-02-28","description":"Example Coffee","id":"neo-2026-02-28-325","idFrom":"bank","kind":"purchase","settled":"2026-02-28","status":"posted","raw":"091f00aa265c"}
+row {"amount":{"amount":"-3.26","currency":"CAD"},"date":"2026-02-27","description":"Example Coffee","id":"neo-2026-02-27-326","idFrom":"bank","kind":"purchase","settled":"2026-02-27","status":"posted","raw":"56c74713b732"}
+row {"amount":{"amount":"-3.27","currency":"CAD"},"date":"2026-02-26","description":"Example Coffee","id":"neo-2026-02-26-327","idFrom":"bank","kind":"purchase","settled":"2026-02-26","status":"posted","raw":"6176c307aa35"}
+row {"amount":{"amount":"-3.28","currency":"CAD"},"date":"2026-02-25","description":"Example Coffee","id":"neo-2026-02-25-328","idFrom":"bank","kind":"purchase","settled":"2026-02-25","status":"posted","raw":"103a80e64171"}
+row {"amount":{"amount":"-3.29","currency":"CAD"},"date":"2026-02-24","description":"Example Coffee","id":"neo-2026-02-24-329","idFrom":"bank","kind":"purchase","settled":"2026-02-24","status":"posted","raw":"99fccc425caa"}
+row {"amount":{"amount":"-3.3","currency":"CAD"},"date":"2026-02-23","description":"Example Coffee","id":"neo-2026-02-23-330","idFrom":"bank","kind":"purchase","settled":"2026-02-23","status":"posted","raw":"c682a452ae77"}
+row {"amount":{"amount":"-3.31","currency":"CAD"},"date":"2026-02-22","description":"Example Coffee","id":"neo-2026-02-22-331","idFrom":"bank","kind":"purchase","settled":"2026-02-22","status":"posted","raw":"3947eb41dbb8"}
+row {"amount":{"amount":"-3.32","currency":"CAD"},"date":"2026-02-21","description":"Example Coffee","id":"neo-2026-02-21-332","idFrom":"bank","kind":"purchase","settled":"2026-02-21","status":"posted","raw":"32ebb1c767a5"}
+row {"amount":{"amount":"-42.1","currency":"CAD"},"date":"2026-02-10","description":"Example Grocer","id":"neo-2026-02-10-4210","idFrom":"bank","kind":"purchase","settled":"2026-02-10","status":"posted","raw":"fa122ffe67ae"}
+snapshot {"currency":"CAD","period":"2026-03-10","points":[{"amount":"-83.25","date":"2026-03-10","limit":"5000"}],"what":"balances"}
+finish {"from":"2026-02","complete":true,"rows":12,"open":0}

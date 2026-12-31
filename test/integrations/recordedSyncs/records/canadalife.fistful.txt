@@ -1,0 +1,17 @@
+## Sync 1
+account {"bankType":"DEFERRED PROFIT SHARING PLAN","continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"canadalife","name":"DPSP","opened":"2020-01-06","plan":"group_dpsp","type":"investment"}
+row {"amount":{"amount":"130","currency":"CAD"},"bankType":"New contribution  - awaiting investment","date":"2026-03-05","description":"New contribution","id":"made:80dd257790e76beda9c92f1ae177ba4c","idFrom":"made","kind":"transfer","matches":["3e2538e41beaf8e20eb64bfb79276780"],"status":"pending","raw":"c94f25f293fc"}
+snapshot {"currency":"CAD","period":"2026-03-06","points":[{"amount":"1306","date":"2026-03-06"}],"what":"balances"}
+finish {"from":"2026-03","complete":true,"rows":1,"open":1}
+
+## Sync 2
+account {"bankType":"DEFERRED PROFIT SHARING PLAN","continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"canadalife","name":"DPSP","opened":"2020-01-06","plan":"group_dpsp","type":"investment"}
+row {"amount":{"amount":"110","currency":"CAD"},"bankType":"New contribution","date":"2026-02-10","description":"New contribution","id":"made:2a7de479656d2a8921116aca4392132e","idFrom":"made","kind":"transfer","matches":["5d2475f07ce172264b310fc612081346"],"status":"posted","raw":"9b273b7caa7d"}
+row {"amount":{"amount":"-110","currency":"CAD"},"bankType":"New contribution","date":"2026-02-10","description":"New contribution","id":"made:2683e02d4e328b151861892eec00ba82","idFrom":"made","kind":"buy","securities":[{"price":{"amount":"200","currency":"CAD"},"quantity":"0.55","security":{"name":"Example Equity Index-Employer","type":"fund"}}],"status":"posted","raw":"9b273b7caa7d"}
+row {"amount":{"amount":"120","currency":"CAD"},"bankType":"New contribution","date":"2026-02-27","description":"New contribution","id":"made:788230e167ffb1fd341d7e70b8cb1d5d","idFrom":"made","kind":"transfer","matches":["8d29e4a8a3833679e3b83cd4614ca3b4"],"status":"posted","raw":"c07455fc6b5a"}
+row {"amount":{"amount":"-120","currency":"CAD"},"bankType":"New contribution","date":"2026-02-27","description":"New contribution","id":"made:3a191a890ad71911924dc6bd0e2851de","idFrom":"made","kind":"buy","securities":[{"price":{"amount":"200","currency":"CAD"},"quantity":"0.6","security":{"name":"Example Equity Index-Employer","type":"fund"}}],"status":"posted","raw":"c07455fc6b5a"}
+row {"amount":{"amount":"130","currency":"CAD"},"bankType":"New contribution","date":"2026-03-05","description":"New contribution","id":"made:80dd257790e76beda9c92f1ae177ba4c","idFrom":"made","kind":"transfer","matches":["3e2538e41beaf8e20eb64bfb79276780"],"status":"posted","raw":"ac179d8b1944"}
+row {"amount":{"amount":"-130","currency":"CAD"},"bankType":"New contribution","date":"2026-03-05","description":"New contribution","id":"made:b40910ccb9c491b43687fe9f6de4c0f4","idFrom":"made","kind":"buy","securities":[{"price":{"amount":"200","currency":"CAD"},"quantity":"0.65","security":{"name":"Example Equity Index-Employer","type":"fund"}}],"status":"posted","raw":"ac179d8b1944"}
+row {"amount":{"amount":"140","currency":"CAD"},"bankType":"New contribution  - awaiting investment","date":"2026-03-09","description":"New contribution","id":"made:6d4441123c79f678e8ed48cb5be7bb2b","idFrom":"made","kind":"transfer","matches":["6c9945137ed04a9865c0e676be01e2bb"],"status":"pending","raw":"bf58bd96a922"}
+snapshot {"currency":"CAD","period":"2026-03-10","points":[{"amount":"1310","date":"2026-03-10"}],"what":"balances"}
+finish {"from":"2026-02","complete":true,"rows":7,"open":1}

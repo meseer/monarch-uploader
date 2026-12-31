@@ -25,7 +25,7 @@ const order = (id) => ({
 });
 
 /** GraphQL responses by operation */
-const respond = {
+export const respond = {
   FetchAllAccounts: (s) => ({
     identity: {
       accounts: {

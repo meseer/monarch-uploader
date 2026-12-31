@@ -1,0 +1,82 @@
+## Sync 1
+uploadBalance m-1
+  {"Date":"2026-01-15","Total Equity":"0","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-16","Total Equity":"0","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-17","Total Equity":"0","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-18","Total Equity":"0","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-19","Total Equity":"0","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-20","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-21","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-22","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-23","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-24","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-25","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-26","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-27","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-28","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-29","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-30","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-01-31","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-01","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-02","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-03","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-04","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-05","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-06","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-07","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-08","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-09","Total Equity":"100","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-10","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-11","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-12","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-13","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-14","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-15","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-16","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-17","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-18","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-19","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-20","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-21","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-22","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-23","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-24","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-25","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-26","Total Equity":"200","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-27","Total Equity":"300","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-02-28","Total Equity":"300","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-03-01","Total Equity":"300","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-03-02","Total Equity":"300","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-03-03","Total Equity":"300","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-03-04","Total Equity":"300","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-03-05","Total Equity":"300","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-03-06","Total Equity":"305","Account Name":"iA Group RRSP – Regular"}
+uploadTransactions m-1 ia_transactions_2026-01-15_to_2026-03-06.csv
+  {"Date":"2026-01-20","Merchant":"Contribution","Category":"Transfer","Account":"iA Group RRSP – Regular","Original Statement":"Contribution | Regular","Amount":"100"}
+  {"Date":"2026-01-20","Merchant":"Fund 1","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"3 units @ 20","Amount":"-60"}
+  {"Date":"2026-01-20","Merchant":"Fund 2","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"2 units @ 20","Amount":"-40"}
+  {"Date":"2026-02-10","Merchant":"Contribution","Category":"Transfer","Account":"iA Group RRSP – Regular","Original Statement":"Contribution | Regular","Amount":"100"}
+  {"Date":"2026-02-10","Merchant":"Fund 1","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"3 units @ 20","Amount":"-60"}
+  {"Date":"2026-02-10","Merchant":"Fund 2","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"2 units @ 20","Amount":"-40"}
+  {"Date":"2026-02-27","Merchant":"Contribution","Category":"Transfer","Account":"iA Group RRSP – Regular","Original Statement":"Contribution | Regular","Amount":"100"}
+  {"Date":"2026-02-27","Merchant":"Fund 1","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"3 units @ 20","Amount":"-60"}
+  {"Date":"2026-02-27","Merchant":"Fund 2","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"2 units @ 20","Amount":"-40"}
+step download: success
+step balance: success: 51 days
+step transactions: success: 9 settled uploaded
+synced up to 2026-03-06
+
+## Sync 2
+uploadBalance m-1
+  {"Date":"2026-03-07","Total Equity":"305","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-03-08","Total Equity":"305","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-03-09","Total Equity":"405","Account Name":"iA Group RRSP – Regular"}
+  {"Date":"2026-03-10","Total Equity":"410","Account Name":"iA Group RRSP – Regular"}
+uploadTransactions m-1 ia_transactions_2026-02-04_to_2026-03-10.csv
+  {"Date":"2026-03-09","Merchant":"Contribution","Category":"Transfer","Account":"iA Group RRSP – Regular","Original Statement":"Contribution | Regular","Amount":"100"}
+  {"Date":"2026-03-09","Merchant":"Fund 1","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"3 units @ 20","Amount":"-60"}
+  {"Date":"2026-03-09","Merchant":"Fund 2","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"2 units @ 20","Amount":"-40"}
+step download: success
+step balance: success: 4 days
+step transactions: success: 3 settled uploaded (6 skipped)
+synced up to 2026-03-10

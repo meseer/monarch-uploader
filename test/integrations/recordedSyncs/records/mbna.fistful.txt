@@ -1,0 +1,18 @@
+## Sync 1
+account {"continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"mbna","last4":"4201","name":"Example Mastercard","type":"credit_card"}
+row {"amount":{"amount":"150","currency":"CAD"},"card":{"holder":"SAM MAPLE","last4":"4201"},"date":"2026-03-02","description":"PAYMENT","id":"554920260302","idFrom":"bank","kind":"card_payment","matches":["6a378926bde7b146eb3fa2e751470af8"],"settled":"2026-03-02","status":"posted","raw":"3adbcdfa8cef"}
+row {"amount":{"amount":"-20","currency":"CAD"},"card":{"holder":"SAM MAPLE","last4":"4201"},"date":"2026-03-05","description":"EXAMPLE BAKERY TORONTO ON","id":"made:56949571727dedc55e2cda46aebdbfac","idFrom":"made","kind":"purchase","matches":["b234030f2f9462fa2e79243d3356053b"],"party":{"name":"EXAMPLE BAKERY TORONTO ON"},"status":"pending","raw":"1ade524c0854"}
+snapshot {"currency":"CAD","period":"2026-03-06","points":[{"amount":"-3.25","date":"2026-03-06","limit":"5000"}],"what":"balances"}
+finish {"from":"2026-03","complete":true,"rows":2,"open":1}
+
+## Sync 2
+account {"continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"mbna","last4":"4201","name":"Example Mastercard","type":"credit_card"}
+row {"amount":{"amount":"-60","currency":"CAD"},"card":{"holder":"SAM MAPLE","last4":"4201"},"date":"2026-03-08","description":"EXAMPLE HOTEL TORONTO ON","id":"554920260308","idFrom":"bank","kind":"purchase","matches":["73699e37db9e4269e9db0b5a5671725d"],"party":{"name":"EXAMPLE HOTEL TORONTO ON"},"settled":"2026-03-08","status":"posted","raw":"9912b732d759"}
+row {"amount":{"amount":"-20","currency":"CAD"},"card":{"holder":"SAM MAPLE","last4":"4201"},"date":"2026-03-05","description":"EXAMPLE BAKERY TORONTO ON","id":"554920260305","idFrom":"bank","kind":"purchase","matches":["b234030f2f9462fa2e79243d3356053b"],"party":{"name":"EXAMPLE BAKERY TORONTO ON"},"settled":"2026-03-05","status":"posted","raw":"722ec43dc128"}
+row {"amount":{"amount":"150","currency":"CAD"},"card":{"holder":"SAM MAPLE","last4":"4201"},"date":"2026-03-02","description":"PAYMENT","id":"554920260302","idFrom":"bank","kind":"card_payment","matches":["6a378926bde7b146eb3fa2e751470af8"],"settled":"2026-03-02","status":"posted","raw":"3adbcdfa8cef"}
+row {"amount":{"amount":"-3.25","currency":"CAD"},"card":{"holder":"SAM MAPLE","last4":"4201"},"date":"2026-02-27","description":"EXAMPLE PARKING TORONTO ON","id":"554920260227","idFrom":"bank","kind":"purchase","matches":["3a4f046a93ae755d95e3a8c2f51dd456"],"party":{"name":"EXAMPLE PARKING TORONTO ON"},"settled":"2026-02-27","status":"posted","raw":"8eac931a9411"}
+row {"amount":{"amount":"-42.1","currency":"CAD"},"card":{"holder":"SAM MAPLE","last4":"4201"},"date":"2026-02-10","description":"EXAMPLE GROCER TORONTO ON","id":"554920260210","idFrom":"bank","kind":"purchase","matches":["2031b5c1c8b8ecbf58b859cb40d302e2"],"party":{"name":"EXAMPLE GROCER TORONTO ON"},"settled":"2026-02-10","status":"posted","raw":"3064e56945ba"}
+row {"amount":{"amount":"-7.5","currency":"CAD"},"card":{"holder":"SAM MAPLE","last4":"4201"},"date":"2026-03-09","description":"EXAMPLE CINEMA TORONTO ON","id":"made:06647658bdaeb0f5f54345555728b14c","idFrom":"made","kind":"purchase","matches":["50fab395a92bd7e0c258316d25a2d432"],"party":{"name":"EXAMPLE CINEMA TORONTO ON"},"status":"pending","raw":"a3d42f8c46e0"}
+snapshot {"currency":"CAD","period":"2026-02-14","points":[{"amount":"-150","date":"2026-02-14","limit":"5000"}],"what":"balances"}
+snapshot {"currency":"CAD","period":"2026-03-10","points":[{"amount":"-83.25","date":"2026-03-10","limit":"5000"}],"what":"balances"}
+finish {"from":"2026-02","complete":true,"rows":6,"open":1}

@@ -1,0 +1,32 @@
+## Sync 1
+before: brokerage-accounts
+sync: /v3/tx/dep-1
+sync: /v3/tx/dep-2
+sync: /v3/tx/div-1
+sync: /v3/tx/div-2
+sync: /v3/tx/fx-1
+sync: brokerage-accounts
+sync: brokerage-accounts-balances/balances
+sync: brokerage-accounts-balances/historical-balance 2026-01-15
+sync: brokerage-accounts-transactions/transactions
+sync: brokerage-accounts-transactions/transactions page 1
+sync: orders 2026-01-15
+sync: positions
+
+## Sync 2
+sync: /v3/tx/dep-2
+sync: /v3/tx/div-1
+sync: /v3/tx/div-2
+sync: /v3/tx/div-3
+sync: /v3/tx/fx-1
+sync: /v3/tx/trade-1
+sync: /v3/tx/trade-2
+sync: brokerage-accounts
+sync: brokerage-accounts-balances/balances
+sync: brokerage-accounts-balances/historical-balance 2026-02-01
+sync: brokerage-accounts-balances/historical-balance 2026-03-06
+sync: brokerage-accounts-transactions/transactions
+sync: brokerage-accounts-transactions/transactions page 1
+sync: orders 2026-03-03
+sync: orders 2026-03-06
+sync: positions

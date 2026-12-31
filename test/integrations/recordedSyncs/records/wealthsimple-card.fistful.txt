@@ -1,0 +1,16 @@
+## Sync 1
+account {"bankType":"CREDIT_CARD","continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"wealthsimple","last4":"0000","name":"My Account","opened":"2026-01-10","type":"credit_card"}
+row {"amount":{"amount":"-20","currency":"CAD"},"at":"2026-03-05T18:00:00.000Z","bankType":"CREDIT_CARD: PURCHASE","date":"2026-03-05","description":"EXAMPLE BAKERY","id":"cc-bakery","idFrom":"bank","kind":"purchase","matches":["7ad66e8110bdfe29590dd7642beb95dd"],"party":{"name":"EXAMPLE BAKERY"},"status":"pending","raw":"e951bb489f79"}
+row {"amount":{"amount":"150","currency":"CAD"},"at":"2026-03-02T18:00:00.000Z","bankType":"CREDIT_CARD: PAYMENT","date":"2026-03-02","description":"Payment","id":"cc-paid","idFrom":"bank","kind":"card_payment","matches":["c9866af18bbcbb321b35aba482687ed9","1c92653f9357c80d5607c74447ef9a69"],"status":"posted","raw":"f8c63637dd02"}
+snapshot {"currency":"CAD","period":"2026-03-06","points":[{"amount":"-60","date":"2026-03-06","limit":"5000"}],"what":"balances"}
+finish {"from":"2026-03","complete":true,"rows":2,"open":1}
+
+## Sync 2
+account {"bankType":"CREDIT_CARD","continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"wealthsimple","last4":"0000","name":"My Account","opened":"2026-01-10","type":"credit_card"}
+row {"amount":{"amount":"-7.5","currency":"CAD"},"at":"2026-03-09T18:00:00.000Z","bankType":"CREDIT_CARD: PURCHASE","date":"2026-03-09","description":"EXAMPLE CINEMA","id":"cc-cinema","idFrom":"bank","kind":"purchase","matches":["97c778b21b66ca1db03833594a6f5ca9"],"party":{"name":"EXAMPLE CINEMA"},"status":"pending","raw":"f8f01e499441"}
+row {"amount":{"amount":"-60","currency":"CAD"},"at":"2026-03-08T18:00:00.000Z","bankType":"CREDIT_CARD: PURCHASE","date":"2026-03-08","description":"EXAMPLE HOTEL","id":"cc-hotel","idFrom":"bank","kind":"purchase","matches":["c9866af18bbcbb321b35aba482687ed9","f6666b37b74e63d56e4a305d4f3076b1"],"party":{"name":"EXAMPLE HOTEL"},"status":"posted","raw":"88360627b547"}
+row {"amount":{"amount":"-20","currency":"CAD"},"at":"2026-03-05T18:00:00.000Z","bankType":"CREDIT_CARD: PURCHASE","date":"2026-03-05","description":"EXAMPLE BAKERY","id":"cc-bakery-0tk4","idFrom":"bank","kind":"purchase","matches":["7ad66e8110bdfe29590dd7642beb95dd","5b16be4765c271c2b3d633a44399bb5c"],"party":{"name":"EXAMPLE BAKERY"},"status":"posted","raw":"c3074e75cb14"}
+row {"amount":{"amount":"150","currency":"CAD"},"at":"2026-03-02T18:00:00.000Z","bankType":"CREDIT_CARD: PAYMENT","date":"2026-03-02","description":"Payment","id":"cc-paid","idFrom":"bank","kind":"card_payment","matches":["c9866af18bbcbb321b35aba482687ed9","1c92653f9357c80d5607c74447ef9a69"],"status":"posted","raw":"f8c63637dd02"}
+row {"amount":{"amount":"-42.1","currency":"CAD"},"at":"2026-02-10T18:00:00.000Z","bankType":"CREDIT_CARD: PURCHASE","date":"2026-02-10","description":"EXAMPLE GROCER","id":"cc-grocer","idFrom":"bank","kind":"purchase","matches":["c9866af18bbcbb321b35aba482687ed9","b0a7fc4d20ab5c54e176002a7be1f3f7"],"party":{"name":"EXAMPLE GROCER"},"status":"posted","raw":"9f4a4ec37de3"}
+snapshot {"currency":"CAD","period":"2026-03-10","points":[{"amount":"-60","date":"2026-03-10","limit":"5000"}],"what":"balances"}
+finish {"from":"2026-02","complete":true,"rows":5,"open":1}

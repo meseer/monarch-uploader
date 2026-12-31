@@ -1,0 +1,52 @@
+## Sync 1
+uploadBalance m-1
+  {"Date":"2026-01-15","Total Equity":"1000","Account Name":"Retirement (CAD)"}
+  {"Date":"2026-01-31","Total Equity":"1001","Account Name":"Retirement (CAD)"}
+  {"Date":"2026-02-28","Total Equity":"1002","Account Name":"Retirement (CAD)"}
+  {"Date":"2026-03-05","Total Equity":"1003","Account Name":"Retirement (CAD)"}
+  {"Date":"2026-03-06","Total Equity":"1500","Account Name":"Retirement (CAD)"}
+uploadTransactions m-1 tdwebbroker_transactions_2026-01-15_to_2026-03-06.csv
+  {"Date":"2026-01-20","Merchant":"Transfer In","Category":"Transfer","Account":"Retirement (CAD)","Original Statement":"SAMPLE CONT","Amount":"1000"}
+  {"Date":"2026-02-10","Merchant":"BBB","Category":"Buy","Account":"Retirement (CAD)","Original Statement":"EXAMPLE BBB AB-10001","Notes":"BUY 10 BBB (LIMIT @ 20, FILLED), commission 9.99, order AB-10001","Amount":"-109.99"}
+  {"Date":"2026-02-20","Merchant":"Transfer In: CCC","Category":"Transfer","Account":"Retirement (CAD)","Original Statement":"EXAMPLE CCC","Notes":"TRANSFER IN 5 CCC","Amount":"0"}
+  {"Date":"2026-02-27","Merchant":"Interest","Category":"Interest","Account":"Retirement (CAD)","Original Statement":"SAMPLE INT","Amount":"1.25"}
+  {"Date":"2026-03-02","Merchant":"Transfer In","Category":"Transfer","Account":"Retirement (CAD)","Original Statement":"SAMPLE CONT","Amount":"500"}
+  {"Date":"2026-03-06","Merchant":"AAA","Category":"Buy","Account":"Retirement (CAD)","Original Statement":"Example AAA","Notes":"BUY 10 AAA (LIMIT @ 20, OPEN), order AB-10002\ntdwebbroker-tx:55e76adf428fd451","Amount":"-209.99","Tags":"Pending","Id":"tdwebbroker-tx:55e76adf428fd451"}
+createManualHolding m-1 ms-AAA 10
+createManualHolding m-1 ms-CCC 10
+createManualHolding m-1 207574838264130301 100
+updateHolding holding-1
+  {"quantity":10,"costBasis":20}
+updateHolding holding-2
+  {"quantity":10,"costBasis":20}
+updateHolding holding-3
+  {"quantity":100,"costBasis":1,"securityType":"cash"}
+step download: success
+step pending: success: No pending transactions
+step balance: success: 51 days
+step transactions: success: 5 settled, 1 pending uploaded
+step holdings: success: 3 synced
+synced up to 2026-03-06
+
+## Sync 2
+updateTransaction row-6
+  {"notes":"BUY 10 AAA @ 20, commission 9.99, order AB-10002","ownerUserId":"user-1"}
+setTransactionTags row-6 []
+uploadBalance m-1
+  {"Date":"2026-03-09","Total Equity":"1004","Account Name":"Retirement (CAD)"}
+  {"Date":"2026-03-10","Total Equity":"1501","Account Name":"Retirement (CAD)"}
+uploadTransactions m-1 tdwebbroker_transactions_2026-02-04_to_2026-03-10.csv
+  {"Date":"2026-03-09","Merchant":"AAA","Category":"Dividends & Capital Gains","Account":"Retirement (CAD)","Original Statement":"SAMPLE DIV","Amount":"7"}
+  {"Date":"2026-03-10","Merchant":"DDD","Category":"Buy","Account":"Retirement (CAD)","Original Statement":"Example DDD","Notes":"BUY 10 DDD (LIMIT @ 20, OPEN), order AB-10003\ntdwebbroker-tx:9604e75be366bc15","Amount":"-209.99","Tags":"Pending","Id":"tdwebbroker-tx:9604e75be366bc15"}
+updateHolding holding-1
+  {"quantity":10,"costBasis":20}
+updateHolding holding-2
+  {"quantity":10,"costBasis":20}
+updateHolding holding-3
+  {"quantity":100,"costBasis":1,"securityType":"cash"}
+step download: success
+step pending: success: 1 settled
+step balance: success: 2 days
+step transactions: success: 1 settled, 1 pending uploaded (5 skipped)
+step holdings: success: 3 synced
+synced up to 2026-03-10

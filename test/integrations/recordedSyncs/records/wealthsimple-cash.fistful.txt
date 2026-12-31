@@ -1,0 +1,15 @@
+## Sync 1
+account {"bankType":"CASH","continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"wealthsimple","name":"My Account","opened":"2026-01-10","type":"chequing"}
+row {"amount":{"amount":"1.5","currency":"CAD"},"at":"2026-03-02T18:00:00.000Z","bankType":"INTEREST","date":"2026-03-02","description":"Interest","id":"interest-2","idFrom":"bank","kind":"interest","status":"posted","raw":"d89bc9389ac3"}
+snapshot {"currency":"CAD","period":"2026-03","points":[{"amount":"1003","date":"2026-03-05"},{"amount":"999","date":"2026-03-06"}],"what":"balances"}
+finish {"from":"2026-03","complete":true,"rows":1,"open":0}
+
+## Sync 2
+account {"bankType":"CASH","continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"wealthsimple","name":"My Account","opened":"2026-01-10","type":"chequing"}
+row {"amount":{"amount":"-10","currency":"CAD"},"at":"2026-03-09T18:00:00.000Z","bankType":"WITHDRAWAL: E_TRANSFER","date":"2026-03-09","description":"Sam Maple","id":"funding_intent-out","idFrom":"bank","kind":"payment","party":{"name":"Sam Maple"},"status":"posted","raw":"5fb9b885f91d"}
+row {"amount":{"amount":"1.5","currency":"CAD"},"at":"2026-03-02T18:00:00.000Z","bankType":"INTEREST","date":"2026-03-02","description":"Interest","id":"interest-2","idFrom":"bank","kind":"interest","status":"posted","raw":"d89bc9389ac3"}
+row {"amount":{"amount":"400","currency":"CAD"},"at":"2026-02-10T18:00:00.000Z","bankType":"DEPOSIT: E_TRANSFER","date":"2026-02-10","description":"Kim Birch","id":"funding_intent-in","idFrom":"bank","kind":"payment","party":{"name":"Kim Birch"},"status":"posted","raw":"98e8c105312f"}
+row {"amount":{"amount":"1.25","currency":"CAD"},"at":"2026-02-01T18:00:00.000Z","bankType":"INTEREST","date":"2026-02-01","description":"Interest","id":"interest-1","idFrom":"bank","kind":"interest","status":"posted","raw":"c305a233ab86"}
+snapshot {"currency":"CAD","period":"2026-02","points":[{"amount":"1001","date":"2026-02-02"},{"amount":"1002","date":"2026-02-27"}],"what":"balances"}
+snapshot {"currency":"CAD","period":"2026-03","points":[{"amount":"1003","date":"2026-03-05"},{"amount":"1004","date":"2026-03-06"},{"amount":"1005","date":"2026-03-09"},{"amount":"999","date":"2026-03-10"}],"what":"balances"}
+finish {"from":"2026-02","complete":true,"rows":4,"open":0}
