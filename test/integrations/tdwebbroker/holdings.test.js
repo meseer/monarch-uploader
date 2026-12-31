@@ -1,8 +1,8 @@
 import {
   cashPosition,
-  fetchTdPositions,
   holdingsHooks,
   resolveTdSecurity,
+  toTdPositions,
 } from '../../../src/integrations/tdwebbroker/sinks/monarch/holdings';
 import accountService from '../../../src/services/common/accountService';
 import { MONARCH_CASH_SECURITY_IDS } from '../../../src/services/common/holdingsSync';
@@ -119,33 +119,22 @@ describe('normalizePosition', () => {
   });
 });
 
-describe('fetchTdPositions', () => {
-  it('adds cash as a currency holding and skips unreadable records', async () => {
-    const api = {
-      getPositions: vi.fn(async () => ({
-        currency: 'USD',
-        cashBalance: 50,
-        records: [{ symbol: 'A', quantity: 1 }, { foo: 1 }],
-      })),
-    };
-    const positions = await fetchTdPositions(api, CAD_NO);
+describe('toTdPositions', () => {
+  it('adds cash as a currency holding and skips unreadable records', () => {
+    const records = [{ symbol: 'A', quantity: 1 }, { foo: 1 }];
+    const positions = toTdPositions({ currency: 'USD', cashBalance: 50, records });
     expect(positions.map((p) => [p.kind, p.key, p.quantity])).toEqual([
       ['security', 'A', 1],
       ['cash', 'cash-usd', 50],
     ]);
   });
 
-  it('falls back to the balance snapshot for cash', async () => {
-    const api = {
-      getPositions: vi.fn(async () => ({ currency: 'CAD', cashBalance: null, records: [] })),
-      getBalanceSnapshot: vi.fn(async () => ({ cashBalance: 12 })),
-    };
-    expect(await fetchTdPositions(api, CAD_NO)).toEqual([cashPosition('CAD', 12)]);
+  it('has no cash when TD did not say', () => {
+    expect(toTdPositions({ currency: 'CAD', cashBalance: null, records: [] })).toEqual([cashPosition('CAD', 0)]);
   });
 
-  it('adds no cash holding for a currency Monarch has no security for', async () => {
-    const api = { getPositions: vi.fn(async () => ({ currency: 'EUR', cashBalance: 1, records: [] })) };
-    expect(await fetchTdPositions(api, CAD_NO)).toEqual([]);
+  it('adds no cash holding for a currency Monarch has no security for', () => {
+    expect(toTdPositions({ currency: 'EUR', cashBalance: 1, records: [] })).toEqual([]);
   });
 });
 

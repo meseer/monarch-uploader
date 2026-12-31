@@ -59,9 +59,9 @@ async function openPart(sink: AccountSink, reader: AccountReader, monarchId?: st
 
 const findEarliest = (days: Day[]): Day => [...days].sort()[0];
 
-const canGive = (data: AccountData, from: Day): boolean => {
+const canGive = async (data: AccountData, from: Day): Promise<boolean> => {
   try {
-    data.rows(from);
+    await data.rows(from);
     return true;
   } catch {
     return false;
@@ -89,7 +89,7 @@ export function holdAccount(reader: AccountReader, sinks: AccountSink[], monarch
       const from = findEarliest([monarchFrom, ...(await unlessCancelled(getDays(), callbacks.signal))]);
       throwIfCancelled(callbacks.signal);
       held = await reader.load(from, callbacks);
-      if (from === monarchFrom || callbacks.signal?.aborted || canGive(held, monarchFrom)) return held;
+      if (from === monarchFrom || callbacks.signal?.aborted || (await canGive(held, monarchFrom))) return held;
       // What another sink needs from further back must not cost Monarch its own days
       debugLog(`[accountHolder] Could not load from ${from}, trying from ${monarchFrom}`);
       return reader.load(monarchFrom, callbacks);

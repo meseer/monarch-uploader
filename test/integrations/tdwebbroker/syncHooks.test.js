@@ -1,5 +1,7 @@
+import source from '../../../src/integrations/tdwebbroker/source/accountSource';
 import syncHooks from '../../../src/integrations/tdwebbroker/sinks/monarch/syncHooks';
-import { holdingsHooks, fetchTdPositions } from '../../../src/integrations/tdwebbroker/sinks/monarch/holdings';
+import { holdingsHooks } from '../../../src/integrations/tdwebbroker/sinks/monarch/holdings';
+import { useSource } from '../../helpers/accountSource';
 import { CAD_NO, USD_NO, activity } from './helpers';
 
 vi.mock('../../../src/core/utils', () => ({ debugLog: vi.fn(), getTodayLocal: vi.fn(() => '2026-03-10') }));
@@ -7,6 +9,7 @@ vi.mock('../../../src/services/common/accountService', () => ({ default: { getHo
 vi.mock('../../../src/ui/components/securitySelector', () => ({ showMonarchSecuritySelector: vi.fn() }));
 vi.mock('../../../src/api/monarch', () => ({ default: {} }));
 
+const { fetchTransactions } = useSource(source, syncHooks);
 const account = (currency = 'CAD') => ({
   accountId: currency === 'CAD' ? CAD_NO : USD_NO,
   apiId: `api-${currency}`,
@@ -44,6 +47,10 @@ function makeApi(overrides = {}) {
       points: [{ date: '2026-02-28', marketValue: 50 }],
     })),
     getFxRate: vi.fn(async () => 1),
+    getBalanceSnapshot: vi.fn(async () => ({ currency: 'CAD', totalMarketValue: 100, cashBalance: 12 })),
+    getHistoricalOrders: vi.fn(async () => []),
+    getPositions: vi.fn(async () => ({ currency: 'CAD', records: [], isListed: true, cashBalance: null })),
+    getAccountsSummary: vi.fn(async () => []),
     ...overrides,
   };
 }
@@ -53,7 +60,7 @@ const onProgress = vi.fn();
 describe('fetchTransactions', () => {
   it('merges dated and recent activity, keeps the window and adds open orders', async () => {
     const api = makeApi();
-    const result = await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
+    const result = await fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
 
     expect(api.searchActivity).toHaveBeenCalledWith(CAD_NO, { startDate: '2026-02-01', endDate: '2026-03-10' });
     expect(api.searchActivity).toHaveBeenCalledWith(CAD_NO);
@@ -83,20 +90,20 @@ describe('fetchTransactions', () => {
       getOpenOrders: wait('orders', []),
       getBalanceTrend: wait('trend', { currency: 'CAD', startDate: null, points: [] }),
     });
-    await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
+    await fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
     expect(started.sort()).toEqual(['activity', 'activity', 'orders', 'trend']);
   });
 
   it('starts at the two-year limit for older windows and reports skipped rows', async () => {
     const api = makeApi({ searchActivity: vi.fn(async () => [activity({ action: 'ODD' })]) });
-    const result = await syncHooks.fetchTransactions(api, CAD_NO, '2020-01-01', { onProgress });
+    const result = await fetchTransactions(api, CAD_NO, '2020-01-01', { onProgress });
     expect(api.searchActivity).toHaveBeenCalledWith(CAD_NO, { startDate: '2024-03-11', endDate: '2026-03-10' });
     expect(result.invalid).toHaveLength(1);
   });
 
   it('only runs the recent search for a window starting after today', async () => {
     const api = makeApi();
-    await syncHooks.fetchTransactions(api, CAD_NO, '2026-03-11', { onProgress });
+    await fetchTransactions(api, CAD_NO, '2026-03-11', { onProgress });
     expect(api.searchActivity).toHaveBeenCalledTimes(1);
     expect(api.searchActivity).toHaveBeenCalledWith(CAD_NO);
   });
@@ -107,7 +114,7 @@ describe('fetchTransactions', () => {
         throw new Error('down');
       }),
     });
-    const result = await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
+    const result = await fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
     expect(result.pending).toEqual([]);
     expect(result.sourceDataComplete).toBe(false);
   });
@@ -135,7 +142,7 @@ describe('fetchTransactions', () => {
         },
       ]),
     });
-    const result = await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
+    const result = await fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
     expect(api.getHistoricalOrders).toHaveBeenCalledWith(CAD_NO);
     expect(result.settled[0]).toMatchObject({
       symbol: 'DLR',
@@ -144,7 +151,7 @@ describe('fetchTransactions', () => {
 
     // Historical orders failure is non-fatal
     api.getHistoricalOrders.mockRejectedValueOnce(new Error('hist down'));
-    const fallback = await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
+    const fallback = await fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
     expect(fallback.settled[0].symbol).toBeUndefined();
   });
 
@@ -198,7 +205,7 @@ describe('fetchTransactions', () => {
       }),
       getOpenOrders: vi.fn(async () => []),
     });
-    const result = await syncHooks.fetchTransactions(api, CAD_NO, '2026-03-01', { onProgress });
+    const result = await fetchTransactions(api, CAD_NO, '2026-03-01', { onProgress });
     expect(result.settled).toHaveLength(1);
     expect(result.settled[0]).toMatchObject({
       actionCode: 'TFROUT',
@@ -211,7 +218,7 @@ describe('fetchTransactions', () => {
     // Positions and sibling lookup failures are non-fatal
     api.getPositions.mockRejectedValueOnce(new Error('pos down'));
     api.getAccountsSummary.mockRejectedValueOnce(new Error('accts down'));
-    const fallback = await syncHooks.fetchTransactions(api, CAD_NO, '2026-03-01', { onProgress });
+    const fallback = await fetchTransactions(api, CAD_NO, '2026-03-01', { onProgress });
     expect(fallback.settled).toHaveLength(1);
     expect(fallback.settled[0].symbol).toBeUndefined();
     expect(fallback.settled[0].counterpartyCurrency).toBeUndefined();
@@ -223,7 +230,7 @@ describe('fetchTransactions', () => {
         throw new Error('nope');
       }),
     });
-    const result = await syncHooks.fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
+    const result = await fetchTransactions(api, CAD_NO, '2026-02-01', { onProgress });
     expect(result.metadata).toEqual({ trendPoints: [], trendRate: 1 });
   });
 
@@ -233,17 +240,15 @@ describe('fetchTransactions', () => {
       getBalanceTrend: vi.fn(async () => ({ currency: '', startDate: null, points: [] })),
       getFxRate: vi.fn(async (from) => (from === 'CAD' ? 1 : 1.25)),
     });
-    expect((await syncHooks.fetchTransactions(api, USD_NO, '2026-02-01', { onProgress })).metadata.trendRate).toBe(1);
+    expect((await fetchTransactions(api, USD_NO, '2026-02-01', { onProgress })).metadata.trendRate).toBe(1);
     api.getBalanceTrend.mockResolvedValue({ currency: 'USD', startDate: null, points: [] });
-    expect((await syncHooks.fetchTransactions(api, USD_NO, '2026-02-01', { onProgress })).metadata.trendRate).toBe(
-      1.25,
-    );
+    expect((await fetchTransactions(api, USD_NO, '2026-02-01', { onProgress })).metadata.trendRate).toBe(1.25);
   });
 });
 
 describe('processing and ids', () => {
   it('processes settled rows and pending orders, pending only when included', async () => {
-    const { settled, pending } = await syncHooks.fetchTransactions(makeApi(), CAD_NO, '2026-02-01', { onProgress });
+    const { settled, pending } = await fetchTransactions(makeApi(), CAD_NO, '2026-02-01', { onProgress });
     const withPending = syncHooks.processTransactions(
       settled,
       pending.map((p) => ({ ...p, generatedId: 'tdwebbroker-tx:1' })),
@@ -342,7 +347,7 @@ describe('start date, account entry and holdings', () => {
     const withStart = makeApi({
       getBalanceTrend: vi.fn(async () => ({ startDate: '2025-05-01T00:00:00-0400', points: [] })),
     });
-    expect(await syncHooks.suggestStartDate(withStart, CAD_NO)).toEqual({
+    expect(await source.suggestStartDate(withStart, CAD_NO)).toEqual({
       date: '2025-05-01',
       description: 'Start of the performance history',
     });
@@ -353,19 +358,19 @@ describe('start date, account entry and holdings', () => {
         points: [{ date: '2025-08-31' }, { date: '2025-06-30' }, {}],
       })),
     });
-    expect((await syncHooks.suggestStartDate(fromPoints, CAD_NO)).date).toBe('2025-06-30');
+    expect((await source.suggestStartDate(fromPoints, CAD_NO)).date).toBe('2025-06-30');
 
     const failing = makeApi({
       getBalanceTrend: vi.fn(async () => {
         throw new Error('x');
       }),
     });
-    expect(await syncHooks.suggestStartDate(failing, CAD_NO)).toEqual({
+    expect(await source.suggestStartDate(failing, CAD_NO)).toEqual({
       date: '2024-03-11',
       description: 'Oldest activity TD shows (2 years)',
     });
     const empty = makeApi({ getBalanceTrend: vi.fn(async () => ({ startDate: null, points: [] })) });
-    expect((await syncHooks.suggestStartDate(empty, CAD_NO)).date).toBe('2024-03-11');
+    expect((await source.suggestStartDate(empty, CAD_NO)).date).toBe('2024-03-11');
   });
 
   it('stores the account without its API id', () => {
@@ -382,8 +387,27 @@ describe('start date, account entry and holdings', () => {
     expect(JSON.stringify(entry)).not.toContain('api-');
   });
 
-  it('opts into the holdings step', () => {
-    expect(syncHooks.fetchPositions).toBe(fetchTdPositions);
+  const open = (api, accountId) => source.open(api, { accountId, displayName: 'TD', known: {} });
+
+  it('opts into the holdings step, with the cash of the balance when the positions have none', async () => {
+    const api = makeApi();
+    const data = await open(api, CAD_NO).load('2026-03-01', { onProgress });
+    expect(syncHooks.preparePositions(await data.positions())).toMatchObject([{ kind: 'cash', quantity: 12 }]);
+    await data.positions();
+    expect(api.getPositions).toHaveBeenCalledTimes(1);
+    expect(api.getBalanceSnapshot).toHaveBeenCalledTimes(1);
     expect(syncHooks.holdingsHooks).toBe(holdingsHooks);
+  });
+
+  it("converts the balance of a USD account with TD's rate", async () => {
+    const api = makeApi({
+      getBalanceSnapshot: vi.fn(async () => ({ currency: 'USD', totalMarketValue: 40.01 })),
+      getFxRate: vi.fn(async (from) => (from === 'CAD' ? 1 : 1.25)),
+    });
+    expect((await open(api, USD_NO).load('2026-03-01', { onProgress })).balance()).toBe(50.01);
+    api.getFxRate.mockRejectedValue(new Error('no rate'));
+    const data = await open(api, USD_NO).load('2026-03-01', { onProgress });
+    expect(() => data.balance()).toThrow('no rate');
+    expect((await data.rows('2026-03-01')).metadata).toEqual({ trendPoints: [], trendRate: 1 });
   });
 });

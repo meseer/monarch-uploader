@@ -146,3 +146,18 @@ export interface TdOpenOrder extends TdRawOrder {
   accountNumber: string;
   orderSubmissionDate?: string;
 }
+
+/** Positions of one account, plus its cash. */
+export interface TdPositionsSnapshot {
+  currency: string;
+  records: Record<string, unknown>[];
+  /** False when TD sent no list, which is not the same as an empty one */
+  isListed: boolean;
+  cashBalance: number | null;
+}
+
+/** Chart points and the rate that converts them to CAD, for balance history. */
+export interface TrendMetadata {
+  trendPoints: TdBalanceTrendPoint[];
+  trendRate: number;
+}

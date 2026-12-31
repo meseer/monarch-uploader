@@ -550,6 +550,8 @@ export interface SyncHooks {
    * `capabilities.hasHoldings` and `holdingsHooks`).
    */
   fetchPositions?: FetchPositionsHook;
+  /** Make the positions of the `source` those for `holdingsHooks`. Without it they are used as they are. */
+  preparePositions?: (positions: unknown) => Record<string, unknown>[] | PartialPositions;
   /** Position extraction and security mapping for the holdings step */
   holdingsHooks?: HoldingsSyncHooks;
   /** What the institution says, for Fistful. Left out when the integration has a `source`. */

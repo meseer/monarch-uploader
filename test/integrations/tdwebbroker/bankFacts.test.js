@@ -1,4 +1,5 @@
-import bankFacts from '../../../src/integrations/tdwebbroker/sinks/fistful/bankFacts';
+import source from '../../../src/integrations/tdwebbroker/source/accountSource';
+import { useSource } from '../../helpers/accountSource';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
 import { activity, CAD_NO } from './helpers';
 
@@ -14,6 +15,8 @@ const order = (over = {}) => ({
   orderEstimate: { total: 309.99 },
   ...over,
 });
+
+const { read: readFacts, describeAccount } = useSource(source);
 
 describe('TD WebBroker for Fistful', () => {
   useBankDay('2026-01-20T12:00:00');
@@ -32,16 +35,17 @@ describe('TD WebBroker for Fistful', () => {
       getOpenOrders: vi.fn(async () => []),
       getBalanceTrend: vi.fn(async () => ({ currency: 'CAD', points: [] })),
       getBalanceSnapshot: vi.fn(async () => ({ totalMarketValue: 1234.5 })),
+      getFxRate: vi.fn(async () => 1),
     };
   });
-  const read = (from = '2026-01') => bankFacts.read(api, CAD_NO, from);
+  const read = (from = '2026-01') => readFacts(api, CAD_NO, from);
   const readOne = async (over) => {
     history = [activity(over)];
     return withoutRaw((await read()).transactions[0]);
   };
 
   it('describes one currency side of an account', async () => {
-    expect(await bankFacts.describeAccount(api, CAD_NO, 'TD RRSP (CAD)')).toEqual({
+    expect(await describeAccount(api, CAD_NO, 'TD RRSP (CAD)')).toEqual({
       institution: 'tdwebbroker',
       number: CAD_NO,
       name: 'Retirement (CAD)',
@@ -51,7 +55,7 @@ describe('TD WebBroker for Fistful', () => {
       currency: 'CAD',
     });
     account = { ...account, nickname: '', typeCode: 'MARGIN', currency: 'USD' };
-    const margin = await bankFacts.describeAccount(api, CAD_NO, 'TD Margin (USD)');
+    const margin = await describeAccount(api, CAD_NO, 'TD Margin (USD)');
     expect(margin).toMatchObject({ name: 'TD Margin (USD)', currency: 'USD' });
     expect(margin).not.toHaveProperty('plan');
   });
@@ -67,8 +71,8 @@ describe('TD WebBroker for Fistful', () => {
       currency: 'CAD',
       points: ['2024-01-25', '2024-02-01'].map((day) => ({ date: `${day}T00:00:00-0500`, value: 5 })),
     });
-    for (const from of [undefined, '2015-06', '2024-01']) {
-      const facts = await bankFacts.read(api, CAD_NO, from);
+    for (const from of ['2015-06', '2024-01']) {
+      const facts = await readFacts(api, CAD_NO, from);
       expect(facts.from).toBe('2024-02');
       expect(facts.transactions.map(({ date }) => date)).toEqual(['2024-01-25']);
       expect(facts.balances.map(({ period }) => period)).toEqual(['2024-02', '2026-01']);

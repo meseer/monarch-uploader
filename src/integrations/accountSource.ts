@@ -6,7 +6,7 @@
  */
 
 import type { AccountFacts, BankAccount } from '../services/fistfulUploads/bankFacts';
-import type { InvalidSourceTransaction, MissingAccountsPrompt, PartialPositions, SyncCallbacks } from './types';
+import type { InvalidSourceTransaction, MissingAccountsPrompt, SyncCallbacks } from './types';
 
 /** A calendar day, YYYY-MM-DD */
 export type Day = string;
@@ -25,8 +25,11 @@ export interface SourceRows {
  * Each part throws what went wrong when it could not be loaded, and leaves the others alone.
  */
 export interface AccountData {
-  /** The same rows as if only the days from this one on had been loaded */
-  rows(from: Day): SourceRows;
+  /**
+   * The same rows as if only the days from this one on had been loaded. It can take
+   * another request to tell what a row is, which is then sent only once.
+   */
+  rows(from: Day): SourceRows | Promise<SourceRows>;
   /** Today's balance, in the institution's own sign */
   balance(): number | null;
   /** null when there is none. Left out by institutions without credit limits. */
@@ -39,7 +42,7 @@ export interface AccountData {
    */
   balanceHistory?(from: Day, callbacks: SyncCallbacks): Promise<Array<{ date: Day; amount: number }>>;
   /** What the account holds today, in the institution's own shape. Loaded when it is needed, and once. */
-  positions?(): Promise<Record<string, unknown>[] | PartialPositions>;
+  positions?(): Promise<unknown>;
   /** What the institution tells of one row only when asked for it. Loaded when it is needed, and once. */
   readDetails?(row: unknown): Promise<unknown>;
   /** The same in the shape that all institutions share, from the 1st of a month on */

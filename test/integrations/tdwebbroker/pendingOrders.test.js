@@ -1,11 +1,11 @@
 import {
-  enrichActivityFromOrders,
   pendingIdFields,
   processPendingOrder,
 } from '../../../src/integrations/tdwebbroker/sinks/monarch/pendingOrders';
 import { CAD_NO, activity } from './helpers';
 import { buildActivityRows } from '../../../src/integrations/tdwebbroker/source/activityRows';
 import { normalizeOpenOrders } from '../../../src/integrations/tdwebbroker/source/openOrders';
+import { enrichActivityFromOrders } from '../../../src/integrations/tdwebbroker/source/enrichRows';
 
 vi.mock('../../../src/core/utils', () => ({ debugLog: vi.fn() }));
 

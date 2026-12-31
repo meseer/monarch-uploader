@@ -13,6 +13,8 @@ import type { IntegrationApi, PartialPositions, SyncCallbacks, SyncHooks } from 
 
 export type LoadAccount = (from: string, callbacks: SyncCallbacks) => Promise<AccountData>;
 
+type Positions = Record<string, unknown>[] | PartialPositions;
+
 export interface AccountReads {
   rows(from: string, callbacks: SyncCallbacks): Promise<SourceRows>;
   balance(): Promise<number | null>;
@@ -20,7 +22,7 @@ export interface AccountReads {
   /** null when the institution has none to ask for */
   balanceHistory(from: string, callbacks: SyncCallbacks): Promise<Array<{ date: string; amount: number }> | null>;
   /** null when the institution has no list of them */
-  positions(): Promise<Record<string, unknown>[] | PartialPositions | null>;
+  positions(): Promise<Positions | null>;
 }
 
 export function readHeld(load: LoadAccount, hooks: SyncHooks, accountId: string): AccountReads {
@@ -33,7 +35,7 @@ export function readHeld(load: LoadAccount, hooks: SyncHooks, accountId: string)
   return {
     async rows(from, callbacks) {
       data = await load(from, callbacks);
-      const rows = data.rows(from);
+      const rows = await data.rows(from);
       if (!hooks.prepareRows) return rows;
       const { readDetails = async () => null } = data;
       return hooks.prepareRows(rows, accountId, { ...callbacks, readDetails });
@@ -41,7 +43,10 @@ export function readHeld(load: LoadAccount, hooks: SyncHooks, accountId: string)
     balance: async () => getData().balance(),
     creditLimit: async () => getData().creditLimit?.() ?? null,
     balanceHistory: async (from, callbacks) => (await getData().balanceHistory?.(from, callbacks)) ?? null,
-    positions: async () => (await getData().positions?.()) ?? null,
+    async positions() {
+      const positions = (await getData().positions?.()) ?? null;
+      return positions && hooks.preparePositions ? hooks.preparePositions(positions) : (positions as Positions | null);
+    },
   };
 }
 
