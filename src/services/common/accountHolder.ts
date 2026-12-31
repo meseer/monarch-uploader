@@ -8,7 +8,7 @@
  */
 
 import { debugLog } from '../../core/utils';
-import type { AccountData, AccountReader, Day } from '../../integrations/accountSource';
+import type { AccountData, AccountReader, Day, SourceRows } from '../../integrations/accountSource';
 import type { SyncCallbacks } from '../../integrations/types';
 import type { AccountSink, SinkSync } from '../../sinks/types';
 
@@ -59,6 +59,19 @@ async function openPart(sink: AccountSink, reader: AccountReader, monarchId?: st
 
 const findEarliest = (days: Day[]): Day => [...days].sort()[0];
 
+/** The rows of a day are put together once: that can take more requests, and is asked for twice below */
+function keepRows(data: AccountData): AccountData {
+  const kept = new Map<Day, Promise<SourceRows>>();
+  return {
+    ...data,
+    rows(from) {
+      const rows = kept.get(from) ?? (async () => data.rows(from))();
+      kept.set(from, rows);
+      return rows;
+    },
+  };
+}
+
 const canGive = async (data: AccountData, from: Day): Promise<boolean> => {
   try {
     await data.rows(from);
@@ -88,7 +101,7 @@ export function holdAccount(reader: AccountReader, sinks: AccountSink[], monarch
     async loadFor(monarchFrom, callbacks) {
       const from = findEarliest([monarchFrom, ...(await unlessCancelled(getDays(), callbacks.signal))]);
       throwIfCancelled(callbacks.signal);
-      held = await reader.load(from, callbacks);
+      held = keepRows(await reader.load(from, callbacks));
       if (from === monarchFrom || callbacks.signal?.aborted || (await canGive(held, monarchFrom))) return held;
       // What another sink needs from further back must not cost Monarch its own days
       debugLog(`[accountHolder] Could not load from ${from}, trying from ${monarchFrom}`);

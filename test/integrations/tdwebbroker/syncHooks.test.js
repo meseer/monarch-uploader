@@ -410,4 +410,39 @@ describe('start date, account entry and holdings', () => {
     expect(() => data.balance()).toThrow('no rate');
     expect((await data.rows('2026-03-01')).metadata).toEqual({ trendPoints: [], trendRate: 1 });
   });
+
+  it('asks once for a rate that TD does not give', async () => {
+    const api = makeApi({
+      getBalanceTrend: vi.fn(async () => ({ currency: 'USD', startDate: null, points: [] })),
+      getBalanceSnapshot: vi.fn(async () => ({ currency: 'USD', totalMarketValue: 40.01 })),
+      getFxRate: vi.fn(async () => {
+        throw new Error('no rate');
+      }),
+    });
+    const data = await open(api, USD_NO).load('2026-03-01', { onProgress });
+    expect(() => data.balance()).toThrow('no rate');
+    expect(api.getFxRate).toHaveBeenCalledTimes(1);
+  });
+
+  it('still looks up symbols without the balance, and asks for neither again', async () => {
+    const api = makeApi({
+      searchActivity: vi.fn(async (_id, range) =>
+        range ? [activity({ tradeDate: '2026-03-01T00:00:00-0500', securityNumber: 'S1', symbol: undefined })] : [],
+      ),
+      getBalanceSnapshot: vi.fn(async () => {
+        throw new Error('details down');
+      }),
+      getPositions: vi.fn(async () => ({
+        currency: 'CAD',
+        records: [{ securityNumber: 'S1', symbol: 'AAA', quantity: 1 }],
+        isListed: true,
+        cashBalance: null,
+      })),
+    });
+    const data = await open(api, CAD_NO).load('2026-02-01', { onProgress });
+    expect((await data.rows('2026-02-01')).settled).toMatchObject([{ symbol: 'AAA' }]);
+    await expect(data.positions()).rejects.toThrow('details down');
+    expect(api.getPositions).toHaveBeenCalledTimes(1);
+    expect(api.getBalanceSnapshot).toHaveBeenCalledTimes(1);
+  });
 });

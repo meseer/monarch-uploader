@@ -15,7 +15,7 @@ import { earliestActivityDate, tdDate } from './dates';
 import { enrichRows } from './enrichRows';
 import { findFirstDay, toFacts } from './facts';
 import { normalizeOpenOrders } from './openOrders';
-import type { TdAccount, TrendMetadata } from './types';
+import type { TdAccount, TdPositionsSnapshot, TrendMetadata } from './types';
 
 const PLANS = ['tfsa', 'rrsp', 'resp', 'fhsa', 'rrif', 'lira'];
 
@@ -30,20 +30,27 @@ async function loadOptional<T>(what: string, load: () => Promise<T>): Promise<T 
 }
 
 function loadParts(api: TdApiClient, accountId: string, start: string) {
-  const loadBalance = loadOnce(() => api.getBalanceSnapshot(accountId));
   return {
     lists: [
       hold(() => api.getAccount(accountId)),
       hold(() => fetchActivity(api, accountId, start, getTodayLocal())),
-      hold(loadBalance),
+      hold(() => api.getBalanceSnapshot(accountId)),
       loadOptional('Open orders', () => api.getOpenOrders(accountId)),
       loadOptional('Balance trend', () => api.getBalanceTrend(accountId)),
     ] as const,
     loadHistoricalOrders: loadOnce(() => api.getHistoricalOrders(accountId)),
-    loadPositions: loadOnce(async () => {
-      const positions = await api.getPositions(accountId);
-      return { ...positions, cashBalance: positions.cashBalance ?? (await loadBalance()).cashBalance };
-    }),
+    loadListedPositions: loadOnce(() => api.getPositions(accountId)),
+  };
+}
+
+/** What one unit is in CAD. TD is asked once for each currency, also when it has no answer. */
+function openRates(api: TdApiClient): (currency: string | undefined) => Promise<number> {
+  const asked = new Map<string, Promise<number>>();
+  return async (currency) => {
+    const from = currency || 'CAD';
+    const rate = asked.get(from) ?? api.getFxRate(from, 'CAD');
+    asked.set(from, rate);
+    return rate;
   };
 }
 
@@ -66,14 +73,18 @@ const source: AccountSource<TdApiClient> = {
 
     async load(start, { onProgress }) {
       onProgress('Loading activity, orders and balance history from TD...');
-      const { lists, loadHistoricalOrders, loadPositions } = loadParts(api, accountId, start);
+      const { lists, loadHistoricalOrders, loadListedPositions } = loadParts(api, accountId, start);
       const [account, activity, balance, openOrders, trend] = await Promise.all(lists);
-      const trendRate =
-        trend && (await loadOptional('Exchange rate', () => api.getFxRate(trend.currency || 'CAD', 'CAD')));
+      const loadRate = openRates(api);
+      const trendRate = trend && (await loadOptional('Exchange rate', () => loadRate(trend.currency)));
+      const balanceRate = await hold(async () => loadRate(balance().currency));
       const metadata: TrendMetadata = trendRate
         ? { trendPoints: trend.points, trendRate }
         : { trendPoints: [], trendRate: 1 };
-      const balanceRate = await hold(() => api.getFxRate(balance().currency || 'CAD', 'CAD'));
+      const loadPositions = async (): Promise<TdPositionsSnapshot> => {
+        const positions = await loadListedPositions();
+        return { ...positions, cashBalance: positions.cashBalance ?? balance().cashBalance };
+      };
 
       const loadRows = async (from: string, { currency }: TdAccount) => {
         const { rows, invalid } = await buildActivityRows(accountId, currency, cutActivity(activity(), from), {
@@ -94,7 +105,7 @@ const source: AccountSource<TdApiClient> = {
           const settled = await enrichRows(api, account(), rows, {
             openOrders: openOrders ?? [],
             loadHistoricalOrders,
-            loadPositions,
+            loadPositions: loadListedPositions,
             onProgress,
           });
           return {
