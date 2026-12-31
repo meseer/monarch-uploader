@@ -33,12 +33,6 @@ const STILL_THERE = [
   'wealthsimple/sinks/monarch/transactions.ts imports wealthsimple/source/api',
   'wealthsimple/sinks/monarch/transactionsInvestment.ts imports wealthsimple/source/api',
   'wealthsimple/sinks/monarch/transactionsReconciliation.ts imports wealthsimple/source/api',
-  'webull/sinks/fistful/bankFacts.ts imports webull/source/api',
-  'webull/sinks/fistful/bankFacts.ts imports webull/source/statements',
-  'webull/sinks/monarch/holdings.ts imports webull/source/api',
-  'webull/sinks/monarch/syncHooks.ts imports webull/sinks/fistful/bankFacts',
-  'webull/sinks/monarch/syncHooks.ts imports webull/source/api',
-  'webull/sinks/monarch/syncHooks.ts imports webull/source/statements',
 ];
 
 const shorten = (file) => file.replace('src/integrations/', '');

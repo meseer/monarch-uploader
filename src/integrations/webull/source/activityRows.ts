@@ -175,6 +175,12 @@ export function buildOrderRows(
   return { rows, invalid };
 }
 
+/** What `buildOrderRows` gives of a list that starts on this day. One without a date stays: nothing says that it is older. */
+export function cutOrderRows(items: WebullRawOrderItem[], fromDate: string): ReturnType<typeof buildOrderRows> {
+  const { rows, invalid } = buildOrderRows(items, fromDate);
+  return { rows, invalid: invalid.filter(({ date }) => !date || date >= fromDate) };
+}
+
 /** Parse a date from an epoch ms number or ISO/date string. */
 function parseTransferDate(item: WebullRawFundingTransfer): string | null {
   const epoch = item.finishTime0 ?? item.updateTime0 ?? item.createTime0;

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { withReadCache } from '../../../src/core/readCache';
+import { readPositions, readTotal } from '../../../src/integrations/webull/source/assets';
 import {
   createApi,
   getWebullSigner,
@@ -104,22 +104,9 @@ describe('webull api', () => {
     expect(accounts).toHaveLength(1);
     expect(accounts[0].secAccountId).toBe('123456789012345678');
 
-    const balance = await api.getBalance('1000001234');
-    expect(balance).toEqual({
-      currentBalance: 12500.5,
-      currency: 'CAD',
-      totalMarketValue: 11000,
-      totalCash: 1500.5,
-      currencyCapital: [
-        { currency: 'CAD', totalCash: '500.50' },
-        { currency: 'USD', totalCash: '700.00' },
-      ],
-    });
-
-    // Positions should reuse the cached assets/summary without another HTTP call.
-    const callCountBefore = http.request.mock.calls.length;
-    const positions = await api.getPositions('1000001234');
-    expect(http.request.mock.calls.length).toBe(callCountBefore);
+    const summary = await api.getAssetsSummary('1000001234');
+    expect(readTotal(summary)).toBe(12500.5);
+    const positions = readPositions(summary);
     expect(positions.positions).toHaveLength(1);
     expect(positions.currencyCapital).toHaveLength(2);
     expect(positions.isWhole).toBe(true);
@@ -216,27 +203,14 @@ describe('webull api', () => {
     await expect(emptyApi.checkConnection()).rejects.toThrow(/Not signed in/i);
 
     // unknown accountId throws
-    await expect(emptyApi.getBalance('9999999999')).rejects.toThrow(/was not found/i);
+    await expect(emptyApi.getAssetsSummary('9999999999')).rejects.toThrow(/was not found/i);
   });
 
-  it('throws when assets/summary is missing netLiquidationValue', async () => {
-    const http = makeHttp(async ({ url }) => {
-      if (url.includes('/global/tradetab/display')) {
-        return {
-          status: 200,
-          responseText:
-            '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
-          responseHeaders: '',
-          response: null,
-        };
-      }
-      return { status: 200, responseText: '{"capital":{}}', responseHeaders: '', response: null };
-    });
-    const api = createApi(http, makeAuth(), makeSigner());
-    await expect(api.getBalance('1000001234')).rejects.toThrow(/missing netLiquidationValue/i);
+  it('fails without a total', () => {
+    expect(() => readTotal({ capital: {} })).toThrow(/missing netLiquidationValue/i);
   });
 
-  it('fetches positions uncached, handles numeric capital fields, empty orders, and no tradeToken', async () => {
+  it('handles numeric capital fields, empty orders, and no tradeToken', async () => {
     const signer = makeSigner();
     const http = makeHttp(async ({ url }) => {
       if (url.includes('/global/tradetab/display')) {
@@ -262,17 +236,10 @@ describe('webull api', () => {
     });
 
     const api = createApi(http, makeAuth({ accessToken: 'at', deviceId: 'did', tradeToken: null }), signer);
-    const pos = await api.getPositions('1000001234');
+    const summary = await api.getAssetsSummary('1000001234');
+    const pos = readPositions(summary);
     expect(pos).toEqual({ positions: [], currencyCapital: [], isWhole: false });
-
-    const bal = await api.getBalance('1000001234');
-    expect(bal).toEqual({
-      currentBalance: 5000,
-      currency: 'CAD',
-      totalMarketValue: 0,
-      totalCash: 0,
-      currencyCapital: [],
-    });
+    expect(readTotal(summary)).toBe(5000);
 
     const orders = await api.getOrders('1000001234');
     expect(orders).toEqual([]);
@@ -505,82 +472,5 @@ describe('webull api', () => {
     await expect(createApi(vanishSignerHttp, makeAuth()).downloadStatementPdf('1000001234', 's1')).rejects.toThrow(
       /signer is unavailable/i,
     );
-  });
-
-  it('reuses accounts, assets summary, transfers, statements, PDFs and order pages within a sync', async () => {
-    const pdfBytes = new Uint8Array([37, 80, 68, 70]).buffer;
-    const signer = makeSigner();
-    const orderPage = (id, ms, count = 50) =>
-      Array.from({ length: count }, (_, i) => ({
-        id: `${id}-${i}`,
-        items: [{ id: `${id}-item-${i}`, filledTime0: ms }],
-      }));
-    const http = makeHttp(async ({ url, data }) => {
-      if (url.includes('/global/tradetab/display')) {
-        return {
-          status: 200,
-          responseText:
-            '{"accountList":[{"secAccountId":123456789012345678,"accountNumber":"1000001234","customerType":"CASH","status":"audit_success"}]}',
-          responseHeaders: '',
-          response: null,
-        };
-      }
-      if (url.includes('/assets/summary')) {
-        return {
-          status: 200,
-          responseText:
-            '{"capital":{"netLiquidationValue":"100","totalMarketValue":"50","totalCash":"50","currencyCapital":[{"currency":"CAD","totalCash":"50"}]},"positions":[]}',
-          responseHeaders: '',
-          response: null,
-        };
-      }
-      if (url.includes('/funding/transfer/list')) {
-        return { status: 200, responseText: '[{"transferId":"t1"}]', responseHeaders: '', response: null };
-      }
-      if (url.includes('/order/list')) {
-        const body = JSON.parse(data);
-        const groups = body.lastId
-          ? orderPage('p2', Date.parse('2026-01-10T00:00:00Z'), 1)
-          : orderPage('p1', Date.parse('2026-03-01T00:00:00Z'), 50);
-        return { status: 200, responseText: JSON.stringify(groups), responseHeaders: '', response: null };
-      }
-      if (url.includes('/statement/listStatement')) {
-        return {
-          status: 200,
-          responseText: '{"data":[{"id":"s1","date":"2026-02"}],"pagination":{"totalPage":1}}',
-          responseHeaders: '',
-          response: null,
-        };
-      }
-      if (url.includes('/statement/queryStatementFile')) {
-        return { status: 200, responseText: '{"path":"/f.pdf"}', responseHeaders: '', response: null };
-      }
-      return { status: 200, responseText: '', responseHeaders: '', response: pdfBytes };
-    });
-
-    const api = createApi(http, makeAuth(), signer);
-    await withReadCache(async () => {
-      await api.getAccountsSummary();
-      await api.getAccountsSummary();
-      await api.getBalance('1000001234');
-      await api.getBalance('1000001234');
-      await api.getPositions('1000001234');
-      await api.getFundingTransfers('1000001234');
-      await api.getFundingTransfers('1000001234');
-      expect(await api.getOrders('1000001234', '2026-03-15')).toHaveLength(50);
-      expect(await api.getOrders('1000001234', '2026-01-01')).toHaveLength(51);
-      await api.listStatements('1000001234');
-      await api.listStatements('1000001234');
-      await api.downloadStatementPdf('1000001234', 's1');
-      await api.downloadStatementPdf('1000001234', 's1');
-    });
-
-    const urls = http.request.mock.calls.map(([req]) => req.url);
-    expect(urls.filter((u) => u.includes('/global/tradetab/display'))).toHaveLength(1);
-    expect(urls.filter((u) => u.includes('/assets/summary'))).toHaveLength(1);
-    expect(urls.filter((u) => u.includes('/funding/transfer/list'))).toHaveLength(2);
-    expect(urls.filter((u) => u.includes('/order/list'))).toHaveLength(2);
-    expect(urls.filter((u) => u.includes('/statement/listStatement'))).toHaveLength(1);
-    expect(urls.filter((u) => u.includes('/statement/download'))).toHaveLength(1);
   });
 });

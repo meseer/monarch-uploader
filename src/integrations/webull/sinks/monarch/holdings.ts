@@ -13,8 +13,7 @@ import accountService from '../../../../services/common/accountService';
 import { MONARCH_CASH_SECURITY_IDS } from '../../../../services/common/holdingsSync';
 import { showMonarchSecuritySelector } from '../../../../ui/components/securitySelector';
 import type { HoldingsSyncHooks } from '../../../types';
-import type { WebullApiClient } from '../../source/api';
-import type { WebullCurrencyCapital } from '../../source/types';
+import type { WebullPositionsSnapshot } from '../../source/types';
 import { normalizePosition, toNumber, type WebullPosition } from '../../source/positions';
 
 const INTEGRATION_ID = 'webull';
@@ -41,15 +40,12 @@ export function cashPosition(currency: string, amount: number): WebullPosition {
 }
 
 /**
- * Fetch an account's positions and CAD/USD cash balances for the holdings sync.
+ * An account's positions and CAD/USD cash balances for the holdings sync.
  *
- * @param api - Webull API client
- * @param accountId - Account number
+ * @param snapshot - The positions as Webull lists them
  * @returns Normalized positions including cash
  */
-export async function fetchWebullPositions(api: unknown, accountId: string): Promise<Record<string, unknown>[]> {
-  const client = api as WebullApiClient;
-  const snapshot = await client.getPositions(accountId);
+export function toWebullPositions(snapshot: WebullPositionsSnapshot): Record<string, unknown>[] {
   const positions: WebullPosition[] = [];
 
   for (const raw of snapshot.positions) {
@@ -59,7 +55,7 @@ export async function fetchWebullPositions(api: unknown, accountId: string): Pro
   }
 
   let hasCadCash = false;
-  for (const entry of snapshot.currencyCapital as WebullCurrencyCapital[]) {
+  for (const entry of snapshot.currencyCapital) {
     const currency = String(entry.currency || '')
       .trim()
       .toUpperCase();

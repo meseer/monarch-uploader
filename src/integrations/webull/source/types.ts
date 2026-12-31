@@ -218,3 +218,11 @@ export interface BalanceBaseline {
   date: string;
   amount: number;
 }
+
+/** Positions + per-currency cash snapshot from `assets/summary`. */
+export interface WebullPositionsSnapshot {
+  positions: WebullRawPosition[];
+  currencyCapital: WebullCurrencyCapital[];
+  /** False when Webull left out one of the two lists, which is not the same as an empty one */
+  isWhole: boolean;
+}

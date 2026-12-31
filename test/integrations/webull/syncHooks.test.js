@@ -1,6 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { deflateSync } from 'node:zlib';
+import source from '../../../src/integrations/webull/source/accountSource';
 import syncHooks from '../../../src/integrations/webull/sinks/monarch/syncHooks';
+import { useSource } from '../../helpers/accountSource';
+
+const { fetchTransactions } = useSource(source, syncHooks);
 
 /** Build a tiny synthetic redesigned statement PDF ArrayBuffer for syncHooks tests. */
 function makeSyntheticStatementPdf() {
@@ -80,7 +84,7 @@ describe('webull syncHooks', () => {
     };
     const onProgress = vi.fn();
 
-    const fetched = await syncHooks.fetchTransactions(api, '1000001234', '2026-05-01', { onProgress });
+    const fetched = await fetchTransactions(api, '1000001234', '2026-05-01', { onProgress });
     expect(onProgress).toHaveBeenCalledWith('Fetching Webull orders & funding...');
     expect(onProgress).toHaveBeenCalledWith('Checking Webull monthly statements...');
     expect(onProgress).toHaveBeenCalledWith('Parsing Webull statement 1 of 1 (2026-05(1))...');
@@ -148,7 +152,7 @@ describe('webull syncHooks', () => {
       ]),
       getStatementDates: vi.fn(async () => ['2026-03']),
     };
-    expect(await syncHooks.suggestStartDate(apiWithActivity, '1000001234')).toEqual({
+    expect(await source.suggestStartDate(apiWithActivity, '1000001234')).toEqual({
       date: '2026-02-05',
       description: 'Date of the oldest transaction or funding activity',
     });
@@ -170,7 +174,7 @@ describe('webull syncHooks', () => {
       }),
       getStatementDates: vi.fn(async () => ['2026-01', '2025-12']),
     };
-    expect(await syncHooks.suggestStartDate(apiStmtEarlier, '1000001234')).toEqual({
+    expect(await source.suggestStartDate(apiStmtEarlier, '1000001234')).toEqual({
       date: '2025-12-01',
       description: 'Earliest available monthly statement',
     });
@@ -181,7 +185,7 @@ describe('webull syncHooks', () => {
         throw new Error('network');
       }),
     };
-    expect(await syncHooks.suggestStartDate(apiError, '1000001234')).toBeNull();
+    expect(await source.suggestStartDate(apiError, '1000001234')).toBeNull();
   });
 
   it('reports unrecognized PDF format and statement download errors without breaking the sync', async () => {
@@ -203,7 +207,7 @@ describe('webull syncHooks', () => {
       }),
     };
 
-    const resMixed = await syncHooks.fetchTransactions(apiMixed, '1000001234', '2026-06-01', { onProgress });
+    const resMixed = await fetchTransactions(apiMixed, '1000001234', '2026-06-01', { onProgress });
     expect(resMixed.settled).toEqual([]);
     expect(resMixed.invalid).toHaveLength(2);
     expect(resMixed.invalid[0].reasons[0]).toMatch(/Unrecognized Webull PDF statement format/i);
@@ -217,20 +221,12 @@ describe('webull syncHooks', () => {
       }),
       downloadStatementPdf: vi.fn(),
     };
-    const resListFail = await syncHooks.fetchTransactions(apiListFail, '1000001234', '2026-06-01', { onProgress });
+    const resListFail = await fetchTransactions(apiListFail, '1000001234', '2026-06-01', { onProgress });
     expect(resListFail.settled).toEqual([]);
     expect(resListFail.invalid).toHaveLength(1);
     expect(resListFail.invalid[0].reasons[0]).toMatch(/Could not fetch Webull monthly statements.*session expired/i);
 
-    // No statement API methods & empty statement list both return cleanly with 0 invalid items
-    const resNoApi = await syncHooks.fetchTransactions(
-      { getOrders: vi.fn(async () => []) },
-      '1000001234',
-      '2026-06-01',
-      { onProgress },
-    );
-    expect(resNoApi.invalid).toEqual([]);
-    const resEmptyList = await syncHooks.fetchTransactions(
+    const resEmptyList = await fetchTransactions(
       {
         getOrders: vi.fn(async () => []),
         getFundingTransfers: vi.fn(async () => []),
@@ -242,6 +238,40 @@ describe('webull syncHooks', () => {
       { onProgress },
     );
     expect(resEmptyList.invalid).toEqual([]);
+  });
+
+  it('gives each sink its own days of what was loaded once', async () => {
+    const order = (id, day) => ({
+      id,
+      status: 'Filled',
+      action: id ? 'BUY' : 'ODD',
+      filledQuantity: '1',
+      filledAmount: '10',
+      filledTime0: new Date(2026, 4, day, 12).getTime(),
+      ticker: { symbol: 'FOO' },
+    });
+    const api = {
+      getOrders: vi.fn(async () => [order('new', 20), order('old', 2), order('', 1)]),
+      getFundingTransfers: vi.fn(async () => []),
+      getAssetsSummary: vi.fn(async () => ({
+        capital: { netLiquidationValue: '70', currencyCapital: [{ currency: 'CAD', totalCash: '70' }] },
+        positions: [],
+      })),
+      listStatements: vi.fn(async () => [{ id: 's', date: '2026-04' }]),
+      downloadStatementPdf: vi.fn(async () => {
+        throw new Error('down');
+      }),
+    };
+    const reader = source.open(api, { accountId: '1000001234', displayName: 'W', known: {} });
+    const data = await reader.load('2026-04-01', { onProgress: vi.fn() });
+    expect(await data.rows('2026-05-10')).toMatchObject({ settled: [{ referenceNumber: 'new' }], invalid: [] });
+    const all = await data.rows('2026-04-01');
+    expect(all.settled).toHaveLength(2);
+    expect(all.invalid).toHaveLength(2);
+    expect(data.balance()).toBe(70);
+    expect(syncHooks.preparePositions(await data.positions())).toMatchObject([{ kind: 'cash', quantity: 70 }]);
+    expect(await data.toFacts('2026-04-01')).toMatchObject({ complete: false, holdings: { positions: [{}] } });
+    Object.values(api).forEach((call) => expect(call).toHaveBeenCalledTimes(1));
   });
 
   it('builds account entries', () => {
