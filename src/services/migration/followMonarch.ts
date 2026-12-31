@@ -4,65 +4,23 @@
  * category or a closed account, reaches Fistful with the next sync.
  */
 
-import { getHistoryPage, type HistoryTransaction } from '../../api/monarchHistory';
+import type { HistoryTransaction } from '../../api/monarchHistory';
 import { createTagger, fromHex } from '../../core/locking';
 import { mapInParallel } from '../../core/parallel';
 import { debugLog, getTodayLocal } from '../../core/utils';
-import { type AccountFacts, type BankTransaction, type SkippedRow } from '../fistfulUploads/bankFacts';
+import type { AccountFacts } from '../fistfulUploads/bankFacts';
 import type { UploadKeys } from '../fistfulUploads/sealedRows';
-import { sendAccount } from '../fistfulUploads/sendAccount';
-import { getFirstMonth, getMigrated, getUploadKeys, storeMigrated } from '../fistfulUploads/uploadKeys';
+import { openSync } from '../fistfulUploads/sendAccount';
+import { getMigrated, getUploadKeys, storeMigrated } from '../fistfulUploads/uploadKeys';
 import { readBalances } from './migrate';
 import { readMonarchHoldings } from './monarchHoldings';
 import { describeMonarchAccounts, toBankAccount, type MonarchAccountFacts } from './monarchAccounts';
-import { toMonarchRow } from './monarchRows';
-
-const PAGE_SIZE = 100;
+import { readTransactions, toMonarchFacts } from './monarchSource';
 
 /** What a sync looks at again, because it can still change: from the month of two weeks before this day */
 function findFirstMonth(day: string): string {
   const [year, month, date] = day.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, date - 14)).toISOString().slice(0, 7);
-}
-
-async function readTransactions(ids: string[], from: string): Promise<HistoryTransaction[]> {
-  const today = getTodayLocal();
-  const found = new Map<string, HistoryTransaction>();
-  for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { results } = await getHistoryPage(ids, today, offset, PAGE_SIZE, `${from}-01`);
-    results.forEach((transaction) => found.set(transaction.id, transaction));
-    if (results.length < PAGE_SIZE) return [...found.values()];
-  }
-}
-
-function toFacts(account: MonarchAccountFacts, from: string, found: HistoryTransaction[]): AccountFacts {
-  const transactions: BankTransaction[] = [];
-  const skipped: SkippedRow[] = [];
-  for (const transaction of found) {
-    const read = toMonarchRow(transaction, account);
-    if (read.row) transactions.push(read.row);
-    if (read.skipped) skipped.push(read.skipped);
-  }
-  return { from, complete: true, transactions, balances: [], skipped };
-}
-
-/** An account that is only copied in part goes on in the migration */
-export const isFollowed = (monarchId: string): boolean => {
-  const migrated = getMigrated().get(monarchId);
-  return !migrated || migrated.finished !== undefined;
-};
-
-/**
- * Send what the user made of an account's latest transactions in Monarch
- * @throws When Monarch or Fistful can't be reached
- */
-export async function sendMonarchSide(keys: UploadKeys, monarchId: string): Promise<void> {
-  const account = (await describeMonarchAccounts()).find(({ id }) => id === monarchId);
-  if (!account) return;
-  await sendAccount(keys, toBankAccount(account), async (asked) => {
-    const from = asked ?? getFirstMonth(monarchId);
-    return toFacts(account, from, await readTransactions([account.id], from));
-  });
 }
 
 const toOpenFacts = (from: string): AccountFacts => ({
@@ -75,8 +33,8 @@ const toOpenFacts = (from: string): AccountFacts => ({
 
 /** Once the account is there, only its own description. The institution sends the rest. */
 async function sendDescription(keys: UploadKeys, account: MonarchAccountFacts): Promise<void> {
-  const from = getTodayLocal().slice(0, 7);
-  await sendAccount(keys, toBankAccount(account), async () => toOpenFacts(from));
+  const { send } = await openSync(keys, toBankAccount(account));
+  await send(toOpenFacts(getTodayLocal().slice(0, 7)));
 }
 
 /**
@@ -84,14 +42,16 @@ async function sendDescription(keys: UploadKeys, account: MonarchAccountFacts): 
  * @returns Whether that was all of it. The next sync sends it again otherwise.
  */
 async function sendWhole(keys: UploadKeys, { account, from, found }: Recent): Promise<boolean> {
-  const [balances, holdings] = await Promise.all([readBalances(account, `${from}-01`), readMonarchHoldings(account)]);
-  await sendAccount(keys, toBankAccount(account), async (asked) => {
-    // Something from before is still open there
-    const isEarlier = asked !== undefined && asked < from;
-    const first = isEarlier ? asked : from;
-    const transactions = isEarlier ? await readTransactions([account.id], first) : found;
-    return { ...toFacts(account, first, transactions), balances, holdings: holdings ?? undefined };
-  });
+  const { fetchFrom, send } = await openSync(keys, toBankAccount(account));
+  // Something from before is still open there
+  const isEarlier = fetchFrom !== undefined && fetchFrom < from;
+  const first = isEarlier ? fetchFrom : from;
+  const [balances, holdings, transactions] = await Promise.all([
+    readBalances(account, `${from}-01`),
+    readMonarchHoldings(account),
+    isEarlier ? readTransactions([account.id], first) : found,
+  ]);
+  await send({ ...toMonarchFacts(account, first, transactions), balances, holdings: holdings ?? undefined });
   return holdings !== null;
 }
 

@@ -20,7 +20,9 @@ import type { AccountSource } from '../../integrations/accountSource';
 import type { SyncHooks } from '../../integrations/types';
 import { fistfulSink } from '../../sinks/fistful/accountSink';
 import { isSentToFistful, sendAccountWithProgress } from '../fistfulUploads/sendStep';
+import { isFollowed } from '../fistfulUploads/uploadKeys';
 import { sendChangedAccounts } from '../migration/followMonarch';
+import { openMonarchAccount } from '../migration/monarchSource';
 import { shareSyncOutcome, type SyncProblem } from '../syncReport';
 import {
   CLOSE_STEP,
@@ -226,6 +228,7 @@ async function runTasks(
           source.open(api as never, { accountId, displayName: accountDisplayName, known: prepared.account }),
           sendsToFistful ? [fistfulSink] : [],
           monarchId,
+          monarchId !== undefined && isFollowed(monarchId) ? () => openMonarchAccount(monarchId) : undefined,
         );
       const outcome = await syncAccount({
         integrationId,

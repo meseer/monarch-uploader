@@ -5,11 +5,13 @@ import { registerIntegration } from '../../../src/core/integrationRegistry';
 import { manifest as questrade } from '../../../src/integrations/questrade';
 import {
   getMigrated,
-  getUploadKeys,
+  isFollowed,
   storeMigrated,
   storeUploadKeys,
 } from '../../../src/services/fistfulUploads/uploadKeys';
-import { isFollowed, sendChangedAccounts, sendMonarchSide } from '../../../src/services/migration/followMonarch';
+import { sendChangedAccounts } from '../../../src/services/migration/followMonarch';
+import { openMonarchAccount } from '../../../src/services/migration/monarchSource';
+import { fistfulSink } from '../../../src/sinks/fistful/accountSink';
 import { createFakeFistful } from '../../helpers/fakeFistful';
 import { createFakeMonarch, monarchAccount, monarchRow } from '../../helpers/monarchHistory';
 import { openSent, UPLOAD_KEYS } from '../../helpers/uploadKeys';
@@ -19,6 +21,14 @@ vi.mock('../../../src/api/monarch', () => ({ default: { getHoldings: vi.fn() }, 
 const pendingTag = { id: 'p', name: 'Pending', color: null };
 const trips = { id: 't', name: 'Trips', color: null };
 const food = { id: 'c1', name: 'Restaurants', icon: null, group: { name: 'Food', type: 'expense' } };
+
+/** What a sync does with an account at Monarch, once it is over there */
+async function sendMonarchSide(id) {
+  const account = await openMonarchAccount(id);
+  if (!account) return;
+  const { from, send } = await fistfulSink.open(await account.describe(), id);
+  await send(await (await account.load(from)).toFacts(from));
+}
 
 describe('following Monarch', () => {
   let fistful;
@@ -65,7 +75,7 @@ describe('following Monarch', () => {
     fistful.state.fetchFrom = '2026-02';
     const row = monarchRow('a', { category: food, notes: 'With Sam', tags: [trips] });
     use(monarchAccount({ rows: [row, monarchRow('old', { date: '2026-01-31' })] }));
-    await sendMonarchSide(getUploadKeys(), 'm1');
+    await sendMonarchSide('m1');
     const rows = openRows();
     expect(rows).toHaveLength(1);
     expect(rows[0].carried).toMatchObject({
@@ -87,7 +97,7 @@ describe('following Monarch', () => {
       }),
     );
     fistful.state.fetchFrom = '2025-12';
-    await sendMonarchSide(getUploadKeys(), 'm1');
+    await sendMonarchSide('m1');
     const rows = Object.fromEntries(openRows().map(({ id, status, carried }) => [id, [status, carried.tags]]));
     expect(rows).toEqual({
       waits: ['pending', [{ id: 't', name: 'Trips' }]],
@@ -100,14 +110,14 @@ describe('following Monarch', () => {
   it('reads every page, and tells what it could not read', async () => {
     const rows = Array.from({ length: 130 }, (_, index) => monarchRow(`t${index}`, { date: '2026-03-04' }));
     use(monarchAccount({ rows: [...rows, monarchRow('odd', { amount: null })] }));
-    await sendMonarchSide(getUploadKeys(), 'm1');
+    await sendMonarchSide('m1');
     expect(new Set(openRows().map(({ id }) => id)).size).toBe(130);
     expect(finishStep().report).toBeDefined();
   });
 
   it('leaves alone what is gone from Monarch, or only copied in part', async () => {
     use(monarchAccount());
-    await sendMonarchSide(getUploadKeys(), 'gone');
+    await sendMonarchSide('gone');
     expect(fistful.sent).toHaveLength(0);
     storeMigrated('m1', { household: 'house', total: 9, copied: 1 });
     expect([isFollowed('m1'), isFollowed('new')]).toEqual([false, true]);

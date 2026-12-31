@@ -150,4 +150,23 @@ describe('an account held for every sink', () => {
     expect(reader.load).not.toHaveBeenCalled();
     expect(steps).toEqual([['fistful', 'error', 'Problem: refused']]);
   });
+
+  it('is opened at Monarch once the sinks have the rest, and goes to them as well', async () => {
+    const order = [];
+    const note = (name) => ({ from: '2026-03-01', send: async (facts) => order.push([name, facts.from]) && name });
+    const sink = createSink(null);
+    sink.open.mockResolvedValueOnce(note('bank')).mockResolvedValueOnce(note('Monarch'));
+    const atMonarch = { ...createReader(), describe: async () => ({ name: 'Red at Monarch' }) };
+    const open = vi.fn(async () => order.push(['open']) && atMonarch);
+    await holdAccount(createReader(), [sink], 'm1', open).sendToSinks(update);
+    expect(order).toEqual([['bank', '2026-03-01'], ['open'], ['Monarch', '2026-03-01']]);
+    expect(sink.open).toHaveBeenLastCalledWith({ name: 'Red at Monarch' }, 'm1');
+    expect(steps.at(-1)).toEqual(['fistful', 'success', 'bank']);
+  });
+
+  it('says so when Monarch does not answer afterwards', async () => {
+    const down = () => Promise.reject(new Error('down'));
+    await holdAccount(createReader(), [createSink(wants('2026-03-01'))], 'm1', down).sendToSinks(update);
+    expect(steps.at(-1)).toEqual(['fistful', 'error', 'Problem: down']);
+  });
 });

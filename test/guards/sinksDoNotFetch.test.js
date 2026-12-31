@@ -59,6 +59,19 @@ describe('sinks', () => {
     expect(findings).toEqual([]);
   });
 
+  it('reach Monarch only from its own', () => {
+    const seen = new Set();
+    const visit = (target) => {
+      const file = [`${target}.ts`, `${target}/index.ts`].find((one) => existsSync(one));
+      if (!file || seen.has(file)) return;
+      seen.add(file);
+      listTargets(readFileSync(file, 'utf8'), file).forEach(visit);
+    };
+    visit('src/sinks/fistful/accountSink');
+    expect(seen.size).toBeGreaterThan(5);
+    expect([...seen].filter((file) => file.startsWith('src/api/monarch'))).toEqual([]);
+  });
+
   it.each([
     ["import api from '../../source/api';", 1],
     ["import { type Api, createApi } from '../../source/api';", 1],

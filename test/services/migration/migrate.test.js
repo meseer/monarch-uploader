@@ -2,7 +2,9 @@ import { webcrypto } from 'node:crypto';
 import { CompressionStream } from 'node:stream/web';
 import { callMonarchGraphQL } from '../../../src/api/monarch';
 import { registerIntegration } from '../../../src/core/integrationRegistry';
-import { sendAccountWithProgress } from '../../../src/services/fistfulUploads/sendStep';
+import { holdAccount } from '../../../src/services/common/accountHolder';
+import { openMonarchAccount } from '../../../src/services/migration/monarchSource';
+import { fistfulSink } from '../../../src/sinks/fistful/accountSink';
 import {
   answerMigration,
   getFirstMonth,
@@ -256,16 +258,23 @@ describe('migrating from Monarch', { timeout: 30_000 }, () => {
 
   describe('what the institution sends afterwards', () => {
     const reader = {
-      describeAccount: async () => ({
+      describe: async () => ({
         institution: 'mbna',
         number: '9',
         name: 'Card',
         type: 'credit_card',
         currency: 'CAD',
       }),
-      read: vi.fn(async () => ({ from: '2026-03', complete: true, transactions: [], balances: [], skipped: [] })),
+      load: vi.fn(async () => ({
+        toFacts: async () => ({ from: '2026-03', complete: true, transactions: [], balances: [], skipped: [] }),
+      })),
     };
-    const send = (monarchId) => sendAccountWithProgress(reader, {}, { accountId: '9' }, 'Card', () => {}, monarchId);
+    const send = async (monarchId) => {
+      const steps = [];
+      const holder = holdAccount(reader, [fistfulSink], monarchId, () => openMonarchAccount(monarchId));
+      await holder.sendToSinks((_key, status) => steps.push(status));
+      expect(steps).toEqual(['processing', 'success']);
+    };
 
     it('continues the history, from the month before it was copied', async () => {
       use(monarchAccount({ rows: [monarchRow('a')] }));
@@ -273,7 +282,7 @@ describe('migrating from Monarch', { timeout: 30_000 }, () => {
       const history = fistful.sent[0].account.tag;
       fistful.sent.length = 0;
       await send('m1');
-      expect(reader.read).toHaveBeenLastCalledWith({}, '9', '2026-02');
+      expect(reader.load).toHaveBeenLastCalledWith('2026-02-01', expect.anything());
       const { envelope, account } = fistful.sent[0];
       expect(openSent(envelope, account.lock, `account|${account.tag}`).continues).toBe(history);
     });
@@ -285,7 +294,7 @@ describe('migrating from Monarch', { timeout: 30_000 }, () => {
         }),
       );
       await send('m1');
-      expect(reader.read).toHaveBeenLastCalledWith({}, '9', '2026-03');
+      expect(reader.load).toHaveBeenLastCalledWith('2026-03-01', expect.anything());
       const [{ envelope, account }, ...steps] = fistful.sent;
       const side = steps.find((step) => step.account);
       expect(openSent(envelope, account.lock, `account|${account.tag}`).continues).toBe(side.account.tag);
