@@ -1,0 +1,18 @@
+## Sync 1
+account {"bankType":"RRSP, Regular","continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"ia","name":"iA Group RRSP – Regular","plan":"group_rrsp","type":"investment"}
+snapshot {"currency":"CAD","period":"2026-03-06","points":[{"amount":"305","date":"2026-03-06"}],"what":"balances"}
+finish {"from":"2026-03","complete":true,"rows":0,"open":0}
+
+## Sync 2
+account {"bankType":"RRSP, Regular","continues":"f1e83b5830e6f2213f70158b017087fd","currency":"CAD","institution":"ia","name":"iA Group RRSP – Regular","plan":"group_rrsp","type":"investment"}
+row {"amount":{"amount":"100","currency":"CAD"},"bankType":"Contribution","date":"2026-02-10","description":"Contribution","id":"made:f1b0e33d84ca2f09c9a2430ac6cfd17a","idFrom":"made","kind":"transfer","status":"posted","raw":"d21483c01a27"}
+row {"amount":{"amount":"-60","currency":"CAD"},"bankType":"Contribution investment","date":"2026-02-10","description":"Contribution investment","id":"made:4a8ab8b429e49dfcd048c7f5f5e5b6fd","idFrom":"made","kind":"buy","securities":[{"price":{"amount":"20","currency":"CAD"},"quantity":"3","security":{"name":"Fund 1","type":"fund"}}],"status":"posted","raw":"e0f0597b1f74"}
+row {"amount":{"amount":"-40","currency":"CAD"},"bankType":"Contribution investment","date":"2026-02-10","description":"Contribution investment","id":"made:aa0dd798c0f784e17746d058be666e49","idFrom":"made","kind":"buy","securities":[{"price":{"amount":"20","currency":"CAD"},"quantity":"2","security":{"name":"Fund 2","type":"fund"}}],"status":"posted","raw":"b59b9d6607bf"}
+row {"amount":{"amount":"100","currency":"CAD"},"bankType":"Contribution","date":"2026-02-27","description":"Contribution","id":"made:4b3daa9473c92415da066dea3ce0ea90","idFrom":"made","kind":"transfer","status":"posted","raw":"8acf3f39c468"}
+row {"amount":{"amount":"-60","currency":"CAD"},"bankType":"Contribution investment","date":"2026-02-27","description":"Contribution investment","id":"made:9ae172167c7563a7f914c820f492796b","idFrom":"made","kind":"buy","securities":[{"price":{"amount":"20","currency":"CAD"},"quantity":"3","security":{"name":"Fund 1","type":"fund"}}],"status":"posted","raw":"8d9fbc38667d"}
+row {"amount":{"amount":"-40","currency":"CAD"},"bankType":"Contribution investment","date":"2026-02-27","description":"Contribution investment","id":"made:f038d3331e477cb066988ece176ff200","idFrom":"made","kind":"buy","securities":[{"price":{"amount":"20","currency":"CAD"},"quantity":"2","security":{"name":"Fund 2","type":"fund"}}],"status":"posted","raw":"481a833e78e9"}
+row {"amount":{"amount":"100","currency":"CAD"},"bankType":"Contribution","date":"2026-03-09","description":"Contribution","id":"made:928bde86dd0cfc4c7569455e333ebc96","idFrom":"made","kind":"transfer","status":"posted","raw":"3ae062ed01b9"}
+row {"amount":{"amount":"-60","currency":"CAD"},"bankType":"Contribution investment","date":"2026-03-09","description":"Contribution investment","id":"made:66f96da8bcb237ad44c91f5157f4c533","idFrom":"made","kind":"buy","securities":[{"price":{"amount":"20","currency":"CAD"},"quantity":"3","security":{"name":"Fund 1","type":"fund"}}],"status":"posted","raw":"57e0faa48640"}
+row {"amount":{"amount":"-40","currency":"CAD"},"bankType":"Contribution investment","date":"2026-03-09","description":"Contribution investment","id":"made:49ed57d3ed64e62afb3b7dc53be70589","idFrom":"made","kind":"buy","securities":[{"price":{"amount":"20","currency":"CAD"},"quantity":"2","security":{"name":"Fund 2","type":"fund"}}],"status":"posted","raw":"81ab83bceba1"}
+snapshot {"currency":"CAD","period":"2026-03-10","points":[{"amount":"410","date":"2026-03-10"}],"what":"balances"}
+finish {"from":"2026-02","complete":true,"rows":9,"open":0}

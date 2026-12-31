@@ -1,0 +1,81 @@
+## Sync 1
+uploadBalance m-1
+  {"Date":"2026-01-15","Total Equity":"1115","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-16","Total Equity":"1118","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-17","Total Equity":"1118","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-18","Total Equity":"1118","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-19","Total Equity":"1119","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-20","Total Equity":"1120","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-21","Total Equity":"1121","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-22","Total Equity":"1122","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-23","Total Equity":"1123","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-24","Total Equity":"1123","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-25","Total Equity":"1123","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-26","Total Equity":"1126","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-27","Total Equity":"1127","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-28","Total Equity":"1128","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-29","Total Equity":"1129","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-30","Total Equity":"1201","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-01-31","Total Equity":"1201","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-01","Total Equity":"1201","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-02","Total Equity":"1202","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-03","Total Equity":"1203","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-04","Total Equity":"1204","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-05","Total Equity":"1205","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-06","Total Equity":"1206","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-07","Total Equity":"1206","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-08","Total Equity":"1206","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-09","Total Equity":"1209","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-10","Total Equity":"1210","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-11","Total Equity":"1211","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-12","Total Equity":"1212","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-13","Total Equity":"1215","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-14","Total Equity":"1215","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-15","Total Equity":"1215","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-16","Total Equity":"1216","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-17","Total Equity":"1217","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-18","Total Equity":"1218","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-19","Total Equity":"1219","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-20","Total Equity":"1220","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-21","Total Equity":"1220","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-22","Total Equity":"1220","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-23","Total Equity":"1223","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-24","Total Equity":"1224","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-25","Total Equity":"1225","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-26","Total Equity":"1226","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-27","Total Equity":"1301","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-02-28","Total Equity":"1301","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-01","Total Equity":"1301","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-02","Total Equity":"1302","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-03","Total Equity":"1303","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-04","Total Equity":"1304","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-05","Total Equity":"1305","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-06","Total Equity":"1306","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+uploadTransactions m-1 canadalife_transactions_2026-01-15_to_2026-03-06.csv
+  {"Date":"2026-01-20","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution: Bought 0.500000 of Example Equity Index @ 200.000000","Amount":"100","Id":"cl-tx:5f0e0a2bbbf42d04"}
+  {"Date":"2026-02-10","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution: Bought 0.550000 of Example Equity Index @ 200.000000","Amount":"110","Id":"cl-tx:1ce031644d451a15"}
+  {"Date":"2026-02-27","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution: Bought 0.600000 of Example Equity Index @ 200.000000","Amount":"120","Id":"cl-tx:17a5d73a170dab3d"}
+  {"Date":"2026-03-05","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution  - awaiting investment of $130 into Example Equity Index-Employer\ncl-tx:f6d4e9b7f955c618","Amount":"130","Tags":"Pending","Id":"cl-tx:f6d4e9b7f955c618"}
+step download: success
+step pending: success: No pending transactions
+step balance: success: 51 days
+step transactions: success: 3 settled, 1 pending uploaded
+synced up to 2026-03-06
+
+## Sync 2
+deleteTransaction row-4
+uploadBalance m-1
+  {"Date":"2026-03-05","Total Equity":"1305","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-06","Total Equity":"1308","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-07","Total Equity":"1308","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-08","Total Equity":"1308","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-09","Total Equity":"1309","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+  {"Date":"2026-03-10","Total Equity":"1310","Account Name":"DEFERRED PROFIT SHARING PLAN"}
+uploadTransactions m-1 canadalife_transactions_2026-03-05_to_2026-03-10.csv
+  {"Date":"2026-03-05","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution: Bought 0.650000 of Example Equity Index @ 200.000000","Amount":"130","Id":"cl-tx:c72c80bb5307824c"}
+  {"Date":"2026-03-09","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution  - awaiting investment of $140 into Example Equity Index-Employer\ncl-tx:3cca356e71f72d46","Amount":"140","Tags":"Pending","Id":"cl-tx:3cca356e71f72d46"}
+step download: success
+step pending: success: 1 cancelled
+step balance: success: 6 days
+step transactions: success: 1 settled, 1 pending uploaded
+synced up to 2026-03-10

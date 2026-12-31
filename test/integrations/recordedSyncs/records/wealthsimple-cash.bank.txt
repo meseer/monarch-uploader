@@ -1,0 +1,14 @@
+## Sync 1
+sync: FetchAccountCombinedFinancialsPreload
+sync: FetchActivityFeedItems
+sync: FetchFundingIntent
+sync: FetchFundingIntentStatusSummary funding_intent-in
+sync: FetchIdentityHistoricalFinancials 2026-01-10
+
+## Sync 2
+sync: FetchAccountCombinedFinancialsPreload
+sync: FetchActivityFeedItems
+sync: FetchFundingIntent
+sync: FetchFundingIntentStatusSummary funding_intent-out
+sync: FetchIdentityHistoricalFinancials 2026-02-01
+sync: FetchIdentityHistoricalFinancials 2026-02-27

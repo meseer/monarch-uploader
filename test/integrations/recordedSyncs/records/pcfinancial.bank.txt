@@ -1,0 +1,11 @@
+## Sync 1
+sync: authorized-transactions
+sync: details
+sync: posted-transactions from row 0
+sync: posted-transactions from row 20
+
+## Sync 2
+sync: authorized-transactions
+sync: details
+sync: posted-transactions from row 0
+sync: posted-transactions from row 20

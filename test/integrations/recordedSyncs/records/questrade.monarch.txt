@@ -1,0 +1,39 @@
+## Sync 1
+uploadBalance m-1
+  {"Date":"2026-01-15","Total Equity":"1000","Account Name":"Example TFSA"}
+  {"Date":"2026-02-02","Total Equity":"1001","Account Name":"Example TFSA"}
+  {"Date":"2026-02-27","Total Equity":"1002","Account Name":"Example TFSA"}
+  {"Date":"2026-03-05","Total Equity":"1003","Account Name":"Example TFSA"}
+  {"Date":"2026-03-06","Total Equity":"1500","Account Name":"Example TFSA"}
+uploadTransactions m-1 questrade_transactions_2026-01-15_to_2026-03-06.csv
+  {"Date":"2026-01-20","Merchant":"Transfer In","Category":"Transfer","Account":"Example TFSA","Original Statement":"Deposits:CON:","Notes":"Example deposit","Amount":"1000"}
+  {"Date":"2026-02-05","Merchant":"BBB","Category":"Dividends & Capital Gains","Account":"Example TFSA","Original Statement":"Dividends:DIV:BBB","Notes":"Example dividend","Amount":"5"}
+  {"Date":"2026-02-10","Merchant":"Example Shares","Category":"Shopping","Account":"Example TFSA","Original Statement":"Example Shares","Notes":"Buy 10 AAA at market \nFilled 10 @ 20, fees: 1 CAD\nTotal: 200 CAD","Amount":"200"}
+  {"Date":"2026-02-26","Merchant":"BBB","Category":"Dividends & Capital Gains","Account":"Example TFSA","Original Statement":"Dividends:DIV:BBB","Notes":"Example dividend","Amount":"6"}
+  {"Date":"2026-02-27","Merchant":"USD","Category":"Sell","Account":"Example TFSA","Original Statement":"FX conversion:FXT:","Notes":"Example conversion\nSold 100 USD @ 1.4","Amount":"140","Tags":"USD"}
+  {"Date":"2026-03-02","Merchant":"Transfer In","Category":"Transfer","Account":"Example TFSA","Original Statement":"Deposits:CON:","Notes":"Example deposit","Amount":"500"}
+  {"Date":"2026-03-05","Merchant":"Example Fund","Category":"Shopping","Account":"Example TFSA","Original Statement":"Example Fund","Notes":"Buy 10 AAA at market \nFilled 10 @ 20, fees: 1 CAD\nTotal: 200 CAD","Amount":"200"}
+createManualHolding m-1 ms-AAA 10
+updateHolding holding-1
+  {"quantity":10,"costBasis":20}
+step download: success
+step balance: success: 51 days
+step transactions: success: 7 settled uploaded
+step holdings: success: 1 synced
+synced up to 2026-03-06
+
+## Sync 2
+uploadBalance m-1
+  {"Date":"2026-03-06","Total Equity":"1000","Account Name":"Example TFSA"}
+  {"Date":"2026-03-09","Total Equity":"1001","Account Name":"Example TFSA"}
+  {"Date":"2026-03-10","Total Equity":"1501","Account Name":"Example TFSA"}
+uploadTransactions m-1 questrade_transactions_2026-03-06_to_2026-03-10.csv
+  {"Date":"2026-03-09","Merchant":"BBB","Category":"Dividends & Capital Gains","Account":"Example TFSA","Original Statement":"Dividends:DIV:BBB","Notes":"Example dividend","Amount":"7"}
+  {"Date":"2026-03-10","Merchant":"Example Fund","Category":"Shopping","Account":"Example TFSA","Original Statement":"Example Fund","Notes":"Buy 10 AAA at market \nFilled 10 @ 20, fees: 1 CAD\nTotal: 200 CAD","Amount":"200"}
+updateHolding holding-1
+  {"quantity":10,"costBasis":20}
+step download: success
+step balance: success: 5 days
+step transactions: success: 2 settled uploaded
+step holdings: success: 1 synced
+synced up to 2026-03-10

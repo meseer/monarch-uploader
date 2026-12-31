@@ -1,0 +1,82 @@
+## Sync 1
+setCreditLimit m-1 5000
+uploadBalance m-1
+  {"Date":"2026-01-15","Total Equity":"0","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-16","Total Equity":"0","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-17","Total Equity":"0","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-18","Total Equity":"0","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-19","Total Equity":"0","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-20","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-21","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-22","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-23","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-24","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-25","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-26","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-27","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-28","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-29","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-30","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-01-31","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-01","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-02","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-03","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-04","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-05","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-06","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-07","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-08","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-09","Total Equity":"-107.9","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-10","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-11","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-12","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-13","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-14","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-15","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-16","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-17","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-18","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-19","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-20","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-21","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-22","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-23","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-24","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-25","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-26","Total Equity":"-150","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-27","Total Equity":"-153.25","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-02-28","Total Equity":"-153.25","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-03-01","Total Equity":"-153.25","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-03-02","Total Equity":"-3.25","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-03-03","Total Equity":"-3.25","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-03-04","Total Equity":"-3.25","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-03-05","Total Equity":"-3.25","Account Name":"Rogers Mastercard"}
+  {"Date":"2026-03-06","Total Equity":"-3.25","Account Name":"Rogers Mastercard"}
+uploadTransactions m-1 rogersbank_transactions_2026-01-15_to_2026-03-06.csv
+  {"Date":"2026-01-20","Merchant":"Example Garage","Category":"Shopping","Account":"Rogers Mastercard","Original Statement":"EXAMPLE GARAGE","Amount":"-107.9","Id":"rb-tx:622d4adaf29b7b45"}
+  {"Date":"2026-02-10","Merchant":"Example Grocer","Category":"Shopping","Account":"Rogers Mastercard","Original Statement":"EXAMPLE GROCER","Amount":"-42.1","Id":"rb-tx:d56602af9ac32d55"}
+  {"Date":"2026-02-27","Merchant":"Example Parking","Category":"Financial Fees","Account":"Rogers Mastercard","Original Statement":"EXAMPLE PARKING","Amount":"-3.25","Id":"rb-tx:5b73c96ac88e03a3"}
+  {"Date":"2026-03-02","Merchant":"Payment Received","Category":"Shopping","Account":"Rogers Mastercard","Original Statement":"PAYMENT RECEIVED","Amount":"150","Id":"rb-tx:7ef980831674b348"}
+  {"Date":"2026-03-05","Merchant":"Example Bakery","Category":"Shopping","Account":"Rogers Mastercard","Original Statement":"EXAMPLE BAKERY","Notes":"rb-tx:19498202140e6b1c","Amount":"-20","Tags":"Pending","Id":"rb-tx:19498202140e6b1c"}
+step creditLimit: success: $5,000
+step download: success
+step pending: success: No pending transactions
+step balance: success: 51 days
+step transactions: success: 4 settled, 1 pending uploaded
+synced up to 2026-03-06
+
+## Sync 2
+updateTransaction row-5
+  {"notes":"","ownerUserId":"user-1"}
+setTransactionTags row-5 []
+uploadBalance m-1
+  {"Date":"2026-03-10","Total Equity":"-90.75","Account Name":"Rogers Mastercard"}
+uploadTransactions m-1 rogersbank_transactions_2026-02-27_to_2026-03-10.csv
+  {"Date":"2026-03-08","Merchant":"Example Hotel","Category":"Shopping","Account":"Rogers Mastercard","Original Statement":"EXAMPLE HOTEL","Notes":"43.00 USD @ 1.3953\nExchange fee: 1.50 CAD","Amount":"-60","Tags":"USD","Id":"rb-tx:7c974e02ef3ef4cc"}
+  {"Date":"2026-03-09","Merchant":"Example Cinema","Category":"Shopping","Account":"Rogers Mastercard","Original Statement":"EXAMPLE CINEMA","Notes":"rb-tx:1b172657411a1744","Amount":"-7.5","Tags":"Pending","Id":"rb-tx:1b172657411a1744"}
+step creditLimit: success: $5,000 (unchanged)
+step download: success
+step pending: success: 1 settled
+step balance: success: 1 days
+step transactions: success: 1 settled, 1 pending uploaded (3 skipped)
+synced up to 2026-03-10

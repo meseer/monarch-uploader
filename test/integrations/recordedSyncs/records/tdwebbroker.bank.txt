@@ -1,0 +1,25 @@
+## Sync 1
+before: v2/performance/chart-data
+sync: v2/accountsV2
+sync: v2/accountsV2/activity/search-requests api-id-cad, dated 2026-01-15 to 2026-03-06
+sync: v2/accountsV2/activity/search-requests api-id-cad, recent
+sync: v2/accountsV2/activity/search-requests api-id-usd, dated 2026-02-20 to 2026-03-06
+sync: v2/accountsV2/activity/search-requests api-id-usd, recent
+sync: v2/accountsV2/api-id-cad/details
+sync: v2/accountsV2/api-id-cad/positions
+sync: v2/performance/chart-data
+sync: v3/orders
+sync: v3/orders/historical
+
+## Sync 2
+sync: v2/accountsV2
+sync: v2/accountsV2/activity/search-requests api-id-cad, dated 2026-02-01 to 2026-03-10
+sync: v2/accountsV2/activity/search-requests api-id-cad, dated 2026-02-04 to 2026-03-10
+sync: v2/accountsV2/activity/search-requests api-id-cad, recent
+sync: v2/accountsV2/activity/search-requests api-id-usd, dated 2026-02-20 to 2026-03-10
+sync: v2/accountsV2/activity/search-requests api-id-usd, recent
+sync: v2/accountsV2/api-id-cad/details
+sync: v2/accountsV2/api-id-cad/positions
+sync: v2/performance/chart-data
+sync: v3/orders
+sync: v3/orders/historical

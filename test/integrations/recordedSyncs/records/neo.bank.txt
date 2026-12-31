@@ -1,0 +1,11 @@
+## Sync 1
+sync: NeoCreditBalance
+sync: NeoCreditLimit
+sync: NeoCreditTransactions
+sync: NeoCreditTransactions page 10
+
+## Sync 2
+sync: NeoCreditBalance
+sync: NeoCreditLimit
+sync: NeoCreditTransactions
+sync: NeoCreditTransactions page 10

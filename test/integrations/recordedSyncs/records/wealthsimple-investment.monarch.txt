@@ -1,0 +1,47 @@
+## Sync 1
+uploadBalance m-1
+  {"Date":"2026-01-15","Total Equity":"1000","Account Name":"My Account"}
+  {"Date":"2026-02-02","Total Equity":"1001","Account Name":"My Account"}
+  {"Date":"2026-02-27","Total Equity":"1002","Account Name":"My Account"}
+  {"Date":"2026-03-05","Total Equity":"1003","Account Name":"My Account"}
+  {"Date":"2026-03-06","Total Equity":"1000","Account Name":"My Account"}
+uploadTransactions m-1 wealthsimple_transactions_2026-01-10_to_2026-03-06.csv
+  {"Date":"2026-02-10","Merchant":"AAA","Category":"Dividends & Capital Gains","Account":"My Account","Original Statement":"DIVIDEND::AAA","Notes":"Dividend on AAA: CAD$5","Amount":"5","Id":"ws-tx:dividend-1"}
+  {"Date":"2026-03-05","Merchant":"AAA","Category":"Buy","Account":"My Account","Original Statement":"DIY_BUY:MARKET_ORDER:AAA","Notes":"Market order Limit 5 AAA\nFilled 5 @ CAD$2, fees: CAD$1\nTotal CAD$11","Amount":"-11","Id":"ws-tx:order-buy"}
+createManualHolding m-1 ms-AAA 5
+createManualHolding m-1 207574838264130301 0
+createManualHolding m-1 77359007714940929 0
+updateHolding holding-1
+  {"quantity":5,"costBasis":20,"securityType":"equity"}
+updateHolding holding-2
+  {"quantity":100,"costBasis":1,"securityType":"cash"}
+updateHolding holding-3
+  {"quantity":20,"costBasis":1,"securityType":"cash"}
+step download: success
+step pending: success: No pending transactions
+step balance: success: 51 days
+step transactions: success: 2 settled uploaded
+step holdings: success: 3 synced
+synced up to 2026-03-06
+
+## Sync 2
+uploadBalance m-1
+  {"Date":"2026-02-27","Total Equity":"1002","Account Name":"My Account"}
+  {"Date":"2026-03-05","Total Equity":"1003","Account Name":"My Account"}
+  {"Date":"2026-03-06","Total Equity":"1004","Account Name":"My Account"}
+  {"Date":"2026-03-09","Total Equity":"1005","Account Name":"My Account"}
+  {"Date":"2026-03-10","Total Equity":"1000","Account Name":"My Account"}
+uploadTransactions m-1 wealthsimple_transactions_2026-02-27_to_2026-03-10.csv
+  {"Date":"2026-03-09","Merchant":"AAA","Category":"Dividends & Capital Gains","Account":"My Account","Original Statement":"DIVIDEND::AAA","Notes":"Dividend on AAA: CAD$7","Amount":"7","Id":"ws-tx:dividend-2"}
+updateHolding holding-1
+  {"quantity":5,"costBasis":20,"securityType":"equity"}
+updateHolding holding-2
+  {"quantity":100,"costBasis":1,"securityType":"cash"}
+updateHolding holding-3
+  {"quantity":20,"costBasis":1,"securityType":"cash"}
+step download: success
+step pending: success: No pending transactions
+step balance: success: 12 days
+step transactions: success: 1 settled uploaded (1 skipped)
+step holdings: success: 3 synced
+synced up to 2026-03-10
