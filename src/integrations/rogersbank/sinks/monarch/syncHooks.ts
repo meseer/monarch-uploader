@@ -9,14 +9,13 @@
 import bankFacts from '../fistful/bankFacts';
 import { debugLog, formatDate, getTodayLocal } from '../../../../core/utils';
 import toast from '../../../../ui/toast';
-import { separateActivities, type RogersRawTransaction } from '../../source/transactions';
+import { getPendingIdFields, type RogersRawTransaction, separateActivities } from '../../source/transactions';
 import { reconstructBalanceHistory } from '../../source/balanceReconstruction';
 import { extractRogersCardholder } from '../../source/cardholderExtractor';
 import type { RogersBankApi } from '../../source/api';
 import {
   processRogersTransactions,
   getSettledDedupKey,
-  getPendingIdFields,
   getSettledAmount,
   buildTransactionNotes,
   buildSettledNotes,

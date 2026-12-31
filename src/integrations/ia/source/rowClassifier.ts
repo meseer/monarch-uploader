@@ -9,10 +9,10 @@
  *
  * See docs/design/integration/ia-integration-plan.md §5.2.
  *
- * @module integrations/ia/sinks/monarch/rowClassifier
+ * @module integrations/ia/source/rowClassifier
  */
 
-import type { IaTransactionRow } from '../../source/types';
+import type { IaTransactionRow } from './types';
 
 export type RowKind = 'transfer-in' | 'transfer-out' | 'buy' | 'sell' | 'fee';
 
@@ -20,7 +20,9 @@ export type Classification = { kind: RowKind; category: string; sign: 1 | -1 } |
 
 /** Type-label keywords, matched on the lowercased, accent-stripped label. */
 const OUTFLOW_LABEL = /withdraw|retrait|redemption|rachat|transfer.?out|transfert.?sortant/;
+
 const FEE_LABEL = /\bfees?\b|\bfrais\b/;
+
 const INFLOW_LABEL = /contribut|cotisation|transfer.?in|transfert.?entrant|deposit|depot/;
 
 function normalizeLabel(label: string): string {

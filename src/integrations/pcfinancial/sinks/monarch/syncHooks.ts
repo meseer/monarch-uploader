@@ -4,12 +4,8 @@ import { applyMerchantMapping } from '../../../../mappers/merchant';
 import type { SyncCallbacks, SyncHooks } from '../../../types';
 import { resolvePcFinancialCategories, type CategorizableTransaction } from './categories';
 import { getPendingIdFields, loadUploadedPendingIds, resolveMatchDates } from './pendingMatching';
-import type {
-  PcFinancialAccount,
-  PcFinancialApiClient,
-  PcFinancialPendingTransaction,
-  PcFinancialTransaction,
-} from '../../source/api';
+import type { PcFinancialAccount, PcFinancialApiClient } from '../../source/api';
+import type { PcFinancialPendingTransaction, PcFinancialTransaction } from '../../source/types';
 
 export interface ProcessedPcFinancialTransaction extends Record<string, unknown> {
   date: string;

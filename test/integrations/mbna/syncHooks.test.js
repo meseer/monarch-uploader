@@ -3,9 +3,9 @@
  */
 
 import mbnaSyncHooks from '../../../src/integrations/mbna/sinks/monarch/syncHooks';
-import { generatePendingTransactionId } from '../../../src/services/common/pendingReconciliation';
 import * as balanceReconstructionModule from '../../../src/integrations/mbna/source/balanceReconstruction';
 import * as balanceFormatterModule from '../../../src/integrations/mbna/sinks/monarch/balanceFormatter';
+import { generatePendingTransactionId } from '../../../src/core/transactionIds';
 
 // ── Mocks ───────────────────────────────────────────────────
 

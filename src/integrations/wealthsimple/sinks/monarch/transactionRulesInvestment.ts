@@ -12,8 +12,8 @@ import {
   formatOptionsOrderNotes,
   getAccountNameById,
   type ExtendedOrder,
-  type WealthsimpleTransaction,
 } from './transactionRulesHelpers';
+import type { WealthsimpleTransaction } from '../../source/transactions';
 
 interface InvestmentRuleResult {
   category: string | null;

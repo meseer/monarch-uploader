@@ -16,10 +16,8 @@ import syncHooks, {
   processTransaction,
 } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
 import manifest from '../../../src/integrations/pcfinancial/manifest';
-import {
-  generatePendingTransactionId,
-  separateAndDeduplicateTransactions,
-} from '../../../src/services/common/pendingReconciliation';
+import { separateAndDeduplicateTransactions } from '../../../src/services/common/pendingReconciliation';
+import { generatePendingTransactionId } from '../../../src/core/transactionIds';
 
 // All IDs, codes and amounts below are invented.
 const accountId = 's1d-00000000000000000000000000000001';

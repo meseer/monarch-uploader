@@ -4,7 +4,7 @@
  */
 
 import { mapInParallel } from '../../../../core/parallel';
-import { debugLog, formatDate } from '../../../../core/utils';
+import { debugLog } from '../../../../core/utils';
 import { applyMerchantMapping } from '../../../../mappers/merchant';
 import {
   applyWealthsimpleCategoryMapping,
@@ -23,7 +23,7 @@ import {
   getForeignCurrencyCode,
   getTransactionId,
 } from './transactionRules';
-import { type WealthsimpleTransaction } from './transactionRulesHelpers';
+import { convertToLocalDate, type WealthsimpleTransaction } from '../../source/transactions';
 
 // ── Interfaces ──────────────────────────────────────────────────────────────
 
@@ -92,16 +92,6 @@ export function collectEftTransferIds(transactions: WealthsimpleTransaction[]): 
   }
 
   return eftTransferIds;
-}
-
-/**
- * Convert ISO timestamp to local date in YYYY-MM-DD format
- */
-export function convertToLocalDate(isoTimestamp: string | null | undefined): string {
-  if (!isoTimestamp) return '';
-
-  const date = new Date(isoTimestamp);
-  return formatDate(date);
 }
 
 /**

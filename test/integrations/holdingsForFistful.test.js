@@ -3,17 +3,17 @@ import { createApi } from '../../src/integrations/questrade/source/api';
 import td from '../../src/integrations/tdwebbroker/sinks/fistful/bankFacts';
 import { rememberAccounts } from '../../src/integrations/wealthsimple/knownAccounts';
 import wealthsimple from '../../src/integrations/wealthsimple/sinks/fistful/bankFacts';
-import { fetchPositions } from '../../src/integrations/wealthsimple/sinks/monarch/holdings';
-import { loadBalanceHistory } from '../../src/integrations/wealthsimple/sinks/monarch/balance';
 import { loadFeed } from '../../src/integrations/wealthsimple/source/feed';
 import webull from '../../src/integrations/webull/sinks/fistful/bankFacts';
-import { safeFetchStatementData } from '../../src/integrations/webull/sinks/monarch/statements';
 import { useBankDay } from '../helpers/bankFacts';
+import { safeFetchStatementData } from '../../src/integrations/webull/source/statements';
+import { loadBalanceHistory } from '../../src/integrations/wealthsimple/source/balanceHistory';
+import { fetchPositions } from '../../src/integrations/wealthsimple/source/holdings';
 
 vi.mock('../../src/integrations/wealthsimple/source/feed', () => ({ loadFeed: vi.fn(async () => []) }));
-vi.mock('../../src/integrations/wealthsimple/sinks/monarch/balance', () => ({ loadBalanceHistory: vi.fn() }));
-vi.mock('../../src/integrations/wealthsimple/sinks/monarch/holdings', () => ({ fetchPositions: vi.fn() }));
-vi.mock('../../src/integrations/webull/sinks/monarch/statements', async (original) => ({
+vi.mock('../../src/integrations/wealthsimple/source/balanceHistory', () => ({ loadBalanceHistory: vi.fn() }));
+vi.mock('../../src/integrations/wealthsimple/source/holdings', () => ({ fetchPositions: vi.fn() }));
+vi.mock('../../src/integrations/webull/source/statements', async (original) => ({
   ...(await original()),
   safeFetchStatementData: vi.fn(),
 }));

@@ -1,14 +1,16 @@
 import {
-  buildActivityRows,
-  classifyAction,
   enrichSecuritySymbols,
-  extractOrderNumber,
-  isSecurityTransfer,
   matchSiblingTransfers,
   processActivityRow,
-  securityOf,
 } from '../../../src/integrations/tdwebbroker/sinks/monarch/activity';
 import { CAD_NO, USD_NO, activity } from './helpers';
+import {
+  buildActivityRows,
+  classifyAction,
+  extractOrderNumber,
+  isSecurityTransfer,
+  securityOf,
+} from '../../../src/integrations/tdwebbroker/source/activityRows';
 
 describe('classifyAction', () => {
   it('maps known action codes and rejects unknown ones', () => {

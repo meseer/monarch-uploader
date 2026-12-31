@@ -10,13 +10,12 @@ import {
   processRogersTransactions,
   getBankCategory,
   getSettledDedupKey,
-  getPendingIdFields,
   getSettledAmount,
   buildTransactionNotes,
   buildSettledNotes,
 } from '../../../../src/integrations/rogersbank/sinks/monarch/transactions';
-import { separateActivities } from '../../../../src/integrations/rogersbank/source/transactions';
-import { generatePendingTransactionId } from '../../../../src/services/common/pendingReconciliation';
+import { getPendingIdFields, separateActivities } from '../../../../src/integrations/rogersbank/source/transactions';
+import { generatePendingTransactionId } from '../../../../src/core/transactionIds';
 
 vi.mock('../../../../src/core/utils', async (importOriginal) => ({
   ...(await importOriginal()),

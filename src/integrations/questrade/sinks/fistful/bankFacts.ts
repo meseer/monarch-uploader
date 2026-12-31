@@ -32,7 +32,7 @@ import type {
   QuestradePosition,
   QuestradeRawAccount,
 } from '../../source/types';
-import { cleanString } from '../monarch/transactionRules';
+import { cleanString } from '../../source/text';
 
 /** When Questrade does not say when the account was opened. It opened in 1999. */
 const FIRST_MONTH = '1999-01';

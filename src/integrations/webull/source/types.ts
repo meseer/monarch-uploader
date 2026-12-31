@@ -212,3 +212,9 @@ export interface WebullParsedStatement {
   fxRateUsdToCad: number | null;
   activities: WebullStatementActivity[];
 }
+
+/** A real balance as of end of `date` (previous sync baseline or monthly statement checkpoint). */
+export interface BalanceBaseline {
+  date: string;
+  amount: number;
+}

@@ -26,7 +26,6 @@
  */
 
 import {
-  generatePendingTransactionId,
   reconcileFetchedPendingTransactions,
   reconcilePendingTransactions,
   formatReconciliationMessage,
@@ -53,6 +52,7 @@ vi.mock('../../../src/api/monarch', () => ({
 
 import mockMonarchApi from '../../../src/api/monarch';
 import * as cryptoModule from 'crypto';
+import { generatePendingTransactionId } from '../../../src/core/transactionIds';
 
 // Real SHA-256 via Node's webcrypto so the hash IDs match production
 beforeAll(() => {

@@ -33,10 +33,14 @@ import { findKnownAccount, type KnownAccount } from '../../knownAccounts';
 import wealthsimpleApi from '../../source/api';
 import type { WealthsimpleClient } from '../../source/client';
 import { loadFeed } from '../../source/feed';
-import { loadBalanceHistory } from '../monarch/balance';
-import { fetchPositions, type WealthsimplePosition } from '../monarch/holdings';
-import { getTransactionId, isPrepaidCardSpend, type WealthsimpleTransaction } from '../monarch/transactionRulesHelpers';
-import { convertToLocalDate } from '../monarch/transactionsHelpers';
+import {
+  convertToLocalDate,
+  getTransactionId,
+  isPrepaidCardSpend,
+  type WealthsimpleTransaction,
+} from '../../source/transactions';
+import { loadBalanceHistory } from '../../source/balanceHistory';
+import { fetchPositions, type WealthsimplePosition } from '../../source/holdings';
 
 /** When Wealthsimple does not say when the account was opened. It opened in 2014. */
 const FIRST_MONTH = '2014-01';

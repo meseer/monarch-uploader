@@ -1,15 +1,15 @@
 import accountService from '../../../src/services/common/accountService';
-import { generatePendingTransactionId } from '../../../src/services/common/pendingReconciliation';
 import {
   getPendingIdFields,
   loadUploadedPendingIds,
   resolveMatchDates,
-  shiftDate,
 } from '../../../src/integrations/pcfinancial/sinks/monarch/pendingMatching';
 import {
+  shiftDate,
   validatePendingTransaction,
   validateTransaction,
 } from '../../../src/integrations/pcfinancial/source/transactionValidation';
+import { generatePendingTransactionId } from '../../../src/core/transactionIds';
 
 // All IDs, codes and amounts below are invented.
 const accountId = 's1d-00000000000000000000000000000001';

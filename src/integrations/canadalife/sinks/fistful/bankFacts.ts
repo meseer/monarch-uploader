@@ -20,7 +20,7 @@ import {
 import type { CanadaLifeApi } from '../../source/api';
 import { CanadaLifeTokenExpiredError } from '../../source/errors';
 import type { CanadaLifeActivity } from '../../source/types';
-import { generateDateChunks, isPendingActivity } from '../monarch/transactions';
+import { generateDateChunks, isPendingActivity } from '../../source/activities';
 
 /** When Canada Life does not say when the plan was opened */
 const FIRST_MONTH = '2000-01';

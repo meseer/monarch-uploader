@@ -3,7 +3,6 @@
  */
 
 import {
-  generatePendingTransactionId,
   extractPendingIdFromNotes,
   cleanPendingIdFromNotes,
   computeSettledTagIds,
@@ -36,6 +35,7 @@ vi.mock('../../../src/api/monarch', () => ({
 // Get reference to the mocked monarch API
 import mockMonarchApi from '../../../src/api/monarch';
 import * as cryptoModule from 'crypto';
+import { generatePendingTransactionId } from '../../../src/core/transactionIds';
 
 // Polyfill crypto.subtle.digest for Node.js test environment
 beforeAll(() => {
