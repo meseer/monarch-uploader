@@ -1,153 +1,15 @@
-import bankFacts from '../fistful/bankFacts';
-import { debugLog, getTodayLocal } from '../../../../core/utils';
+import { getTodayLocal } from '../../../../core/utils';
 import { applyBalanceSign } from '../../../../services/common/balanceUpload';
-import type { SyncCallbacks, SyncHooks } from '../../../types';
-import type { TdApiClient } from '../../source/api';
-import { fetchActivity } from '../../source/activity';
-import { earliestActivityDate, tdDate } from '../../source/dates';
-import type { TdAccount, TdBalanceTrendPoint } from '../../source/types';
-import { enrichSecuritySymbols, matchSiblingTransfers, processActivityRow, type ProcessedTdActivity } from './activity';
+import type { SyncHooks } from '../../../types';
+import type { TdActivityRow } from '../../source/activityRows';
+import type { TdPendingOrder } from '../../source/openOrders';
+import type { TdAccount, TdPositionsSnapshot, TrendMetadata } from '../../source/types';
+import { processActivityRow, type ProcessedTdActivity } from './activity';
 import { buildTrendSeries } from './balanceHistory';
-import { fetchTdPositions, holdingsHooks } from './holdings';
-import { enrichActivityFromOrders, pendingIdFields, processPendingOrder } from './pendingOrders';
-import { buildActivityRows, isSecurityTransfer, type TdActivityRow } from '../../source/activityRows';
-import { normalizePosition } from '../../source/positions';
-import { normalizeOpenOrders, type TdPendingOrder } from '../../source/openOrders';
-
-/** Chart points and the rate that converts them to CAD, for balance history. */
-interface TrendMetadata {
-  trendPoints: TdBalanceTrendPoint[];
-  trendRate: number;
-}
-
-/** Balance trend for history; a failure only loses history, never the sync. */
-async function fetchTrend(client: TdApiClient, accountId: string): Promise<TrendMetadata> {
-  try {
-    const trend = await client.getBalanceTrend(accountId);
-    const trendRate = await client.getFxRate(trend.currency || 'CAD', 'CAD');
-    return { trendPoints: trend.points, trendRate };
-  } catch (error) {
-    debugLog('[TD WebBroker] Balance trend unavailable:', (error as Error).message);
-    return { trendPoints: [], trendRate: 1 };
-  }
-}
-
-/** Open orders; without them the pending list is incomplete, which is not a failure. */
-async function fetchOpenOrders(client: TdApiClient, account: TdAccount) {
-  try {
-    const rawOrders = await client.getOpenOrders(account.accountId);
-    return { rawOrders, pending: normalizeOpenOrders(rawOrders, account.currency), sourceDataComplete: true };
-  } catch (error) {
-    // Without the order list, pending rows must not be read as cancelled.
-    debugLog('[TD WebBroker] Open orders unavailable:', (error as Error).message);
-    return { rawOrders: [], pending: [] as TdPendingOrder[], sourceDataComplete: false };
-  }
-}
-
-/** Build a `securityNumber → tickerSymbol` map from raw position records. */
-function buildPositionSymbolMap(records: Record<string, unknown>[], currency: string): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const record of records) {
-    const pos = normalizePosition(record, currency);
-    if (pos?.key && pos.symbol) map.set(pos.key.toUpperCase(), pos.symbol);
-  }
-  return map;
-}
-
-/**
- * Enrich security transfers (and any rows still missing a ticker symbol) with
- * ticker symbols from positions and opposing currencies from sibling accounts
- * in the same account group. Non-fatal on API failure.
- */
-async function enrichTransferRows(
-  client: TdApiClient,
-  account: TdAccount,
-  rows: TdActivityRow[],
-  today: string,
-): Promise<TdActivityRow[]> {
-  let enriched = rows;
-  const needsSymbols = enriched.some((row) => !row.symbol && Boolean(row.securityNumber));
-  if (needsSymbols && client.getPositions) {
-    try {
-      const snapshot = await client.getPositions(account.accountId);
-      enriched = enrichSecuritySymbols(enriched, buildPositionSymbolMap(snapshot.records, account.currency));
-    } catch (error) {
-      debugLog('[TD WebBroker] Positions unavailable for symbol lookup:', (error as Error).message);
-    }
-  }
-
-  const transfers = enriched.filter(isSecurityTransfer);
-  if (transfers.length === 0 || !account.groupNumber || !client.getAccountsSummary) return enriched;
-  try {
-    const accounts = await client.getAccountsSummary();
-    const siblings = accounts.filter(
-      (other) =>
-        other.groupNumber === account.groupNumber &&
-        other.accountId !== account.accountId &&
-        other.currency !== account.currency,
-    );
-    const earliest = transfers.map((row) => row.date).sort()[0];
-    for (const sibling of siblings) {
-      const siblingSources = await fetchActivity(client, sibling.accountId, earliest, today);
-      const { rows: siblingRows } = await buildActivityRows(sibling.accountId, sibling.currency, siblingSources, {
-        authoritativeFirst: true,
-      });
-      enriched = matchSiblingTransfers(enriched, siblingRows, sibling.currency);
-    }
-  } catch (error) {
-    debugLog('[TD WebBroker] Sibling transfer lookup unavailable:', (error as Error).message);
-  }
-  return enriched;
-}
+import { holdingsHooks, toTdPositions } from './holdings';
+import { pendingIdFields, processPendingOrder } from './pendingOrders';
 
 const syncHooks: SyncHooks = {
-  async fetchTransactions(api: unknown, accountId: string, fromDate: string, { onProgress }: SyncCallbacks) {
-    const client = api as TdApiClient;
-    const today = getTodayLocal();
-    const account = await client.getAccount(accountId);
-
-    onProgress('Loading activity, orders and balance history from TD...');
-    const [sources, { rawOrders, pending, sourceDataComplete }, metadata] = await Promise.all([
-      fetchActivity(client, accountId, fromDate, today),
-      fetchOpenOrders(client, account),
-      fetchTrend(client, accountId),
-    ]);
-    const { rows, invalid } = await buildActivityRows(accountId, account.currency, sources, {
-      authoritativeFirst: true,
-    });
-    const settled = rows.filter((row) => row.date >= fromDate);
-    if (invalid.length > 0) {
-      debugLog(
-        `[TD WebBroker] ${invalid.length} activity row(s) skipped:`,
-        invalid.map((item) => item.reasons.join(' ')),
-      );
-    }
-
-    let enrichedSettled = enrichActivityFromOrders(settled, rawOrders);
-    const needsOrderLookup = enrichedSettled.some(
-      (row) => (row.kind === 'buy' || row.kind === 'sell') && !row.orderInfo,
-    );
-    if (needsOrderLookup && client.getHistoricalOrders) {
-      onProgress('Loading past orders from TD...');
-      try {
-        const historical = await client.getHistoricalOrders(accountId);
-        enrichedSettled = enrichActivityFromOrders(enrichedSettled, historical);
-      } catch (error) {
-        debugLog('[TD WebBroker] Historical orders unavailable:', (error as Error).message);
-      }
-    }
-    onProgress('Looking up securities and transfers...');
-    enrichedSettled = await enrichTransferRows(client, account, enrichedSettled, today);
-
-    return {
-      settled: enrichedSettled,
-      pending,
-      metadata: metadata as unknown as Record<string, unknown>,
-      invalid,
-      sourceDataComplete,
-    };
-  },
-
   processTransactions(settled: unknown[], pending: unknown[], { includePending }: { includePending: boolean }) {
     return {
       settled: (settled as TdActivityRow[]).map((row) => processActivityRow(row)),
@@ -224,23 +86,6 @@ const syncHooks: SyncHooks = {
     }));
   },
 
-  // Start of the performance history, else as far back as activity goes.
-  async suggestStartDate(api: unknown, accountId: string) {
-    try {
-      const trend = await (api as TdApiClient).getBalanceTrend(accountId);
-      const start =
-        tdDate(trend.startDate) ||
-        trend.points
-          .map((point) => tdDate(point.date))
-          .filter(Boolean)
-          .sort()[0];
-      if (start) return { date: start, description: 'Start of the performance history' };
-    } catch (error) {
-      debugLog('[TD WebBroker] Could not read the performance history start:', (error as Error).message);
-    }
-    return { date: earliestActivityDate(getTodayLocal()), description: 'Oldest activity TD shows (2 years)' };
-  },
-
   buildAccountEntry(account: Record<string, unknown>) {
     const td = account as unknown as TdAccount;
     // The opaque API id is deliberately not stored.
@@ -255,9 +100,8 @@ const syncHooks: SyncHooks = {
     };
   },
 
-  fetchPositions: fetchTdPositions as SyncHooks['fetchPositions'],
+  preparePositions: (snapshot) => toTdPositions(snapshot as TdPositionsSnapshot),
   holdingsHooks,
-  bankFacts,
 };
 
 export default syncHooks;

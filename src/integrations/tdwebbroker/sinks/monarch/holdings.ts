@@ -19,8 +19,8 @@ import accountService from '../../../../services/common/accountService';
 import { MONARCH_CASH_SECURITY_IDS } from '../../../../services/common/holdingsSync';
 import { showMonarchSecuritySelector } from '../../../../ui/components/securitySelector';
 import type { HoldingsSyncHooks } from '../../../types';
-import type { TdApiClient } from '../../source/api';
 import { normalizePosition, type TdPosition } from '../../source/positions';
+import type { TdPositionsSnapshot } from '../../source/types';
 
 const INTEGRATION_ID = 'tdwebbroker';
 
@@ -45,24 +45,20 @@ export function cashPosition(currency: string, amount: number): TdPosition {
 }
 
 /**
- * Fetch an account's positions, cash included.
+ * An account's positions, cash included.
  *
- * @param api - TD client
- * @param accountId - Account number
+ * @param snapshot - The positions as TD lists them
  * @returns Positions; cash is always present so removed securities are detected
  */
-export async function fetchTdPositions(api: unknown, accountId: string): Promise<Record<string, unknown>[]> {
-  const client = api as TdApiClient;
-  const snapshot = await client.getPositions(accountId);
+export function toTdPositions(snapshot: TdPositionsSnapshot): Record<string, unknown>[] {
   const positions: TdPosition[] = [];
   for (const record of snapshot.records) {
     const position = normalizePosition(record, snapshot.currency);
     if (position) positions.push(position);
     else debugLog('[TD WebBroker] Position skipped: no security key or quantity. Keys:', Object.keys(record));
   }
-  const cash = snapshot.cashBalance ?? (await client.getBalanceSnapshot(accountId)).cashBalance ?? 0;
   if (MONARCH_CASH_SECURITY_IDS[snapshot.currency]) {
-    positions.push(cashPosition(snapshot.currency, cash));
+    positions.push(cashPosition(snapshot.currency, snapshot.cashBalance ?? 0));
   }
   return positions;
 }

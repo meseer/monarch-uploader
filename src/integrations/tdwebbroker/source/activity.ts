@@ -6,7 +6,7 @@
 
 import { debugLog } from '../../../core/utils';
 import type { TdApiClient } from './api';
-import { earliestActivityDate } from './dates';
+import { earliestActivityDate, tdDate } from './dates';
 import type { TdActivityRecord } from './types';
 
 /**
@@ -28,4 +28,10 @@ export async function fetchActivity(
     startDate <= today ? client.searchActivity(accountId, { startDate, endDate: today }) : [],
     client.searchActivity(accountId),
   ]);
+}
+
+/** What `fetchActivity` would have given from this day on. TD takes no dates for the second list. */
+export function cutActivity([dated, recent]: TdActivityRecord[][], fromDate: string): TdActivityRecord[][] {
+  const isSince = (date: string | null) => !date || date >= fromDate;
+  return [dated.filter(({ tradeDate }) => isSince(tdDate(tradeDate))), recent];
 }

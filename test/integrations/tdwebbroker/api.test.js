@@ -91,22 +91,11 @@ describe('tdwebbroker API — balances and FX', () => {
     });
   });
 
-  it("converts a USD balance to CAD at TD's rate and leaves CAD alone", async () => {
-    const client = routedClient(
-      standard({
-        '/api-id-usd/details': details(100, 100, 'USD'),
-        '/api-id-cad/details': details(50),
-      }),
-    );
+  it('asks for rates only between two currencies', async () => {
+    const client = routedClient(standard());
     const api = createApi(client);
-    expect(await api.getBalance(USD_NO)).toEqual({
-      currentBalance: 125,
-      currency: 'CAD',
-      nativeBalance: 100,
-      nativeCurrency: 'USD',
-      fxRate: 1.25,
-    });
-    expect((await api.getBalance(CAD_NO)).currentBalance).toBe(50);
+    expect(await api.getFxRate('USD', 'CAD')).toBe(1.25);
+    expect(await api.getFxRate('CAD', 'CAD')).toBe(1);
     expect(client.request.mock.calls.filter(([r]) => r.url.includes('/fx/'))).toHaveLength(1);
   });
 
@@ -201,7 +190,7 @@ describe('tdwebbroker API — orders, positions, trend', () => {
     expect(orders[0]).toMatchObject({ accountNumber: CAD_NO, orderSubmissionDate: '2026-01-15T09:30:00-0500' });
   });
 
-  it('asks once per sync for what covers every account, and for the positions of an account', async () => {
+  it('asks once per sync for what covers every account', async () => {
     const terms = [
       { accountInfo: { accountId: 'api-id-cad' }, order: [{ id: 'cad' }] },
       { accountInfo: { accountId: 'api-id-usd' }, order: [{ id: 'usd' }] },
@@ -209,7 +198,6 @@ describe('tdwebbroker API — orders, positions, trend', () => {
     const client = routedClient(
       standard({
         '/v3/orders': json({ orderTerms: terms }),
-        '/positions': json({ records: [] }),
       }),
     );
     const api = createApi(client);
@@ -222,19 +210,10 @@ describe('tdwebbroker API — orders, positions, trend', () => {
         expect((await api.getOpenOrders(accountId)).map((o) => o.id)).toEqual([id]);
         expect((await api.getHistoricalOrders(accountId)).map((o) => o.id)).toEqual([id]);
         expect(await api.getFxRate('USD', 'CAD')).toBe(1.25);
-        await api.getPositions(accountId);
-        await api.getPositions(accountId);
       }
     });
     const paths = client.request.mock.calls.map(([{ url }]) => new URL(url).pathname.split('/rest')[1]);
-    expect(paths.sort()).toEqual([
-      '/v1/fx/rates',
-      '/v2/accountsV2',
-      '/v2/accountsV2/api-id-cad/positions',
-      '/v2/accountsV2/api-id-usd/positions',
-      '/v3/orders',
-      '/v3/orders/historical',
-    ]);
+    expect(paths.sort()).toEqual(['/v1/fx/rates', '/v2/accountsV2', '/v3/orders', '/v3/orders/historical']);
   });
 
   it('tolerates an order list without terms and reads historical orders', async () => {
@@ -304,15 +283,9 @@ describe('tdwebbroker API — orders, positions, trend', () => {
     expect(await createApi(empty).getBalanceTrend(CAD_NO)).toEqual({ currency: 'CAD', startDate: null, points: [] });
   });
 
-  it('reuses balance snapshots, balance trends and activity within a sync', async () => {
+  it('keeps activity for the sync of the other currency side', async () => {
     const client = routedClient(
       standard({
-        '/details?filter=HOLDINGS_BALANCES': details(500, 100),
-        '/performance/chart-data': json({
-          currency: 'CAD',
-          startDate: '2025-01-01T00:00:00-0500',
-          balanceTrendChart: { DOLLAR_PORTFOLIO: [{ date: '2026-01-10' }] },
-        }),
         '/activity/search-requests': json({
           records: [
             activity({ tradeDate: '2026-01-05T00:00:00-0500', description: 'OLD' }),
@@ -324,10 +297,6 @@ describe('tdwebbroker API — orders, positions, trend', () => {
     const api = createApi(client);
 
     await withReadCache(async () => {
-      await api.getBalanceSnapshot(CAD_NO);
-      await api.getBalanceSnapshot(CAD_NO);
-      await api.getBalanceTrend(CAD_NO);
-      await api.getBalanceTrend(CAD_NO);
       await api.searchActivity(CAD_NO);
       await api.searchActivity(CAD_NO);
       expect(await api.searchActivity(CAD_NO, { startDate: '2026-01-01', endDate: '2026-01-31' })).toHaveLength(2);
@@ -339,8 +308,6 @@ describe('tdwebbroker API — orders, positions, trend', () => {
     });
 
     const urls = client.request.mock.calls.map(([req]) => req.url);
-    expect(urls.filter((u) => u.includes('/details'))).toHaveLength(1);
-    expect(urls.filter((u) => u.includes('/chart-data'))).toHaveLength(1);
     expect(urls.filter((u) => u.includes('/activity/search-requests'))).toHaveLength(2);
   });
 });

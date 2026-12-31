@@ -22,69 +22,6 @@ export interface ProcessedTdActivity extends Record<string, unknown> {
   tags: string[];
 }
 
-/**
- * Fill missing ticker symbols on activity rows from a `securityNumber → symbol` map
- * (for example, built from the account's positions).
- *
- * @param rows - Validated activity rows
- * @param symbolBySecurityId - Uppercased TD security number → ticker symbol
- * @returns Activity rows with `symbol` attached where resolved
- */
-export function enrichSecuritySymbols(rows: TdActivityRow[], symbolBySecurityId: Map<string, string>): TdActivityRow[] {
-  if (symbolBySecurityId.size === 0) return rows;
-  return rows.map((row) => {
-    if (row.symbol || !row.securityNumber) return row;
-    const symbol = symbolBySecurityId.get(String(row.securityNumber).trim().toUpperCase());
-    return symbol ? { ...row, symbol } : row;
-  });
-}
-
-/**
- * Match in-kind security transfers against the sibling currency side of the
- * same account group so internal CAD↔USD journals can name both currencies.
- *
- * @param rows - Activity rows of the synced account
- * @param siblingRows - Activity rows of the sibling currency account
- * @param siblingCurrency - Currency of the sibling account (e.g. `USD`)
- * @returns Activity rows with `counterpartyCurrency` attached on matched journals
- */
-export function matchSiblingTransfers(
-  rows: TdActivityRow[],
-  siblingRows: TdActivityRow[],
-  siblingCurrency: string,
-): TdActivityRow[] {
-  const siblingTransfers = siblingRows.filter(isSecurityTransfer);
-  if (siblingTransfers.length === 0 || !siblingCurrency) return rows;
-  const used = new Set<number>();
-  return rows.map((row) => {
-    if (!isSecurityTransfer(row) || row.counterpartyCurrency) return row;
-    const qty = Math.abs(Number(row.quantity) || 0);
-    if (qty === 0) return row;
-    const rowSec = String(row.securityNumber || '')
-      .trim()
-      .toUpperCase();
-    const rowSym = String(row.symbol || '')
-      .trim()
-      .toUpperCase();
-    const matchIdx = siblingTransfers.findIndex((sib, idx) => {
-      if (used.has(idx)) return false;
-      if (sib.date !== row.date) return false;
-      if (row.amount >= 0 === sib.amount >= 0) return false;
-      if (Math.abs(Number(sib.quantity) || 0) !== qty) return false;
-      const sibSec = String(sib.securityNumber || '')
-        .trim()
-        .toUpperCase();
-      const sibSym = String(sib.symbol || '')
-        .trim()
-        .toUpperCase();
-      return (Boolean(rowSec) && rowSec === sibSec) || (Boolean(rowSym) && rowSym === sibSym);
-    });
-    if (matchIdx === -1) return row;
-    used.add(matchIdx);
-    return { ...row, counterpartyCurrency: siblingCurrency };
-  });
-}
-
 /** Display name for a security: ticker symbol first, then description, then TD security number. */
 function securityLabel(row: TdActivityRow): string {
   const symbol = String(row.symbol || '')

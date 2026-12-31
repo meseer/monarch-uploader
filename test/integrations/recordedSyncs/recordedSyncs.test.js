@@ -166,8 +166,9 @@ it.each(withSource)('%s: rows cut from a longer load are those of a load from th
   const all = await load('2026-01-01');
   for (const day of ['2026-02-27', '2026-03-01']) {
     const some = await load(day);
-    expect(all.rows(day)).toEqual(some.rows(day));
-    expect(all.rows('2026-01-01').settled.length).toBeGreaterThan(some.rows(day).settled.length);
+    const rows = await some.rows(day);
+    expect(await all.rows(day)).toEqual(rows);
+    expect((await all.rows('2026-01-01')).settled.length).toBeGreaterThan(rows.settled.length);
   }
   expect(await all.toFacts('2026-03-01')).toEqual(await (await load('2026-03-01')).toFacts('2026-03-01'));
 });

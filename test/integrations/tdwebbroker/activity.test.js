@@ -1,8 +1,4 @@
-import {
-  enrichSecuritySymbols,
-  matchSiblingTransfers,
-  processActivityRow,
-} from '../../../src/integrations/tdwebbroker/sinks/monarch/activity';
+import { processActivityRow } from '../../../src/integrations/tdwebbroker/sinks/monarch/activity';
 import { CAD_NO, USD_NO, activity } from './helpers';
 import {
   buildActivityRows,
@@ -11,6 +7,7 @@ import {
   isSecurityTransfer,
   securityOf,
 } from '../../../src/integrations/tdwebbroker/source/activityRows';
+import { enrichSecuritySymbols, matchSiblingTransfers } from '../../../src/integrations/tdwebbroker/source/enrichRows';
 
 describe('classifyAction', () => {
   it('maps known action codes and rejects unknown ones', () => {

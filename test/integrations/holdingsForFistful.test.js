@@ -1,6 +1,6 @@
 import questradeSource from '../../src/integrations/questrade/source/accountSource';
 import { createApi } from '../../src/integrations/questrade/source/api';
-import td from '../../src/integrations/tdwebbroker/sinks/fistful/bankFacts';
+import tdSource from '../../src/integrations/tdwebbroker/source/accountSource';
 import { rememberAccounts } from '../../src/integrations/wealthsimple/knownAccounts';
 import wealthsimple from '../../src/integrations/wealthsimple/sinks/fistful/bankFacts';
 import { loadFeed } from '../../src/integrations/wealthsimple/source/feed';
@@ -24,6 +24,7 @@ vi.mock('../../src/integrations/questrade/source/auth', async (original) => ({
 }));
 
 const questrade = useSource(questradeSource);
+const td = useSource(tdSource);
 const money = (amount, currency = 'CAD') => ({ amount, currency });
 const cash = (currency, amount) => ({
   security: { type: 'cash', symbol: currency, currency },
@@ -180,6 +181,7 @@ describe('holdings for Fistful', () => {
       getOpenOrders: async () => [],
       getBalanceTrend: async () => ({ currency: 'USD', points: [] }),
       getBalanceSnapshot: async () => ({ totalMarketValue: 32, cashBalance: snapshotCash }),
+      getFxRate: async () => 1.25,
       getPositions: async () => ({ currency: 'USD', records, isListed, cashBalance }),
     };
     const read = async () => (await td.read(api, 'T', '2026-03')).holdings?.positions;

@@ -46,6 +46,16 @@ describe('an account held for every sink', () => {
     expect(steps.at(-1)).toEqual(['far', 'success', 'Up to date']);
   });
 
+  it('puts the rows of a day together once', async () => {
+    const rows = vi.fn();
+    const holder = holdAccount(createReader({ rows }), [createSink(wants('2026-01-01'))]);
+    const data = await holder.loadFor('2026-02-20', CALLBACKS);
+    await data.rows('2026-02-20');
+    expect(rows).toHaveBeenCalledTimes(1);
+    await data.rows('2026-02-21');
+    expect(rows).toHaveBeenCalledTimes(2);
+  });
+
   it('is loaded for Monarch alone without other sinks, and nobody asks who it is', async () => {
     const reader = createReader();
     const holder = holdAccount(reader, []);
