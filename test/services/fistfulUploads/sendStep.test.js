@@ -35,6 +35,16 @@ describe('the Fistful step of a sync', () => {
     expect(updateStep).not.toHaveBeenCalled();
   });
 
+  it('says so when it was turned off while the account was described', async () => {
+    reader.describeAccount.mockImplementationOnce(async () => {
+      storeUploadKeys(null);
+      return { name: 'Red' };
+    });
+    await run();
+    expect(lastStep()).toEqual(['9', 'fistful', 'skipped', 'Turned off']);
+    expect(reader.read).not.toHaveBeenCalled();
+  });
+
   it.each(['no JSON', '{}', '{"uploads":{"household":"h","generation":1,"publicKey":"00","tagSecret":"00"}}'])(
     'is off when what is stored is %s',
     (value) => {

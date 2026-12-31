@@ -136,6 +136,17 @@ describe('Rogers Bank as a source', () => {
     expect(api.getTransactions).toHaveBeenLastCalledWith('9', '2026-01-01', '2026-03-02');
   });
 
+  it('asks for no more once the user cancels', async () => {
+    const cancel = new AbortController();
+    api.getTransactions.mockImplementation(async () => {
+      cancel.abort();
+      return { transactions: [activity({ date: '2026-03-03' }), activity()], truncated: true };
+    });
+    const data = await open().load('2026-01-01', { onProgress: () => {}, signal: cancel.signal });
+    expect(() => data.rows('2026-01-01')).toThrow('Cancelled');
+    expect(api.getTransactions).toHaveBeenCalledTimes(1);
+  });
+
   it('says so when one day alone is more than the bank gives', async () => {
     answers = [{ transactions: [activity()], truncated: true }];
     expect((await read('2026-01')).complete).toBe(false);

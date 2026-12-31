@@ -75,6 +75,17 @@ describe('an account held for every sink', () => {
     }
   });
 
+  it('stops waiting for a sink when the user cancels, and loads nothing', async () => {
+    const reader = createReader();
+    const holder = holdAccount(reader, [{ ...createSink(), open: () => new Promise(nothing) }]);
+    const cancel = new AbortController();
+    const loading = holder.loadFor('2026-02-20', { ...CALLBACKS, signal: cancel.signal });
+    cancel.abort();
+    await expect(loading).rejects.toThrow('Cancelled');
+    await expect(holder.loadFor('2026-02-20', { ...CALLBACKS, signal: cancel.signal })).rejects.toThrow('Cancelled');
+    expect(reader.load).not.toHaveBeenCalled();
+  });
+
   it('leaves out a sink that was turned off', async () => {
     const holder = holdAccount(createReader(), [createSink(null)]);
     await holder.loadFor('2026-02-20', CALLBACKS);
@@ -102,7 +113,12 @@ describe('an account held for every sink', () => {
     it('nothing is loaded again after a cancel, or when Monarch needs these days too', async () => {
       const reader = createReader({ rows });
       const holder = holdAccount(reader, [createSink(wants('2026-01-01'))]);
-      await holder.loadFor('2026-02-20', { ...CALLBACKS, signal: AbortSignal.abort() });
+      const cancel = new AbortController();
+      reader.load.mockImplementationOnce(async (loaded) => {
+        cancel.abort();
+        return { rows: (from) => rows(loaded, from) };
+      });
+      await holder.loadFor('2026-02-20', { ...CALLBACKS, signal: cancel.signal });
       await holder.loadFor('2026-01-01', CALLBACKS);
       expect(reader.load).toHaveBeenCalledTimes(2);
     });

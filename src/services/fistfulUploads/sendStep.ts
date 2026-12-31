@@ -15,7 +15,7 @@ import { getUploadKeys } from './uploadKeys';
 type UpdateStep = (
   accountId: string,
   step: string,
-  status: 'processing' | 'success' | 'error',
+  status: 'processing' | 'success' | 'error' | 'skipped',
   message: string,
 ) => void;
 
@@ -37,13 +37,16 @@ export async function sendAccountWithProgress(
   monarchId?: string,
 ): Promise<void> {
   if (!getUploadKeys()) return;
-  const update = (status: 'processing' | 'success' | 'error', message: string): void =>
+  const update = (status: 'processing' | 'success' | 'error' | 'skipped', message: string): void =>
     updateStep(accountId, fistfulSink.step.key, status, message);
   update('processing', 'Sending transactions...');
   try {
     const account = await reader.describeAccount(api as never, accountId, displayName, known);
     const sync = await fistfulSink.open(account, monarchId);
-    if (!sync) return;
+    if (!sync) {
+      update('skipped', 'Turned off');
+      return;
+    }
     const facts = await reader.read(api as never, accountId, sync.from.slice(0, 7));
     update('success', await sync.send(facts));
   } catch (error) {

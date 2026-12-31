@@ -32,6 +32,21 @@ function inTime<T>(answer: Promise<T>): Promise<T> {
   return Promise.race([answer, tooLate]).finally(() => clearTimeout(timer));
 }
 
+const throwIfCancelled = (signal?: AbortSignal): void => {
+  if (signal?.aborted) throw new Error('Cancelled');
+};
+
+/** The same answer, or an error as soon as the user cancels */
+async function unlessCancelled<T>(answer: Promise<T>, signal?: AbortSignal): Promise<T> {
+  throwIfCancelled(signal);
+  let cancel = (): void => {};
+  const cancelled = new Promise<never>((_resolve, reject) => {
+    cancel = () => reject(new Error('Cancelled'));
+    signal?.addEventListener('abort', cancel);
+  });
+  return Promise.race([answer, cancelled]).finally(() => signal?.removeEventListener('abort', cancel));
+}
+
 async function openPart(sink: AccountSink, reader: AccountReader, monarchId?: string): Promise<Part> {
   try {
     const account = await reader.describe();
@@ -71,9 +86,10 @@ export function holdAccount(reader: AccountReader, sinks: AccountSink[], monarch
 
   return {
     async loadFor(monarchFrom, callbacks) {
-      const from = findEarliest([monarchFrom, ...(await getDays())]);
+      const from = findEarliest([monarchFrom, ...(await unlessCancelled(getDays(), callbacks.signal))]);
+      throwIfCancelled(callbacks.signal);
       held = await reader.load(from, callbacks);
-      if (from === monarchFrom || canGive(held, monarchFrom) || callbacks.signal?.aborted) return held;
+      if (from === monarchFrom || callbacks.signal?.aborted || canGive(held, monarchFrom)) return held;
       // What another sink needs from further back must not cost Monarch its own days
       debugLog(`[accountHolder] Could not load from ${from}, trying from ${monarchFrom}`);
       return reader.load(monarchFrom, callbacks);

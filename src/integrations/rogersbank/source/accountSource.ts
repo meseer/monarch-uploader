@@ -30,10 +30,16 @@ function getEndOfCurrentMonth(): Day {
  * Every activity from this day on. Rogers gives the newest 1000 of a date
  * range, so the rest is asked for with an earlier end.
  */
-async function loadActivities(api: RogersBankApi, accountId: string, from: Day): Promise<Activities> {
+async function loadActivities(
+  api: RogersBankApi,
+  accountId: string,
+  from: Day,
+  signal?: AbortSignal,
+): Promise<Activities> {
   const all: RogersRawTransaction[] = [];
   let to = getEndOfCurrentMonth();
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
+    if (signal?.aborted) throw new Error('Cancelled');
     const { transactions, truncated } = await api.getTransactions(accountId, from, to);
     if (!truncated) return { all: [...all, ...transactions], complete: true };
     // The oldest day may be cut off in the middle, so it is read again as a whole
@@ -71,10 +77,10 @@ const source: AccountSource<RogersBankApi> = {
         });
       },
 
-      async load(start, { onProgress }) {
+      async load(start, { onProgress, signal }) {
         onProgress('Fetching transactions...');
         const details = await hold(loadDetails);
-        const activities = await hold(() => loadActivities(api, accountId, start));
+        const activities = await hold(() => loadActivities(api, accountId, start, signal));
         return {
           rows(from) {
             const { all, complete } = activities();
