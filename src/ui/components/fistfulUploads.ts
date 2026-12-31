@@ -68,8 +68,13 @@ function createMigrationLine(onChange: () => void): HTMLElement {
     (accounts) => {
       const migrated = getMigrated();
       const done = accounts.filter(({ id }) => migrated.get(id)?.finished).length;
-      if (done === accounts.length) body.replaceChildren(line(`All ${nameAccounts(done)} migrated`), again);
-      else body.replaceChildren(line(`${done} of ${nameAccounts(accounts.length)} migrated`), button, again);
+      if (done > 0 && done === accounts.length) {
+        body.replaceChildren(line(`All ${nameAccounts(done)} migrated`), again);
+        return;
+      }
+      const text = line(`${done} of ${nameAccounts(accounts.length)} migrated`);
+      // None is left to go through again once they are all gone from Monarch
+      body.replaceChildren(text, button, ...(done > 0 ? [again] : []));
     },
     (error) => debugLog('Could not count the accounts in Monarch:', error),
   );

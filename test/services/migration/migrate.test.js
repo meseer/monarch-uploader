@@ -227,10 +227,11 @@ describe('migrating from Monarch', { timeout: 30_000 }, () => {
   });
 
   it('keeps what was copied of an account that is gone from Monarch before it was copied again', () => {
-    storeMigrated('gone', { household: 'house', total: 9, copied: 9, finished: '2026-03-01' });
+    const last = { finished: '2026-03-01', facts: 'as it was', followed: '2026-03-02' };
+    storeMigrated('gone', { household: 'house', total: 9, copied: 9, ...last });
     queueMigration([{ id: 'gone', transactions: 9 }], 'house');
     forgetGone([]);
-    expect(getMigrated().get('gone')).toEqual({ household: 'house', total: 9, copied: 9, finished: '2026-03-01' });
+    expect(getMigrated().get('gone')).toEqual({ household: 'house', total: 9, copied: 9, ...last });
   });
 
   it('sends a page in smaller parts when its notes are long', async () => {

@@ -279,6 +279,15 @@ describe('the migration from Monarch', () => {
       expect(byId('fistful-migrate-again').textContent).toBe('Migrate again');
     });
 
+    it('offers nothing to migrate again when all of that is gone from Monarch', async () => {
+      storeUploadKeys(UPLOAD_KEYS);
+      storeMigrated('gone', { household: UPLOAD_KEYS.household, total: 3, copied: 3, finished: '2026-01-01' });
+      open();
+      await vi.waitFor(() => expect(text()).toBe('Migrate from Monarch0 of 3 accounts migrated'));
+      expect(byId('fistful-migrate')).not.toBeNull();
+      expect(byId('fistful-migrate-again')).toBeNull();
+    });
+
     it('brings what was migrated once more, and only that', async () => {
       storeUploadKeys(UPLOAD_KEYS);
       for (const [id, total] of [
@@ -301,6 +310,7 @@ describe('the migration from Monarch', () => {
       await see('Migration complete');
       expect(words()).toContain('3 transactions checked in 1 account');
       expect(words()).toContain('Changes from Monarch are in Fistful.');
+      expect(words()).toContain('1 account left. Migrate more any time in Settings.');
       expect(getMigrated().get('m1').finished).not.toBe('2026-01-01');
       expect(getMigrated().get('m3').finished).toBe('2026-01-01');
       expect(getMigrated().has('m2')).toBe(false);

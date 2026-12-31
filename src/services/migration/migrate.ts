@@ -336,8 +336,10 @@ export const getUnfinished = (): Map<string, MigratedAccount> =>
 /** An account that is gone from Monarch can't be finished any more. What was copied before stays known. */
 export function forgetGone(accounts: MonarchHistoryAccount[]): void {
   const known = new Set(accounts.map(({ id }) => id));
-  for (const [id, { again, household, total, finished }] of getUnfinished()) {
-    if (!known.has(id)) storeMigrated(id, again ? { household, total, copied: total, finished } : undefined);
+  for (const [id, { again, household, total, finished, facts, followed }] of getUnfinished()) {
+    if (known.has(id)) continue;
+    const before = { household, total, copied: total, ...withoutGaps({ finished, facts, followed }) };
+    storeMigrated(id, again ? before : undefined);
   }
 }
 

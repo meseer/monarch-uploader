@@ -151,7 +151,9 @@ function showPicker(migration: Migration, back: () => void, problem?: string): v
       : [createTitle('Select accounts')]),
     ...(problem ? [createStatus(problem, 'error')] : []),
     // Those that were migrated are the ones to pick from then
-    ...createAccountPicker(accounts, isAgain ? () => false : isMigrated, selected, update),
+    ...(isAgain
+      ? createAccountPicker(accounts.filter(isMigrated), () => false, selected, update)
+      : createAccountPicker(accounts, isMigrated, selected, update)),
     createActions([createPlainButton('migration-back', isBeforeSync ? 'Back' : 'Cancel', () => back())], [go]),
   );
 }
@@ -182,8 +184,7 @@ async function openFromSettings(migration: Migration): Promise<void> {
   const unfinished = getUnfinished();
   if (unfinished.size === 0) {
     if (migration.isAgain) {
-      migration.accounts = migration.accounts.filter(isMigrated);
-      migration.accounts.forEach(({ id }) => migration.selected.add(id));
+      migration.accounts.filter(isMigrated).forEach(({ id }) => migration.selected.add(id));
     }
     showPicker(migration, () => migration.close());
     return;
