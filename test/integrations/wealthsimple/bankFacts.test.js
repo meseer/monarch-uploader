@@ -108,6 +108,12 @@ describe('Wealthsimple for Fistful', () => {
     expect(loadFeed).toHaveBeenLastCalledWith('inv', '2026-01-01');
   });
 
+  it('does not ask again for a feed that could not be loaded', async () => {
+    loadFeed.mockRejectedValueOnce(new Error('feed down'));
+    await expect(bankFacts.read(api, 'inv', '2026-02')).rejects.toThrow('feed down');
+    expect(loadFeed).toHaveBeenCalledTimes(1);
+  });
+
   it('reads money sent to a person', async () => {
     expect(await readOne({ eTransferName: 'Sam Sample', p2pMessage: 'Dinner', reference: 'R1' })).toEqual({
       id: 'row-1',

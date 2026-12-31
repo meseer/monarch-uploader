@@ -37,9 +37,10 @@ async function loadAccount(api: WealthsimpleClient, account: KnownAccount, start
   const loaded: LoadedAccount = {
     account,
     balance,
-    // It can be needed from before the start: a balance is rebuilt from where the last one ended
+    // It can be needed from before the start: a balance is rebuilt from where the last one ended.
+    // Without the days since the start there is nothing to go back from.
     async feed(from) {
-      if (from >= start) first();
+      first();
       return feed(from);
     },
     positions: loadOnce(() => fetchPositions(id, type)),
