@@ -274,6 +274,26 @@ describe('webull syncHooks', () => {
     Object.values(api).forEach((call) => expect(call).toHaveBeenCalledTimes(1));
   });
 
+  it('downloads no statement when the orders could not be loaded', async () => {
+    const api = {
+      getOrders: vi.fn(async () => {
+        throw new Error('orders down');
+      }),
+      getFundingTransfers: vi.fn(async () => []),
+      getAssetsSummary: vi.fn(async () => ({
+        capital: { netLiquidationValue: '70', currencyCapital: [] },
+        positions: [],
+      })),
+      listStatements: vi.fn(async () => []),
+    };
+    const reader = source.open(api, { accountId: '1000001234', displayName: 'W', known: {} });
+    const data = await reader.load('2026-04-01', { onProgress: vi.fn() });
+    await expect(data.rows('2026-04-01')).rejects.toThrow('orders down');
+    await expect(data.toFacts('2026-04-01')).rejects.toThrow('orders down');
+    expect(data.balance()).toBe(70);
+    expect(api.listStatements).not.toHaveBeenCalled();
+  });
+
   it('builds account entries', () => {
     expect(
       syncHooks.buildAccountEntry({

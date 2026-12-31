@@ -50,12 +50,16 @@ const source: AccountSource<WebullApiClient> = {
         loadTransfers(api, accountId),
         hold(() => api.getAssetsSummary(accountId)),
       ]);
-      const statements = await loadStatements(api, accountId, start, onProgress);
+      const statements = await hold(async () => {
+        // Nothing is made of them without the orders, and each one is a file to download
+        orders();
+        return loadStatements(api, accountId, start, onProgress);
+      });
       return {
         async rows(from) {
           const trades = cutOrderRows(orders(), from);
           const funding = buildFundingRows(transfers ?? [], from);
-          const fromStatements = await readStatements(statements, from);
+          const fromStatements = await readStatements(statements(), from);
           const invalid = [...trades.invalid, ...fromStatements.invalid];
           if (invalid.length > 0) {
             debugLog(
@@ -79,7 +83,7 @@ const source: AccountSource<WebullApiClient> = {
             {
               orders: orders(),
               transfers,
-              statements: await readStatements(statements, from),
+              statements: await readStatements(statements(), from),
               total: readTotal(assets()),
               positions: readPositions(assets()),
             },
