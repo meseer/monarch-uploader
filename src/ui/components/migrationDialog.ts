@@ -128,7 +128,7 @@ async function loadOffer(migration: Migration): Promise<void> {
 // ── Which accounts ──────────────────────────────────────────
 
 function showPicker(migration: Migration, back: () => void, problem?: string): void {
-  const { modal, accounts, selected, isBeforeSync } = migration;
+  const { modal, accounts, selected, isBeforeSync, isAgain } = migration;
   const go = createButton(
     'migration-start',
     'Migrate',
@@ -146,9 +146,14 @@ function showPicker(migration: Migration, back: () => void, problem?: string): v
   update();
   modal.show(
     { onEscape: back, isWide: true },
-    createTitle('Select accounts'),
+    ...(isAgain
+      ? [createHeader('Migrate again', 'Updates what changed in Monarch. Nothing is duplicated.')]
+      : [createTitle('Select accounts')]),
     ...(problem ? [createStatus(problem, 'error')] : []),
-    ...createAccountPicker(accounts, isMigrated, selected, update),
+    // Those that were migrated are the ones to pick from then
+    ...(isAgain
+      ? createAccountPicker(accounts.filter(isMigrated), () => false, selected, update)
+      : createAccountPicker(accounts, isMigrated, selected, update)),
     createActions([createPlainButton('migration-back', isBeforeSync ? 'Back' : 'Cancel', () => back())], [go]),
   );
 }
@@ -178,9 +183,13 @@ async function openFromSettings(migration: Migration): Promise<void> {
   forgetGone(migration.accounts);
   const unfinished = getUnfinished();
   if (unfinished.size === 0) {
+    if (migration.isAgain) {
+      migration.accounts.filter(isMigrated).forEach(({ id }) => migration.selected.add(id));
+    }
     showPicker(migration, () => migration.close());
     return;
   }
+  migration.isAgain = [...unfinished.values()].every(({ again }) => again);
 
   const goOn = (): Promise<void> =>
     beginMigration(
@@ -198,13 +207,17 @@ async function openFromSettings(migration: Migration): Promise<void> {
   else await goOn();
 }
 
-/** Show the migration, and wait until the user is through with it */
-export function showMigration(from: 'sync' | 'settings'): Promise<void> {
+/**
+ * Show the migration, and wait until the user is through with it
+ * @param from - 'again' is the settings as well, for accounts that were migrated before
+ */
+export function showMigration(from: 'sync' | 'settings' | 'again'): Promise<void> {
   return new Promise((resolve) => {
     const modal = openMigrationModal();
     const migration: Migration = {
       modal,
       isBeforeSync: from === 'sync',
+      isAgain: from === 'again',
       accounts: [],
       selected: new Set(),
       close(message) {

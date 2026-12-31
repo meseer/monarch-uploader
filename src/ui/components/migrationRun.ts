@@ -48,6 +48,8 @@ const PROBLEMS: Partial<Record<MigrationOutcome, string>> = {
 export interface Migration {
   modal: MigrationModal;
   isBeforeSync: boolean;
+  /** What was copied before is read once more */
+  isAgain: boolean;
   /** Every account in Monarch, once it is loaded */
   accounts: MonarchHistoryAccount[];
   /** Ids */
@@ -184,18 +186,21 @@ async function run(migration: Migration, job: MonarchHistoryAccount[]): Promise<
 // ── The summary ─────────────────────────────────────────────
 
 function showDone(migration: Migration, job: MonarchHistoryAccount[]): void {
-  const { modal, isBeforeSync, close } = migration;
+  const { modal, isBeforeSync, isAgain, close } = migration;
   const left = findLeft(migration).length;
   const files = job.reduce((sum, { id }) => sum + (getMigrated().get(id)?.attachments ?? 0), 0);
   const stay = `attachment${files === 1 ? ' stays' : 's stay'}`;
   modal.show(
     { onEscape: close },
-    createHeader('Migration complete', `${nameTransactions(countTransactions(job))} from ${nameAccounts(job.length)}`),
+    createHeader(
+      'Migration complete',
+      `${nameTransactions(countTransactions(job))} ${isAgain ? 'checked in' : 'from'} ${nameAccounts(job.length)}`,
+    ),
     createChecklist(
-      ['Categories, tags, notes and splits are in Fistful.'],
+      [isAgain ? 'Changes from Monarch are in Fistful.' : 'Categories, tags, notes and splits are in Fistful.'],
       ['New transactions follow with each sync.'],
     ),
-    createHint("Later deletions in Monarch, and edits to transactions older than about a month, don't sync."),
+    createHint("Deletions in Monarch don't sync. For edits older than about a month, use Migrate again in Settings."),
     ...(files > 0 ? [createHint(`${formatCount(files)} ${stay} in Monarch. Fistful can't store files yet.`)] : []),
     ...(left > 0 ? [createHint(`${nameAccounts(left)} left. Migrate more any time in Settings.`)] : []),
     createActions(

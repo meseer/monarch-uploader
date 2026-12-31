@@ -38,6 +38,8 @@ export interface MigratedAccount {
   until?: string;
   /** The day it was finished */
   finished?: string;
+  /** All of it is on its way once more. Until then, `finished` says when it was the last time. */
+  again?: true;
   /** Files that stayed in Monarch */
   attachments?: number;
   /** Tells whether what Monarch says about the account has changed since Fistful got it */

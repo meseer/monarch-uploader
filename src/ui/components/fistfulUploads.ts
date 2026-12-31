@@ -31,14 +31,14 @@ const createSuggested = (id: string, text: string, onClick: () => unknown): HTML
 function createMigrationLine(onChange: () => void): HTMLElement {
   const unfinished = [...getUnfinished().values()];
   const finished = [...getMigrated().values()].filter((account) => account.finished).length;
-  const start = async (): Promise<void> => {
-    await showMigration('settings');
+  const start = async (from: 'settings' | 'again'): Promise<void> => {
+    await showMigration(from);
     onChange();
   };
   const label = unfinished.length > 0 ? 'Resume' : finished > 0 ? 'Migrate more' : 'Migrate';
-  const press = (): void => runAsync(start(), 'Could not migrate from Monarch');
+  const press = (from: 'settings' | 'again') => (): void => runAsync(start(from), 'Could not migrate from Monarch');
   const create = unfinished.length > 0 ? createSuggested : createOutlinedButton;
-  const button = create('fistful-migrate', label, press);
+  const button = create('fistful-migrate', label, press('settings'));
   button.style.flexShrink = '0';
 
   const line = (detail: string): HTMLElement => createText('fistful-migrate-text', 'Migrate from Monarch', detail);
@@ -58,14 +58,23 @@ function createMigrationLine(onChange: () => void): HTMLElement {
   }
   if (finished === 0) return createLine(line('Transactions, categories, tags and notes'), button);
 
-  const body = createLine(line(`${nameAccounts(finished)} migrated`), button);
+  const again = createOutlinedButton('fistful-migrate-again', 'Migrate again', press('again'));
+  again.style.flexShrink = '0';
+  const body = createLine(line(`${nameAccounts(finished)} migrated`), button, again);
+  // On a phone, the buttons go under the text
+  body.style.flexWrap = 'wrap';
   // Monarch knows how many there are
   listMonarchAccounts().then(
     (accounts) => {
       const migrated = getMigrated();
       const done = accounts.filter(({ id }) => migrated.get(id)?.finished).length;
-      if (done === accounts.length) body.replaceChildren(line(`All ${nameAccounts(done)} migrated`));
-      else body.replaceChildren(line(`${done} of ${nameAccounts(accounts.length)} migrated`), button);
+      if (done > 0 && done === accounts.length) {
+        body.replaceChildren(line(`All ${nameAccounts(done)} migrated`), again);
+        return;
+      }
+      const text = line(`${done} of ${nameAccounts(accounts.length)} migrated`);
+      // None is left to go through again once they are all gone from Monarch
+      body.replaceChildren(text, button, ...(done > 0 ? [again] : []));
     },
     (error) => debugLog('Could not count the accounts in Monarch:', error),
   );

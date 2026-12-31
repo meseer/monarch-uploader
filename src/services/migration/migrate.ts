@@ -12,6 +12,7 @@ import {
   balanceToday,
   balancesByMonth,
   toDecimal,
+  withoutGaps,
   type Balances,
   type BankTransaction,
   type SkippedRow,
@@ -219,12 +220,15 @@ class AccountCopy {
   private save(place: Place): void {
     // Not before all that is newer is there as well
     if (place.isNewer) return;
-    const again = this.days.get(place.endDate) ?? { rows: 0, files: 0 };
-    const files = this.files - again.files;
+    const sentAgain = this.days.get(place.endDate) ?? { rows: 0, files: 0 };
+    const files = this.files - sentAgain.files;
+    const { finished, again, facts, followed } = this.before ?? {};
     storeMigrated(this.id, {
+      // Meanwhile, the account goes on following Monarch
+      ...(again ? withoutGaps({ finished, again, facts, followed }) : {}),
       household: this.keys.household,
       total: this.account.transactions,
-      copied: Math.max(this.copied - again.rows, 0),
+      copied: Math.max(this.copied - sentAgain.rows, 0),
       started: this.today,
       until: place.endDate,
       ...(files > 0 ? { attachments: files } : {}),
@@ -299,7 +303,8 @@ class AccountCopy {
   }
 }
 
-const isFinished = ({ id }: MonarchHistoryAccount): boolean => getMigrated().get(id)?.finished !== undefined;
+const isWhole = ({ finished, again }: Partial<MigratedAccount> = {}): boolean => finished !== undefined && !again;
+const isFinished = ({ id }: MonarchHistoryAccount): boolean => isWhole(getMigrated().get(id));
 
 /** How far each account is, as written down */
 export const getProgress = (accounts: MonarchHistoryAccount[]): AccountProgress[] =>
@@ -309,22 +314,33 @@ export const getProgress = (accounts: MonarchHistoryAccount[]): AccountProgress[
     isFinished: isFinished(account),
   }));
 
-/** What is to be copied is known from now on, also after the page was closed */
+/**
+ * What is to be copied is known from now on, also after the page was closed. An
+ * account that was copied before is read from start to end once more.
+ */
 export function queueMigration(accounts: MonarchHistoryAccount[], household: string): void {
   const known = getMigrated();
   for (const { id, transactions } of accounts) {
-    if (!known.has(id)) storeMigrated(id, { household, total: transactions, copied: 0 });
+    const before = known.get(id);
+    if (before && !isWhole(before)) continue;
+    const { finished, facts, followed } = before ?? {};
+    const last = before ? withoutGaps({ finished, facts, followed, again: true as const }) : {};
+    storeMigrated(id, { ...last, household, total: transactions, copied: 0 });
   }
 }
 
 /** Chosen, and not all copied yet */
 export const getUnfinished = (): Map<string, MigratedAccount> =>
-  new Map([...getMigrated()].filter(([, { finished }]) => !finished));
+  new Map([...getMigrated()].filter(([, account]) => !isWhole(account)));
 
-/** An account that is gone from Monarch can't be finished any more */
+/** An account that is gone from Monarch can't be finished any more. What was copied before stays known. */
 export function forgetGone(accounts: MonarchHistoryAccount[]): void {
   const known = new Set(accounts.map(({ id }) => id));
-  for (const id of getUnfinished().keys()) if (!known.has(id)) storeMigrated(id, undefined);
+  for (const [id, { again, household, total, finished, facts, followed }] of getUnfinished()) {
+    if (known.has(id)) continue;
+    const before = { household, total, copied: total, ...withoutGaps({ finished, facts, followed }) };
+    storeMigrated(id, again ? before : undefined);
+  }
 }
 
 /**

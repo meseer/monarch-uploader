@@ -9,11 +9,18 @@ import {
   answerMigration,
   getFirstMonth,
   getMigrated,
+  isFollowed,
   isMigrationAnswered,
   storeMigrated,
   storeUploadKeys,
 } from '../../../src/services/fistfulUploads/uploadKeys';
-import { getProgress, migrate } from '../../../src/services/migration/migrate';
+import {
+  forgetGone,
+  getProgress,
+  getUnfinished,
+  migrate,
+  queueMigration,
+} from '../../../src/services/migration/migrate';
 import { listMonarchAccounts } from '../../../src/services/migration/monarchAccounts';
 import { manifest as questrade } from '../../../src/integrations/questrade';
 import { createFakeFistful } from '../../helpers/fakeFistful';
@@ -187,6 +194,44 @@ describe('migrating from Monarch', { timeout: 30_000 }, () => {
     expect(await start()).toBe('done');
     expect(new Set(openRowsOfAll()).size).toBe(400);
     expect(getMigrated().get('m1')).toMatchObject({ copied: 400, finished: '2026-04-20' });
+  });
+
+  it('copies everything once more when asked, and follows Monarch meanwhile', async () => {
+    const rows = manyRows(250);
+    use(monarchAccount({ rows }));
+    expect(await start()).toBe('done');
+    const first = openRows();
+    storeMigrated('m1', { ...getMigrated().get('m1'), facts: 'as it was', followed: '2026-03-15', attachments: 1 });
+
+    vi.setSystemTime(new Date('2026-04-20T12:00:00'));
+    rows[240] = { ...rows[240], notes: 'An old one, changed since' };
+    const accounts = await listMonarchAccounts();
+    queueMigration(accounts, 'house');
+    const last = { finished: '2026-03-15', facts: 'as it was', followed: '2026-03-15', again: true };
+    expect(getMigrated().get('m1')).toEqual({ household: 'house', total: 250, copied: 0, ...last });
+    expect(isFollowed('m1')).toBe(true);
+    expect([...getUnfinished().keys()]).toEqual(['m1']);
+    fistful.sent.length = 0;
+    const pause = new AbortController();
+    expect(await start(pause.signal, () => pause.abort())).toBe('paused');
+    expect(getMigrated().get('m1')).toMatchObject({ copied: 99, until: day(99), ...last });
+    // Going on is not starting over
+    queueMigration(accounts, 'house');
+    expect(getMigrated().get('m1').copied).toBe(99);
+    expect(await start()).toBe('done');
+    expect(getMigrated().get('m1')).toEqual({ household: 'house', total: 250, copied: 250, finished: '2026-04-20' });
+    const again = new Map(openRows().map((row) => [row.id, row]));
+    expect(again.size).toBe(250);
+    expect(first.filter((row) => JSON.stringify(row) !== JSON.stringify(again.get(row.id)))).toHaveLength(1);
+    expect(again.get(rows[240].id).carried.notes).toBe('An old one, changed since');
+  });
+
+  it('keeps what was copied of an account that is gone from Monarch before it was copied again', () => {
+    const last = { finished: '2026-03-01', facts: 'as it was', followed: '2026-03-02' };
+    storeMigrated('gone', { household: 'house', total: 9, copied: 9, ...last });
+    queueMigration([{ id: 'gone', transactions: 9 }], 'house');
+    forgetGone([]);
+    expect(getMigrated().get('gone')).toEqual({ household: 'house', total: 9, copied: 9, ...last });
   });
 
   it('sends a page in smaller parts when its notes are long', async () => {
