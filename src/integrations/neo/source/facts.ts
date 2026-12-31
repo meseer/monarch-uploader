@@ -15,7 +15,7 @@ import {
   type AccountFacts,
   type RowWithoutId,
   type TransactionKind,
-} from '../../../services/fistfulUploads/bankFacts';
+} from '../../accountFacts';
 import type { NeoTransaction } from './types';
 
 /** Exact, unlike a division */

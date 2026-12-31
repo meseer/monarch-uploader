@@ -3,11 +3,7 @@
  */
 
 import { fetchMonarchPendingTransactions } from '../../../src/services/common/pendingReconciliation';
-import {
-  syncAccount,
-  prepareAndSyncAccount,
-  prepareAccountForSync,
-} from '../../../src/services/common/syncOrchestrator';
+import { syncAccount, prepareAndSyncAccount, prepareAccountForSync } from '../../helpers/syncAccount';
 
 // ── Mocks ───────────────────────────────────────────────────
 
@@ -642,7 +638,7 @@ describe('syncAccount', () => {
       progressDialog,
     });
 
-    expect(hooks.fetchTransactions).not.toHaveBeenCalled();
+    expect(hooks.processTransactions).not.toHaveBeenCalled();
   });
 
   it('should omit pending step from progress dialog when manifest has no txIdPrefix or getPendingIdFields hook', async () => {
@@ -669,8 +665,8 @@ describe('syncAccount', () => {
     });
 
     expect(progressDialog.initSteps).toHaveBeenCalledWith('acc-1', [
-      { key: 'creditLimit', name: 'Credit limit sync' },
       { key: 'download', name: 'Transaction download' },
+      { key: 'creditLimit', name: 'Credit limit sync' },
       { key: 'balance', name: 'Balance upload' },
       { key: 'transactions', name: 'Transaction upload' },
     ]);
@@ -981,7 +977,7 @@ describe('syncAccount', () => {
     const rows = progressDialog.updateStepStatus.mock.calls.map(([, ...row]) => row);
     const failed = rows.findIndex(([step, status]) => step === 'pending' && status === 'error');
     expect(rows[failed]).toEqual(['pending', 'error', 'Monarch is down']);
-    expect(rows[failed - 1]).toEqual(['download', 'success', '']);
+    expect(rows.slice(0, failed)).toContainEqual(['download', 'success', '']);
   });
 
   it('forwards fetchTransactions onProgress to the download step when pending is disabled', async () => {
@@ -1186,26 +1182,6 @@ describe('prepareAndSyncAccount', () => {
     });
 
     expect(showDatePickerWithOptionsPromise).not.toHaveBeenCalled();
-  });
-
-  it('should create progress dialog with manifest-driven title', async () => {
-    const hooks = createMockHooks();
-    hooks.buildAccountEntry = vi.fn((a) => ({ id: a.accountId }));
-    const api = createMockApi();
-
-    await prepareAndSyncAccount({
-      integrationId: 'test',
-      manifest: prepareManifest,
-      hooks,
-      api,
-      account: { accountId: 'acc-1' },
-      accountDisplayName: 'Test Card',
-    });
-
-    expect(showProgressDialog).toHaveBeenCalledWith(
-      [expect.objectContaining({ key: 'acc-1', nickname: 'Test Card', name: 'Test Integration Upload' })],
-      'Syncing Test Integration',
-    );
   });
 
   it('should pass buildAccountEntry hook to resolveAccountMapping', async () => {

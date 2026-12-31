@@ -1,6 +1,6 @@
 /** Orchestrator: a failure in one step leaves the others running and the sync date in place. */
 
-import { syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { syncAccount } from '../../helpers/syncAccount';
 import monarchApi from '../../../src/api/monarch';
 import accountService from '../../../src/services/common/accountService';
 import { executeHoldingsStep } from '../../../src/services/common/holdingsStep';

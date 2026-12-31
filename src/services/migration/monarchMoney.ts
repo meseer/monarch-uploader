@@ -15,7 +15,7 @@ import {
   type BankAccount,
   type BankTransaction,
   type Decimal,
-} from '../fistfulUploads/bankFacts';
+} from '../../integrations/accountFacts';
 
 type Money = Pick<BankTransaction, 'amount' | 'original' | 'fees'> & { kind?: 'buy' | 'sell' };
 

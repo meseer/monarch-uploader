@@ -5,7 +5,7 @@
  */
 
 import { getTodayLocal } from '../../../core/utils';
-import { toWords, withoutGaps } from '../../../services/fistfulUploads/bankFacts';
+import { toWords, withoutGaps } from '../../accountFacts';
 import { hold, type AccountSource, type Day } from '../../accountSource';
 import { transactionDate, type NeoApiClient } from './api';
 import { toFacts } from './facts';

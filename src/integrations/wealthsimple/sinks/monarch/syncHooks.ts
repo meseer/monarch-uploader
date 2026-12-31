@@ -97,7 +97,7 @@ const syncHooks: SyncHooks = {
   getPendingRefId: (tx) => String(tx.id || ''),
 
   /** Details and categories, by the rules of the account's type */
-  async enrichTransactions(_api, accountId, transactions, { onProgress, readDetails }) {
+  async enrichTransactions(accountId, transactions, { onProgress, readDetails }) {
     const fetched = transactions as unknown as FetchedTransaction[];
     const processed = await processTransactions(getStoredAccount(accountId), '', '', {
       rawTransactions: fetched.map(({ raw }) => raw),

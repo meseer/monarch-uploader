@@ -16,7 +16,7 @@ import {
   type Carried,
   type SkippedRow,
   type TransactionKind,
-} from '../fistfulUploads/bankFacts';
+} from '../../integrations/accountFacts';
 import { readMoney } from './monarchMoney';
 
 const MOST_NOTES = 20_000;

@@ -19,7 +19,6 @@
 import type { HttpClient } from '../core/httpClient';
 import type { StorageAdapter } from '../core/storageAdapter';
 import type { AccountSource, SourceRows } from './accountSource';
-import type { BankFactsReader } from '../services/fistfulUploads/bankFacts';
 
 export type { HttpClient };
 export type { StorageAdapter };
@@ -468,8 +467,8 @@ export interface IntegrationModule {
   monarchMapper?: IntegrationMonarchMapper;
   /** Sync hooks for the generic syncOrchestrator (optional) */
   syncHooks?: SyncHooks;
-  /** Loads an account once for all sinks (ADR-021). Integrations without one load through `syncHooks`. */
-  source?: AccountSource;
+  /** Loads an account once for all sinks (ADR-021) */
+  source: AccountSource;
 }
 
 // ============================================================
@@ -506,8 +505,6 @@ export type PrepareRowsContext = DetailsCallbacks;
  */
 export interface SyncHooks {
   // Required hooks
-  /** Fetch raw transactions from institution API. Left out when the integration has a `source`. */
-  fetchTransactions?: FetchTransactionsHook;
   /** Normalize raw transactions into orchestrator-compatible shape */
   processTransactions: ProcessTransactionsHook;
   /** Extract dedup reference ID from a settled transaction */
@@ -532,8 +529,6 @@ export interface SyncHooks {
   buildSettledNotes?: BuildSettledNotesHook;
   /** Build balance history for first-sync reconstruction */
   buildBalanceHistory?: BuildBalanceHistoryHook;
-  /** Load balance history the institution has to be asked for separately */
-  fetchBalanceHistory?: FetchBalanceHistoryHook;
   /** Balance history of an account that the `source` has none for, from its rows */
   rebuildBalances?: RebuildBalancesHook;
   /** Remember something about the balances Monarch just accepted */
@@ -545,33 +540,13 @@ export interface SyncHooks {
   /** Settle or delete Monarch's pending transactions, when matching them by a hash does not work */
   reconcilePending?: ReconcilePendingHook;
   isAccountClosed?: IsAccountClosedHook;
-  /** Suggest a default start date for first sync */
-  suggestStartDate?: SuggestStartDateHook;
   /** Build the institution-specific account storage shape */
   buildAccountEntry?: BuildAccountEntryHook;
-  /**
-   * Fetch the account's positions for the holdings step (requires
-   * `capabilities.hasHoldings` and `holdingsHooks`).
-   */
-  fetchPositions?: FetchPositionsHook;
   /** Make the positions of the `source` those for `holdingsHooks`. Without it they are used as they are. */
   preparePositions?: (positions: unknown) => Record<string, unknown>[] | PartialPositions;
-  /** Position extraction and security mapping for the holdings step */
+  /** Position extraction and security mapping for the holdings step (requires `capabilities.hasHoldings`) */
   holdingsHooks?: HoldingsSyncHooks;
-  /** What the institution says, for Fistful. Left out when the integration has a `source`. */
-  bankFacts?: BankFactsReader | null;
 }
-
-/**
- * Fetch the raw positions of one account, cash included when the integration
- * represents cash as holdings. Called once per sync, after transactions.
- *
- * Return a `PartialPositions` when only some of them could be loaded.
- */
-export type FetchPositionsHook = (
-  api: IntegrationApi,
-  accountId: string,
-) => Promise<Record<string, unknown>[] | PartialPositions>;
 
 /** Positions that may not be all of them: holdings missing here are kept in Monarch. */
 export interface PartialPositions {
@@ -588,7 +563,6 @@ export interface PartialPositions {
  * `processTransactions` documents, and without any that should not be uploaded.
  */
 export type EnrichTransactionsHook = (
-  api: IntegrationApi,
   accountId: string,
   transactions: Record<string, unknown>[],
   callbacks: DetailsCallbacks,
@@ -636,39 +610,6 @@ export type OnBalanceUploadedHook = (params: {
   balances: Array<{ date: string; amount: number }>;
   firstSync: boolean;
 }) => void;
-
-/**
- * Fetch raw transactions from the institution API.
- *
- * Returned `settled` and `pending` arrays MUST be ordered **oldest-first**.
- * Institution APIs commonly return newest-first, in which case the hook is
- * responsible for reversing before returning. The orchestrator relies on this
- * ordering when appending dedup references to the oldest-first
- * `uploadedTransactions` store, and it also determines uploaded CSV row order.
- *
- * `sourceDataComplete` reports whether the returned arrays cover the whole
- * requested range. A hook that degrades gracefully on a partial failure (dropping
- * a statement or a paging chunk rather than throwing) MUST return `false`, because
- * pending reconciliation reads "absent from the feed" as "cancelled at source" and
- * deletes the Monarch row. Omit it when the fetch is all-or-nothing.
- *
- * `invalid` lists source transactions the hook could not validate. They are left
- * out of `settled`/`pending`, are never marked as uploaded, are reported in the
- * progress dialog, and hold `lastSyncDate` back so the next sync fetches them
- * again. Returning any also marks the feed incomplete for pending reconciliation.
- */
-export type FetchTransactionsHook = (
-  api: IntegrationApi,
-  accountId: string,
-  fromDate: string,
-  callbacks: SyncCallbacks,
-) => Promise<{
-  settled: unknown[];
-  pending: unknown[];
-  metadata: Record<string, unknown>;
-  sourceDataComplete?: boolean;
-  invalid?: InvalidSourceTransaction[];
-}>;
 
 /**
  * A source transaction that failed validation and was skipped for this sync.
@@ -790,22 +731,6 @@ export type BuildBalanceHistoryHook = (params: {
   today?: string;
 }) => Array<{ date: string; amount: number }> | null;
 
-/**
- * Load the balances from `fromDate` until today, oldest first, in the source's
- * own sign. The last one is taken as the current balance.
- *
- * Runs in the balance step, so its progress is shown there. Use it instead of
- * `buildBalanceHistory` when the history takes requests of its own. It is not
- * called on a first sync without balance history. A failure does not stop
- * transactions, but the next sync covers the same days again.
- */
-export type FetchBalanceHistoryHook = (
-  api: IntegrationApi,
-  accountId: string,
-  fromDate: string,
-  callbacks: SyncCallbacks,
-) => Promise<Array<{ date: string; amount: number }>>;
-
 /** What the dialog about missing accounts says */
 export interface MissingAccountsPrompt {
   title: string;
@@ -818,15 +743,6 @@ export interface MissingAccountsPrompt {
 
 /** Whether a listed account is closed, for institutions that keep listing closed accounts. */
 export type IsAccountClosedHook = (account: Record<string, unknown>) => boolean;
-
-/**
- * Suggest a start date for the first sync of an account. With `confirmed` the
- * user is not asked, and balance history is uploaded from that date.
- */
-export type SuggestStartDateHook = (
-  api: IntegrationApi,
-  accountId: string,
-) => Promise<{ date: string; description: string; confirmed?: boolean } | null>;
 
 /** Build the institution-specific portion of the account storage entry. */
 export type BuildAccountEntryHook = (account: Record<string, unknown>) => Record<string, unknown>;

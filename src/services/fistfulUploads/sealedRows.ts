@@ -20,7 +20,7 @@ import {
   toHex,
   type Bytes,
 } from '../../core/locking';
-import type { Balances, BankAccount, BankTransaction, Holdings, SkippedRow } from './bankFacts';
+import type { Balances, BankAccount, BankTransaction, Holdings, SkippedRow } from '../../integrations/accountFacts';
 
 /** The shape of what is inside a lock */
 const FORMAT = 1;

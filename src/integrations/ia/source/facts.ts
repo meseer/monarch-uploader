@@ -17,7 +17,7 @@ import {
   type RowWithoutId,
   type SkippedRow,
   type TransactionKind,
-} from '../../../services/fistfulUploads/bankFacts';
+} from '../../accountFacts';
 import { classifyRow, type RowKind } from './rowClassifier';
 import type { IaExport, IaTransactionRow } from './types';
 

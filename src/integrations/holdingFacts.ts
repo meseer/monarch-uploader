@@ -5,7 +5,7 @@
  * a holding of its currency, so an account can have several currencies.
  */
 
-import { debugLog, getTodayLocal } from '../../core/utils';
+import { debugLog, getTodayLocal } from '../core/utils';
 import {
   toDecimal,
   toWords,
@@ -14,7 +14,7 @@ import {
   type Holdings,
   type Position,
   type Security,
-} from './bankFacts';
+} from './accountFacts';
 
 /** What an institution says about one holding. What it does not say is left out. */
 export interface ListedPosition {

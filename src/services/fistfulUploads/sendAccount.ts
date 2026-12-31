@@ -6,7 +6,7 @@
  */
 
 import { sendSyncStep } from '../../api/fistfulUploads';
-import type { AccountFacts, BankAccount } from './bankFacts';
+import type { AccountFacts, BankAccount } from '../../integrations/accountFacts';
 import { createSealer, type SealedTransaction, type UploadKeys } from './sealedRows';
 
 const ROWS_PER_STEP = 200;

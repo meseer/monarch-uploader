@@ -9,7 +9,7 @@
  */
 
 import type { Day } from '../integrations/accountSource';
-import type { AccountFacts, BankAccount } from '../services/fistfulUploads/bankFacts';
+import type { AccountFacts, BankAccount } from '../integrations/accountFacts';
 
 /** One sync of one account to a sink */
 export interface SinkSync {

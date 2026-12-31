@@ -5,7 +5,7 @@ import {
   toDecimal,
   toWords,
   withIds,
-} from '../../../src/services/fistfulUploads/bankFacts';
+} from '../../src/integrations/accountFacts';
 
 describe('bank facts', () => {
   it.each([

@@ -5,18 +5,36 @@
  * once, holds what came, and gives each sink its part (ADR-021).
  */
 
-import type { AccountFacts, BankAccount } from '../services/fistfulUploads/bankFacts';
+import type { AccountFacts, BankAccount } from './accountFacts';
 import type { InvalidSourceTransaction, MissingAccountsPrompt, SyncCallbacks } from './types';
 
 /** A calendar day, YYYY-MM-DD */
 export type Day = string;
 
-/** The institution's own rows, oldest first. See `FetchTransactionsHook` for what each of these means. */
+/**
+ * The institution's own rows.
+ *
+ * `settled` and `pending` MUST be **oldest first**, while most institutions list
+ * the newest first. The orchestrator relies on the order for the references it
+ * keeps of what was uploaded, and it is the order of the uploaded rows.
+ */
 export interface SourceRows {
   settled: unknown[];
   pending: unknown[];
+  /** For the hooks of the integration's own Monarch sink */
   metadata: Record<string, unknown>;
+  /**
+   * Whether the rows cover all of the days. A source that goes on after a part
+   * failed, such as one statement, MUST say `false`: a pending transaction that
+   * is not in the rows counts as cancelled, and is deleted in Monarch. Left out
+   * when loading is all or nothing.
+   */
   sourceDataComplete?: boolean;
+  /**
+   * Rows that could not be read. They are not uploaded and do not count as
+   * uploaded. The progress dialog lists them, and the next sync covers their
+   * days again. Any of them makes the rows incomplete.
+   */
   invalid?: InvalidSourceTransaction[];
 }
 
@@ -73,7 +91,10 @@ export interface AccountToRead {
 export interface AccountSource<Api = never> {
   /** Asks for nothing yet */
   open(api: Api, account: AccountToRead): AccountReader;
-  /** Suggest a start date for the first sync. See `SuggestStartDateHook`. */
+  /**
+   * Suggest a start date for the first sync. With `confirmed` the user is not
+   * asked, and balance history is uploaded from that date.
+   */
   suggestStartDate?(
     api: Api,
     accountId: string,

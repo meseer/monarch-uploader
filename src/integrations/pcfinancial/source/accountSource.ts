@@ -5,7 +5,7 @@
  */
 
 import { debugLog } from '../../../core/utils';
-import { toWords, withoutGaps } from '../../../services/fistfulUploads/bankFacts';
+import { toWords, withoutGaps } from '../../accountFacts';
 import { hold, type AccountSource } from '../../accountSource';
 import type { PcFinancialApiClient } from './api';
 import { toFacts } from './facts';

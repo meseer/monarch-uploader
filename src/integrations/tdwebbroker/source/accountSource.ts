@@ -5,7 +5,7 @@
  */
 
 import { debugLog, getTodayLocal } from '../../../core/utils';
-import { toWords, withoutGaps } from '../../../services/fistfulUploads/bankFacts';
+import { toWords, withoutGaps } from '../../accountFacts';
 import { hold, loadOnce, type AccountSource } from '../../accountSource';
 import { typeLabelFor } from './accounts';
 import { cutActivity, fetchActivity } from './activity';

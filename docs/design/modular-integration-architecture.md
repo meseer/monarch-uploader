@@ -1,7 +1,7 @@
 # Modular Integration Architecture
 
 > **Status:** Active  
-> **Updated:** 2026-12-24  
+> **Updated:** 2026-12-31  
 > **Author:** @meseer  
 
 ## Overview
@@ -281,7 +281,7 @@ sinks/monarch/   Monarch-specific transformation
   syncHooks.js        SyncHooks implementation for the orchestrator
 ```
 
-When a new data sink is added (e.g., Actual Budget), a parallel `sinks/actualbudget/` directory is created. `source/` code is reused unchanged.
+A new data sink implements `AccountSink` (`src/sinks/types.ts`) and gets every account in the shape that all institutions share. It needs no code for each institution. Only Monarch has a `sinks/monarch/` directory in each integration, because the IDs of its transactions are made from the institution's own rows.
 
 ---
 
@@ -350,13 +350,33 @@ set the order of its accounts there with `compareAccounts`.
 
 ### Overview
 
-`syncOrchestrator.js` drives the complete sync workflow for any modular integration via a `SyncHooks` contract. The integration provides institution-specific data access; the orchestrator handles all generic logic.
+`syncOrchestrator.js` drives the complete sync workflow for any modular integration via a `SyncHooks` contract. The hooks hold what only Monarch needs to know about an institution. The data comes from the integration's `AccountSource`, which the orchestrator loads once for every sink ([ADR-021](../decisions/021-load-once-and-give-to-every-sink.md)).
+
+### AccountSource Interface (from `src/integrations/accountSource.ts`)
+
+| Part | Required | Purpose |
+|------|:--------:|---------|
+| `open().describe()` | ✅ | What the account is, for sinks other than Monarch |
+| `open().load(from)` | ✅ | Load the account from a day on, once in a sync |
+| `suggestStartDate` | ⬡ | Suggest default start date for first sync |
+| `describeMissingAccounts` | ⬡ | Wording and closing date for the dialog that asks which accounts are closed |
+
+`load()` returns `AccountData`:
+
+| Part | Required | Purpose |
+|------|:--------:|---------|
+| `rows(from)` | ✅ | The institution's own settled and pending rows, as if loaded from that day |
+| `balance()` | ✅ | Today's balance |
+| `toFacts(from)` | ✅ | The same in the shape that all institutions share, for sinks other than Monarch |
+| `creditLimit()` | ⬡ | The credit limit |
+| `balanceHistory(from)` | ⬡ | Balance history that does not come from transactions, loaded during the balance step |
+| `positions()` | ⬡ | What the account holds, loaded during the holdings step |
+| `readDetails(what)` | ⬡ | What the institution tells of a row only when asked |
 
 ### SyncHooks Interface (from `src/integrations/types.js`)
 
 | Hook | Required | Purpose |
 |------|:--------:|---------|
-| `fetchTransactions` | ✅ | Fetch raw settled + pending from institution API |
 | `processTransactions` | ✅ | Normalize raw transactions (amount sign, merchant, autoCategory) |
 | `getSettledRefId` | ✅ | Extract dedup ID from settled transaction |
 | `getPendingRefId` | ✅ | Extract dedup ID from pending transaction |
@@ -365,15 +385,15 @@ set the order of its accounts there with `compareAccounts`.
 | `getPendingIdFields` | ⬡ | Stable fields for pending transaction hash (required if pending support) |
 | `getSettledAmount` | ⬡ | Amount normalizer for reconciliation |
 | `buildBalanceHistory` | ⬡ | Reconstruct balance history for first sync |
-| `fetchBalanceHistory` | ⬡ | Load balance history that does not come from transactions, during the balance step |
-| `describeMissingAccounts` | ⬡ | Wording and closing date for the dialog that asks which accounts are closed |
+| `rebuildBalances` | ⬡ | Balance history from rows, where the source has none and only the sink knows its start |
+| `prepareRows`, `preparePositions` | ⬡ | Add what only Monarch needs to what the source gave |
+| `enrichTransactions` | ⬡ | Add details to new transactions, with the source's `readDetails` |
 | `isAccountClosed` | ⬡ | Tell a closed account from an open one where closed accounts stay listed |
-| `suggestStartDate` | ⬡ | Suggest default start date for first sync |
 | `buildAccountEntry` | ⬡ | Shape the account storage entry |
 
 #### Invalid source transactions
 
-`fetchTransactions` may return an optional `invalid` array of
+`rows()` may return an optional `invalid` array of
 `InvalidSourceTransaction` (`{ id?, date?, description?, amount?, reasons }`)
 for transactions it could not validate, leaving them out of `settled`/`pending`.
 Validate each transaction on its own; one bad transaction should not fail the sync.
@@ -391,18 +411,18 @@ Reasons should be plain language. Never put credentials or account IDs in them.
 ### Sync Workflow
 
 ```
-syncAccount(integrationId, manifest, hooks, api, account, monarchAccount, ...)
+syncAccount(integrationId, manifest, hooks, load, account, monarchAccount, ...)
   │
-  ├── 1. Credit limit sync  (if hasCreditLimit)
-  ├── 2. Fetch transactions  (if hasTransactions)
+  ├── 1. Load the account  (from the earliest day that a sink needs)
   │       ├── fetchMonarchPendingTransactions()  (pending enabled: may widen the window)
-  │       └── hooks.fetchTransactions() → separateAndDeduplicateTransactions()
+  │       └── load() → rows() → separateAndDeduplicateTransactions()
+  ├── 2. Credit limit sync  (if hasCreditLimit)
   ├── 3. Pending reconciliation  (if txIdPrefix + pending enabled)
   │       └── reconcilePendingTransactions()
   │             ├── hooks.getPendingIdFields()
   │             └── hooks.getSettledAmount()
   ├── 4. Balance upload  (before any transaction, also when the fetch failed)
-  │       ├── hooks.fetchBalanceHistory(), or api.getBalance()
+  │       ├── balanceHistory(), hooks.rebuildBalances(), or balance()
   │       ├── hooks.buildBalanceHistory()  (from the fetched metadata)
   │       └── executeBalanceUploadStep()  (never moves lastSyncDate)
   ├── 5. Transaction upload  (if hasTransactions)
@@ -417,6 +437,11 @@ syncAccount(integrationId, manifest, hooks, api, account, monarchAccount, ...)
           └── accountService.updateAccountInList()
 ```
 
+Then the caller (`multiAccountSync.ts`) gives the other sinks their part of what was
+loaded, whatever became of the sync to Monarch. An account that is followed at
+Monarch is opened there last, so that these sinks also get its categories, tags
+and notes.
+
 #### When a step fails
 
 Balance, transactions and holdings do not depend on each other. A failure in
@@ -424,13 +449,13 @@ one is shown on its step and the others still run. At the end the account
 counts as failed and `lastSyncDate` stays put, so the next sync covers the same
 days again; the dedup store keeps uploaded transactions from being repeated.
 
-- **Transactions cannot be fetched:** pending reconciliation is skipped, so
+- **Transactions cannot be loaded:** pending reconciliation is skipped, so
   nothing in Monarch is settled or deleted. An integration that rebuilds its
   history from transactions (`buildBalanceHistory`) uploads today's balance
   only, and `lastSyncBalance`/`lastSyncBalanceDate` keep their values: the next
   sync needs that baseline to fill in the days between.
 - **History that does not come from transactions** belongs in
-  `fetchBalanceHistory`, so a transaction failure does not cost any history.
+  `balanceHistory()` of the source, so a transaction failure does not cost any history.
 - **Cancelling** stops everything.
 
 ### Account Closure
@@ -562,7 +587,7 @@ IDs and transaction IDs, so mappings and upload history carried over.
 | 3 | Legacy bridge: `getCapabilities()` registry fallback | ✅ Complete |
 | 4 | Generic `syncOrchestrator` + `pendingReconciliation` | ✅ Complete |
 | 5 | Generic `institutionUI.js` / `initGenericUI` | ✅ Complete |
-| 6 | Data sink abstraction (`src/sinks/`) | 🔲 Future |
+| 6 | Data sink abstraction (`src/sinks/`) | ✅ Complete |
 | 7 | Extract remaining integrations to modular (Rogers Bank, Questrade, Canada Life, Wealthsimple) | ✅ Complete |
 | 8 | Remove all legacy static maps (what remains serves startup migrations) | ⏳ Rogers Bank |
 
@@ -606,12 +631,12 @@ and `cl-tx:` transaction IDs of the legacy integration. What is specific to it:
   never change. The hash of a contribution changes once it is invested, so the
   pending transaction is deleted and the settled one uploaded as new.
 - **Balance history** is one activity report per other business day
-  (`hooks.fetchBalanceHistory`). It fails only when the newest day is
+  (`balanceHistory()`). It fails only when the newest day is
   missing; older gaps carry the day before over.
 - **One-year limit.** Activity reports are requested a year at a time. A year
   that fails is reported as `invalid` and loaded again by the next sync.
 - **Missing accounts** may be closed, transferred or under another sponsor, so
-  the user is asked (`hooks.describeMissingAccounts`) instead of closing them.
+  the user is asked (`describeMissingAccounts`) instead of closing them.
 - **`uiExtensions.uploadFromDate`** adds a second button that syncs every
   account again from a chosen date.
 
@@ -670,7 +695,7 @@ See Section 5.1 of this document (legacy) for full Rogers Bank key inventory and
 
 5. **Lazy `require()` for circular dependency avoidance** — `integrationCapabilities.js` and `integrationRegistry.js` would form a circular import chain if either imported the other at the module level. The pattern used is `const { getManifest } = require('./integrationRegistry')` inside the function body, evaluated lazily at call time.
 
-6. **Source/Sink separation** — Institution logic is reusable across sinks. Monarch-specific transformation stays in `sinks/monarch/`. When a new sink (e.g., Actual Budget) is added, a parallel `sinks/actualbudget/` directory is created alongside `sinks/monarch/` with no changes to `source/`.
+6. **Source/Sink separation** — Institution logic is reusable across sinks. Monarch-specific transformation stays in `sinks/monarch/`. A new sink takes the facts that every source gives, with no changes to the integrations.
 
 7. **SyncHooks — minimal surface area** — The orchestrator owns all generic logic (CSV format, filename, dedup algorithm, reconciliation algorithm, upload). Hooks provide only institution-specific data access and transformation. This keeps hooks small and testable.
 

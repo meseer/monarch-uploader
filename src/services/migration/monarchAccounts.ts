@@ -8,7 +8,7 @@ import { readOnce } from '../../core/readCache';
 import { getTodayLocal } from '../../core/utils';
 import { MONARCH } from '../fistfulUploads/uploadKeys';
 import { listMappings, type Mapping } from '../setup/setupParts';
-import { toDecimal, toWords, type BankAccount, type Decimal } from '../fistfulUploads/bankFacts';
+import { toDecimal, toWords, type BankAccount, type Decimal } from '../../integrations/accountFacts';
 
 /** What Monarch says about an account */
 export interface MonarchAccountFacts {

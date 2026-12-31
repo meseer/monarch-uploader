@@ -8,7 +8,7 @@
  * the CSV/upload boundary, where the user would feel it.
  */
 
-import { syncAccount } from '../../../src/services/common/syncOrchestrator';
+import { syncAccount } from '../../helpers/syncAccount';
 
 // ── Mocks ───────────────────────────────────────────────────
 //
