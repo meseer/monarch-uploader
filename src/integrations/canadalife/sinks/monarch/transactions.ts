@@ -4,12 +4,8 @@
  * @module integrations/canadalife/sinks/monarch/transactions
  */
 
-import { debugLog, formatDate, parseLocalDate } from '../../../../core/utils';
-import type { InvalidSourceTransaction, SyncCallbacks } from '../../../types';
-import type { CanadaLifeApi } from '../../source/api';
-import { CanadaLifeTokenExpiredError } from '../../source/errors';
 import type { CanadaLifeActivity } from '../../source/types';
-import { AWAITING_INVESTMENT, generateDateChunks, isPendingActivity } from '../../source/activities';
+import { AWAITING_INVESTMENT, isPendingActivity, toActivityDay } from '../../source/activities';
 
 const ACTIVITY_CATEGORIES: Record<string, string> = {
   'New contribution': 'Buy',
@@ -61,12 +57,6 @@ export function mapActivityToCategory(activityType: string | undefined): string 
   return ACTIVITY_CATEGORIES[activityType || ''] || 'Uncategorized';
 }
 
-/** `YYYY-MM-DD` of an activity date, which comes with or without a time. */
-function toLocalDate(date: string | undefined): string {
-  if (!date) return '';
-  return formatDate(date.includes('T') ? new Date(date) : parseLocalDate(date));
-}
-
 function buildNotes(activity: CanadaLifeActivity): string {
   const type = activity.Activity || 'Unknown activity';
   // Nothing was bought yet, so there are no units and no price
@@ -86,7 +76,7 @@ function buildNotes(activity: CanadaLifeActivity): string {
 export function processActivity(activity: CanadaLifeActivity & { txHashId?: string }): ProcessedCanadaLifeTransaction {
   const isPending = isPendingActivity(activity);
   return {
-    date: toLocalDate(activity.Date),
+    date: toActivityDay(activity),
     merchant: sanitizeInvestmentVehicleName(activity.InvestmentVehicleAndAccountLongName),
     originalStatement: activity.InvestmentVehicleAndAccountLongName || '',
     amount: activity.Amount || 0,
@@ -98,50 +88,13 @@ export function processActivity(activity: CanadaLifeActivity & { txHashId?: stri
   };
 }
 
-/**
- * Load the activities of a date range, oldest first.
- *
- * A part that fails is reported as `invalid`: the rest still uploads, the last
- * sync date is held back so the part is loaded again, and pending transactions
- * missing from the incomplete list are not deleted from Monarch.
- *
- * @throws When no part could be loaded, or the session expired
- */
-export async function fetchActivities(
-  api: CanadaLifeApi,
-  accountId: string,
-  startDate: string,
-  endDate: string,
-  { onProgress, signal }: SyncCallbacks,
-): Promise<{ activities: CanadaLifeActivity[]; invalid: InvalidSourceTransaction[] }> {
-  const chunks = generateDateChunks(startDate, endDate);
-  // Identical rows share one transaction ID, so they count once
-  const activities = new Map<string, CanadaLifeActivity>();
-  const invalid: InvalidSourceTransaction[] = [];
-
-  for (const [index, { start, end }] of chunks.entries()) {
-    onProgress(`Fetching activities (${index + 1}/${chunks.length})...`);
-    try {
-      const report = await api.loadActivityReport(accountId, start, end, signal);
-      report.activities.forEach((activity) => {
-        const key = getActivityIdFields(activity).join('|');
-        if (!activities.has(key)) activities.set(key, activity);
-      });
-    } catch (error) {
-      if (signal?.aborted) throw new Error('Cancelled', { cause: error });
-      if (error instanceof CanadaLifeTokenExpiredError || chunks.length === 1) throw error;
-      debugLog(`[Canada Life] Activities from ${start} to ${end} failed:`, (error as Error).message);
-      invalid.push({
-        date: start,
-        description: `Activities from ${start} to ${end}`,
-        reasons: [(error as Error).message],
-      });
-    }
-  }
-  if (invalid.length > 0 && invalid.length === chunks.length) throw new Error(invalid[0].reasons[0]);
-
-  return {
-    activities: [...activities.values()].sort((a, b) => toLocalDate(a.Date).localeCompare(toLocalDate(b.Date))),
-    invalid,
-  };
+/** Identical rows share one transaction ID, so Monarch gets them once. */
+export function leaveOutRepeated(activities: CanadaLifeActivity[]): CanadaLifeActivity[] {
+  const known = new Set<string>();
+  return activities.filter((activity) => {
+    const key = getActivityIdFields(activity).join('|');
+    if (known.has(key)) return false;
+    known.add(key);
+    return true;
+  });
 }

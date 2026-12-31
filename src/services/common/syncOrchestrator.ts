@@ -1110,7 +1110,6 @@ export async function syncAccount({
           integrationId,
           manifest,
           hooks,
-          api,
           reads,
           account,
           accountDisplayName,

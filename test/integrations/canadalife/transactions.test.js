@@ -1,12 +1,16 @@
 import {
-  fetchActivities,
   mapActivityToCategory,
   processActivity,
   sanitizeInvestmentVehicleName,
 } from '../../../src/integrations/canadalife/sinks/monarch/transactions';
 import { CanadaLifeTokenExpiredError } from '../../../src/integrations/canadalife/source/errors';
 import { PENDING_ACTIVITY, buildActivities } from './fixtures';
-import { generateDateChunks, isPendingActivity } from '../../../src/integrations/canadalife/source/activities';
+import {
+  cutActivities,
+  generateDateChunks,
+  isPendingActivity,
+  loadActivities,
+} from '../../../src/integrations/canadalife/source/activities';
 
 const [ACTIVITY] = buildActivities();
 
@@ -99,15 +103,15 @@ describe('generateDateChunks', () => {
   });
 });
 
-describe('fetchActivities', () => {
-  const load = (loadActivityReport, from, callbacks = {}) =>
-    fetchActivities({ loadActivityReport }, 'plan', from, '2026-09-30', { onProgress: vi.fn(), ...callbacks });
+describe('loadActivities', () => {
+  const load = async (loadReport, from, callbacks = {}, cutFrom = from) =>
+    cutActivities(await loadActivities(loadReport, from, '2026-09-30', { onProgress: vi.fn(), ...callbacks }), cutFrom);
   const report = (activities) => ({ activities });
 
-  it('returns activities oldest first and counts identical ones once', async () => {
+  it('returns activities oldest first', async () => {
     const newer = { ...ACTIVITY, Date: '2026-09-11T00:00:00' };
-    const loader = vi.fn().mockResolvedValue(report([newer, ACTIVITY, { ...ACTIVITY }]));
-    expect(await load(loader, '2026-08-01')).toEqual({ activities: [ACTIVITY, newer], invalid: [] });
+    const loader = vi.fn().mockResolvedValue(report([newer, ACTIVITY]));
+    expect(await load(loader, '2026-08-01')).toEqual({ activities: [ACTIVITY, newer], missing: [] });
   });
 
   it('reports a part that failed, so the sync can load it again', async () => {
@@ -115,15 +119,36 @@ describe('fetchActivities', () => {
       .fn()
       .mockRejectedValueOnce(new Error('timeout'))
       .mockResolvedValue(report([ACTIVITY]));
-    const { activities, invalid } = await load(loader, '2025-08-01');
+    const { activities, missing } = await load(loader, '2025-08-01');
     expect(activities).toEqual([ACTIVITY]);
-    expect(invalid).toEqual([
-      {
-        date: '2025-08-01',
-        description: 'Activities from 2025-08-01 to 2026-08-01',
-        reasons: ['timeout'],
-      },
+    expect(missing).toEqual([{ start: '2025-08-01', end: '2026-08-01', reason: 'timeout' }]);
+  });
+
+  it('leaves out what is older than asked for, also what failed', async () => {
+    const older = { ...ACTIVITY, Date: '2025-09-11T00:00:00' };
+    const noDate = { ...ACTIVITY, Date: undefined };
+    const loader = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce(report([older, noDate, ACTIVITY]))
+      .mockResolvedValue(report([]));
+    const from = (cutFrom) => load(loader, '2024-08-01', {}, cutFrom);
+    expect(await from('2026-08-01')).toEqual({ activities: [ACTIVITY], missing: [] });
+  });
+
+  it('starts what failed on the day that was asked for', async () => {
+    const loader = vi.fn().mockRejectedValueOnce(new Error('timeout')).mockResolvedValue(report([]));
+    expect((await load(loader, '2024-08-01', {}, '2025-03-01')).missing).toEqual([
+      { start: '2025-03-01', end: '2025-08-01', reason: 'timeout' },
     ]);
+  });
+
+  it('fails when everything from the day on failed', async () => {
+    const loader = vi
+      .fn()
+      .mockResolvedValueOnce(report([ACTIVITY]))
+      .mockRejectedValue(new Error('down'));
+    await expect(load(loader, '2025-08-01', {}, '2026-09-01')).rejects.toThrow('down');
   });
 
   it('fails when nothing could be loaded', async () => {
@@ -144,6 +169,6 @@ describe('fetchActivities', () => {
       throw new Error('aborted');
     });
     await expect(load(loader, '2024-08-01', { signal: controller.signal })).rejects.toThrow(/^Cancelled$/);
-    expect(loader).toHaveBeenCalledWith('plan', '2024-08-01', '2025-08-01', controller.signal);
+    expect(loader).toHaveBeenCalledWith('2024-08-01', '2025-08-01', controller.signal);
   });
 });

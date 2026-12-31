@@ -4,13 +4,13 @@
  * Only the user can say whether such a plan is closed: it may have moved to a
  * NextSteps plan, or belong to another sponsor of the same login.
  *
- * @module integrations/canadalife/sinks/monarch/missingAccounts
+ * @module integrations/canadalife/source/missingAccounts
  */
 
-import { getTodayLocal } from '../../../../core/utils';
-import accountService from '../../../../services/common/accountService';
-import type { MissingAccountsPrompt } from '../../../types';
-import type { CanadaLifeAccount, SponsorInfo } from '../../source/types';
+import { getTodayLocal } from '../../../core/utils';
+import accountService from '../../../services/common/accountService';
+import type { MissingAccountsPrompt } from '../../types';
+import type { CanadaLifeAccount, SponsorInfo } from './types';
 
 function isNextSteps(sponsor: SponsorInfo): boolean {
   return sponsor.sponsorName.toUpperCase().includes('NEXTSTEP');

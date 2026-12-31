@@ -1,5 +1,7 @@
 /** Shared shapes for the iA Financial Group integration. */
 
+import type { InvalidSourceTransaction } from '../../types';
+
 /** A retirement contract as listed by the portal. */
 export interface IaContract {
   /** Contract number (`noParticipant` in portal URLs) */
@@ -64,4 +66,10 @@ export interface IaTransactionRow {
   option: string;
   /** Number of units; 0 on cash rows */
   units: number;
+}
+
+/** The rows of an export, and those that could not be read */
+export interface IaExport {
+  rows: IaTransactionRow[];
+  invalid: InvalidSourceTransaction[];
 }

@@ -56,7 +56,6 @@ export async function executeBalanceStep({
   integrationId,
   manifest,
   hooks,
-  api,
   reads,
   account,
   accountDisplayName,
@@ -80,18 +79,21 @@ export async function executeBalanceStep({
   let currentBalance;
   let balanceHistory = null;
   let sourceHistory: Array<{ date: string; amount: number }> | null = null;
-  const fetchesHistory = Boolean(hooks.fetchBalanceHistory) && (!firstSync || reconstructBalance);
 
-  if (fetchesHistory) {
-    const history = await hooks.fetchBalanceHistory(api, accountId, fromDate, {
+  if (!firstSync || reconstructBalance) {
+    sourceHistory = await reads.balanceHistory(fromDate, {
       onProgress: (message: string) => progressDialog.updateStepStatus(accountId, 'balance', 'processing', message),
       signal: abortController.signal,
       finalSync,
     });
     if (abortController.signal.aborted) throw new Error('Cancelled');
-    sourceHistory = history;
-    currentBalance = history[history.length - 1]?.amount ?? null;
-    balanceHistory = history.map(({ date, amount }) => ({ date, amount: applyBalanceSign(amount, invertBalance) }));
+  }
+  if (sourceHistory) {
+    currentBalance = sourceHistory[sourceHistory.length - 1]?.amount ?? null;
+    balanceHistory = sourceHistory.map(({ date, amount }) => ({
+      date,
+      amount: applyBalanceSign(amount, invertBalance),
+    }));
   } else {
     currentBalance = await reads.balance();
   }
@@ -130,7 +132,7 @@ export async function executeBalanceStep({
     accountName: accountDisplayName,
     currentBalance,
     invertBalance,
-    reconstructBalance: shouldReconstruct || fetchesHistory,
+    reconstructBalance: shouldReconstruct || sourceHistory !== null,
     balanceHistory,
     fromDate,
     summaryAccountType: resolveSummaryAccountType(manifest, account),

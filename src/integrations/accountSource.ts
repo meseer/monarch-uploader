@@ -6,7 +6,7 @@
  */
 
 import type { AccountFacts, BankAccount } from '../services/fistfulUploads/bankFacts';
-import type { InvalidSourceTransaction, SyncCallbacks } from './types';
+import type { InvalidSourceTransaction, MissingAccountsPrompt, SyncCallbacks } from './types';
 
 /** A calendar day, YYYY-MM-DD */
 export type Day = string;
@@ -21,7 +21,7 @@ export interface SourceRows {
 }
 
 /**
- * One account as it was loaded. Nothing in here asks the institution for more.
+ * One account as it was loaded. Only what says so asks the institution for more.
  * Each part throws what went wrong when it could not be loaded, and leaves the others alone.
  */
 export interface AccountData {
@@ -31,6 +31,13 @@ export interface AccountData {
   balance(): number | null;
   /** null when there is none. Left out by institutions without credit limits. */
   creditLimit?(): number | null;
+  /**
+   * The balance of every day from this one until today, oldest first, in the institution's own sign.
+   *
+   * For institutions that have to be asked for it separately, which can take many
+   * requests. So it is loaded when it is needed, and what is held already is not asked for again.
+   */
+  balanceHistory?(from: Day, callbacks: SyncCallbacks): Promise<Array<{ date: Day; amount: number }>>;
   /** The same in the shape that all institutions share, from the 1st of a month on */
   toFacts(from: Day): Promise<AccountFacts>;
 }
@@ -56,6 +63,13 @@ export interface AccountSource<Api = never> {
     api: Api,
     accountId: string,
   ): Promise<{ date: Day; description: string; confirmed?: boolean } | null>;
+  /**
+   * Explain to the user why accounts may be missing. Receives the accounts listed now.
+   *
+   * Set it when an account missing from the list may or may not be closed. The
+   * user is then asked before every upload (see services/common/missingAccounts.ts).
+   */
+  describeMissingAccounts?(api: Api, listed: Record<string, unknown>[]): Promise<MissingAccountsPrompt>;
 }
 
 /** Load one part. What went wrong is thrown when the part is needed. */

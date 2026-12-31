@@ -9,6 +9,8 @@
  * @module integrations/ia/source/subAccounts
  */
 
+import type { IaAccountRef } from './types';
+
 /** Key used when a contract has no contribution-type split. */
 export const ALL_SUB_KEY = 'all';
 
@@ -82,4 +84,17 @@ const CONTRACT_LABELS: Record<string, string> = {
 export function normalizeContractLabel(label: string): string {
   const trimmed = (label || '').trim();
   return CONTRACT_LABELS[trimmed.toLowerCase()] || trimmed;
+}
+
+/**
+ * Split an account id into contract number, type code and contribution-type key.
+ *
+ * @param accountId - `{no}-{type}-{subKey}`
+ * @returns The parts
+ * @throws When the id does not have that shape
+ */
+export function parseAccountId(accountId: string): IaAccountRef {
+  const match = String(accountId || '').match(/^(\d+)-([A-Za-z]+)-(.+)$/);
+  if (!match) throw new Error(`Invalid iA account id: "${accountId}".`);
+  return { no: match[1], type: match[2], subKey: match[3] };
 }

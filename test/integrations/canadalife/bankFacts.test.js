@@ -1,5 +1,6 @@
-import bankFacts from '../../../src/integrations/canadalife/sinks/fistful/bankFacts';
+import source from '../../../src/integrations/canadalife/source/accountSource';
 import { CanadaLifeTokenExpiredError } from '../../../src/integrations/canadalife/source/errors';
+import { useSource } from '../../helpers/accountSource';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
 
 const contribution = (over = {}) => ({
@@ -11,6 +12,8 @@ const contribution = (over = {}) => ({
   InterestRateOrUnitPrice: 21.3964,
   ...over,
 });
+
+const { read: readFacts, describeAccount } = useSource(source);
 
 describe('Canada Life for Fistful', () => {
   useBankDay('2026-03-15T12:00:00');
@@ -27,14 +30,13 @@ describe('Canada Life for Fistful', () => {
     };
     api = {
       getAccounts: vi.fn(async () => [plan]),
-      loadActivityReport: vi.fn(async () => ({ activities })),
-      getBalance: vi.fn(async () => ({ currentBalance: 50000 })),
+      loadActivityReport: vi.fn(async () => ({ activities, closingBalance: 50000 })),
     };
   });
-  const read = async (from = '2026-03') => bankFacts.read(api, 'p', from);
+  const read = async (from = '2026-03') => readFacts(api, 'p', from);
 
   it('describes the plan, also one that is not listed any more', async () => {
-    expect(await bankFacts.describeAccount(api, 'p', 'x')).toEqual({
+    expect(await describeAccount(api, 'p', 'x')).toEqual({
       institution: 'canadalife',
       number: 'p',
       name: 'RRSP',
@@ -44,7 +46,7 @@ describe('Canada Life for Fistful', () => {
       currency: 'CAD',
       opened: '2025-05-10',
     });
-    expect(await bankFacts.describeAccount(api, 'q', 'Old plan')).toEqual({
+    expect(await describeAccount(api, 'q', 'Old plan')).toEqual({
       institution: 'canadalife',
       number: 'q',
       name: 'Old plan',
@@ -99,11 +101,13 @@ describe('Canada Life for Fistful', () => {
     expect(rows[2].securities[0].quantity).toBe('-14');
   });
 
-  it('starts when the plan was opened, a year at a time', async () => {
-    expect(await bankFacts.read(api, 'p')).toMatchObject({ from: '2025-05', complete: true });
-    expect(api.loadActivityReport.mock.calls[0]).toEqual(['p', '2025-05-10', expect.any(String)]);
-    api.getAccounts.mockResolvedValue([]);
-    expect((await bankFacts.read(api, 'p')).from).toBe('2000-01');
+  it('starts when the plan was opened, and gives the balance', async () => {
+    expect(await read('2024-01')).toMatchObject({
+      from: '2024-01',
+      complete: true,
+      balances: [{ points: [{ date: '2026-03-15', amount: '50000' }] }],
+    });
+    expect(api.loadActivityReport.mock.calls[0].slice(0, 3)).toEqual(['p', '2025-05-10', '2026-03-15']);
   });
 
   it('tells which rows and years it could not read', async () => {

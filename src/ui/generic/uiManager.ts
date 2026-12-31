@@ -40,7 +40,6 @@ import type { AccountSource } from '../../integrations/accountSource';
 import type {
   AccountClosurePolicy,
   AccountGroup,
-  DescribeMissingAccountsHook,
   IsAccountClosedHook,
   InjectionContainerStyle,
   InjectionSelector,
@@ -91,7 +90,6 @@ interface AccountSummary {
 }
 
 interface SyncHooks {
-  describeMissingAccounts?: DescribeMissingAccountsHook;
   isAccountClosed?: IsAccountClosedHook;
   [key: string]: unknown;
 }
@@ -613,13 +611,12 @@ function loadAccountsForUpload({ api }: RegistryEntry): Promise<AccountSummary[]
  * @returns The plan, or undefined when it does not apply
  */
 async function planAccountClosures(registryEntry: RegistryEntry, state: UIState): Promise<ClosurePlan | undefined> {
-  const { manifest, injectionPoint, api, syncHooks } = registryEntry;
+  const { manifest, injectionPoint, api, syncHooks, source } = registryEntry;
   if (!manifest.accountClosure || getActivePageMode(injectionPoint)?.selectAccounts) return undefined;
 
   const listed = await loadAccountsForUpload(registryEntry);
   state.cachedAccounts = listed.filter((account) => !syncHooks.isAccountClosed?.(account));
   state.institutionConnected = true;
-  const { describeMissingAccounts } = syncHooks;
   return planClosures({
     integrationId: manifest.id,
     displayName: manifest.displayName,
@@ -627,10 +624,10 @@ async function planAccountClosures(registryEntry: RegistryEntry, state: UIState)
     policy: manifest.accountClosure,
     listed: state.cachedAccounts,
     describe:
-      describeMissingAccounts &&
+      source?.describeMissingAccounts &&
       (() =>
         withBusyOverlay('Checking for closed accounts', async () =>
-          describeMissingAccounts(api as unknown as Parameters<DescribeMissingAccountsHook>[0], state.cachedAccounts),
+          source.describeMissingAccounts!(api as never, state.cachedAccounts),
         )),
   });
 }
