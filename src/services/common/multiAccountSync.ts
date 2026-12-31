@@ -16,7 +16,9 @@ import { offerFistfulBeforeFirstSync, showFistfulDuringSync } from '../../ui/com
 import { offerMigrationBeforeSync } from '../../ui/components/migrationDialog';
 import { offerSetupCopyBeforeSync, openSetupBeforeSync, saveSetupAfterSync } from '../../ui/components/setupCopy';
 import { ACCOUNT_STATUS } from '../../core/config';
+import type { AccountSource } from '../../integrations/accountSource';
 import type { SyncHooks } from '../../integrations/types';
+import { fistfulSink } from '../../sinks/fistful/accountSink';
 import { isSentToFistful, sendAccountWithProgress } from '../fistfulUploads/sendStep';
 import { sendChangedAccounts } from '../migration/followMonarch';
 import { shareSyncOutcome, type SyncProblem } from '../syncReport';
@@ -28,6 +30,7 @@ import {
   type ClosingAccount,
   type ClosurePlan,
 } from './accountClosure';
+import { holdAccount } from './accountHolder';
 import { createMonarchAccountsLoader } from './accountMappingResolver';
 import { prepareAccountForSync, syncAccount, type PreparedAccount } from './syncOrchestrator';
 
@@ -59,6 +62,8 @@ interface MultiAccountSyncParams {
     uiExtensions?: { showSkippedAccounts?: boolean };
   };
   hooks: unknown;
+  /** Where the accounts come from. Institutions without one still load through `hooks`. */
+  source?: AccountSource | null;
   api: unknown;
   accounts: AccountToSync[];
   /** Sync every account again from this day (`YYYY-MM-DD`) instead of from its last sync */
@@ -86,6 +91,7 @@ async function prepareTasks(
     integrationId,
     manifest,
     hooks,
+    source,
     api,
     accounts,
     startDate,
@@ -111,6 +117,7 @@ async function prepareTasks(
       integrationId,
       manifest,
       hooks,
+      source,
       api,
       account,
       accountDisplayName,
@@ -168,6 +175,7 @@ async function runTasks(
     integrationId,
     manifest,
     hooks,
+    source,
     api,
     closures,
     askedAboutFistful,
@@ -202,7 +210,7 @@ async function runTasks(
   );
 
   const { bankFacts } = hooks as SyncHooks;
-  const sendsToFistful = isSentToFistful(bankFacts);
+  const sendsToFistful = isSentToFistful(source ?? bankFacts);
   const closeOutcomes: CloseOutcome[] = [];
   for (const { accountId, accountDisplayName, prepared, closing } of tasks) {
     if (progressDialog.isCancelled()) {
@@ -211,6 +219,14 @@ async function runTasks(
     }
 
     if (prepared) {
+      const monarchId = prepared.monarchAccount?.id as string | undefined;
+      const holder =
+        source &&
+        holdAccount(
+          source.open(api as never, { accountId, displayName: accountDisplayName, known: prepared.account }),
+          sendsToFistful ? [fistfulSink] : [],
+          monarchId,
+        );
       const outcome = await syncAccount({
         integrationId,
         manifest,
@@ -224,20 +240,25 @@ async function runTasks(
         firstSync: prepared.firstSync,
         finalSync: closing !== undefined,
         sendsToFistful,
+        load: holder ? holder.loadFor : null,
         progressDialog,
         finalize: false,
       } as Parameters<typeof syncAccount>[0]);
       debugLog(`[${integrationId}] Sync result for ${accountDisplayName}:`, outcome);
       details.transactions += outcome.uploadedCount;
       // Whatever became of the sync to Monarch, and without any effect on it
-      if (bankFacts && sendsToFistful && !progressDialog.isCancelled()) {
+      if (holder && !progressDialog.isCancelled()) {
+        await holder.sendToSinks((step, status, message) =>
+          progressDialog.updateStepStatus(accountId, step, status, message),
+        );
+      } else if (bankFacts && sendsToFistful && !progressDialog.isCancelled()) {
         await sendAccountWithProgress(
           bankFacts,
           api,
           { ...prepared.account, accountId },
           accountDisplayName,
           progressDialog.updateStepStatus,
-          prepared.monarchAccount?.id as string | undefined,
+          monarchId,
         );
       }
 
@@ -297,6 +318,7 @@ export async function syncAccountsTogether({
   integrationId,
   manifest,
   hooks,
+  source,
   api,
   accounts,
   startDate,
@@ -314,6 +336,7 @@ export async function syncAccountsTogether({
     integrationId,
     manifest,
     hooks,
+    source,
     api,
     accounts,
     startDate,

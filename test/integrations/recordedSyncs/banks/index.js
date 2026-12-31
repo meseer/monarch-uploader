@@ -34,7 +34,6 @@ export const ALREADY_ASKED = {
   ],
   ia: [['Transaction/TelechargerExcel (2)'], ['Transaction/TelechargerExcel (2)']],
   questrade: [[], ['brokerage-accounts-balances/historical-balance (2)', 'orders (2)']],
-  rogersbank: [[], ['transactions (2)']],
   tdwebbroker: [[], ['v2/accountsV2/activity/search-requests api-id-cad, dated (2)']],
   'wealthsimple-cash': [[], ['FetchIdentityHistoricalFinancials (2)']],
   'wealthsimple-investment': [[], ['FetchIdentityHistoricalFinancials (2)']],

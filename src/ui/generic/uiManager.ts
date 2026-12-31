@@ -36,6 +36,7 @@ import { findTarget, insertElement, type InjectionTarget } from './injection';
 import { addStylesheet, ensureLayoutStyles } from './layoutStyles';
 import { areAllAccountsClosed, planClosures, type ClosurePlan } from '../../services/common/accountClosure';
 import { showDatePickerPromise } from '../components/datePicker';
+import type { AccountSource } from '../../integrations/accountSource';
 import type {
   AccountClosurePolicy,
   AccountGroup,
@@ -111,6 +112,7 @@ interface RegistryEntry {
   injectionPoint: InjectionPoint;
   api: ApiClient;
   syncHooks: SyncHooks;
+  source?: AccountSource | null;
   auth?: { onStatusChange?: (listener: () => void) => () => void; checkStatus?: () => Record<string, unknown> } | null;
   [key: string]: unknown;
 }
@@ -693,7 +695,7 @@ async function handleUploadClick(
   registryEntry: RegistryEntry,
   { startDate, group }: { startDate?: string; group?: AccountGroup } = {},
 ): Promise<void> {
-  const { manifest, api, syncHooks } = registryEntry;
+  const { manifest, api, syncHooks, source } = registryEntry;
   const { refreshAccountsOnUpload } = manifest.uiExtensions ?? {};
   const state = getUIState(manifest.id);
   const logPrefix = `[${manifest.displayName}]`;
@@ -770,6 +772,7 @@ async function handleUploadClick(
       integrationId: manifest.id,
       manifest,
       hooks: syncHooks,
+      source,
       api,
       startDate,
       closures,

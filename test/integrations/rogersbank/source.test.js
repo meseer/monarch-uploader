@@ -1,5 +1,5 @@
 import { webcrypto } from 'node:crypto';
-import bankFacts from '../../../../../src/integrations/rogersbank/sinks/fistful/bankFacts';
+import source from '../../../src/integrations/rogersbank/source/accountSource';
 
 const activity = (over = {}) => ({
   date: '2026-03-02',
@@ -14,7 +14,7 @@ const activity = (over = {}) => ({
   ...over,
 });
 
-describe('Rogers Bank for Fistful', () => {
+describe('Rogers Bank as a source', () => {
   let answers;
   let api;
 
@@ -30,13 +30,18 @@ describe('Rogers Bank for Fistful', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  const open = () => source.open(api, { accountId: '9', displayName: 'Red', known: {} });
+  const load = (from) => open().load(from, { onProgress: () => {} });
+  /** Everything from this month on */
+  const read = async (month) => (await load(`${month}-01`)).toFacts(`${month}-01`);
+
   const readOne = async (over) => {
     answers = [{ transactions: [activity(over)], truncated: false }];
-    return (await bankFacts.read(api, '9', '2026-02')).transactions[0];
+    return (await read('2026-02')).transactions[0];
   };
 
   it('describes the card', async () => {
-    expect(await bankFacts.describeAccount(api, '9', 'Red')).toEqual({
+    expect(await open().describe()).toEqual({
       institution: 'rogersbank',
       number: '9',
       name: 'Red',
@@ -46,12 +51,9 @@ describe('Rogers Bank for Fistful', () => {
     });
   });
 
-  it('reads whole months, or everything since the account was opened', async () => {
-    expect(await bankFacts.read(api, '9', '2026-02')).toMatchObject({ from: '2026-02', complete: true });
+  it('reads whole months', async () => {
+    expect(await read('2026-02')).toMatchObject({ from: '2026-02', complete: true });
     expect(api.getTransactions).toHaveBeenLastCalledWith('9', '2026-02-01', '2026-03-31');
-    answers = [{ transactions: [], truncated: false }];
-    expect(await bankFacts.read(api, '9')).toMatchObject({ from: '2024-05' });
-    expect(api.getTransactions).toHaveBeenLastCalledWith('9', '2024-05-01', '2026-03-31');
   });
 
   it('says what the bank says, with money spent as minus', async () => {
@@ -110,7 +112,7 @@ describe('Rogers Bank for Fistful', () => {
   });
 
   it('sends what is owed as minus, with the limit', async () => {
-    expect((await bankFacts.read(api, '9', '2026-03')).balances).toEqual([
+    expect((await read('2026-03')).balances).toEqual([
       {
         what: 'balances',
         period: '2026-03-15',
@@ -128,15 +130,26 @@ describe('Rogers Bank for Fistful', () => {
       },
       { transactions: [activity({ referenceNumber: 'b' }), activity({ referenceNumber: 'a' })], truncated: false },
     ];
-    const { transactions, complete } = await bankFacts.read(api, '9', '2026-01');
+    const { transactions, complete } = await read('2026-01');
     expect(transactions.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
     expect(complete).toBe(true);
     expect(api.getTransactions).toHaveBeenLastCalledWith('9', '2026-01-01', '2026-03-02');
   });
 
+  it('asks for no more once the user cancels', async () => {
+    const cancel = new AbortController();
+    api.getTransactions.mockImplementation(async () => {
+      cancel.abort();
+      return { transactions: [activity({ date: '2026-03-03' }), activity()], truncated: true };
+    });
+    const data = await open().load('2026-01-01', { onProgress: () => {}, signal: cancel.signal });
+    expect(() => data.rows('2026-01-01')).toThrow('Cancelled');
+    expect(api.getTransactions).toHaveBeenCalledTimes(1);
+  });
+
   it('says so when one day alone is more than the bank gives', async () => {
     answers = [{ transactions: [activity()], truncated: true }];
-    expect((await bankFacts.read(api, '9', '2026-01')).complete).toBe(false);
+    expect((await read('2026-01')).complete).toBe(false);
   });
 
   it('reads rows that say little', async () => {
@@ -158,8 +171,8 @@ describe('Rogers Bank for Fistful', () => {
         truncated: false,
       },
     ];
-    const { from, transactions, balances, skipped } = await bankFacts.read(api, '9');
-    expect(from).toBe('2013-01');
+    const { from, transactions, balances, skipped } = await read('2026-01');
+    expect(from).toBe('2026-01');
     expect(transactions.map(({ raw: _raw, id: _id, matchKeys: _keys, ...row }) => row)).toEqual([
       {
         idFrom: 'made',
@@ -188,8 +201,77 @@ describe('Rogers Bank for Fistful', () => {
 
   it('reports a row without an amount, and reads the others', async () => {
     answers = [{ transactions: [activity(), activity({ amount: {} })], truncated: false }];
-    const { transactions, skipped } = await bankFacts.read(api, '9', '2026-03');
+    const { transactions, skipped } = await read('2026-03');
     expect(transactions).toHaveLength(1);
     expect(skipped).toEqual([{ date: '2026-03-02', description: 'CAFE', reason: expect.any(String) }]);
+  });
+
+  describe('one load for every sink', () => {
+    const DAY = '2026-03-02';
+    const list = [
+      // 1 AM Eastern on the 3rd is still the 2nd in Vancouver, so its local day is an earlier one
+      activity({
+        date: '2026-03-03',
+        activityStatus: 'PENDING',
+        referenceNumber: undefined,
+        activityId: btoa('DT|2026-03-03T01:00:00-05:00'),
+      }),
+      activity({ date: '2026-03-02', referenceNumber: 'c' }),
+      activity({ date: undefined, referenceNumber: 'no-day' }),
+      activity({ date: '2026-03-01', referenceNumber: 'b' }),
+      activity({ date: '2026-02-01', referenceNumber: 'a' }),
+    ];
+    beforeEach(() => {
+      api.getTransactions.mockImplementation(async (_id, from) => ({
+        transactions: list.filter(({ date }) => !date || date >= from),
+        truncated: false,
+      }));
+    });
+
+    it('gives the same rows as a load from that day', async () => {
+      const wide = (await load('2026-01-01')).rows(DAY);
+      expect(wide).toEqual((await load(DAY)).rows(DAY));
+      expect(wide.settled.map(({ referenceNumber }) => referenceNumber)).toEqual(['no-day', 'c']);
+      expect(wide).toMatchObject({ pending: [{ referenceNumber: undefined }], sourceDataComplete: true });
+      expect(wide.metadata.settled).toBe(wide.settled);
+    });
+
+    it('asks once for each thing, and has the balance and the limit too', async () => {
+      const reader = open();
+      await reader.describe();
+      const data = await reader.load('2026-01-01', { onProgress: () => {} });
+      data.rows(DAY);
+      await data.toFacts('2026-01-01');
+      expect([data.balance(), data.creditLimit()]).toEqual([50.5, 1000]);
+      expect(api.getAccountDetails).toHaveBeenCalledTimes(1);
+      expect(api.getTransactions).toHaveBeenCalledTimes(1);
+    });
+
+    it('has the one part when the other could not be loaded', async () => {
+      api.getTransactions.mockRejectedValueOnce(new Error('list down'));
+      const withoutRows = await load(DAY);
+      expect(withoutRows.balance()).toBe(50.5);
+      expect(() => withoutRows.rows(DAY)).toThrow('list down');
+      await expect(withoutRows.toFacts(DAY)).rejects.toThrow('list down');
+
+      api.getAccountDetails.mockRejectedValue(new Error('details down'));
+      const withoutDetails = await load(DAY);
+      expect(withoutDetails.rows(DAY).settled).toHaveLength(2);
+      expect(() => withoutDetails.balance()).toThrow('details down');
+      expect(() => withoutDetails.creditLimit()).toThrow('details down');
+    });
+  });
+
+  describe('suggestStartDate', () => {
+    it('is the day the account was opened, when Rogers says so', async () => {
+      await expect(source.suggestStartDate(api, '9')).resolves.toEqual({
+        date: '2024-05-06',
+        description: 'Account open date',
+      });
+      api.getAccountDetails.mockResolvedValueOnce({ openedDate: null });
+      await expect(source.suggestStartDate(api, '9')).resolves.toBeNull();
+      api.getAccountDetails.mockRejectedValueOnce(new Error('down'));
+      await expect(source.suggestStartDate(api, '9')).resolves.toBeNull();
+    });
   });
 });

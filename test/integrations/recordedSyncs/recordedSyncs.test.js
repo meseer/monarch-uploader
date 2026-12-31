@@ -91,7 +91,7 @@ const createDialog = (steps) => ({
   showSummary: vi.fn(),
 });
 
-async function syncOn(day, world, { manifest, syncHooks }, accountId) {
+async function syncOn(day, world, { manifest, syncHooks, source }, accountId) {
   world.startDay(day);
   const accounts = await world.api.getAccountsSummary();
   // Listing the accounts comes before the sync
@@ -101,6 +101,7 @@ async function syncOn(day, world, { manifest, syncHooks }, accountId) {
     integrationId: manifest.id,
     manifest,
     hooks: syncHooks,
+    source,
     api: world.api,
     accounts: accounts
       .filter((account) => account.accountId === accountId)

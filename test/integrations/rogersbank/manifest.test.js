@@ -71,7 +71,7 @@ describe('Rogers Bank manifest', () => {
     expect(rogersbank.injectionPoint).toBe(injectionPoint);
     expect(typeof rogersbank.createApi).toBe('function');
     expect(typeof rogersbank.createAuth).toBe('function');
-    expect(typeof rogersbank.syncHooks.fetchTransactions).toBe('function');
+    expect(typeof rogersbank.source.open).toBe('function');
   });
 });
 

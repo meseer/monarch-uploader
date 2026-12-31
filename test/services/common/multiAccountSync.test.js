@@ -68,11 +68,12 @@ function mockDialog() {
   return dialog;
 }
 
-const run = (accounts, closures, hooks = {}) =>
+const run = (accounts, closures, hooks = {}, source = undefined) =>
   syncAccountsTogether({
     integrationId: 'test',
     manifest,
     hooks,
+    source,
     api: {},
     accounts,
     closures,
@@ -107,6 +108,20 @@ describe('syncAccountsTogether', () => {
       await run(accountsToSync('a', 'b'), undefined, { bankFacts });
       expect(sent()).toEqual(['a', 'b']);
       expect(syncAccount.mock.calls.every(([params]) => params.sendsToFistful)).toBe(true);
+    });
+
+    it('come from what was loaded for Monarch when the institution has a source', async () => {
+      const load = vi.fn(async () => ({ toFacts: async () => 'facts' }));
+      const source = { open: vi.fn(() => ({ load })) };
+      const start = () => run(accountsToSync('a'), undefined, {}, source);
+      syncAccount.mockImplementationOnce(async (params) => {
+        await params.load('2026-03-01', { onProgress: () => {} });
+        return { success: true, message: 'ok', uploadedCount: 0 };
+      });
+      await start();
+      expect(source.open.mock.calls[0][1]).toMatchObject({ accountId: 'a' });
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(sent()).toEqual([]);
     });
 
     it('stay where they are when it is off, or the sync was cancelled', async () => {

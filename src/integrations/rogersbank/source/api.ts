@@ -15,7 +15,6 @@
 
 import { debugLog } from '../../../core/utils';
 import { parseJsonBody } from '../../../core/httpResponse';
-import { readOnce } from '../../../core/readCache';
 import { getRogersBankCredentials, checkRogersBankAuth, describeEndpoint, ROGERS_API_HOST } from './credentialCapture';
 import { readAccountNameFromPage } from './accountName';
 import type { RogersRawTransaction } from './transactions';
@@ -64,7 +63,6 @@ export interface RogersBankApi {
   checkConnection(): Promise<void>;
   getAccountDetails(accountId: string): Promise<RogersAccountDetails>;
   getBalance(accountId: string): Promise<{ currentBalance: number }>;
-  getCreditLimit(accountId: string): Promise<number | null>;
   getTransactions(accountId: string, fromDate: string, toDate: string): Promise<RogersActivityResult>;
 }
 
@@ -165,10 +163,6 @@ export function createApi(): RogersBankApi {
     return { balance, creditLimit, openedDate };
   }
 
-  /** The balance and the credit limit are in one response */
-  const readAccountDetails = (accountId: string) =>
-    readOnce(`rogersbank-details:${accountId}`, () => getAccountDetails(accountId));
-
   return {
     /** The account this login covers, named as the page shows it */
     async getAccountsSummary(): Promise<RogersAccountSummary[]> {
@@ -186,46 +180,27 @@ export function createApi(): RogersBankApi {
       }
     },
 
-    getAccountDetails: readAccountDetails,
+    getAccountDetails,
 
     async getBalance(accountId: string): Promise<{ currentBalance: number }> {
-      const details = await readAccountDetails(accountId);
+      const details = await getAccountDetails(accountId);
       return { currentBalance: details.balance };
     },
 
-    async getCreditLimit(accountId: string): Promise<number | null> {
-      const details = await readAccountDetails(accountId);
-      return details.creditLimit;
-    },
-
     async getTransactions(accountId: string, fromDate: string, toDate: string): Promise<RogersActivityResult> {
-      const cached = await readOnce(
-        `rogersbank-transactions:${accountId}:${toDate}`,
-        async () => {
-          const query = `?limit=0&offset=${ACTIVITY_PAGES}&fromDate=${fromDate}&toDate=${toDate}`;
-          const data = await rogersGet<{
-            activitySummary?: { totalCount?: number; activities?: RogersRawTransaction[] };
-          }>(accountId, `/transactions${query}`);
+      const query = `?limit=0&offset=${ACTIVITY_PAGES}&fromDate=${fromDate}&toDate=${toDate}`;
+      const data = await rogersGet<{
+        activitySummary?: { totalCount?: number; activities?: RogersRawTransaction[] };
+      }>(accountId, `/transactions${query}`);
 
-          if (!data.activitySummary) {
-            throw new Error('Invalid Rogers Bank response: missing activitySummary');
-          }
+      if (!data.activitySummary) {
+        throw new Error('Invalid Rogers Bank response: missing activitySummary');
+      }
 
-          const totalCount = data.activitySummary.totalCount || 0;
-          const transactions = data.activitySummary.activities || [];
-          debugLog(`[rogersbank] ${transactions.length} activities returned (totalCount: ${totalCount})`);
-
-          return {
-            fromDate,
-            result: { transactions, totalCount, truncated: totalCount >= MAX_ACTIVITIES },
-          };
-        },
-        (earlier) => !earlier.result.truncated && earlier.fromDate <= fromDate,
-      );
-
-      if (cached.fromDate === fromDate) return cached.result;
-      const transactions = cached.result.transactions.filter(({ date }) => !date || date >= fromDate);
-      return { transactions, totalCount: transactions.length, truncated: false };
+      const totalCount = data.activitySummary.totalCount || 0;
+      const transactions = data.activitySummary.activities || [];
+      debugLog(`[rogersbank] ${transactions.length} activities returned (totalCount: ${totalCount})`);
+      return { transactions, totalCount, truncated: totalCount >= MAX_ACTIVITIES };
     },
   };
 }

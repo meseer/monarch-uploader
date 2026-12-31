@@ -901,6 +901,8 @@ export default syncHooks;
 
 ### 6.5 Describe the same data without Monarch
 
+> New institutions load an account once for every sink ([ADR-021](../decisions/021-load-once-and-give-to-every-sink.md)): write an `AccountSource` (`src/integrations/accountSource.ts`) in `source/accountSource.ts`, and export it as `source` from `index.ts`. It replaces `fetchTransactions`, `suggestStartDate` and `bankFacts` in `syncHooks`. Rogers Bank is the example. What follows describes the institutions that have not moved yet.
+
 Write a `BankFactsReader` in `sinks/fistful/bankFacts.ts` and set it as `bankFacts` in `syncHooks`. `describeAccount()` says what the account is, and `read(api, accountId, from)` returns every transaction since the first of a month as the institution has it: money in is plus, no Monarch category, and a row that can't be read goes into `skipped`. Shared helpers are in `src/services/fistfulUploads/bankFacts.ts`, and the MBNA one is a short example. To leave the institution out on purpose, set `bankFacts: null`.
 
 ### ✅ Milestone 6 validation

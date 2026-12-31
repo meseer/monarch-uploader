@@ -12,6 +12,7 @@
  * @module core/integrationRegistry
  */
 
+import type { AccountSource } from '../integrations/accountSource';
 import { debugLog } from './logger';
 import { isHostnameMatch } from './domainMatch';
 import type {
@@ -35,6 +36,7 @@ interface RegisteredIntegration {
   injectionPoint: IntegrationInjectionPoint;
   monarchMapper: IntegrationMonarchMapper | null;
   syncHooks: SyncHooks | null;
+  source: AccountSource | null;
 }
 
 /**
@@ -56,6 +58,7 @@ export function registerIntegration({
   injectionPoint,
   monarchMapper = null,
   syncHooks = null,
+  source = null,
 }: {
   manifest: IntegrationManifest;
   api: IntegrationApi;
@@ -64,6 +67,7 @@ export function registerIntegration({
   injectionPoint: IntegrationInjectionPoint;
   monarchMapper?: IntegrationMonarchMapper | null;
   syncHooks?: SyncHooks | null;
+  source?: AccountSource | null;
 }): boolean {
   if (!manifest || !manifest.id) {
     debugLog('[integrationRegistry] Cannot register integration: missing manifest or manifest.id');
@@ -82,6 +86,7 @@ export function registerIntegration({
     injectionPoint,
     monarchMapper,
     syncHooks,
+    source,
   });
 
   debugLog(`[integrationRegistry] Registered integration: ${manifest.id} (${manifest.displayName})`);

@@ -5,7 +5,6 @@
  * own fetch, with the same headers the bank page sends.
  */
 
-import { withReadCache } from '../../../src/core/readCache';
 import { createApi } from '../../../src/integrations/rogersbank/source/api';
 import {
   clearRogersBankCredentials,
@@ -100,21 +99,6 @@ describe('Rogers Bank API', () => {
   });
 
   describe('getAccountDetails', () => {
-    test('is requested once per sync for the credit limit and the balance', async () => {
-      const apiFetch = connect();
-      apiFetch.mockResolvedValue(
-        jsonResponse({
-          statusCode: '200',
-          accountDetail: { currentBalance: { value: '100' }, creditLimit: { value: '5000' } },
-        }),
-      );
-      await withReadCache(async () => {
-        expect(await api.getCreditLimit(ACCOUNT_ID)).toBe(5000);
-        expect(await api.getBalance(ACCOUNT_ID)).toEqual({ currentBalance: 100 });
-      });
-      expect(apiFetch).toHaveBeenCalledTimes(1);
-    });
-
     test('sends the bank page headers to the account details endpoint', async () => {
       const apiFetch = connect();
       apiFetch.mockResolvedValue(
@@ -215,8 +199,8 @@ describe('Rogers Bank API', () => {
     });
   });
 
-  describe('getBalance and getCreditLimit', () => {
-    test('read the account details', async () => {
+  describe('getBalance', () => {
+    test('reads the account details', async () => {
       connect().mockResolvedValue(
         jsonResponse({
           statusCode: '200',
@@ -225,7 +209,6 @@ describe('Rogers Bank API', () => {
       );
 
       await expect(api.getBalance(ACCOUNT_ID)).resolves.toEqual({ currentBalance: -25.5 });
-      await expect(api.getCreditLimit(ACCOUNT_ID)).resolves.toBe(3000);
     });
   });
 
@@ -274,42 +257,6 @@ describe('Rogers Bank API', () => {
       connect().mockResolvedValue({ ok: true, status: 200, text: vi.fn().mockResolvedValue('<html>') });
 
       await expect(api.getTransactions(ACCOUNT_ID, '2026-01-01', '2026-01-31')).rejects.toThrow('Rogers Bank API');
-    });
-
-    test('shares account details and non-truncated transactions within a sync', async () => {
-      const apiFetch = connect();
-      const activities = [
-        { referenceNumber: 'R2', date: '2026-01-20' },
-        { referenceNumber: 'R1', date: '2026-01-05' },
-      ];
-      apiFetch.mockImplementation(async (url) => {
-        if (url.includes('/detail')) {
-          return jsonResponse({
-            statusCode: '200',
-            accountDetail: { currentBalance: { value: '10' }, creditLimit: { value: 5000 } },
-          });
-        }
-        return jsonResponse({ activitySummary: { totalCount: 2, activities } });
-      });
-
-      await withReadCache(async () => {
-        await api.getBalance(ACCOUNT_ID);
-        await api.getAccountDetails(ACCOUNT_ID);
-        expect(await api.getTransactions(ACCOUNT_ID, '2026-01-01', '2026-01-31')).toEqual({
-          transactions: activities,
-          totalCount: 2,
-          truncated: false,
-        });
-        expect(await api.getTransactions(ACCOUNT_ID, '2026-01-10', '2026-01-31')).toEqual({
-          transactions: [{ referenceNumber: 'R2', date: '2026-01-20' }],
-          totalCount: 1,
-          truncated: false,
-        });
-      });
-
-      const urls = apiFetch.mock.calls.map(([url]) => url);
-      expect(urls.filter((u) => u.includes('/detail'))).toHaveLength(1);
-      expect(urls.filter((u) => u.includes('/transactions'))).toHaveLength(1);
     });
   });
 });

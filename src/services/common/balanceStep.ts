@@ -57,6 +57,7 @@ export async function executeBalanceStep({
   manifest,
   hooks,
   api,
+  reads,
   account,
   accountDisplayName,
   monarchAccountId,
@@ -92,8 +93,7 @@ export async function executeBalanceStep({
     currentBalance = history[history.length - 1]?.amount ?? null;
     balanceHistory = history.map(({ date, amount }) => ({ date, amount: applyBalanceSign(amount, invertBalance) }));
   } else {
-    const balanceData = await api.getBalance(accountId);
-    currentBalance = balanceData.currentBalance;
+    currentBalance = await reads.balance();
   }
 
   // Build balance history if reconstruction is possible.
