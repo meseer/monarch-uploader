@@ -1,9 +1,10 @@
 import { withReadCache } from '../../../src/core/readCache';
 import monarchApi from '../../../src/api/monarch';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
-import { fetchPositions, holdingsHooks } from '../../../src/integrations/wealthsimple/sinks/monarch/holdings';
+import { holdingsHooks } from '../../../src/integrations/wealthsimple/sinks/monarch/holdings';
 import accountService from '../../../src/services/common/accountService';
 import { showMonarchSecuritySelector } from '../../../src/ui/components/securitySelector';
+import { fetchPositions } from '../../../src/integrations/wealthsimple/source/holdings';
 
 vi.mock('../../../src/api/monarch', () => ({ default: { searchSecurities: vi.fn() } }));
 vi.mock('../../../src/integrations/wealthsimple/source/api', () => ({

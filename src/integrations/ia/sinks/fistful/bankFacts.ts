@@ -20,7 +20,7 @@ import {
 } from '../../../../services/fistfulUploads/bankFacts';
 import type { IaApiClient } from '../../source/api';
 import type { IaTransactionRow } from '../../source/types';
-import { classifyRow, type RowKind } from '../monarch/rowClassifier';
+import { classifyRow, type RowKind } from '../../source/rowClassifier';
 
 /** When the portal has no years to choose from */
 const FIRST_MONTH = '2000-01';

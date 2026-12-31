@@ -1,8 +1,8 @@
 import bankFacts from '../../../src/integrations/webull/sinks/fistful/bankFacts';
-import { safeFetchStatementData } from '../../../src/integrations/webull/sinks/monarch/statements';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
+import { safeFetchStatementData } from '../../../src/integrations/webull/source/statements';
 
-vi.mock('../../../src/integrations/webull/sinks/monarch/statements', async (original) => ({
+vi.mock('../../../src/integrations/webull/source/statements', async (original) => ({
   ...(await original()),
   safeFetchStatementData: vi.fn(),
 }));

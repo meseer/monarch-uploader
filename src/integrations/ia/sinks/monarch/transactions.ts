@@ -10,10 +10,10 @@
  * @module integrations/ia/sinks/monarch/transactions
  */
 
-import { generatePendingTransactionId } from '../../../../services/common/pendingReconciliation';
 import type { InvalidSourceTransaction } from '../../../types';
 import type { IaTransactionRow } from '../../source/types';
-import { classifyRow, type RowKind } from './rowClassifier';
+import { generatePendingTransactionId } from '../../../../core/transactionIds';
+import { classifyRow, type RowKind } from '../../source/rowClassifier';
 
 const ID_PREFIX = 'ia';
 

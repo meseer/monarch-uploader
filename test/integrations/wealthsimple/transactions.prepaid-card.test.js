@@ -16,11 +16,11 @@
 
 import { fetchAndProcessCashTransactions } from '../../../src/integrations/wealthsimple/sinks/monarch/transactions';
 import { applyTransactionRule } from '../../../src/integrations/wealthsimple/sinks/monarch/transactionRules';
-import { isPrepaidCardSpend } from '../../../src/integrations/wealthsimple/sinks/monarch/transactionRulesHelpers';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import monarchApi from '../../../src/api/monarch';
 import { applyWealthsimpleCategoryMapping } from '../../../src/mappers/category';
 import { showManualTransactionCategorization } from '../../../src/ui/components/categorySelector';
+import { isPrepaidCardSpend } from '../../../src/integrations/wealthsimple/source/transactions';
 
 vi.mock('../../../src/integrations/wealthsimple/source/api');
 vi.mock('../../../src/api/monarch');

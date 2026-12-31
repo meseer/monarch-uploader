@@ -14,12 +14,10 @@
  * not a stubbed digest.
  */
 
-import {
-  separateAndDeduplicateTransactions,
-  generatePendingTransactionId,
-} from '../../../src/services/common/pendingReconciliation';
+import { separateAndDeduplicateTransactions } from '../../../src/services/common/pendingReconciliation';
 import { collectOwnerAssignments } from '../../../src/services/common/cardholders';
 import { resolveNotesTransactionId } from '../../../src/core/markerTags';
+import { generatePendingTransactionId } from '../../../src/core/transactionIds';
 
 // ── Mocks ───────────────────────────────────────────────────
 

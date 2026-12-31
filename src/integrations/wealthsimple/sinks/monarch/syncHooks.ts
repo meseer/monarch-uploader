@@ -12,19 +12,10 @@ import { needsBalanceReconstruction } from '../../accountTypes';
 import { loadFeed } from '../../source/feed';
 import type { WealthsimpleClient } from '../../source/client';
 import type { ConsolidatedAccountBase } from '../../types';
-import {
-  buildBalancesFromCheckpoint,
-  buildDailyBalances,
-  getFirstSyncDate,
-  getOpeningDate,
-  loadBalanceHistory,
-  pickCheckpoint,
-  type BalancePoint,
-} from './balance';
-import { fetchPositions, holdingsHooks } from './holdings';
+import { buildBalancesFromCheckpoint, buildDailyBalances, getFirstSyncDate, pickCheckpoint } from './balance';
+import { holdingsHooks } from './holdings';
 import { isAlreadyUploaded } from './transactionIdMatching';
 import { getTransactionId } from './transactionRules';
-import type { WealthsimpleTransaction } from './transactionRulesHelpers';
 import { fetchAndProcessTransactions } from './transactions';
 import {
   filterSyncableTransactions,
@@ -32,6 +23,9 @@ import {
   type ProcessedTransaction,
 } from './transactionsHelpers';
 import { reconcileWealthsimpleFetchedPending } from './transactionsReconciliation';
+import type { WealthsimpleTransaction } from '../../source/transactions';
+import { type BalancePoint, getOpeningDate, loadBalanceHistory } from '../../source/balanceHistory';
+import { fetchPositions } from '../../source/holdings';
 
 /** The ID in notes and in Monarch's `Id` column; pending reconciliation reads it back */
 const toMonarchId = (id: string): string => `ws-tx:${id}`;

@@ -1,17 +1,16 @@
 /**
  * What only Webull's monthly PDF statements say
  *
- * @module integrations/webull/sinks/monarch/statements
+ * @module integrations/webull/source/statements
  */
 
-import { debugLog } from '../../../../core/utils';
-import type { InvalidSourceTransaction } from '../../../types';
-import type { WebullApiClient } from '../../source/api';
-import { extractPdfPages } from '../../source/pdfExtractor';
-import { consolidateMonthlyCheckpoints, parseStatementPages } from '../../source/statementParser';
-import type { WebullParsedStatement } from '../../source/types';
-import type { BalanceBaseline } from './balanceHistory';
-import { buildStatementActivityRows, type WebullSettledRow } from './transactions';
+import { debugLog } from '../../../core/utils';
+import type { InvalidSourceTransaction } from '../../types';
+import type { WebullApiClient } from './api';
+import { extractPdfPages } from './pdfExtractor';
+import { consolidateMonthlyCheckpoints, parseStatementPages } from './statementParser';
+import type { BalanceBaseline, WebullParsedStatement } from './types';
+import { buildStatementActivityRows, type WebullSettledRow } from './activityRows';
 
 interface StatementSyncData {
   rows: WebullSettledRow[];

@@ -4,10 +4,9 @@ import {
   buildBalancesFromCheckpoint,
   buildDailyBalances,
   getFirstSyncDate,
-  getOpeningDate,
-  loadBalanceHistory,
   pickCheckpoint,
 } from '../../../src/integrations/wealthsimple/sinks/monarch/balance';
+import { getOpeningDate, loadBalanceHistory } from '../../../src/integrations/wealthsimple/source/balanceHistory';
 
 vi.mock('../../../src/integrations/wealthsimple/source/api', () => ({ default: { fetchBalanceHistory: vi.fn() } }));
 

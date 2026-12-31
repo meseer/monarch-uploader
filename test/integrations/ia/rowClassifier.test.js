@@ -1,4 +1,4 @@
-import { classifyRow, isFundRow } from '../../../src/integrations/ia/sinks/monarch/rowClassifier';
+import { classifyRow, isFundRow } from '../../../src/integrations/ia/source/rowClassifier';
 
 const cash = (typeLabel, amount = 100) => ({
   date: '2025-01-15',

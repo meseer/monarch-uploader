@@ -16,16 +16,11 @@
  */
 
 import { formatDaysBeforeDate } from '../../../../core/utils';
-import type { WebullSettledRow } from './transactions';
+import type { WebullSettledRow } from '../../source/activityRows';
+import type { BalanceBaseline } from '../../source/types';
 
 /** Net external cash flow into (+) or out of (-) the account on a calendar day. */
 export interface CashFlow {
-  date: string;
-  amount: number;
-}
-
-/** A real balance as of end of `date` (previous sync baseline or monthly statement checkpoint). */
-export interface BalanceBaseline {
   date: string;
   amount: number;
 }

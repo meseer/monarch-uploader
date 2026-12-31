@@ -11,13 +11,8 @@
 
 import { getForeignCurrencyTag } from '../../../../core/currency';
 import type { QuestradeActivity, QuestradeOrder } from '../../source/types';
-import {
-  applyTransactionRule,
-  cleanString,
-  getTransactionAmount,
-  getTransactionDate,
-  getTransactionId,
-} from './transactionRules';
+import { applyTransactionRule, getTransactionAmount, getTransactionDate, getTransactionId } from './transactionRules';
+import { cleanString } from '../../source/text';
 
 /** One transaction to upload, from either source. */
 export type QuestradeSourceTransaction =

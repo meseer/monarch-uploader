@@ -17,9 +17,9 @@ import {
   cashPosition,
   fetchWebullPositions,
   holdingsHooks,
-  normalizePosition,
   resolveWebullSecurity,
 } from '../../../src/integrations/webull/sinks/monarch/holdings';
+import { normalizePosition } from '../../../src/integrations/webull/source/positions';
 
 describe('webull holdings', () => {
   beforeEach(() => {

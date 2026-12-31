@@ -19,8 +19,7 @@ import {
   type TransactionKind,
 } from '../../../../services/fistfulUploads/bankFacts';
 import type { RogersAccountDetails, RogersBankApi } from '../../source/api';
-import { separateActivities, type RogersRawTransaction } from '../../source/transactions';
-import { getPendingIdFields } from '../monarch/transactions';
+import { getPendingIdFields, type RogersRawTransaction, separateActivities } from '../../source/transactions';
 
 /** When Rogers does not say when the account was opened. Rogers Bank opened in 2013. */
 const FIRST_MONTH = '2013-01';

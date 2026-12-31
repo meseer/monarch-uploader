@@ -5,7 +5,6 @@
 import syncHooks from '../../../src/integrations/rogersbank/sinks/monarch/syncHooks';
 import {
   getSettledDedupKey,
-  getPendingIdFields,
   getSettledAmount,
   buildTransactionNotes,
   buildSettledNotes,
@@ -29,6 +28,7 @@ vi.mock('../../../src/integrations/rogersbank/sinks/monarch/categories', () => (
 
 import toast from '../../../src/ui/toast';
 import { resolveRogersCategories } from '../../../src/integrations/rogersbank/sinks/monarch/categories';
+import { getPendingIdFields } from '../../../src/integrations/rogersbank/source/transactions';
 
 const settled = (referenceNumber, date, value) => ({
   referenceNumber,

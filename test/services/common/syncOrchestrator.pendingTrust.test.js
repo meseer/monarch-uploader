@@ -120,9 +120,9 @@ import monarchApi from '../../../src/api/monarch';
 import {
   fetchMonarchPendingTransactions,
   reconcileFetchedPendingTransactions,
-  generatePendingTransactionId,
 } from '../../../src/services/common/pendingReconciliation';
 import * as cryptoModule from 'crypto';
+import { generatePendingTransactionId } from '../../../src/core/transactionIds';
 
 beforeAll(() => {
   if (typeof globalThis.crypto === 'undefined' || !globalThis.crypto.subtle) {

@@ -1,13 +1,12 @@
 import {
   fetchActivities,
-  generateDateChunks,
-  isPendingActivity,
   mapActivityToCategory,
   processActivity,
   sanitizeInvestmentVehicleName,
 } from '../../../src/integrations/canadalife/sinks/monarch/transactions';
 import { CanadaLifeTokenExpiredError } from '../../../src/integrations/canadalife/source/errors';
 import { PENDING_ACTIVITY, buildActivities } from './fixtures';
+import { generateDateChunks, isPendingActivity } from '../../../src/integrations/canadalife/source/activities';
 
 const [ACTIVITY] = buildActivities();
 

@@ -24,10 +24,10 @@ import type { TdApiClient } from '../../source/api';
 import { typeLabelFor } from '../../source/accounts';
 import { addDays, earliestActivityDate, tdDate } from '../../source/dates';
 import type { TdAccount, TdOpenOrder } from '../../source/types';
-import { buildActivityRows, isSecurityTransfer, securityOf, type TdActivityRow } from '../monarch/activity';
-import { trendPointValue } from '../monarch/balanceHistory';
-import { normalizePosition } from '../monarch/holdings';
-import { normalizeOpenOrders, type TdPendingOrder } from '../monarch/pendingOrders';
+import { buildActivityRows, isSecurityTransfer, securityOf, type TdActivityRow } from '../../source/activityRows';
+import { trendPointValue } from '../../source/balanceTrend';
+import { normalizePosition } from '../../source/positions';
+import { normalizeOpenOrders, type TdPendingOrder } from '../../source/openOrders';
 
 const PLANS = ['tfsa', 'rrsp', 'resp', 'fhsa', 'rrif', 'lira'];
 

@@ -22,10 +22,10 @@
 
 import { debugLog } from '../../../../core/utils';
 import accountService from '../../../../services/common/accountService';
-import { generatePendingTransactionId } from '../../../../services/common/pendingReconciliation';
 import { getTransactionIdsFromArray } from '../../../../utils/transactionStorage';
-import { extractUtcTimestamp, toSourceDate } from '../../source/transactionValidation';
+import { extractUtcTimestamp, shiftDate, toSourceDate } from '../../source/transactionValidation';
 import manifest from '../../manifest';
+import { generatePendingTransactionId } from '../../../../core/transactionIds';
 
 /** Day offsets tried, in order of preference: own date first. */
 const CANDIDATE_DAY_OFFSETS = [0, -1, 1];
@@ -88,19 +88,6 @@ function buildIdFields(tx: Record<string, unknown>, matchDate: string | null): s
  */
 export function getPendingIdFields(tx: Record<string, unknown>): string[] {
   return buildIdFields(tx, getMatchDate(tx));
-}
-
-/**
- * Shift a `YYYY-MM-DD` date by whole days.
- *
- * @param date - Date to shift
- * @param days - Days to add (negative to subtract)
- * @returns Shifted date
- */
-export function shiftDate(date: string, days: number): string {
-  const shifted = new Date(`${date}T00:00:00Z`);
-  shifted.setUTCDate(shifted.getUTCDate() + days);
-  return shifted.toISOString().slice(0, 10);
 }
 
 /**

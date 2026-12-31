@@ -3,7 +3,6 @@
  */
 
 import {
-  cleanString,
   formatNumber,
   formatAmount,
   getTransactionId,
@@ -15,6 +14,7 @@ import {
   getTransactionDate,
   QUESTRADE_TRANSACTION_RULES,
 } from '../../../src/integrations/questrade/sinks/monarch/transactionRules';
+import { cleanString } from '../../../src/integrations/questrade/source/text';
 
 describe('Questrade Transaction Rules', () => {
   describe('cleanString', () => {

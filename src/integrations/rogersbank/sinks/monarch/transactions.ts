@@ -38,12 +38,6 @@ export interface ProcessedRogersTransaction extends Record<string, unknown> {
   cardholderOwnerUserId?: string | null;
 }
 
-/**
- * Merchant name length used in the hash. Rogers cuts pending descriptions to
- * about 21 characters and settled ones to about 23, so both are cut to 20.
- */
-const MERCHANT_NAME_HASH_LENGTH = 20;
-
 /** Matches the foreign amount placeholder written on pending rows */
 const PENDING_FX_PLACEHOLDER = /[\d.]+ [A-Z]{3} @ pending/g;
 
@@ -116,30 +110,6 @@ export function processRogersTransactions(
 export function getSettledDedupKey(tx: Record<string, unknown>): string {
   const key = (tx.referenceNumber as string) || (tx.txHashId as string) || '';
   return key && tx.activityClassification === 'FEES' ? `${key}:fee` : key;
-}
-
-/**
- * The fields hashed into an activity's `rb-tx:` ID. They are the same for the
- * pending and settled versions of one purchase:
- * - date (pending dates are first moved to local time, see source/transactions.ts)
- * - the foreign amount and currency for a foreign purchase (the CAD amount
- *   changes with the exchange rate at settlement), otherwise the CAD amount
- * - the first 20 characters of the merchant name
- * - the merchant category code and the masked card number
- *
- * Frozen: these IDs are stored in Monarch notes and the dedup list. The
- * cardholder name must never be added.
- */
-export function getPendingIdFields(tx: RogersRawTransaction): string[] {
-  const hasForeignAmount = Boolean(tx.foreign?.originalAmount?.value);
-  return [
-    tx.date || '',
-    String(hasForeignAmount ? tx.foreign?.originalAmount?.value || '' : tx.amount?.value || ''),
-    hasForeignAmount ? tx.foreign?.originalAmount?.currency || '' : tx.amount?.currency || '',
-    (tx.merchant?.name || '').substring(0, MERCHANT_NAME_HASH_LENGTH),
-    tx.merchant?.categoryCode || '',
-    tx.cardNumber || '',
-  ];
 }
 
 /** Monarch amount of a settled activity: Rogers charges are positive, Monarch's negative */

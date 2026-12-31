@@ -1,14 +1,12 @@
 import monarchApi from '../../../src/api/monarch';
-import {
-  generatePendingTransactionId,
-  reconcileFetchedPendingTransactions,
-} from '../../../src/services/common/pendingReconciliation';
+import { reconcileFetchedPendingTransactions } from '../../../src/services/common/pendingReconciliation';
 import { resolveMatchDates } from '../../../src/integrations/pcfinancial/sinks/monarch/pendingMatching';
 import syncHooks, { getPendingIdFields } from '../../../src/integrations/pcfinancial/sinks/monarch/syncHooks';
 import {
   validatePendingTransaction,
   validateTransaction,
 } from '../../../src/integrations/pcfinancial/source/transactionValidation';
+import { generatePendingTransactionId } from '../../../src/core/transactionIds';
 
 // All IDs, codes and amounts below are invented.
 const accountId = 's1d-00000000000000000000000000000001';

@@ -13,8 +13,6 @@ import {
   formatPrettyDate,
   formatManagedOrderNotes,
   formatOptionsOrderNotes,
-  getTransactionId,
-  isPrepaidCardSpend,
   formatOriginalStatement,
   formatAftOriginalStatement,
   getAccountNameById,
@@ -29,7 +27,6 @@ import {
   extractInternalTransferAnnotation,
   extractFundsTransferAnnotation,
   getExternalBankAccountDisplayName,
-  type WealthsimpleTransaction,
   type StatusSummary,
   type FundingIntent,
   type InternalTransfer,
@@ -55,6 +52,7 @@ import {
   formatCryptoSwapNotes,
   INVESTMENT_BUY_SELL_TRANSACTION_RULES,
 } from './transactionRulesInvestment';
+import { getTransactionId, isPrepaidCardSpend, type WealthsimpleTransaction } from '../../source/transactions';
 
 export {
   formatSpendNotes,

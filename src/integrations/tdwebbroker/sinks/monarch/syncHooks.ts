@@ -6,24 +6,13 @@ import type { TdApiClient } from '../../source/api';
 import { fetchActivity } from '../../source/activity';
 import { earliestActivityDate, tdDate } from '../../source/dates';
 import type { TdAccount, TdBalanceTrendPoint } from '../../source/types';
-import {
-  buildActivityRows,
-  enrichSecuritySymbols,
-  isSecurityTransfer,
-  matchSiblingTransfers,
-  processActivityRow,
-  type ProcessedTdActivity,
-  type TdActivityRow,
-} from './activity';
+import { enrichSecuritySymbols, matchSiblingTransfers, processActivityRow, type ProcessedTdActivity } from './activity';
 import { buildTrendSeries } from './balanceHistory';
-import { fetchTdPositions, holdingsHooks, normalizePosition } from './holdings';
-import {
-  enrichActivityFromOrders,
-  normalizeOpenOrders,
-  pendingIdFields,
-  processPendingOrder,
-  type TdPendingOrder,
-} from './pendingOrders';
+import { fetchTdPositions, holdingsHooks } from './holdings';
+import { enrichActivityFromOrders, pendingIdFields, processPendingOrder } from './pendingOrders';
+import { buildActivityRows, isSecurityTransfer, type TdActivityRow } from '../../source/activityRows';
+import { normalizePosition } from '../../source/positions';
+import { normalizeOpenOrders, type TdPendingOrder } from '../../source/openOrders';
 
 /** Chart points and the rate that converts them to CAD, for balance history. */
 interface TrendMetadata {

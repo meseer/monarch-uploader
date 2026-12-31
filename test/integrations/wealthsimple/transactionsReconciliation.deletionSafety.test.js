@@ -21,7 +21,6 @@ import {
   reconcileWealthsimpleFetchedPending,
   formatTransactionIdForNotes,
 } from '../../../src/integrations/wealthsimple/sinks/monarch/transactionsReconciliation';
-import { getTransactionId } from '../../../src/integrations/wealthsimple/sinks/monarch/transactionRulesHelpers';
 
 // ── Mocks ───────────────────────────────────────────────────
 
@@ -72,6 +71,7 @@ vi.mock('../../../src/mappers/category', () => ({
 global.GM_getValue = vi.fn(() => '[]');
 
 import mockMonarchApi from '../../../src/api/monarch';
+import { getTransactionId } from '../../../src/integrations/wealthsimple/source/transactions';
 
 beforeEach(() => {
   vi.clearAllMocks();

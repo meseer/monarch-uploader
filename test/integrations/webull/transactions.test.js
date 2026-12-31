@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { processOrderRow } from '../../../src/integrations/webull/sinks/monarch/transactions';
 import {
   buildFundingRows,
   buildOrderRows,
   buildStatementActivityRows,
   epochMsToLocalDate,
-  processOrderRow,
-} from '../../../src/integrations/webull/sinks/monarch/transactions';
+} from '../../../src/integrations/webull/source/activityRows';
 
 describe('webull transactions', () => {
   it('formats epoch ms to local YYYY-MM-DD and rejects invalid timestamps', () => {

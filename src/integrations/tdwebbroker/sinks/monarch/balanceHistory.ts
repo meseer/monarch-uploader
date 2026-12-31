@@ -12,29 +12,12 @@
 
 import { tdDate } from '../../source/dates';
 import type { TdBalanceTrendPoint } from '../../source/types';
-
-/** Likely names of the point's market value, most specific first. */
-const VALUE_FIELDS = ['marketValue', 'totalMarketValue', 'endingMarketValue', 'balance', 'value', 'amount'];
+import { trendPointValue } from '../../source/balanceTrend';
 
 /** A dated balance in the account's own sign convention. */
 export interface BalancePoint {
   date: string;
   amount: number;
-}
-
-/**
- * Market value of a trend point.
- *
- * @param point - Trend point
- * @returns The value, or null when the point has none
- */
-export function trendPointValue(point: TdBalanceTrendPoint): number | null {
-  for (const field of VALUE_FIELDS) {
-    const raw = point[field];
-    const value = raw && typeof raw === 'object' ? (raw as { amount?: unknown }).amount : raw;
-    if (typeof value === 'number' && Number.isFinite(value)) return value;
-  }
-  return null;
 }
 
 /**

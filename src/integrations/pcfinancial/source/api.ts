@@ -20,6 +20,7 @@ import {
   validatePendingTransaction,
   validateTransaction,
 } from './transactionValidation';
+import type { PcFinancialPendingTransaction, PcFinancialTransaction } from './types';
 
 const BASE_URL = 'https://app.pcfinancial.ca/inet/banking/v2.0/accounts';
 const PAGE_SIZE = 20;
@@ -80,35 +81,6 @@ interface PcFinancialCardSummary {
 
 interface PcFinancialCardsResponse {
   cards?: PcFinancialCardSummary[];
-}
-
-export interface PcFinancialTransaction extends Record<string, unknown> {
-  accountId: string;
-  transactionId: string;
-  postedDate: string;
-  transactionTimestamp?: string;
-  debitCredit: 'DEBIT' | 'CREDIT';
-  currencyCode: string;
-  merchantName?: string;
-  description?: string;
-  merchantCategoryCode?: string;
-  merchantCategoryGroupCode?: string;
-  merchantCategoryGroupLabel?: string;
-  signedFinalAmount: number;
-}
-
-/**
- * A pending (authorized, not yet posted) transaction from
- * `/authorized-transactions`, normalized to the posted shape.
- *
- * `transactionId` holds the `authorizationCode`; `transactionTimestamp` and
- * `authorizedTimestamp` hold the authorization time in UTC; `postedDate` holds
- * its UTC date.
- */
-export interface PcFinancialPendingTransaction extends PcFinancialTransaction {
-  authorizationCode: string;
-  authorizedTimestamp: string;
-  isPending: true;
 }
 
 interface TransactionPage {

@@ -24,9 +24,9 @@ import {
 import { cashPosition, readHoldings, toPosition } from '../../../../services/fistfulUploads/holdings';
 import type { WebullApiClient } from '../../source/api';
 import type { WebullRawFundingTransfer, WebullRawOrderItem, WebullRawPosition } from '../../source/types';
-import { normalizePosition } from '../monarch/holdings';
-import { deduplicateStatementTransfers, safeFetchStatementData } from '../monarch/statements';
-import { buildFundingRows, buildOrderRows, type WebullSettledRow } from '../monarch/transactions';
+import { normalizePosition } from '../../source/positions';
+import { buildFundingRows, buildOrderRows, type WebullSettledRow } from '../../source/activityRows';
+import { deduplicateStatementTransfers, safeFetchStatementData } from '../../source/statements';
 
 /** Webull opened in Canada in 2024 */
 const FIRST_MONTH = '2024-01';

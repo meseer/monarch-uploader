@@ -1,15 +1,15 @@
 import bankFacts from '../../../src/integrations/wealthsimple/sinks/fistful/bankFacts';
 import { rememberAccounts } from '../../../src/integrations/wealthsimple/knownAccounts';
-import { loadBalanceHistory } from '../../../src/integrations/wealthsimple/sinks/monarch/balance';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import { loadFeed } from '../../../src/integrations/wealthsimple/source/feed';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
+import { loadBalanceHistory } from '../../../src/integrations/wealthsimple/source/balanceHistory';
 
 vi.mock('../../../src/integrations/wealthsimple/source/feed', () => ({ loadFeed: vi.fn() }));
 vi.mock('../../../src/integrations/wealthsimple/source/api', () => ({
   default: { fetchCreditCardAccountSummary: vi.fn() },
 }));
-vi.mock('../../../src/integrations/wealthsimple/sinks/monarch/balance', () => ({ loadBalanceHistory: vi.fn() }));
+vi.mock('../../../src/integrations/wealthsimple/source/balanceHistory', () => ({ loadBalanceHistory: vi.fn() }));
 
 const NOON = '2026-03-05T18:00:00.000Z';
 const row = (over = {}) => ({

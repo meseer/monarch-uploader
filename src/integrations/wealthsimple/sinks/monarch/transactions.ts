@@ -23,12 +23,10 @@ import {
   getAccountNameById,
   getTransactionId,
 } from './transactionRules';
-import { isPrepaidCardSpend, type WealthsimpleTransaction } from './transactionRulesHelpers';
 
 // Import from sub-modules (used locally and re-exported)
 import {
   collectEftTransferIds,
-  convertToLocalDate,
   loadEach,
   processCreditCardTransaction,
   filterSyncableTransactions,
@@ -53,6 +51,7 @@ export { fetchAndProcessInvestmentTransactions };
 export { reconcilePendingTransactions, reconcileWealthsimpleFetchedPending, formatReconciliationMessage };
 
 import type { ConsolidatedAccountBase } from '../../types';
+import { convertToLocalDate, isPrepaidCardSpend, type WealthsimpleTransaction } from '../../source/transactions';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 

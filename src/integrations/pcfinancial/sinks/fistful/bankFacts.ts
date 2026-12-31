@@ -17,9 +17,9 @@ import {
   type TransactionKind,
 } from '../../../../services/fistfulUploads/bankFacts';
 import type { InvalidSourceTransaction } from '../../../types';
-import type { PcFinancialApiClient, PcFinancialTransaction } from '../../source/api';
-import { extractUtcTimestamp, toSourceDate } from '../../source/transactionValidation';
-import { shiftDate } from '../monarch/pendingMatching';
+import type { PcFinancialApiClient } from '../../source/api';
+import type { PcFinancialTransaction } from '../../source/types';
+import { extractUtcTimestamp, shiftDate, toSourceDate } from '../../source/transactionValidation';
 
 /** When PC Financial does not say when the account was opened. It opened in 1998. */
 const FIRST_MONTH = '1998-01';

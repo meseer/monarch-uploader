@@ -2,8 +2,8 @@
 
 import { extendReadCache } from '../../../core/readCache';
 import { formatDate } from '../../../core/utils';
-import type { WealthsimpleTransaction } from '../sinks/monarch/transactionRulesHelpers';
 import wealthsimpleApi from './api';
+import type { WealthsimpleTransaction } from './transactions';
 
 interface FeedState {
   endDate: string;

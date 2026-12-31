@@ -20,7 +20,7 @@
  */
 
 import type { InvalidSourceTransaction } from '../../types';
-import type { PcFinancialPendingTransaction, PcFinancialTransaction } from './api';
+import type { PcFinancialPendingTransaction, PcFinancialTransaction } from './types';
 
 const DATE_PREFIX_PATTERN = /^(\d{4}-\d{2}-\d{2})/;
 const NUMERIC_STRING_PATTERN = /^[-+]?\d+(\.\d+)?$/;
@@ -342,4 +342,17 @@ export function validatePendingTransaction(raw: unknown, accountId: string): Pen
       isPending: true,
     } as PcFinancialPendingTransaction,
   };
+}
+
+/**
+ * Shift a `YYYY-MM-DD` date by whole days.
+ *
+ * @param date - Date to shift
+ * @param days - Days to add (negative to subtract)
+ * @returns Shifted date
+ */
+export function shiftDate(date: string, days: number): string {
+  const shifted = new Date(`${date}T00:00:00Z`);
+  shifted.setUTCDate(shifted.getUTCDate() + days);
+  return shifted.toISOString().slice(0, 10);
 }

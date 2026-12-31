@@ -17,6 +17,7 @@ import { mapInParallel } from '../../core/parallel';
 import { debugLog, formatDate } from '../../core/utils';
 import monarchApi from '../../api/monarch';
 import { shouldRetainTxIdInNotes, selectTagsByIds } from '../../core/markerTags';
+import { generatePendingTransactionId } from '../../core/transactionIds';
 
 /** Result of the reconciliation process */
 export interface ReconciliationResult {
@@ -128,29 +129,6 @@ function attachHashIds(transactions: unknown[], hashIds: string[]): Array<Record
     ...(tx as Record<string, unknown>),
     txHashId: hashIds[index],
   }));
-}
-
-/**
- * Generate a deterministic pending transaction ID by hashing stable fields.
- *
- * Uses the Web Crypto API for SHA-256, returns the first 16 hex chars
- * prefixed with the integration's txIdPrefix.
- *
- * @param {string} txIdPrefix - Integration prefix (e.g., 'mbna-tx')
- * @param {Array<string>} fieldValues - Ordered stable field values from getPendingIdFields hook
- * @returns {Promise<string>} Generated ID in format {prefix}:{hash16}
- */
-export async function generatePendingTransactionId(txIdPrefix: string, fieldValues: string[]): Promise<string> {
-  const hashInput = fieldValues.join('|');
-
-  const encoder = new TextEncoder();
-  const data = encoder.encode(hashInput);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-
-  return `${txIdPrefix}:${hashHex.substring(0, 16)}`;
 }
 
 /**

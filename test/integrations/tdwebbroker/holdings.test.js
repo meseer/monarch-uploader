@@ -2,13 +2,13 @@ import {
   cashPosition,
   fetchTdPositions,
   holdingsHooks,
-  normalizePosition,
   resolveTdSecurity,
 } from '../../../src/integrations/tdwebbroker/sinks/monarch/holdings';
 import accountService from '../../../src/services/common/accountService';
 import { MONARCH_CASH_SECURITY_IDS } from '../../../src/services/common/holdingsSync';
 import { showMonarchSecuritySelector } from '../../../src/ui/components/securitySelector';
 import { CAD_NO } from './helpers';
+import { normalizePosition } from '../../../src/integrations/tdwebbroker/source/positions';
 
 vi.mock('../../../src/core/utils', () => ({ debugLog: vi.fn() }));
 vi.mock('../../../src/services/common/accountService', () => ({ default: { getHoldingMapping: vi.fn() } }));

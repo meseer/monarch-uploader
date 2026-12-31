@@ -1,4 +1,5 @@
-import { buildTrendSeries, trendPointValue } from '../../../src/integrations/tdwebbroker/sinks/monarch/balanceHistory';
+import { buildTrendSeries } from '../../../src/integrations/tdwebbroker/sinks/monarch/balanceHistory';
+import { trendPointValue } from '../../../src/integrations/tdwebbroker/source/balanceTrend';
 
 describe('trendPointValue', () => {
   it('reads the first value field and never the market change', () => {

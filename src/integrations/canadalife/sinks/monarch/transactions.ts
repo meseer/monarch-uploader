@@ -9,9 +9,7 @@ import type { InvalidSourceTransaction, SyncCallbacks } from '../../../types';
 import type { CanadaLifeApi } from '../../source/api';
 import { CanadaLifeTokenExpiredError } from '../../source/errors';
 import type { CanadaLifeActivity } from '../../source/types';
-
-/** A contribution not invested yet. The two spaces are Canada Life's own. */
-const AWAITING_INVESTMENT = 'New contribution  - awaiting investment';
+import { AWAITING_INVESTMENT, generateDateChunks, isPendingActivity } from '../../source/activities';
 
 const ACTIVITY_CATEGORIES: Record<string, string> = {
   'New contribution': 'Buy',
@@ -36,10 +34,6 @@ export interface ProcessedCanadaLifeTransaction {
   txHashId?: string;
   pendingId?: string;
   [key: string]: unknown;
-}
-
-export function isPendingActivity(activity: CanadaLifeActivity): boolean {
-  return activity.Activity === AWAITING_INVESTMENT;
 }
 
 /**
@@ -102,23 +96,6 @@ export function processActivity(activity: CanadaLifeActivity & { txHashId?: stri
     txHashId: activity.txHashId,
     ...(isPending ? { pendingId: activity.txHashId } : {}),
   };
-}
-
-/** Split a range into parts of at most one calendar year, the longest Canada Life accepts. */
-export function generateDateChunks(startDate: string, endDate: string): Array<{ start: string; end: string }> {
-  const chunks: Array<{ start: string; end: string }> = [];
-  const lastDay = parseLocalDate(endDate);
-  let start = parseLocalDate(startDate);
-
-  while (start <= lastDay) {
-    const yearLater = new Date(start);
-    yearLater.setFullYear(yearLater.getFullYear() + 1);
-    const end = yearLater > lastDay ? lastDay : yearLater;
-    chunks.push({ start: formatDate(start), end: formatDate(end) });
-    start = new Date(end);
-    start.setDate(start.getDate() + 1);
-  }
-  return chunks;
 }
 
 /**

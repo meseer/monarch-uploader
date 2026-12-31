@@ -9,17 +9,12 @@ import { debugLog, getTodayLocal } from '../../../../core/utils';
 import { applyBalanceSign } from '../../../../services/common/balanceUpload';
 import type { SyncCallbacks, SyncHooks } from '../../../types';
 import type { WebullApiClient } from '../../source/api';
-import type { WebullAccount } from '../../source/types';
-import { buildBalanceSeries, cashFlowsFromRows, type BalanceBaseline, type CashFlow } from './balanceHistory';
+import type { BalanceBaseline, WebullAccount } from '../../source/types';
+import { buildBalanceSeries, cashFlowsFromRows, type CashFlow } from './balanceHistory';
 import { fetchWebullPositions, holdingsHooks } from './holdings';
-import { deduplicateStatementTransfers, safeFetchStatementData } from './statements';
-import {
-  buildFundingRows,
-  buildOrderRows,
-  processOrderRow,
-  type ProcessedWebullTransaction,
-  type WebullSettledRow,
-} from './transactions';
+import { processOrderRow, type ProcessedWebullTransaction } from './transactions';
+import { buildFundingRows, buildOrderRows, type WebullSettledRow } from '../../source/activityRows';
+import { deduplicateStatementTransfers, safeFetchStatementData } from '../../source/statements';
 
 /** Safely fetch funding transfers; failures never abort a sync. */
 async function safeGetFundingTransfers(client: WebullApiClient, accountId: string) {

@@ -24,10 +24,10 @@ import {
   formatOriginalStatement,
   getTransactionId,
 } from './transactionRules';
-import { type WealthsimpleTransaction } from './transactionRulesHelpers';
-import { collectEftTransferIds, convertToLocalDate, loadEach, type ProcessedTransaction } from './transactionsHelpers';
+import { collectEftTransferIds, loadEach, type ProcessedTransaction } from './transactionsHelpers';
 import { isAlreadyUploaded } from './transactionIdMatching';
 import type { ConsolidatedAccountBase } from '../../types';
+import { convertToLocalDate, type WealthsimpleTransaction } from '../../source/transactions';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 

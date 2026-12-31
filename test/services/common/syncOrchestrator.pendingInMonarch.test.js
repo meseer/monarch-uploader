@@ -121,11 +121,9 @@ vi.mock('../../../src/services/common/cardholders', () => ({
 import accountService from '../../../src/services/common/accountService';
 import { startAccountTurn } from '../../../src/services/setup/accountTurn';
 import { uploadTransactionsAndSaveRefs } from '../../../src/services/common/transactionUpload';
-import {
-  fetchMonarchPendingTransactions,
-  generatePendingTransactionId,
-} from '../../../src/services/common/pendingReconciliation';
+import { fetchMonarchPendingTransactions } from '../../../src/services/common/pendingReconciliation';
 import * as cryptoModule from 'crypto';
+import { generatePendingTransactionId } from '../../../src/core/transactionIds';
 
 beforeAll(() => {
   if (typeof globalThis.crypto === 'undefined' || !globalThis.crypto.subtle) {

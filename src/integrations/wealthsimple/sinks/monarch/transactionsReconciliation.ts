@@ -11,7 +11,7 @@ import monarchApi from '../../../../api/monarch';
 import wealthsimpleApi from '../../source/api';
 import { INVESTMENT_TRANSACTION_RULES } from './transactionsInvestment';
 import { CASH_TRANSACTION_RULES, formatSpendNotes, getForeignCurrencyCode } from './transactionRules';
-import { convertToLocalDate, processCreditCardTransaction } from './transactionsHelpers';
+import { processCreditCardTransaction } from './transactionsHelpers';
 import { resolveWsTransactionByPendingId } from './transactionIdMatching';
 import {
   cleanSystemNotesFromNotes,
@@ -20,13 +20,13 @@ import {
   WS_TX_ID_BODY_PATTERN,
 } from './settledNotes';
 import { computeSettledTagIds } from '../../../../services/common/pendingReconciliation';
+import { type ExtendedOrder, type SpendDetails } from './transactionRulesHelpers';
 import {
+  convertToLocalDate,
   getTransactionId,
   isPrepaidCardSpend,
   type WealthsimpleTransaction,
-  type ExtendedOrder,
-  type SpendDetails,
-} from './transactionRulesHelpers';
+} from '../../source/transactions';
 
 /**
  * Custom prefix for Wealthsimple transaction IDs stored in Monarch notes
