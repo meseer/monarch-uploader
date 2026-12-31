@@ -1,19 +1,16 @@
 /**
  * Send Step
  *
- * The step of a sync that sends an account's transactions to Fistful, in
- * addition to Monarch. Nothing in here ever reaches the sync to Monarch.
+ * The step of a sync that sends an account's transactions to Fistful, for
+ * institutions that still read the account a second time for it. The others go
+ * through `common/accountHolder` (ADR-021).
  */
 
-import { FistfulRefusedError } from '../../api/fistfulSetup';
 import { debugLog } from '../../core/utils';
+import type { AccountSource } from '../../integrations/accountSource';
+import { fistfulSink } from '../../sinks/fistful/accountSink';
 import type { BankFactsReader } from './bankFacts';
-import { sendAccount } from './sendAccount';
-import { isFollowed, sendMonarchSide } from '../migration/followMonarch';
-import { MONARCH } from '../migration/monarchAccounts';
-import { getFirstMonth, getUploadKeys } from './uploadKeys';
-
-export const FISTFUL_STEP = { key: 'fistful', name: 'Fistful upload' };
+import { getUploadKeys } from './uploadKeys';
 
 type UpdateStep = (
   accountId: string,
@@ -23,18 +20,8 @@ type UpdateStep = (
 ) => void;
 
 /** Whether the user turned it on, and this institution can do it */
-export const isSentToFistful = (reader: BankFactsReader | null | undefined): boolean =>
+export const isSentToFistful = (reader: BankFactsReader | AccountSource | null | undefined): boolean =>
   Boolean(reader) && getUploadKeys() !== null;
-
-const PROBLEMS: Record<string, string> = {
-  key_changed: 'Your encryption key has changed. Turn transaction sync off and on in the settings.',
-  not_allowed: 'Transaction sync is not available for your account.',
-  signed_out: 'Sign in to Fistful in the settings.',
-  version_retired: 'Update Monarch Uploader to use Fistful.',
-};
-
-const describeProblem = (error: Error): string =>
-  (error instanceof FistfulRefusedError && PROBLEMS[error.type]) || `${error.message}\nWill retry on the next sync`;
 
 /**
  * Send one account, and show how it goes. Never throws.
@@ -49,24 +36,18 @@ export async function sendAccountWithProgress(
   updateStep: UpdateStep,
   monarchId?: string,
 ): Promise<void> {
-  const keys = getUploadKeys();
-  if (!keys) return;
+  if (!getUploadKeys()) return;
   const update = (status: 'processing' | 'success' | 'error', message: string): void =>
-    updateStep(accountId, FISTFUL_STEP.key, status, message);
+    updateStep(accountId, fistfulSink.step.key, status, message);
   update('processing', 'Sending transactions...');
   try {
-    const described = await reader.describeAccount(api as never, accountId, displayName, known);
-    const followed = monarchId !== undefined && isFollowed(monarchId) ? monarchId : undefined;
-    const account = followed ? { ...described, continues: { institution: MONARCH, number: followed } } : described;
-    const { added, changed } = await sendAccount(keys, account, (from) =>
-      reader.read(api as never, accountId, from ?? getFirstMonth(monarchId)),
-    );
-    // Categories, tags and notes are the user's, and only Monarch has them
-    if (followed) await sendMonarchSide(keys, followed);
-    const parts = [...(added > 0 ? [`${added} new`] : []), ...(changed > 0 ? [`${changed} updated`] : [])];
-    update('success', parts.join(', ') || 'Up to date');
+    const account = await reader.describeAccount(api as never, accountId, displayName, known);
+    const sync = await fistfulSink.open(account, monarchId);
+    if (!sync) return;
+    const facts = await reader.read(api as never, accountId, sync.from?.slice(0, 7));
+    update('success', await sync.send(facts));
   } catch (error) {
     debugLog('Could not send an account to Fistful:', error);
-    update('error', describeProblem(error as Error));
+    update('error', fistfulSink.describeProblem(error as Error));
   }
 }

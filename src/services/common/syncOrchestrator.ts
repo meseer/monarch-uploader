@@ -37,7 +37,8 @@ import stateManager from '../../core/state';
 import accountService from './accountService';
 import { resolveAccountMapping } from './accountMappingResolver';
 import { syncCreditLimit } from './creditLimitSync';
-import { FISTFUL_STEP } from '../fistfulUploads/sendStep';
+import { fistfulSink } from '../../sinks/fistful/accountSink';
+import { readFromInstitution, readHeld } from './accountReads';
 import { CLOSE_STEP } from './accountClosure';
 import { executeBalanceStep } from './balanceStep';
 import type { BalanceUploadResult } from './balanceUpload';
@@ -93,6 +94,7 @@ const NOT_DOWNLOADED = 'Transactions not downloaded';
  * @param {boolean} options.includeFistful - Whether its transactions go to Fistful as well
  * @param {boolean} options.includeClose - Whether the account is closed after this sync
  * @param {boolean} options.transactionsUnavailable - Whether to say that there are no transactions
+ * @param {boolean} options.loadsFirst - Whether the credit limit comes with the download
  * @returns {Array<{key: string, name: string}>} Step definitions
  */
 function buildSyncSteps({
@@ -104,17 +106,18 @@ function buildSyncSteps({
   includeFistful = false,
   includeClose = false,
   transactionsUnavailable = false,
+  loadsFirst = false,
 }) {
   const steps = [];
+  const creditLimit = hasCreditLimit ? [{ key: 'creditLimit', name: 'Credit limit sync' }] : [];
 
-  if (hasCreditLimit) {
-    steps.push({ key: 'creditLimit', name: 'Credit limit sync' });
-  }
+  if (!loadsFirst) steps.push(...creditLimit);
 
   // Reconciliation compares Monarch with what was downloaded, so that comes first
   if (includeTransactions) {
     steps.push({ key: DOWNLOAD_STEP, name: 'Transaction download' });
   }
+  if (loadsFirst) steps.push(...creditLimit);
 
   if (includePending) {
     steps.push({ key: 'pending', name: 'Pending reconciliation' });
@@ -140,7 +143,7 @@ function buildSyncSteps({
 
   // Both are run by the caller: what goes to Fistful once this sync is over,
   // and the closing once the final sync worked
-  if (includeFistful) steps.push(FISTFUL_STEP);
+  if (includeFistful) steps.push(fistfulSink.step);
   if (includeClose) steps.push(CLOSE_STEP);
 
   return steps;
@@ -301,7 +304,7 @@ function buildTransactionRefs(
  * @param {string} params.integrationId - Integration identifier
  * @param {string} params.accountId - Source account ID
  * @param {string} params.monarchAccountId - Monarch account ID
- * @param {Object} params.api - Integration API client
+ * @param {import('./accountReads').AccountReads} params.reads - What the institution says
  * @param {Object} params.progressDialog - Progress dialog instance
  * @param {AbortController} params.abortController - Abort controller
  * @returns {Promise<void>}
@@ -310,7 +313,7 @@ async function executeCreditLimitStep({
   integrationId,
   accountId,
   monarchAccountId,
-  api,
+  reads,
   progressDialog,
   abortController,
 }) {
@@ -320,7 +323,7 @@ async function executeCreditLimitStep({
 
   let creditLimit;
   try {
-    creditLimit = await api.getCreditLimit(accountId);
+    creditLimit = await reads.creditLimit();
     debugLog(`[orchestrator] Credit limit fetched: $${creditLimit}`);
   } catch (error) {
     debugLog('[orchestrator] Error fetching credit limit:', error);
@@ -347,8 +350,7 @@ async function executeCreditLimitStep({
  *
  * @param {Object} params - Parameters
  * @param {string} params.integrationId - Integration identifier (for logging)
- * @param {string} params.accountId - Source account ID
- * @param {Object} params.api - Integration API client
+ * @param {import('./accountReads').AccountReads} params.reads - What the institution says
  * @param {string} params.fromDate - Start date
  * @param {string} params.txIdPrefix - Pending transaction ID prefix
  * @param {import('../../integrations/types').SyncHooks} params.hooks - Sync hooks
@@ -357,8 +359,7 @@ async function executeCreditLimitStep({
  */
 async function fetchAndSeparateTransactions({
   integrationId,
-  accountId,
-  api,
+  reads,
   fromDate,
   txIdPrefix,
   hooks,
@@ -368,7 +369,7 @@ async function fetchAndSeparateTransactions({
 }) {
   if (abortController.signal.aborted) throw new Error('Cancelled');
 
-  const fetchResult = await hooks.fetchTransactions(api, accountId, fromDate, {
+  const fetchResult = await reads.rows(fromDate, {
     onProgress: onProgress ?? (() => {}),
     signal: abortController.signal,
     finalSync,
@@ -865,6 +866,8 @@ function manifestForAccount<T extends Pick<IntegrationManifest, 'capabilitiesFor
  * @param {string} params.fromDate - Start date
  * @param {boolean} [params.reconstructBalance=false] - Whether to reconstruct balance history
  * @param {boolean} [params.firstSync=false] - Whether this is the first sync
+ * @param {import('./accountReads').LoadAccount} [params.load] - Loads the account for all sinks. Without it,
+ *   the hooks ask the institution.
  * @param {boolean} [params.sendsToFistful=false] - Show the step for what the caller sends to Fistful
  * @param {boolean} [params.finalSync=false] - Last sync of a closed account: a source that
  *   has nothing left for it (`SourceNoDataError`) is not a failure
@@ -886,10 +889,12 @@ export async function syncAccount({
   firstSync = false,
   finalSync = false,
   sendsToFistful = false,
+  load = null,
   progressDialog,
   finalize = true,
 }) {
   const { accountId } = account;
+  const reads = load ? readHeld(load) : readFromInstitution(api, hooks, accountId);
   const monarchAccountId = monarchAccount.id;
   const manifest = manifestForAccount(integrationManifest, account);
   const { capabilities } = manifest;
@@ -927,6 +932,7 @@ export async function syncAccount({
       includeFistful: sendsToFistful,
       includeClose: finalSync,
       transactionsUnavailable: Boolean(capabilities.transactionsUnavailable),
+      loadsFirst: load !== null,
     }),
   );
   if (capabilities.transactionsUnavailable) {
@@ -971,18 +977,19 @@ export async function syncAccount({
     turn = await startAccountTurn(integrationId, accountId);
 
     // ── STEP 1: Credit Limit Sync ──────────────────────────
-    if (capabilities.hasCreditLimit) {
-      await timer.measure('credit limit', () =>
+    const syncLimit = () =>
+      timer.measure('credit limit', () =>
         executeCreditLimitStep({
           integrationId,
           accountId,
           monarchAccountId,
-          api,
+          reads,
           progressDialog,
           abortController,
         }),
       );
-    }
+    // It comes with the download when all sinks share that
+    if (capabilities.hasCreditLimit && !load) await syncLimit();
 
     // ── STEP 2: Phase 1 — Fetch Monarch Pending Transactions ─
     // Runs BEFORE source fetch so we can extend the fetch window if needed.
@@ -1033,8 +1040,7 @@ export async function syncAccount({
         fetchData = await timer.measure('load transactions', () =>
           fetchAndSeparateTransactions({
             integrationId,
-            accountId,
-            api,
+            reads,
             fromDate: effectiveFromDate,
             txIdPrefix,
             hooks,
@@ -1053,6 +1059,7 @@ export async function syncAccount({
         progressDialog.updateStepStatus(accountId, 'transactions', 'skipped', NOT_DOWNLOADED);
       }
     }
+    if (capabilities.hasCreditLimit && load) await syncLimit();
     if (pendingCheckError !== null) {
       progressDialog.updateStepStatus(accountId, 'pending', 'error', pendingCheckError);
     }
@@ -1104,6 +1111,7 @@ export async function syncAccount({
           manifest,
           hooks,
           api,
+          reads,
           account,
           accountDisplayName,
           monarchAccountId,
@@ -1310,6 +1318,7 @@ export async function prepareAccountForSync({
   integrationId,
   manifest: integrationManifest,
   hooks,
+  source = null,
   api,
   account,
   accountDisplayName,
@@ -1348,12 +1357,13 @@ export async function prepareAccountForSync({
     // Get suggested start date from hook (if provided)
     let defaultDate;
     let confirmed = false;
-    if (hooks.suggestStartDate) {
+    const suggestStartDate = source?.suggestStartDate ?? hooks.suggestStartDate;
+    if (suggestStartDate) {
       // Can take a moment (some integrations download history to find it), so
       // say what is happening instead of leaving the screen empty.
       const busy = showBusyOverlay(`Finding the first transaction in ${accountDisplayName}`);
       try {
-        const suggestion = await hooks.suggestStartDate(api, accountId);
+        const suggestion = await suggestStartDate(api, accountId);
         if (suggestion) {
           defaultDate = suggestion.date;
           confirmed = suggestion.confirmed === true;

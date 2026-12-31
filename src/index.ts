@@ -124,6 +124,7 @@ import { handleAsync } from './ui/handleAsync';
         injectionPoint: integration.injectionPoint,
         monarchMapper: integration.monarchMapper || null,
         syncHooks: integration.syncHooks || null,
+        source: integration.source || null,
       });
     });
 

@@ -1,12 +1,12 @@
 import { FistfulRefusedError } from '../../../src/api/fistfulSetup';
 import { STORAGE } from '../../../src/core/config';
-import { sendAccount } from '../../../src/services/fistfulUploads/sendAccount';
+import { openSync } from '../../../src/services/fistfulUploads/sendAccount';
 import { isSentToFistful, sendAccountWithProgress } from '../../../src/services/fistfulUploads/sendStep';
 import { getUploadKeys, storeUploadKeys } from '../../../src/services/fistfulUploads/uploadKeys';
 import { createFakeFistful } from '../../helpers/fakeFistful';
 import { UPLOAD_KEYS } from '../../helpers/uploadKeys';
 
-vi.mock('../../../src/services/fistfulUploads/sendAccount', () => ({ sendAccount: vi.fn() }));
+vi.mock('../../../src/services/fistfulUploads/sendAccount', () => ({ openSync: vi.fn() }));
 
 describe('the Fistful step of a sync', () => {
   const reader = { describeAccount: vi.fn(async () => ({ name: 'Red' })), read: vi.fn() };
@@ -48,17 +48,14 @@ describe('the Fistful step of a sync', () => {
     [{ added: 2, changed: 1 }, '2 new, 1 updated'],
     [{ added: 0, changed: 0 }, 'Up to date'],
   ])('shows %j as "%s"', async (result, text) => {
-    sendAccount.mockResolvedValueOnce(result);
+    openSync.mockResolvedValueOnce({ send: async () => result });
     await run();
     expect(updateStep.mock.calls[0]).toEqual(['9', 'fistful', 'processing', 'Sending transactions...']);
     expect(lastStep()).toEqual(['9', 'fistful', 'success', text]);
   });
 
   it('reads the account from the month that Fistful asks for', async () => {
-    sendAccount.mockImplementationOnce(async (_keys, _account, read) => {
-      await read('2026-02');
-      return { added: 0, changed: 0 };
-    });
+    openSync.mockResolvedValueOnce({ fetchFrom: '2026-02', send: async () => ({ added: 0, changed: 0 }) });
     await run();
     expect(reader.read).toHaveBeenCalledWith({}, '9', '2026-02');
     expect(reader.describeAccount).toHaveBeenCalledWith({}, '9', 'My card', { number: '51' });
@@ -68,7 +65,7 @@ describe('the Fistful step of a sync', () => {
     [new FistfulRefusedError('key_changed', 409), /encryption key has changed/],
     [new Error('No connection'), /No connection\nWill retry on the next sync/],
   ])('shows a failure, and throws nothing', async (error, text) => {
-    sendAccount.mockRejectedValueOnce(error);
+    openSync.mockRejectedValueOnce(error);
     await run();
     expect(lastStep()).toEqual(['9', 'fistful', 'error', expect.stringMatching(text)]);
   });

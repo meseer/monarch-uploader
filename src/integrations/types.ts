@@ -18,6 +18,7 @@
 
 import type { HttpClient } from '../core/httpClient';
 import type { StorageAdapter } from '../core/storageAdapter';
+import type { AccountSource } from './accountSource';
 import type { BankFactsReader } from '../services/fistfulUploads/bankFacts';
 
 export type { HttpClient };
@@ -467,6 +468,8 @@ export interface IntegrationModule {
   monarchMapper?: IntegrationMonarchMapper;
   /** Sync hooks for the generic syncOrchestrator (optional) */
   syncHooks?: SyncHooks;
+  /** Loads an account once for all sinks (ADR-021). Integrations without one load through `syncHooks`. */
+  source?: AccountSource;
 }
 
 // ============================================================
@@ -496,8 +499,8 @@ export interface SyncCallbacks {
  */
 export interface SyncHooks {
   // Required hooks
-  /** Fetch raw transactions from institution API */
-  fetchTransactions: FetchTransactionsHook;
+  /** Fetch raw transactions from institution API. Left out when the integration has a `source`. */
+  fetchTransactions?: FetchTransactionsHook;
   /** Normalize raw transactions into orchestrator-compatible shape */
   processTransactions: ProcessTransactionsHook;
   /** Extract dedup reference ID from a settled transaction */
@@ -547,11 +550,8 @@ export interface SyncHooks {
   fetchPositions?: FetchPositionsHook;
   /** Position extraction and security mapping for the holdings step */
   holdingsHooks?: HoldingsSyncHooks;
-  /**
-   * What the institution says, for Fistful. Every institution needs one, so
-   * that a new one is not forgotten. `null` leaves it out on purpose.
-   */
-  bankFacts: BankFactsReader | null;
+  /** What the institution says, for Fistful. Left out when the integration has a `source`. */
+  bankFacts?: BankFactsReader | null;
 }
 
 /**

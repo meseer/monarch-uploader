@@ -6,4 +6,3 @@ sync: transactions 2026-01-15 to 2026-03-31
 ## Sync 2
 sync: detail
 sync: transactions 2026-02-01 to 2026-03-31
-sync: transactions 2026-02-27 to 2026-03-31

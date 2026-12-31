@@ -42,15 +42,15 @@ function withoutHugeRecord({ raw, ...row }: SealedTransaction): SealedTransactio
   return raw && raw.data.length <= BYTES_PER_STEP / 2 ? { ...row, raw } : row;
 }
 
-/**
- * @param read - Reads the account from this month (YYYY-MM) on, or all of it
- * @throws {FistfulRefusedError} key_changed: the household has a new key, which the user's own devices give
- */
-export async function sendAccount(
-  keys: UploadKeys,
-  account: BankAccount,
-  read: (from?: string) => Promise<AccountFacts>,
-): Promise<SendResult> {
+/** A sync that Fistful knows of, and that has sent nothing but the account yet */
+export interface OpenSync {
+  /** The first month (YYYY-MM) that Fistful wants. Without it, everything. */
+  fetchFrom?: string;
+  send(facts: AccountFacts): Promise<SendResult>;
+}
+
+/** @throws {FistfulRefusedError} key_changed: the household has a new key, which the user's own devices give */
+export async function openSync(keys: UploadKeys, account: BankAccount): Promise<OpenSync> {
   const sync = crypto.randomUUID();
   const sealer = await createSealer(keys);
   const { envelope } = sealer;
@@ -59,10 +59,24 @@ export async function sendAccount(
 
   const sealedAccount = await sealer.sealAccount(account);
   const { fetchFrom } = await send(sync, { envelope, account: sealedAccount });
-  const facts = await read(typeof fetchFrom === 'string' ? fetchFrom : undefined);
+  return {
+    fetchFrom: typeof fetchFrom === 'string' ? fetchFrom : undefined,
+    send: (facts) => sendFacts(facts, sync, sealer, sealedAccount.tag, send),
+  };
+}
 
-  const rows = (await sealer.sealTransactions(sealedAccount.tag, facts.transactions)).map(withoutHugeRecord);
-  const sealedSnapshots = await sealer.sealSnapshots(sealedAccount.tag, [
+type Sealer = Awaited<ReturnType<typeof createSealer>>;
+
+async function sendFacts(
+  facts: AccountFacts,
+  sync: string,
+  sealer: Sealer,
+  accountTag: string,
+  send: (path: string, step: object) => Promise<Record<string, unknown>>,
+): Promise<SendResult> {
+  const { envelope } = sealer;
+  const rows = (await sealer.sealTransactions(accountTag, facts.transactions)).map(withoutHugeRecord);
+  const sealedSnapshots = await sealer.sealSnapshots(accountTag, [
     ...facts.balances,
     ...(facts.holdings ? [facts.holdings] : []),
   ]);
@@ -88,9 +102,19 @@ export async function sendAccount(
       ? {
           // A row without a date could be from any month
           skippedFrom: facts.skipped.map(({ date }) => date?.slice(0, 7) ?? facts.from).sort()[0],
-          report: { envelope, lock: await sealer.sealReport(sealedAccount.tag, sync, skipped) },
+          report: { envelope, lock: await sealer.sealReport(accountTag, sync, skipped) },
         }
       : {}),
   });
   return result;
+}
+
+/** @param read - Reads the account from this month (YYYY-MM) on, or all of it */
+export async function sendAccount(
+  keys: UploadKeys,
+  account: BankAccount,
+  read: (from?: string) => Promise<AccountFacts>,
+): Promise<SendResult> {
+  const { fetchFrom, send } = await openSync(keys, account);
+  return send(await read(fetchFrom));
 }

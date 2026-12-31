@@ -12,6 +12,8 @@ import { scanSourceTree, parseSource } from './sourceScanner';
 
 const SINK = /^src\/(?:integrations\/([^/]+)\/)?sinks\/([^/]+)\//;
 const ASKS = /^src\/(?:integrations\/[^/]+\/source\/(?:api|client|auraClient|graphql)|core\/(?:httpClient|readCache))$/;
+/** What a sink is */
+const TYPES = 'src/sinks/types';
 const SOURCE = /^src\/integrations\/[^/]+\/source\//;
 
 /** What was there before the rule. Entries go away, and none may be added. */
@@ -36,9 +38,6 @@ const STILL_THERE = [
   'questrade/sinks/fistful/bankFacts.ts imports questrade/source/api',
   'questrade/sinks/monarch/syncHooks.ts imports questrade/sinks/fistful/bankFacts',
   'questrade/sinks/monarch/syncHooks.ts imports questrade/source/api',
-  'rogersbank/sinks/fistful/bankFacts.ts imports rogersbank/source/api',
-  'rogersbank/sinks/monarch/syncHooks.ts imports rogersbank/sinks/fistful/bankFacts',
-  'rogersbank/sinks/monarch/syncHooks.ts imports rogersbank/source/api',
   'tdwebbroker/sinks/fistful/bankFacts.ts imports tdwebbroker/source/activity',
   'tdwebbroker/sinks/fistful/bankFacts.ts imports tdwebbroker/source/api',
   'tdwebbroker/sinks/monarch/holdings.ts imports tdwebbroker/source/api',
@@ -99,7 +98,7 @@ function scan(sourceText, file) {
   if (!sink) return [];
   return listTargets(sourceText, file).flatMap((target) => {
     const [, otherBank, otherSink] = SINK.exec(`${target}/`) ?? [];
-    const isOther = otherSink !== undefined && (otherSink !== sink || otherBank !== bank);
+    const isOther = target !== TYPES && otherSink !== undefined && (otherSink !== sink || otherBank !== bank);
     return canAsk(target) || isOther ? [`${shorten(file)} imports ${shorten(target)}`] : [];
   });
 }
