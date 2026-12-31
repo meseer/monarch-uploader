@@ -34,6 +34,13 @@ describe('questrade injection point', () => {
     expect(modeFor('/trading')).toBeUndefined();
   });
 
+  it('injects before the shared sidebar component on both summary and account pages', () => {
+    expect(injectionPoint.selectors).toEqual([
+      { selector: 'app-general-account-sidebar', insertMethod: 'insertBefore' },
+    ]);
+    injectionPoint.pageModes.forEach((mode) => expect(mode.selectors).toBeUndefined());
+  });
+
   it('syncs only the account an account page shows', () => {
     const accounts = [{ accountId: 'acc-1' }, { accountId: 'acc-2' }];
     expect(selectAccountPageAccounts(accounts, '/investing/summary/accounts/acc-2')).toEqual([{ accountId: 'acc-2' }]);
