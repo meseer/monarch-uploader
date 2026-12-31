@@ -23,8 +23,8 @@ const params = (overrides = {}) => ({
   integrationId: 'test',
   accountId: 'acc-1',
   monarchAccountId: 'm-1',
-  api: {},
-  hooks: { fetchPositions: vi.fn(async () => [{ key: 'A' }]), holdingsHooks },
+  reads: { positions: vi.fn(async () => [{ key: 'A' }]) },
+  hooks: { holdingsHooks },
   progressDialog: progressDialog(),
   ...overrides,
 });
@@ -35,12 +35,11 @@ beforeEach(() => {
 });
 
 describe('isHoldingsStepEnabled', () => {
-  it('needs the capability and both hooks', () => {
-    const hooks = { fetchPositions: vi.fn(), holdingsHooks };
+  it('needs the capability and the hooks', () => {
+    const hooks = { holdingsHooks };
     expect(isHoldingsStepEnabled({ hasHoldings: true }, hooks)).toBe(true);
     expect(isHoldingsStepEnabled({ hasHoldings: false }, hooks)).toBe(false);
-    expect(isHoldingsStepEnabled({ hasHoldings: true }, { holdingsHooks })).toBe(false);
-    expect(isHoldingsStepEnabled({ hasHoldings: true }, { fetchPositions: vi.fn() })).toBe(false);
+    expect(isHoldingsStepEnabled({ hasHoldings: true }, {})).toBe(false);
     expect(isHoldingsStepEnabled(undefined, undefined)).toBe(false);
   });
 });
@@ -61,7 +60,7 @@ describe('executeHoldingsStep', () => {
     const p = params({ monarchAccount: { id: 'm-1', isManual: true, manualInvestmentsTrackingMethod: null } });
     expect(await executeHoldingsStep(p)).toBeNull();
     expect(monarchApi.getFilteredAccounts).not.toHaveBeenCalled();
-    expect(p.hooks.fetchPositions).not.toHaveBeenCalled();
+    expect(p.reads.positions).not.toHaveBeenCalled();
     expect(processAccountPositions).not.toHaveBeenCalled();
     expect(p.progressDialog.updateStepStatus).toHaveBeenCalledWith(
       'acc-1',
@@ -81,7 +80,7 @@ describe('executeHoldingsStep', () => {
     expect(accountService.updateAccountInList).toHaveBeenCalledWith('test', 'acc-1', {
       monarchAccount: { id: 'm-1', displayName: 'TD RRSP', isManual: true, manualInvestmentsTrackingMethod: null },
     });
-    expect(p.hooks.fetchPositions).not.toHaveBeenCalled();
+    expect(p.reads.positions).not.toHaveBeenCalled();
     expect(p.progressDialog.updateStepStatus).toHaveBeenCalledWith(
       'acc-1',
       HOLDINGS_STEP_KEY,
@@ -125,7 +124,7 @@ describe('executeHoldingsStep', () => {
     const p = params();
     const result = await executeHoldingsStep(p);
 
-    expect(p.hooks.fetchPositions).toHaveBeenCalledWith(p.api, 'acc-1');
+    expect(p.reads.positions).toHaveBeenCalledTimes(1);
     expect(processAccountPositions).toHaveBeenCalledWith(
       'test',
       'acc-1',
@@ -162,7 +161,7 @@ describe('executeHoldingsStep', () => {
     async (positionsProcessed, message) => {
       processAccountPositions.mockResolvedValue({ success: true, positionsProcessed, positionsSkipped: 0 });
       const p = params({
-        hooks: { fetchPositions: async () => ({ positions: [{ key: 'A' }], error: 'Cash: down' }), holdingsHooks },
+        reads: { positions: async () => ({ positions: [{ key: 'A' }], error: 'Cash: down' }) },
       });
       expect(await executeHoldingsStep(p)).toMatchObject({ success: false, error: 'Cash: down' });
       expect(processAccountPositions.mock.calls[0][3]).toEqual([{ key: 'A' }]);
@@ -173,18 +172,17 @@ describe('executeHoldingsStep', () => {
 
   it('succeeds without removing holdings when the partial list has no error', async () => {
     processAccountPositions.mockResolvedValue({ success: true, positionsProcessed: 1, positionsSkipped: 0 });
-    const p = params({ hooks: { fetchPositions: async () => ({ positions: [{ key: 'A' }] }), holdingsHooks } });
+    const p = params({ reads: { positions: async () => ({ positions: [{ key: 'A' }] }) } });
     expect(await executeHoldingsStep(p)).toMatchObject({ success: true });
     expect(processAccountPositions.mock.calls[0][6]).toEqual({ removeMissing: false });
   });
 
   it('reports a fetch failure on the step without throwing', async () => {
     const p = params({
-      hooks: {
-        fetchPositions: vi.fn(async () => {
+      reads: {
+        positions: vi.fn(async () => {
           throw new Error('boom');
         }),
-        holdingsHooks,
       },
     });
     await expect(executeHoldingsStep(p)).resolves.toBeNull();
@@ -192,8 +190,11 @@ describe('executeHoldingsStep', () => {
     expect(processAccountPositions).not.toHaveBeenCalled();
   });
 
-  it('skips when the hooks are missing', async () => {
-    const p = params({ hooks: {} });
+  it.each([
+    ['the hooks are missing', { hooks: {} }],
+    ['the institution has no list', { reads: { positions: async () => null } }],
+  ])('skips when %s', async (_what, missing) => {
+    const p = params(missing);
     await expect(executeHoldingsStep(p)).resolves.toBeNull();
     expect(p.progressDialog.updateStepStatus).toHaveBeenCalledWith(
       'acc-1',

@@ -1,10 +1,11 @@
-import questrade from '../../src/integrations/questrade/sinks/fistful/bankFacts';
+import questradeSource from '../../src/integrations/questrade/source/accountSource';
 import { createApi } from '../../src/integrations/questrade/source/api';
 import td from '../../src/integrations/tdwebbroker/sinks/fistful/bankFacts';
 import { rememberAccounts } from '../../src/integrations/wealthsimple/knownAccounts';
 import wealthsimple from '../../src/integrations/wealthsimple/sinks/fistful/bankFacts';
 import { loadFeed } from '../../src/integrations/wealthsimple/source/feed';
 import webull from '../../src/integrations/webull/sinks/fistful/bankFacts';
+import { useSource } from '../helpers/accountSource';
 import { useBankDay } from '../helpers/bankFacts';
 import { safeFetchStatementData } from '../../src/integrations/webull/source/statements';
 import { loadBalanceHistory } from '../../src/integrations/wealthsimple/source/balanceHistory';
@@ -22,6 +23,7 @@ vi.mock('../../src/integrations/questrade/source/auth', async (original) => ({
   waitForAuthorization: vi.fn(async () => 'Bearer x'),
 }));
 
+const questrade = useSource(questradeSource);
 const money = (amount, currency = 'CAD') => ({ amount, currency });
 const cash = (currency, amount) => ({
   security: { type: 'cash', symbol: currency, currency },

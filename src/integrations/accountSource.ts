@@ -6,7 +6,7 @@
  */
 
 import type { AccountFacts, BankAccount } from '../services/fistfulUploads/bankFacts';
-import type { InvalidSourceTransaction, MissingAccountsPrompt, SyncCallbacks } from './types';
+import type { InvalidSourceTransaction, MissingAccountsPrompt, PartialPositions, SyncCallbacks } from './types';
 
 /** A calendar day, YYYY-MM-DD */
 export type Day = string;
@@ -38,6 +38,10 @@ export interface AccountData {
    * requests. So it is loaded when it is needed, and what is held already is not asked for again.
    */
   balanceHistory?(from: Day, callbacks: SyncCallbacks): Promise<Array<{ date: Day; amount: number }>>;
+  /** What the account holds today, in the institution's own shape. Loaded when it is needed, and once. */
+  positions?(): Promise<Record<string, unknown>[] | PartialPositions>;
+  /** What the institution tells of one row only when asked for it. Loaded when it is needed, and once. */
+  readDetails?(row: unknown): Promise<unknown>;
   /** The same in the shape that all institutions share, from the 1st of a month on */
   toFacts(from: Day): Promise<AccountFacts>;
 }

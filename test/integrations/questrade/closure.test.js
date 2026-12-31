@@ -41,7 +41,7 @@ vi.mock('../../../src/ui/components/progressDialog', () => ({
   }),
 }));
 
-const { manifest, syncHooks } = questrade;
+const { manifest, source, syncHooks } = questrade;
 const storage = new Map();
 const accounts = () => JSON.parse(storage.get('questrade_accounts_list'));
 const gone = () => accounts().find((entry) => entry.questradeAccount.id === 'gone');
@@ -61,6 +61,7 @@ async function sync(scenario) {
     integrationId: 'questrade',
     manifest,
     hooks: syncHooks,
+    source,
     api,
     closures,
     accounts: listed.map((account) => ({ account, accountDisplayName: account.displayName })),

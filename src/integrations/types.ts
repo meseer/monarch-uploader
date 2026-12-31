@@ -488,6 +488,11 @@ export interface SyncCallbacks {
   finalSync?: boolean;
 }
 
+export interface PrepareRowsContext extends SyncCallbacks {
+  /** `AccountData.readDetails`, for sources that have it */
+  readDetails: (row: unknown) => Promise<unknown>;
+}
+
 /**
  * Minimal set of institution-specific hooks that the generic
  * syncOrchestrator calls during the sync workflow.
@@ -514,7 +519,7 @@ export interface SyncHooks {
 
   // Optional hooks (capability-dependent)
   /** Add what only Monarch needs to the rows of the `source`, such as which of them it has already */
-  prepareRows?: (rows: SourceRows, accountId: string) => Promise<SourceRows>;
+  prepareRows?: (rows: SourceRows, accountId: string, context: PrepareRowsContext) => Promise<SourceRows>;
   /** Stable fields for pending transaction ID hashing */
   getPendingIdFields?: GetPendingIdFieldsHook;
   /** Extract cardholder identity from a raw transaction (requires hasCardholders) */

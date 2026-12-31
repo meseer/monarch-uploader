@@ -28,7 +28,6 @@ export const BANKS = {
  * It is what is left to fix (ADR-021): entries go away, and none may be added.
  */
 export const ALREADY_ASKED = {
-  questrade: [[], ['brokerage-accounts-balances/historical-balance (2)', 'orders (2)']],
   tdwebbroker: [[], ['v2/accountsV2/activity/search-requests api-id-cad, dated (2)']],
   'wealthsimple-cash': [[], ['FetchIdentityHistoricalFinancials (2)']],
   'wealthsimple-investment': [[], ['FetchIdentityHistoricalFinancials (2)']],

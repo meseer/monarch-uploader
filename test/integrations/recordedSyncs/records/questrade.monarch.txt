@@ -24,8 +24,8 @@ synced up to 2026-03-06
 
 ## Sync 2
 uploadBalance m-1
-  {"Date":"2026-03-06","Total Equity":"1000","Account Name":"Example TFSA"}
-  {"Date":"2026-03-09","Total Equity":"1001","Account Name":"Example TFSA"}
+  {"Date":"2026-03-06","Total Equity":"1004","Account Name":"Example TFSA"}
+  {"Date":"2026-03-09","Total Equity":"1005","Account Name":"Example TFSA"}
   {"Date":"2026-03-10","Total Equity":"1501","Account Name":"Example TFSA"}
 uploadTransactions m-1 questrade_transactions_2026-03-06_to_2026-03-10.csv
   {"Date":"2026-03-09","Merchant":"BBB","Category":"Dividends & Capital Gains","Account":"Example TFSA","Original Statement":"Dividends:DIV:BBB","Notes":"Example dividend","Amount":"7"}
