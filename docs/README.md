@@ -69,9 +69,10 @@ Immutable records of significant architectural decisions and the reasoning behin
 | [ADR-016](decisions/016-format-with-oxfmt.md) | Format with oxfmt | Accepted | 2026-12-26 |
 | [ADR-017](decisions/017-transactions-to-fistful-as-well.md) | Transactions Can Go to Fistful as Well, Locked in the Browser | Superseded in part by ADR-018 and ADR-021 | 2026-12-27 |
 | [ADR-018](decisions/018-fistful-follows-monarch.md) | Fistful Follows What the User Does in Monarch | Superseded in part by ADR-019 | 2026-12-29 |
-| [ADR-019](decisions/019-every-migrated-account-goes-on.md) | Every Migrated Account Goes On in Fistful | Accepted | 2026-12-29 |
+| [ADR-019](decisions/019-every-migrated-account-goes-on.md) | Every Migrated Account Goes On in Fistful | Superseded in part by ADR-022 | 2026-12-29 |
 | [ADR-020](decisions/020-every-account-has-holdings.md) | Every Account Has Holdings in Fistful | Accepted | 2026-12-29 |
 | [ADR-021](decisions/021-load-once-and-give-to-every-sink.md) | A Sync Loads an Account Once and Gives It to Every Sink | Accepted | 2026-12-31 |
+| [ADR-022](decisions/022-migrate-again.md) | Accounts Can Be Migrated Again | Accepted | 2026-12-31 |
 
 See [`decisions/README.md`](decisions/README.md) for ADR conventions and the template.
 

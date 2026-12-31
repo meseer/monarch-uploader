@@ -4,7 +4,7 @@
 > **Date:** 2026-12-29  
 > **Author:** @meseer  
 > **Supersedes:** [ADR-018](018-fistful-follows-monarch.md), only for "Accounts that Monarch connects by itself get new balances, but no new transactions"  
-> **Superseded by:** —  
+> **Superseded by:** [ADR-022](022-migrate-again.md), only for "A changed one from before stays as it was"  
 
 ## Context
 
