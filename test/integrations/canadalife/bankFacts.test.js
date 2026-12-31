@@ -1,5 +1,6 @@
-import bankFacts from '../../../src/integrations/canadalife/sinks/fistful/bankFacts';
+import source from '../../../src/integrations/canadalife/source/accountSource';
 import { CanadaLifeTokenExpiredError } from '../../../src/integrations/canadalife/source/errors';
+import { useSource } from '../../helpers/accountSource';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
 
 const contribution = (over = {}) => ({
@@ -11,6 +12,8 @@ const contribution = (over = {}) => ({
   InterestRateOrUnitPrice: 21.3964,
   ...over,
 });
+
+const { read: readFacts, describeAccount } = useSource(source);
 
 describe('Canada Life for Fistful', () => {
   useBankDay('2026-03-15T12:00:00');
@@ -27,14 +30,13 @@ describe('Canada Life for Fistful', () => {
     };
     api = {
       getAccounts: vi.fn(async () => [plan]),
-      loadActivityReport: vi.fn(async () => ({ activities })),
-      getBalance: vi.fn(async () => ({ currentBalance: 50000 })),
+      loadActivityReport: vi.fn(async () => ({ activities, closingBalance: 50000 })),
     };
   });
-  const read = async (from = '2026-03') => bankFacts.read(api, 'p', from);
+  const read = async (from = '2026-03') => readFacts(api, 'p', from);
 
   it('describes the plan, also one that is not listed any more', async () => {
-    expect(await bankFacts.describeAccount(api, 'p', 'x')).toEqual({
+    expect(await describeAccount(api, 'p', 'x')).toEqual({
       institution: 'canadalife',
       number: 'p',
       name: 'RRSP',
@@ -44,7 +46,7 @@ describe('Canada Life for Fistful', () => {
       currency: 'CAD',
       opened: '2025-05-10',
     });
-    expect(await bankFacts.describeAccount(api, 'q', 'Old plan')).toEqual({
+    expect(await describeAccount(api, 'q', 'Old plan')).toEqual({
       institution: 'canadalife',
       number: 'q',
       name: 'Old plan',
@@ -99,11 +101,13 @@ describe('Canada Life for Fistful', () => {
     expect(rows[2].securities[0].quantity).toBe('-14');
   });
 
-  it('starts when the plan was opened, a year at a time', async () => {
-    expect(await bankFacts.read(api, 'p')).toMatchObject({ from: '2025-05', complete: true });
-    expect(api.loadActivityReport.mock.calls[0]).toEqual(['p', '2025-05-10', expect.any(String)]);
-    api.getAccounts.mockResolvedValue([]);
-    expect((await bankFacts.read(api, 'p')).from).toBe('2000-01');
+  it('starts when the plan was opened, and gives the balance', async () => {
+    expect(await read('2024-01')).toMatchObject({
+      from: '2024-01',
+      complete: true,
+      balances: [{ points: [{ date: '2026-03-15', amount: '50000' }] }],
+    });
+    expect(api.loadActivityReport.mock.calls[0].slice(0, 3)).toEqual(['p', '2025-05-10', '2026-03-15']);
   });
 
   it('tells which rows and years it could not read', async () => {
@@ -130,5 +134,46 @@ describe('Canada Life for Fistful', () => {
     await expect(read('2024-01')).rejects.toThrow('down');
     api.loadActivityReport.mockRejectedValue(new CanadaLifeTokenExpiredError('expired'));
     await expect(read('2024-01')).rejects.toThrow('expired');
+  });
+
+  describe('when the sync is over', () => {
+    const load = (signal) =>
+      source
+        .open(api, { accountId: 'p', displayName: 'x', known: {} })
+        .load('2026-02-01', { onProgress: () => {}, signal });
+
+    it('does not ask for the balance after the sign-in ran out', async () => {
+      api.loadActivityReport.mockRejectedValue(new CanadaLifeTokenExpiredError('expired'));
+      const data = await load();
+      expect(() => data.balance()).toThrow('expired');
+      expect(() => data.rows('2026-02-01')).toThrow('expired');
+      expect(api.loadActivityReport).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not ask for the balance after a cancel', async () => {
+      const cancel = new AbortController();
+      api.loadActivityReport.mockImplementation(async () => {
+        cancel.abort();
+        throw new Error('aborted');
+      });
+      const data = await load(cancel.signal);
+      expect(() => data.balance()).toThrow('Cancelled');
+      expect(api.loadActivityReport).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('still has the balance when the plans could not be listed, and asks again for a day that failed', async () => {
+    const reader = source.open(api, { accountId: 'p', displayName: 'x', known: {} });
+    api.getAccounts.mockRejectedValueOnce(new Error('list down'));
+    const callbacks = { onProgress: () => {} };
+    const data = await reader.load('2026-02-01', callbacks);
+    expect(data.balance()).toBe(50000);
+    expect(() => data.rows('2026-02-01')).toThrow('list down');
+
+    api.loadActivityReport.mockRejectedValueOnce(new Error('day down'));
+    const { signal } = new AbortController();
+    const history = await data.balanceHistory('2026-03-12', { ...callbacks, signal });
+    expect(history.map(({ date }) => date)).toContain('2026-03-12');
+    expect(api.loadActivityReport.mock.lastCall[3]).toBe(signal);
   });
 });

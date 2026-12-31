@@ -17,6 +17,8 @@ export interface AccountReads {
   rows(from: string, callbacks: SyncCallbacks): Promise<SourceRows>;
   balance(): Promise<number | null>;
   creditLimit(): Promise<number | null>;
+  /** null when the institution has none to ask for */
+  balanceHistory(from: string, callbacks: SyncCallbacks): Promise<Array<{ date: string; amount: number }> | null>;
 }
 
 export function readHeld(load: LoadAccount, hooks: SyncHooks, accountId: string): AccountReads {
@@ -34,6 +36,7 @@ export function readHeld(load: LoadAccount, hooks: SyncHooks, accountId: string)
     },
     balance: async () => getData().balance(),
     creditLimit: async () => getData().creditLimit?.() ?? null,
+    balanceHistory: async (from, callbacks) => (await getData().balanceHistory?.(from, callbacks)) ?? null,
   };
 }
 
@@ -41,4 +44,6 @@ export const readFromInstitution = (api: IntegrationApi, hooks: SyncHooks, accou
   rows: async (from, callbacks) => hooks.fetchTransactions!(api, accountId, from, callbacks),
   balance: async () => (await api.getBalance!(accountId)).currentBalance as number | null,
   creditLimit: async () => api.getCreditLimit!(accountId),
+  balanceHistory: async (from, callbacks) =>
+    (await hooks.fetchBalanceHistory?.(api, accountId, from, callbacks)) ?? null,
 });

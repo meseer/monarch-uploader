@@ -15,9 +15,9 @@ import { readOnce } from '../../../core/readCache';
 import type { InvalidSourceTransaction } from '../../types';
 import { parseBalancePage } from './balanceParser';
 import { parseContractsFromLinks, parseContractsFromOverlay, parsePid } from './contracts';
-import { ALL_SUB_KEY, normalizeContractLabel, subLabelFor } from './subAccounts';
+import { ALL_SUB_KEY, normalizeContractLabel, parseAccountId, subLabelFor } from './subAccounts';
 import { parseTransactionRows } from './transactionRows';
-import type { IaAccount, IaAccountRef, IaContract, IaSubBalance, IaTransactionRow } from './types';
+import type { IaAccount, IaContract, IaSubBalance, IaTransactionRow } from './types';
 import { readXlsxRows } from './xlsx';
 
 const PORTAL_ORIGIN = 'https://iac.secureweb.inalco.com';
@@ -40,19 +40,6 @@ export interface IaApiClient {
     fromDate: string,
   ): Promise<{ rows: IaTransactionRow[]; invalid: InvalidSourceTransaction[] }>;
   getEarliestAvailableDate(accountId: string): Promise<string | null>;
-}
-
-/**
- * Split an account id into contract number, type code and contribution-type key.
- *
- * @param accountId - `{no}-{type}-{subKey}`
- * @returns The parts
- * @throws When the id does not have that shape
- */
-export function parseAccountId(accountId: string): IaAccountRef {
-  const match = String(accountId || '').match(/^(\d+)-([A-Za-z]+)-(.+)$/);
-  if (!match) throw new Error(`Invalid iA account id: "${accountId}".`);
-  return { no: match[1], type: match[2], subKey: match[3] };
 }
 
 /** True for `YYYY-MM-DD`. */

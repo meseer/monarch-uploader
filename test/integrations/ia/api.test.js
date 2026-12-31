@@ -1,5 +1,6 @@
 import { withReadCache } from '../../../src/core/readCache';
-import { createApi, parseAccountId } from '../../../src/integrations/ia/source/api';
+import { createApi } from '../../../src/integrations/ia/source/api';
+import { parseAccountId } from '../../../src/integrations/ia/source/subAccounts';
 import { EN_HEADER, buildWorkbook, contributionRows } from './helpers/xlsxFixture';
 
 const ROOT = 'https://iac.secureweb.inalco.com/RCMWPV18';

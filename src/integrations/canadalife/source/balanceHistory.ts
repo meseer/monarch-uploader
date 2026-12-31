@@ -11,9 +11,11 @@
  */
 
 import { debugLog, formatDate, parseLocalDate } from '../../../core/utils';
-import { loadActivityReport } from './activityReports';
 import { CanadaLifeTokenExpiredError } from './errors';
-import type { DailyBalance } from './types';
+import type { ActivityReport, DailyBalance } from './types';
+
+/** Loads the report of one day */
+type LoadDay = (day: string, signal?: AbortSignal) => Promise<ActivityReport>;
 
 interface BalanceHistoryOptions {
   /** Business days loaded so far, and in total */
@@ -50,7 +52,7 @@ function rethrowFatal(error: unknown, signal?: AbortSignal): void {
 
 /** Closing balances of the business days; days that failed twice are left out. */
 async function loadBusinessDays(
-  agreementId: string,
+  loadDay: LoadDay,
   businessDays: string[],
   { onProgress, signal }: BalanceHistoryOptions,
 ): Promise<Map<string, number>> {
@@ -59,7 +61,7 @@ async function loadBusinessDays(
   for (let i = 0; i < businessDays.length; i += 2) {
     onProgress?.(i + 1, businessDays.length);
     try {
-      const report = await loadActivityReport(agreementId, businessDays[i], businessDays[i], signal);
+      const report = await loadDay(businessDays[i], signal);
       balances.set(businessDays[i], report.closingBalance);
       if (i > 0) balances.set(businessDays[i - 1], report.openingBalance);
     } catch (error) {
@@ -71,7 +73,7 @@ async function loadBusinessDays(
   // The last day of an even number of days, and days whose request failed
   for (const day of businessDays.filter((businessDay) => !balances.has(businessDay))) {
     try {
-      balances.set(day, (await loadActivityReport(agreementId, day, day, signal)).closingBalance);
+      balances.set(day, (await loadDay(day, signal)).closingBalance);
     } catch (error) {
       rethrowFatal(error, signal);
       // The newest balance is the one the sync is for: without it, fail and retry later
@@ -85,14 +87,14 @@ async function loadBusinessDays(
 /**
  * Load the balance of every day in a range.
  *
- * @param agreementId - Plan ID
+ * @param loadDay - Loads the report of one day
  * @param startDate - First day, `YYYY-MM-DD`
  * @param endDate - Last day, `YYYY-MM-DD`
  * @param options - Progress callback and abort signal
  * @returns One balance per day, oldest first
  */
 export async function loadBalanceHistory(
-  agreementId: string,
+  loadDay: LoadDay,
   startDate: string,
   endDate: string,
   options: BalanceHistoryOptions = {},
@@ -100,7 +102,7 @@ export async function loadBalanceHistory(
   // Starting on a business day gives the weekend days before the first one a balance too
   const days = listDays(lastBusinessDay(startDate), endDate);
   const businessDays = days.filter((day) => !isWeekend(parseLocalDate(day)));
-  const balances = await loadBusinessDays(agreementId, businessDays, options);
+  const balances = await loadBusinessDays(loadDay, businessDays, options);
 
   const history: DailyBalance[] = [];
   let amount: number | undefined;

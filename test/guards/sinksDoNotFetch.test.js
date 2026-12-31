@@ -18,13 +18,6 @@ const SOURCE = /^src\/integrations\/[^/]+\/source\//;
 
 /** What was there before the rule. Entries go away, and none may be added. */
 const STILL_THERE = [
-  'canadalife/sinks/fistful/bankFacts.ts imports canadalife/source/api',
-  'canadalife/sinks/monarch/syncHooks.ts imports canadalife/sinks/fistful/bankFacts',
-  'canadalife/sinks/monarch/syncHooks.ts imports canadalife/source/api',
-  'canadalife/sinks/monarch/transactions.ts imports canadalife/source/api',
-  'ia/sinks/fistful/bankFacts.ts imports ia/source/api',
-  'ia/sinks/monarch/syncHooks.ts imports ia/sinks/fistful/bankFacts',
-  'ia/sinks/monarch/syncHooks.ts imports ia/source/api',
   'questrade/sinks/fistful/bankFacts.ts imports questrade/source/api',
   'questrade/sinks/monarch/syncHooks.ts imports questrade/sinks/fistful/bankFacts',
   'questrade/sinks/monarch/syncHooks.ts imports questrade/source/api',

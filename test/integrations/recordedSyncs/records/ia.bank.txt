@@ -2,8 +2,6 @@
 before: 10162/Transaction
 before: Transaction/TelechargerExcel 2025-01-01 to 2026-03-06
 sync: Transaction/TelechargerExcel 2026-01-15 to 2026-03-06
-sync: Transaction/TelechargerExcel 2026-03-01 to 2026-03-06
 
 ## Sync 2
 sync: Transaction/TelechargerExcel 2026-02-01 to 2026-03-10
-sync: Transaction/TelechargerExcel 2026-02-04 to 2026-03-10

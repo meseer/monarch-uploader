@@ -1,7 +1,8 @@
 /** Canada Life API: sponsor, plans, activity reports and balances. */
 
-import { withReadCache } from '../../../src/core/readCache';
 import { createApi } from '../../../src/integrations/canadalife/source/api';
+import { loadBalanceHistory } from '../../../src/integrations/canadalife/source/balanceHistory';
+import source from '../../../src/integrations/canadalife/source/accountSource';
 import { mockFetch, readActionParams, signIn } from './harness';
 import {
   ADMIN_SYSTEM_ID,
@@ -172,8 +173,9 @@ describe('current balance', () => {
   ])('uses the last business day on %s', async (_label, now, expected) => {
     vi.setSystemTime(new Date(now));
     serveBalances({ [expected]: [1, 123.45] });
-    expect(await createApi().getBalance('plan')).toEqual({ currentBalance: 123.45 });
-    expect(requestedDays()).toEqual([expected]);
+    const plan = source.open({ ...createApi(), getAccounts: async () => [] }, { accountId: 'plan', known: {} });
+    expect((await plan.load(expected, { onProgress: vi.fn() })).balance()).toBe(123.45);
+    expect(requestedDays().at(-1)).toBe(expected);
   });
 });
 
@@ -187,7 +189,10 @@ describe('balance history', () => {
     '2026-09-10': [103, 104],
     '2026-09-11': [104, 105],
   };
-  const load = (from, to, options) => createApi().loadBalanceHistory('plan', from, to, options);
+  const load = (from, to, options) => {
+    const api = createApi();
+    return loadBalanceHistory((day, signal) => api.loadActivityReport('plan', day, day, signal), from, to, options);
+  };
   const amounts = (history) => history.map(({ amount }) => amount);
 
   it('asks for every other business day and takes the days between from the opening balances', async () => {
@@ -262,20 +267,5 @@ describe('balance history', () => {
       [3, 5],
       [5, 5],
     ]);
-  });
-
-  it('reuses activity reports and balances for the same range within a sync', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-10T12:00:00'));
-    respond(buildActivityReportResponse({ openingBalance: 100, closingBalance: 105, activities: buildActivities(1) }));
-    const api = createApi();
-
-    await withReadCache(async () => {
-      expect(await api.getBalance(RRSP_AGREEMENT_ID)).toEqual({ currentBalance: 105 });
-      expect(await api.getBalance(RRSP_AGREEMENT_ID)).toEqual({ currentBalance: 105 });
-      expect((await api.loadActivityReport(RRSP_AGREEMENT_ID, '2026-09-10', '2026-09-10')).closingBalance).toBe(105);
-    });
-
-    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -535,11 +535,6 @@ export interface SyncHooks {
   isUploadedId?: (uploadedIds: Set<string>, id: string) => boolean;
   /** Settle or delete Monarch's pending transactions, when matching them by a hash does not work */
   reconcilePending?: ReconcilePendingHook;
-  /**
-   * Set it when an account missing from the list may or may not be closed. The
-   * user is then asked before every upload (see services/common/missingAccounts.ts).
-   */
-  describeMissingAccounts?: DescribeMissingAccountsHook;
   isAccountClosed?: IsAccountClosedHook;
   /** Suggest a default start date for first sync */
   suggestStartDate?: SuggestStartDateHook;
@@ -799,12 +794,6 @@ export interface MissingAccountsPrompt {
   defaultClosedDate: string;
   closedDateHint?: string;
 }
-
-/** Explain to the user why accounts may be missing. Receives the accounts listed now. */
-export type DescribeMissingAccountsHook = (
-  api: IntegrationApi,
-  listed: Record<string, unknown>[],
-) => Promise<MissingAccountsPrompt>;
 
 /** Whether a listed account is closed, for institutions that keep listing closed accounts. */
 export type IsAccountClosedHook = (account: Record<string, unknown>) => boolean;

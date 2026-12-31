@@ -4,12 +4,10 @@
  * @module integrations/canadalife/source/api
  */
 
-import { readOnce } from '../../../core/readCache';
-import { debugLog, getTodayLocal } from '../../../core/utils';
+import { debugLog } from '../../../core/utils';
 import type { IntegrationApi } from '../../types';
 import { fetchAccounts, fetchSponsorInfo } from './accounts';
 import { loadActivityReport } from './activityReports';
-import { lastBusinessDay, loadBalanceHistory } from './balanceHistory';
 import type { CanadaLifeAccount, SponsorInfo } from './types';
 
 /** The portal's backend session can take a few seconds to be ready after login */
@@ -19,13 +17,11 @@ export interface CanadaLifeApi extends IntegrationApi {
   getAccounts(): Promise<CanadaLifeAccount[]>;
   /** Plans of the current sponsor, always read again; empty when it has none */
   getAccountsSummary(): Promise<CanadaLifeAccount[]>;
-  getBalance(accountId: string): Promise<{ currentBalance: number }>;
   /** Throws when signed out */
   checkConnection(): Promise<void>;
   /** The sponsor the last account list came from */
   getSponsorInfo(): Promise<SponsorInfo>;
   loadActivityReport: typeof loadActivityReport;
-  loadBalanceHistory: typeof loadBalanceHistory;
 }
 
 /** Create the Canada Life API client. */
@@ -39,11 +35,6 @@ export function createApi(): CanadaLifeApi {
     accounts = await fetchAccounts(sponsor);
     return accounts;
   };
-
-  const readActivityReport: typeof loadActivityReport = (agreementId, startDate, endDate, signal) =>
-    readOnce(`canadalife:report:${agreementId}:${startDate}:${endDate}`, () =>
-      loadActivityReport(agreementId, startDate, endDate, signal),
-    );
 
   return {
     getAccountsSummary,
@@ -65,14 +56,7 @@ export function createApi(): CanadaLifeApi {
       await fetchSponsorInfo();
     },
 
-    async getBalance(accountId) {
-      const day = lastBusinessDay(getTodayLocal());
-      const report = await readActivityReport(accountId, day, day);
-      return { currentBalance: report.closingBalance };
-    },
-
-    loadActivityReport: readActivityReport,
-    loadBalanceHistory,
+    loadActivityReport,
   };
 }
 

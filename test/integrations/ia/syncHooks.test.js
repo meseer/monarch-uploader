@@ -1,6 +1,9 @@
+import source from '../../../src/integrations/ia/source/accountSource';
 import syncHooks from '../../../src/integrations/ia/sinks/monarch/syncHooks';
 import { buildSettledRows, processRow } from '../../../src/integrations/ia/sinks/monarch/transactions';
+import { useSource } from '../../helpers/accountSource';
 
+const { fetchTransactions } = useSource(source, syncHooks);
 const contract = { no: '7654321', type: 'PART' };
 
 const cashRow = (overrides = {}) => ({
@@ -160,7 +163,7 @@ describe('syncHooks', () => {
       }),
     };
     const onProgress = vi.fn();
-    const result = await syncHooks.fetchTransactions(api, accountId, '2025-01-01', { onProgress });
+    const result = await fetchTransactions(api, accountId, '2025-01-01', { onProgress });
     expect(api.getTransactions).toHaveBeenCalledWith(accountId, '2025-01-01');
     expect(result.settled).toHaveLength(1);
     expect(result.pending).toEqual([]);
@@ -168,8 +171,25 @@ describe('syncHooks', () => {
     expect(onProgress).toHaveBeenCalled();
   });
 
+  it('gives each sink its own days of one export', async () => {
+    const unread = (date) => ({ date, description: 'bad row', reasons: ['x'] });
+    const getTransactions = vi.fn().mockResolvedValue({
+      rows: [cashRow({ date: '2024-12-31' }), cashRow()],
+      invalid: [unread('2024-12-31'), unread('2025-01-02'), unread(undefined)],
+    });
+    const api = { getTransactions, getBalance: vi.fn().mockResolvedValue({ currentBalance: 5 }) };
+    const data = await source.open(api, { accountId, known: {} }).load('2024-12-01', { onProgress: vi.fn() });
+    expect(data.rows('2025-01-01')).toMatchObject({
+      settled: [cashRow()],
+      invalid: [unread('2025-01-02'), unread(undefined)],
+    });
+    expect((await data.toFacts('2024-12-01')).transactions).toHaveLength(2);
+    expect(data.balance()).toBe(5);
+    expect(getTransactions).toHaveBeenCalledTimes(1);
+  });
+
   it('exposes the reference number for dedup and has no pending support', async () => {
-    const { settled } = await syncHooks.fetchTransactions(
+    const { settled } = await fetchTransactions(
       { getTransactions: vi.fn().mockResolvedValue({ rows: [cashRow()], invalid: [] }) },
       accountId,
       '2025-01-01',
@@ -208,7 +228,7 @@ describe('syncHooks', () => {
         invalid: [],
       }),
     };
-    expect(await syncHooks.suggestStartDate(api, accountId)).toEqual({
+    expect(await source.suggestStartDate(api, accountId)).toEqual({
       date: '2022-03-15',
       description: 'Date of the oldest transaction in this account',
     });
@@ -220,25 +240,22 @@ describe('syncHooks', () => {
       getEarliestAvailableDate: vi.fn().mockResolvedValue('2021-01-01'),
       getTransactions: vi.fn().mockResolvedValue({ rows: [], invalid: [] }),
     };
-    expect(await syncHooks.suggestStartDate(empty, accountId)).toBeNull();
+    expect(await source.suggestStartDate(empty, accountId)).toBeNull();
 
     const noYears = { getEarliestAvailableDate: vi.fn().mockResolvedValue(null), getTransactions: vi.fn() };
-    expect(await syncHooks.suggestStartDate(noYears, accountId)).toBeNull();
+    expect(await source.suggestStartDate(noYears, accountId)).toBeNull();
     expect(noYears.getTransactions).not.toHaveBeenCalled();
   });
 
   it('suggests nothing when a lookup fails', async () => {
     expect(
-      await syncHooks.suggestStartDate(
-        { getEarliestAvailableDate: vi.fn().mockRejectedValue(new Error('x')) },
-        accountId,
-      ),
+      await source.suggestStartDate({ getEarliestAvailableDate: vi.fn().mockRejectedValue(new Error('x')) }, accountId),
     ).toBeNull();
     const failing = {
       getEarliestAvailableDate: vi.fn().mockResolvedValue('2021-01-01'),
       getTransactions: vi.fn().mockRejectedValue(new Error('Not signed in')),
     };
-    expect(await syncHooks.suggestStartDate(failing, accountId)).toBeNull();
+    expect(await source.suggestStartDate(failing, accountId)).toBeNull();
   });
 
   it('stores the account entry without any identifier beyond the contract and contribution type', () => {
@@ -267,7 +284,7 @@ describe('syncHooks', () => {
 
   describe('balance reconstruction', () => {
     it('returns the contributions and withdrawals of the fetched window as metadata', async () => {
-      const result = await syncHooks.fetchTransactions(
+      const result = await fetchTransactions(
         {
           getTransactions: vi.fn().mockResolvedValue({
             rows: [

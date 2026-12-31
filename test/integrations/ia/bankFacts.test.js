@@ -1,4 +1,5 @@
-import bankFacts from '../../../src/integrations/ia/sinks/fistful/bankFacts';
+import source from '../../../src/integrations/ia/source/accountSource';
+import { useSource } from '../../helpers/accountSource';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
 
 const cash = (over = {}) => ({
@@ -12,6 +13,8 @@ const cash = (over = {}) => ({
 });
 const fund = (over = {}) => cash({ amount: 125, unitValue: 20.9666, option: 'Global equity', units: 5.96187, ...over });
 
+const { read: readFacts, describeAccount } = useSource(source);
+
 describe('iA for Fistful', () => {
   useBankDay('2026-03-15T12:00:00');
 
@@ -20,16 +23,15 @@ describe('iA for Fistful', () => {
   beforeEach(() => {
     list = { rows: [], invalid: [] };
     api = {
-      getEarliestAvailableDate: vi.fn(async () => '2021-01-01'),
       getTransactions: vi.fn(async () => list),
       getBalance: vi.fn(async () => ({ currentBalance: 18250.75 })),
     };
   });
-  const read = () => bankFacts.read(api, '1-2-employer', '2026-03');
+  const read = () => readFacts(api, '1-2-employer', '2026-03');
 
   it('describes one part of a plan', async () => {
     const known = { contractLabel: 'RRSP', subLabel: 'Employer' };
-    expect(await bankFacts.describeAccount(api, '1-2-employer', 'iA RRSP', known)).toEqual({
+    expect(await describeAccount(api, '1-2-employer', 'iA RRSP', known)).toEqual({
       institution: 'ia',
       number: '1-2-employer',
       name: 'iA RRSP',
@@ -38,7 +40,7 @@ describe('iA for Fistful', () => {
       plan: 'group_rrsp',
       currency: 'CAD',
     });
-    expect(await bankFacts.describeAccount(api, 'x', 'iA')).not.toHaveProperty('plan');
+    expect(await describeAccount(api, 'x', 'iA')).not.toHaveProperty('plan');
   });
 
   it('reads a contribution, and the funds that were bought with it', async () => {
@@ -94,12 +96,10 @@ describe('iA for Fistful', () => {
     ]);
   });
 
-  it('reads everything the portal has without a month', async () => {
-    expect(await bankFacts.read(api, 'x')).toMatchObject({
-      from: '2021-01',
+  it("gives today's balance", async () => {
+    expect(await read()).toMatchObject({
+      from: '2026-03',
       balances: [{ points: [{ date: '2026-03-15', amount: '18250.75' }] }],
     });
-    api.getEarliestAvailableDate.mockResolvedValue(null);
-    expect((await bankFacts.read(api, 'x')).from).toBe('2000-01');
   });
 });

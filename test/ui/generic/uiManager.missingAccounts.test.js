@@ -21,7 +21,7 @@ vi.mock('../../../src/services/auth', () => ({
 const ACCOUNTS = [{ accountId: 'a', displayName: 'A' }];
 let nextId = 0;
 
-async function show({ accounts = ACCOUNTS, uiExtensions, syncHooks = {}, accountClosure, mode = {} } = {}) {
+async function show({ accounts = ACCOUNTS, uiExtensions, syncHooks = {}, source, accountClosure, mode = {} } = {}) {
   nextId += 1;
   const id = `missing-${nextId}`;
   const api = { getAccountsSummary: vi.fn().mockResolvedValue(accounts), checkConnection: vi.fn().mockResolvedValue() };
@@ -36,6 +36,7 @@ async function show({ accounts = ACCOUNTS, uiExtensions, syncHooks = {}, account
     },
     api,
     syncHooks,
+    source,
   });
   return { api, id };
 }
@@ -65,7 +66,7 @@ describe('account closure', () => {
     const describeMissingAccounts = vi.fn().mockResolvedValue({ title: 'T' });
     const plan = { closing: [{ accountId: 'gone' }], keptOpen: [] };
     planClosures.mockResolvedValue(plan);
-    const { api, id } = await upload({ syncHooks: { describeMissingAccounts } });
+    const { api, id } = await upload({ source: { describeMissingAccounts } });
     button().click();
     await vi.waitFor(() => expect(syncAccountsTogether).toHaveBeenCalledTimes(2));
 
