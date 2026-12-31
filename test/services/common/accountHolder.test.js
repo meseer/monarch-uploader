@@ -7,12 +7,12 @@ const nothing = () => {};
 function createReader({ rows = nothing } = {}) {
   return {
     describe: vi.fn(async () => ({ name: 'Red' })),
-    load: vi.fn(async (range) => ({
-      rows: (from) => rows(range, from),
+    load: vi.fn(async (loaded) => ({
+      rows: (from) => rows(loaded, from),
       balance: () => 1,
       toFacts: async (from) => {
-        rows(range, from);
-        return { loaded: range, from };
+        rows(loaded, from);
+        return { loaded, from };
       },
     })),
   };
@@ -38,19 +38,12 @@ describe('an account held for every sink', () => {
     const holder = holdAccount(reader, [createSink(near, 'near'), createSink(far, 'far')], 'm1');
     await holder.loadFor('2026-02-20', CALLBACKS);
     await holder.sendToSinks(update);
-    const loaded = { from: '2026-01-01', everything: false };
+    const loaded = '2026-01-01';
     expect(reader.load.mock.calls).toEqual([[loaded, CALLBACKS]]);
+    expect(reader.describe).toHaveBeenCalled();
     expect(near.send).toHaveBeenCalledWith({ loaded, from: '2026-03-01' });
     expect(far.send).toHaveBeenCalledWith({ loaded, from: '2026-01-01' });
     expect(steps.at(-1)).toEqual(['far', 'success', 'Up to date']);
-  });
-
-  it('is loaded as a whole when a sink needs everything', async () => {
-    const reader = createReader();
-    const sink = createSink(wants(undefined));
-    await holdAccount(reader, [sink], 'm1').loadFor('2026-02-20', CALLBACKS);
-    expect(reader.load).toHaveBeenCalledWith({ from: '2026-02-20', everything: true }, CALLBACKS);
-    expect(sink.open).toHaveBeenCalledWith({ name: 'Red' }, 'm1');
   });
 
   it('is loaded for Monarch alone without other sinks, and nobody asks who it is', async () => {
@@ -58,7 +51,7 @@ describe('an account held for every sink', () => {
     const holder = holdAccount(reader, []);
     await holder.loadFor('2026-02-20', CALLBACKS);
     await holder.sendToSinks(update);
-    expect(reader.load).toHaveBeenCalledWith({ from: '2026-02-20', everything: false }, CALLBACKS);
+    expect(reader.load).toHaveBeenCalledWith('2026-02-20', CALLBACKS);
     expect(reader.describe).not.toHaveBeenCalled();
     expect(steps).toEqual([]);
   });
@@ -74,7 +67,7 @@ describe('an account held for every sink', () => {
       expect(reader.load).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(200);
       await loading;
-      expect(reader.load).toHaveBeenCalledWith({ from: '2026-02-20', everything: false }, CALLBACKS);
+      expect(reader.load).toHaveBeenCalledWith('2026-02-20', CALLBACKS);
       await holder.sendToSinks(update);
       expect(steps).toEqual([['fistful', 'error', 'Problem: No answer in time']]);
     } finally {
@@ -90,7 +83,7 @@ describe('an account held for every sink', () => {
   });
 
   describe('when the days before those of Monarch can not be loaded', () => {
-    const rows = ({ from }) => {
+    const rows = (from) => {
       if (from < '2026-02-01') throw new Error('too old');
     };
 
@@ -100,7 +93,7 @@ describe('an account held for every sink', () => {
       const holder = holdAccount(reader, [createSink(sync)]);
       const data = await holder.loadFor('2026-02-20', CALLBACKS);
       expect(() => data.rows('2026-02-20')).not.toThrow();
-      expect(reader.load).toHaveBeenLastCalledWith({ from: '2026-02-20' }, CALLBACKS);
+      expect(reader.load).toHaveBeenLastCalledWith('2026-02-20', CALLBACKS);
       await holder.sendToSinks(update);
       expect(sync.send).not.toHaveBeenCalled();
       expect(steps.at(-1)).toEqual(['fistful', 'error', 'Problem: too old']);
@@ -119,7 +112,7 @@ describe('an account held for every sink', () => {
     const reader = createReader();
     const sync = wants('2026-03-01');
     await holdAccount(reader, [createSink(sync)]).sendToSinks(update);
-    expect(reader.load.mock.calls[0][0]).toEqual({ from: '2026-03-01', everything: false });
+    expect(reader.load.mock.calls[0][0]).toEqual('2026-03-01');
     expect(sync.send).toHaveBeenCalledTimes(1);
   });
 

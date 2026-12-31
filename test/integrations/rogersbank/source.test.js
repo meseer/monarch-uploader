@@ -31,12 +31,9 @@ describe('Rogers Bank as a source', () => {
   afterEach(() => vi.useRealTimers());
 
   const open = () => source.open(api, { accountId: '9', displayName: 'Red', known: {} });
-  const load = (range) => open().load(range, { onProgress: () => {} });
-  /** Everything from this month on, or all there is */
-  const read = async (month) => {
-    const from = month && `${month}-01`;
-    return (await load(from ? { from } : { everything: true })).toFacts(from);
-  };
+  const load = (from) => open().load(from, { onProgress: () => {} });
+  /** Everything from this month on */
+  const read = async (month) => (await load(`${month}-01`)).toFacts(`${month}-01`);
 
   const readOne = async (over) => {
     answers = [{ transactions: [activity(over)], truncated: false }];
@@ -54,12 +51,9 @@ describe('Rogers Bank as a source', () => {
     });
   });
 
-  it('reads whole months, or everything since the account was opened', async () => {
+  it('reads whole months', async () => {
     expect(await read('2026-02')).toMatchObject({ from: '2026-02', complete: true });
     expect(api.getTransactions).toHaveBeenLastCalledWith('9', '2026-02-01', '2026-03-31');
-    answers = [{ transactions: [], truncated: false }];
-    expect(await read()).toMatchObject({ from: '2024-05' });
-    expect(api.getTransactions).toHaveBeenLastCalledWith('9', '2024-05-01', '2026-03-31');
   });
 
   it('says what the bank says, with money spent as minus', async () => {
@@ -166,8 +160,8 @@ describe('Rogers Bank as a source', () => {
         truncated: false,
       },
     ];
-    const { from, transactions, balances, skipped } = await read();
-    expect(from).toBe('2013-01');
+    const { from, transactions, balances, skipped } = await read('2026-01');
+    expect(from).toBe('2026-01');
     expect(transactions.map(({ raw: _raw, id: _id, matchKeys: _keys, ...row }) => row)).toEqual([
       {
         idFrom: 'made',
@@ -224,8 +218,8 @@ describe('Rogers Bank as a source', () => {
     });
 
     it('gives the same rows as a load from that day', async () => {
-      const wide = (await load({ from: DAY, everything: true })).rows(DAY);
-      expect(wide).toEqual((await load({ from: DAY })).rows(DAY));
+      const wide = (await load('2026-01-01')).rows(DAY);
+      expect(wide).toEqual((await load(DAY)).rows(DAY));
       expect(wide.settled.map(({ referenceNumber }) => referenceNumber)).toEqual(['no-day', 'c']);
       expect(wide).toMatchObject({ pending: [{ referenceNumber: undefined }], sourceDataComplete: true });
       expect(wide.metadata.settled).toBe(wide.settled);
@@ -234,28 +228,23 @@ describe('Rogers Bank as a source', () => {
     it('asks once for each thing, and has the balance and the limit too', async () => {
       const reader = open();
       await reader.describe();
-      const data = await reader.load({ from: DAY, everything: true }, { onProgress: () => {} });
+      const data = await reader.load('2026-01-01', { onProgress: () => {} });
       data.rows(DAY);
-      await data.toFacts();
+      await data.toFacts('2026-01-01');
       expect([data.balance(), data.creditLimit()]).toEqual([50.5, 1000]);
       expect(api.getAccountDetails).toHaveBeenCalledTimes(1);
       expect(api.getTransactions).toHaveBeenCalledTimes(1);
     });
 
-    it('starts before the account was opened when a sink asks for that', async () => {
-      await load({ from: '2020-01-01', everything: true });
-      expect(api.getTransactions).toHaveBeenLastCalledWith('9', '2020-01-01', '2026-03-31');
-    });
-
     it('has the one part when the other could not be loaded', async () => {
       api.getTransactions.mockRejectedValueOnce(new Error('list down'));
-      const withoutRows = await load({ from: DAY });
+      const withoutRows = await load(DAY);
       expect(withoutRows.balance()).toBe(50.5);
       expect(() => withoutRows.rows(DAY)).toThrow('list down');
       await expect(withoutRows.toFacts(DAY)).rejects.toThrow('list down');
 
       api.getAccountDetails.mockRejectedValue(new Error('details down'));
-      const withoutDetails = await load({ from: DAY });
+      const withoutDetails = await load(DAY);
       expect(withoutDetails.rows(DAY).settled).toHaveLength(2);
       expect(() => withoutDetails.balance()).toThrow('details down');
       expect(() => withoutDetails.creditLimit()).toThrow('details down');

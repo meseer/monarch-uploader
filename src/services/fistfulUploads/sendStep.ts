@@ -44,7 +44,7 @@ export async function sendAccountWithProgress(
     const account = await reader.describeAccount(api as never, accountId, displayName, known);
     const sync = await fistfulSink.open(account, monarchId);
     if (!sync) return;
-    const facts = await reader.read(api as never, accountId, sync.from?.slice(0, 7));
+    const facts = await reader.read(api as never, accountId, sync.from.slice(0, 7));
     update('success', await sync.send(facts));
   } catch (error) {
     debugLog('Could not send an account to Fistful:', error);

@@ -6,13 +6,11 @@
 
 import { debugLog, formatDate } from '../../../core/utils';
 import { withoutGaps } from '../../../services/fistfulUploads/bankFacts';
-import { hold, loadOnce, type AccountSource, type Day, type LoadRange } from '../../accountSource';
+import { hold, loadOnce, type AccountSource, type Day } from '../../accountSource';
 import type { RogersBankApi } from './api';
 import { toFacts } from './facts';
 import { type RogersRawTransaction, separateActivities } from './transactions';
 
-/** When Rogers does not say when the account was opened. Rogers Bank opened in 2013. */
-const FIRST_MONTH = '2013-01';
 /** Each round reads up to 1000 activities */
 const MOST_ROUNDS = 50;
 
@@ -60,13 +58,6 @@ const source: AccountSource<RogersBankApi> = {
   open(api, { accountId, displayName }) {
     const loadDetails = loadOnce(() => api.getAccountDetails(accountId));
 
-    const findStart = async ({ from, everything }: LoadRange): Promise<Day> => {
-      if (!everything) return from!;
-      const { openedDate } = await loadDetails();
-      const first = `${openedDate?.slice(0, 7) ?? FIRST_MONTH}-01`;
-      return from && from < first ? from : first;
-    };
-
     return {
       async describe() {
         const { openedDate } = await loadDetails();
@@ -80,13 +71,10 @@ const source: AccountSource<RogersBankApi> = {
         });
       },
 
-      async load(range, { onProgress }) {
+      async load(start, { onProgress }) {
         onProgress('Fetching transactions...');
         const details = await hold(loadDetails);
-        const activities = await hold(async () => {
-          const start = await findStart(range);
-          return { start, ...(await loadActivities(api, accountId, start)) };
-        });
+        const activities = await hold(() => loadActivities(api, accountId, start));
         return {
           rows(from) {
             const { all, complete } = activities();
@@ -96,9 +84,8 @@ const source: AccountSource<RogersBankApi> = {
           balance: () => details().balance,
           creditLimit: () => details().creditLimit,
           async toFacts(from) {
-            const { all, complete, start } = activities();
-            const first = from ?? start;
-            return toFacts(separateFrom(all, first), details(), { from: first.slice(0, 7), complete });
+            const { all, complete } = activities();
+            return toFacts(separateFrom(all, from), details(), { from: from.slice(0, 7), complete });
           },
         };
       },

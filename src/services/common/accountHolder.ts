@@ -8,7 +8,7 @@
  */
 
 import { debugLog } from '../../core/utils';
-import type { AccountData, AccountReader, Day, LoadRange } from '../../integrations/accountSource';
+import type { AccountData, AccountReader, Day } from '../../integrations/accountSource';
 import type { SyncCallbacks } from '../../integrations/types';
 import type { AccountSink, SinkSync } from '../../sinks/types';
 
@@ -42,11 +42,7 @@ async function openPart(sink: AccountSink, reader: AccountReader, monarchId?: st
   }
 }
 
-/** The earliest day that somebody needs */
-function findRange(monarchFrom: Day | undefined, syncs: SinkSync[]): LoadRange {
-  const days = [monarchFrom, ...syncs.map(({ from }) => from)].filter((day) => day !== undefined).sort();
-  return { from: days[0], everything: syncs.some(({ from }) => from === undefined) };
-}
+const findEarliest = (days: Day[]): Day => [...days].sort()[0];
 
 const canGive = (data: AccountData, from: Day): boolean => {
   try {
@@ -70,18 +66,17 @@ export interface AccountHolder {
  */
 export function holdAccount(reader: AccountReader, sinks: AccountSink[], monarchId?: string): AccountHolder {
   const asked = Promise.all(sinks.map((sink) => openPart(sink, reader, monarchId)));
-  const getSyncs = async (): Promise<SinkSync[]> => (await asked).flatMap(({ sync }) => (sync ? [sync] : []));
+  const getDays = async (): Promise<Day[]> => (await asked).flatMap(({ sync }) => (sync ? [sync.from] : []));
   let held: AccountData | null = null;
 
   return {
     async loadFor(monarchFrom, callbacks) {
-      const range = findRange(monarchFrom, await getSyncs());
-      held = await reader.load(range, callbacks);
-      const isWider = range.everything || range.from !== monarchFrom;
-      if (!isWider || canGive(held, monarchFrom) || callbacks.signal?.aborted) return held;
+      const from = findEarliest([monarchFrom, ...(await getDays())]);
+      held = await reader.load(from, callbacks);
+      if (from === monarchFrom || canGive(held, monarchFrom) || callbacks.signal?.aborted) return held;
       // What another sink needs from further back must not cost Monarch its own days
-      debugLog(`[accountHolder] Could not load from ${range.from}, trying from ${monarchFrom}`);
-      return reader.load({ from: monarchFrom }, callbacks);
+      debugLog(`[accountHolder] Could not load from ${from}, trying from ${monarchFrom}`);
+      return reader.load(monarchFrom, callbacks);
     },
 
     async sendToSinks(updateStep) {
@@ -95,7 +90,7 @@ export function holdAccount(reader: AccountReader, sinks: AccountSink[], monarch
         updateStep(key, 'processing', 'Sending transactions...');
         try {
           // The sync to Monarch can end before it loads anything
-          held ??= await reader.load(findRange(undefined, await getSyncs()), { onProgress: () => {} });
+          held ??= await reader.load(findEarliest(await getDays()), { onProgress: () => {} });
           updateStep(key, 'success', await sync.send(await held.toFacts(sync.from)));
         } catch (failure) {
           debugLog(`[accountHolder] ${sink.step.name} failed:`, failure);

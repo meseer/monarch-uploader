@@ -20,14 +20,6 @@ export interface SourceRows {
   invalid?: InvalidSourceTransaction[];
 }
 
-/** What to load. There is always one of the two. */
-export interface LoadRange {
-  /** From this day on */
-  from?: Day;
-  /** From the first day there is, or from `from` when that is earlier */
-  everything?: boolean;
-}
-
 /**
  * One account as it was loaded. Nothing in here asks the institution for more.
  * Each part throws what went wrong when it could not be loaded, and leaves the others alone.
@@ -39,14 +31,14 @@ export interface AccountData {
   balance(): number | null;
   /** null when there is none. Left out by institutions without credit limits. */
   creditLimit?(): number | null;
-  /** The same in the shape that all institutions share. Without a day, all of it. */
-  toFacts(from?: Day): Promise<AccountFacts>;
+  /** The same in the shape that all institutions share, from the 1st of a month on */
+  toFacts(from: Day): Promise<AccountFacts>;
 }
 
 /** One account during one sync. It may keep what describing it needed, so that loading does not ask again. */
 export interface AccountReader {
   describe(): Promise<BankAccount>;
-  load(range: LoadRange, callbacks: SyncCallbacks): Promise<AccountData>;
+  load(from: Day, callbacks: SyncCallbacks): Promise<AccountData>;
 }
 
 export interface AccountToRead {

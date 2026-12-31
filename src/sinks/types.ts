@@ -13,8 +13,8 @@ import type { AccountFacts, BankAccount } from '../services/fistfulUploads/bankF
 
 /** One sync of one account to a sink */
 export interface SinkSync {
-  /** The first day that the sink needs. Without it, everything there is. */
-  from?: Day;
+  /** The first day that the sink needs, the 1st of a month */
+  from: Day;
   /** @returns What to show when it is done */
   send(facts: AccountFacts): Promise<string>;
 }
