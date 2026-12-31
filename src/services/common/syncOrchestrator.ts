@@ -1309,7 +1309,7 @@ export async function prepareAccountForSync({
   integrationId,
   manifest: integrationManifest,
   hooks,
-  source = null,
+  source,
   api,
   account,
   accountDisplayName,
