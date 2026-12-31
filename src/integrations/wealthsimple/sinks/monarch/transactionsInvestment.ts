@@ -5,7 +5,6 @@
 
 import { debugLog } from '../../../../core/utils';
 import { getForeignCurrencyTag } from '../../../../core/currency';
-import wealthsimpleApi from '../../source/api';
 import { showManualTransactionCategorization } from '../../../../ui/components/categorySelector';
 import toast from '../../../../ui/toast';
 import {
@@ -24,9 +23,9 @@ import {
   formatOriginalStatement,
   getTransactionId,
 } from './transactionRules';
-import { collectEftTransferIds, loadEach, type ProcessedTransaction } from './transactionsHelpers';
+import type { ProcessedTransaction } from './transactionsHelpers';
 import { isAlreadyUploaded } from './transactionIdMatching';
-import type { ConsolidatedAccountBase } from '../../types';
+import type { ConsolidatedAccountBase, ReadDetails } from '../../types';
 import { convertToLocalDate, type WealthsimpleTransaction } from '../../source/transactions';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -37,22 +36,12 @@ import { convertToLocalDate, type WealthsimpleTransaction } from '../../source/t
  */
 type ConsolidatedAccountForInvestment = ConsolidatedAccountBase;
 
-interface FetchInvestmentOptions {
-  rawTransactions?: WealthsimpleTransaction[];
+interface ProcessInvestmentOptions {
+  rawTransactions: WealthsimpleTransaction[];
   uploadedTransactionIds?: Set<string>;
   onProgress?: (message: string) => void;
+  readDetails: ReadDetails;
   skipCategorization?: boolean;
-}
-
-interface ManagedOrder {
-  id: string;
-  accountId: string;
-}
-
-interface BuySellOrderIds {
-  managedOrders: ManagedOrder[];
-  diyOrderIds: string[];
-  cryptoOrderIds: string[];
 }
 
 interface ManualCategorizationResult {
@@ -112,24 +101,6 @@ export const INVESTMENT_TRANSACTION_RULES = [
 ];
 
 // ── Helper functions ─────────────────────────────────────────────────────────
-
-/**
- * Check if a transaction is a buy/sell order that uses unifiedStatus
- */
-function isInvestmentBuySellTransaction(transaction: WealthsimpleTransaction): boolean {
-  const buySellTypes = [
-    'MANAGED_BUY',
-    'DIY_BUY',
-    'MANAGED_SELL',
-    'DIY_SELL',
-    'OPTIONS_BUY',
-    'OPTIONS_SELL',
-    'OPTIONS_ASSIGN',
-    'CRYPTO_BUY',
-    'CRYPTO_SELL',
-  ];
-  return buySellTypes.includes(transaction.type ?? '');
-}
 
 /**
  * Check if a transaction type uses unifiedStatus for status tracking
@@ -239,105 +210,6 @@ function filterInvestmentSyncableTransactions(
 }
 
 /**
- * Collect corporate action canonical IDs from transactions that need child activities
- */
-function collectCorporateActionIds(transactions: WealthsimpleTransaction[]): string[] {
-  const corporateActionIds: string[] = [];
-
-  for (const tx of transactions) {
-    const canonicalId = (tx as Record<string, unknown>).canonicalId as string | undefined;
-    if (tx.type === 'CORPORATE_ACTION' && canonicalId) {
-      corporateActionIds.push(canonicalId);
-    }
-  }
-
-  return corporateActionIds;
-}
-
-/**
- * Collect short option expiry IDs from transactions that need expiry details
- */
-function collectShortOptionExpiryIds(transactions: WealthsimpleTransaction[]): string[] {
-  const expiryIds: string[] = [];
-
-  for (const tx of transactions) {
-    if ((tx.type === 'OPTIONS_SHORT_EXPIRY' || tx.type === 'OPTIONS_ASSIGN') && tx.externalCanonicalId) {
-      expiryIds.push(tx.externalCanonicalId);
-    }
-  }
-
-  return expiryIds;
-}
-
-/**
- * Check if an external order ID is an Orders Service order ID
- * Orders Service order IDs start with "order-" prefix
- */
-function isOrdersServiceOrderId(externalId: string | null | undefined): boolean {
-  return !!(externalId && externalId.startsWith('order-'));
-}
-
-/**
- * Check if a transaction is a crypto buy/sell order
- */
-function isCryptoBuySellTransaction(transaction: WealthsimpleTransaction): boolean {
-  return transaction.type === 'CRYPTO_BUY' || transaction.type === 'CRYPTO_SELL';
-}
-
-/**
- * Collect order IDs from buy/sell transactions that need extended order data
- * Separates into three groups:
- * - Managed orders (MANAGED_BUY/SELL with order- prefix) → FetchActivityByOrdersServiceOrderId
- * - Crypto orders (CRYPTO_BUY/SELL with order- prefix) → FetchCryptoOrder
- * - DIY orders (all others) → FetchSoOrdersExtendedOrder
- */
-function collectBuySellOrderIds(transactions: WealthsimpleTransaction[]): BuySellOrderIds {
-  const managedOrders: ManagedOrder[] = [];
-  const diyOrderIds: string[] = [];
-  const cryptoOrderIds: string[] = [];
-
-  for (const tx of transactions) {
-    if (isInvestmentBuySellTransaction(tx) && tx.externalCanonicalId) {
-      // Managed orders (MANAGED_BUY, MANAGED_SELL) with "order-" prefix need the managed API
-      if ((tx.type === 'MANAGED_BUY' || tx.type === 'MANAGED_SELL') && isOrdersServiceOrderId(tx.externalCanonicalId)) {
-        managedOrders.push({
-          id: tx.externalCanonicalId,
-          accountId: (tx as Record<string, unknown>).accountId as string,
-        });
-      } else if (isCryptoBuySellTransaction(tx) && isOrdersServiceOrderId(tx.externalCanonicalId)) {
-        // Crypto orders with "order-" prefix need the FetchCryptoOrder API
-        cryptoOrderIds.push(tx.externalCanonicalId);
-      } else {
-        // DIY orders and other types use the standard API
-        diyOrderIds.push(tx.externalCanonicalId);
-      }
-    }
-  }
-
-  return { managedOrders, diyOrderIds, cryptoOrderIds };
-}
-
-/**
- * Collect internal transfer IDs from investment transactions that need enrichment
- */
-function collectInvestmentInternalTransferIds(transactions: WealthsimpleTransaction[]): string[] {
-  const internalTransferIds: string[] = [];
-
-  for (const tx of transactions) {
-    if (
-      tx.type === 'INTERNAL_TRANSFER' &&
-      (tx.subType === 'SOURCE' || tx.subType === 'DESTINATION') &&
-      tx.externalCanonicalId &&
-      tx.externalCanonicalId.startsWith('funding_intent-')
-    ) {
-      internalTransferIds.push(tx.externalCanonicalId);
-    }
-  }
-
-  return internalTransferIds;
-}
-
-/**
  * Process an investment account transaction using the rules engine
  */
 function processInvestmentTransaction(
@@ -414,16 +286,15 @@ function processInvestmentTransaction(
  * @param options - Processing options
  * @returns Processed transactions ready for upload
  */
-export async function fetchAndProcessInvestmentTransactions(
+export async function processInvestmentTransactions(
   consolidatedAccount: ConsolidatedAccountForInvestment,
   fromDate: string,
   toDate: string,
-  options: FetchInvestmentOptions = {},
+  options: ProcessInvestmentOptions,
 ): Promise<ProcessedTransaction[]> {
   try {
-    const accountId = consolidatedAccount.wealthsimpleAccount.id;
     const accountName = consolidatedAccount.wealthsimpleAccount.nickname;
-    const { rawTransactions: providedTransactions, uploadedTransactionIds = new Set<string>(), onProgress } = options;
+    const { rawTransactions, uploadedTransactionIds = new Set<string>(), onProgress, readDetails } = options;
 
     // Get pending transactions setting (default true)
     const includePendingTransactions = consolidatedAccount.includePendingTransactions !== false;
@@ -431,19 +302,6 @@ export async function fetchAndProcessInvestmentTransactions(
     debugLog(`Processing investment transactions for ${accountName} from ${fromDate} to ${toDate}`);
     debugLog(`Include pending transactions: ${includePendingTransactions ? 'enabled' : 'disabled'}`);
     debugLog(`Already uploaded transactions to skip: ${uploadedTransactionIds.size}`);
-
-    // Step 1: Use provided transactions or fetch from API
-    let rawTransactions: WealthsimpleTransaction[];
-    if (providedTransactions && Array.isArray(providedTransactions)) {
-      rawTransactions = providedTransactions;
-      debugLog(`Using ${rawTransactions.length} pre-fetched transactions`);
-    } else {
-      rawTransactions = (await wealthsimpleApi.fetchTransactions(
-        accountId,
-        fromDate,
-      )) as unknown as WealthsimpleTransaction[];
-      debugLog(`Fetched ${rawTransactions.length} total transactions from API`);
-    }
 
     // Debug log: Show raw transaction details
     debugLog('Investment account raw transactions (before filtering):');
@@ -515,109 +373,8 @@ export async function fetchAndProcessInvestmentTransactions(
       return [];
     }
 
-    // Step 5: Collect IDs for enrichment data
-    // - Internal transfers need annotation fetching
-    // - EFT transfers need funds transfer data for bank account details
-    // - Buy/sell orders need extended order data for notes
-    // - Corporate actions need child activities for notes
-    const internalTransferIds = collectInvestmentInternalTransferIds(transactionsWithRules);
-    const eftTransferIds = collectEftTransferIds(transactionsWithRules);
-    const buySellOrderIds = collectBuySellOrderIds(transactionsWithRules);
-    const corporateActionIds = collectCorporateActionIds(transactionsWithRules);
-
-    // Create enrichment map for the rules engine
-    const enrichmentMap = new Map<string, unknown>();
-
-    // Fetch internal transfer data for annotations (individual calls with progress)
-    if (internalTransferIds.length > 0) {
-      debugLog(`Fetching ${internalTransferIds.length} internal transfer(s) for annotations...`);
-      await loadEach(internalTransferIds, 'Internal transfers', onProgress, async (id) => {
-        const internalTransfer = await wealthsimpleApi.fetchInternalTransfer(id);
-        if (internalTransfer) enrichmentMap.set(id, internalTransfer);
-      });
-      debugLog(`Fetched ${internalTransferIds.length} internal transfer(s)`);
-    }
-
-    // Fetch EFT transfer data for bank account details (individual calls)
-    if (eftTransferIds.length > 0) {
-      debugLog(`Fetching ${eftTransferIds.length} EFT transfer(s) for bank account details...`);
-      await loadEach(eftTransferIds, 'EFT transfers', onProgress, async (id) => {
-        const fundsTransfer = await wealthsimpleApi.fetchFundsTransfer(id);
-        if (fundsTransfer) enrichmentMap.set(id, fundsTransfer);
-      });
-      debugLog(`Fetched ${eftTransferIds.length} EFT transfer(s)`);
-    }
-
-    // Fetch buy/sell order enrichment data
-    const { managedOrders, diyOrderIds, cryptoOrderIds } = buySellOrderIds;
-    const totalOrderCount = managedOrders.length + diyOrderIds.length + cryptoOrderIds.length;
-
-    if (totalOrderCount > 0) {
-      debugLog(
-        `Fetching ${totalOrderCount} order(s) (${managedOrders.length} managed, ${diyOrderIds.length} DIY, ${cryptoOrderIds.length} crypto)...`,
-      );
-      // Each kind of order has its own request, and the rules tell them apart by the marker
-      const loadOrders = [
-        ...managedOrders.map(({ id, accountId: orderAccountId }) => async () => {
-          const activityData = await wealthsimpleApi.fetchActivityByOrdersServiceOrderId(orderAccountId, id);
-          if (activityData) enrichmentMap.set(id, { ...(activityData as object), isManagedOrderData: true });
-        }),
-        ...diyOrderIds.map((id) => async () => {
-          const extendedOrder = await wealthsimpleApi.fetchExtendedOrder(id);
-          if (extendedOrder) enrichmentMap.set(id, extendedOrder);
-        }),
-        ...cryptoOrderIds.map((id) => async () => {
-          const cryptoOrder = await wealthsimpleApi.fetchCryptoOrder(id);
-          if (cryptoOrder) enrichmentMap.set(id, { ...(cryptoOrder as object), isCryptoOrderData: true });
-        }),
-      ];
-      await loadEach(loadOrders, 'Order details', onProgress, (load) => load());
-
-      debugLog(
-        `Fetched ${totalOrderCount} order(s) (${managedOrders.length} managed, ${diyOrderIds.length} DIY, ${cryptoOrderIds.length} crypto)`,
-      );
-    }
-
-    // Fetch corporate action child activities (individual calls with progress)
-    if (corporateActionIds.length > 0) {
-      debugLog(`Fetching ${corporateActionIds.length} corporate action child activities...`);
-      await loadEach(corporateActionIds, 'Corporate actions', onProgress, async (id) => {
-        const childActivities = await wealthsimpleApi.fetchCorporateActionChildActivities(id);
-        if (childActivities && childActivities.length > 0) enrichmentMap.set(id, childActivities);
-      });
-      debugLog(`Fetched ${corporateActionIds.length} corporate action(s)`);
-    }
-
-    // Fetch short option expiry details (individual calls with progress)
-    const shortOptionExpiryIds = collectShortOptionExpiryIds(transactionsWithRules);
-    if (shortOptionExpiryIds.length > 0) {
-      debugLog(`Fetching ${shortOptionExpiryIds.length} short option expiry details...`);
-      await loadEach(shortOptionExpiryIds, 'Option expiries', onProgress, async (expiryId) => {
-        const expiryDetail = await wealthsimpleApi.fetchShortOptionPositionExpiryDetail(expiryId);
-        if (expiryDetail) {
-          // Fetch security names for deliverables
-          const securityCache = new Map<string, unknown>();
-          // Static security IDs that don't need to be fetched (cash currencies)
-          const STATIC_SECURITY_IDS = new Set(['sec-s-cad', 'sec-s-usd']);
-          const deliverables = (expiryDetail as Record<string, unknown>).deliverables;
-          if (deliverables && Array.isArray(deliverables)) {
-            for (const deliverable of deliverables) {
-              const secId = (deliverable as Record<string, unknown>).securityId as string | undefined;
-              // Skip only static cash security mappings (sec-s-cad, sec-s-usd)
-              if (secId && !STATIC_SECURITY_IDS.has(secId)) {
-                const security = await wealthsimpleApi.fetchSecurity(secId);
-                if (security) {
-                  securityCache.set(secId, security);
-                }
-              }
-            }
-          }
-          enrichmentMap.set(expiryId, { expiryDetail, securityCache });
-        }
-      });
-      debugLog(`Fetched ${shortOptionExpiryIds.length} short option expiry detail(s)`);
-    }
-
+    // Step 5: What the rules need beyond the rows
+    const enrichmentMap = await readDetails({ rows: transactionsWithRules, onProgress });
     debugLog(`Enrichment map has ${enrichmentMap.size} entries`);
 
     // Step 6: Process transactions with rules through the rules engine

@@ -1,13 +1,13 @@
 /**
- * Wealthsimple → Fistful: what the activity feed says about an account
+ * What Wealthsimple says of an account, in the shape that all institutions share
  *
  * Only the feed itself: details that take a request for each row, such as the
  * foreign amount of a card purchase, are not part of it.
  *
- * @module integrations/wealthsimple/sinks/fistful/bankFacts
+ * @module integrations/wealthsimple/source/facts
  */
 
-import { debugLog, formatDaysBeforeDate, getTodayLocal } from '../../../../core/utils';
+import { debugLog, formatDaysBeforeDate, getTodayLocal } from '../../../core/utils';
 import {
   balancesByMonth,
   balanceToday,
@@ -18,7 +18,7 @@ import {
   withIds,
   withoutGaps,
   type BankAccount,
-  type BankFactsReader,
+  type AccountFacts,
   type BankTransaction,
   type Decimal,
   type Position,
@@ -26,24 +26,15 @@ import {
   type Security,
   type SkippedRow,
   type TransactionKind,
-} from '../../../../services/fistfulUploads/bankFacts';
-import { cashPosition, readHoldings, toPosition } from '../../../../services/fistfulUploads/holdings';
-import { getMonarchAccountTypeMapping, isInvestmentType, needsBalanceReconstruction } from '../../accountTypes';
-import { findKnownAccount, type KnownAccount } from '../../knownAccounts';
-import wealthsimpleApi from '../../source/api';
-import type { WealthsimpleClient } from '../../source/client';
-import { loadFeed } from '../../source/feed';
-import {
-  convertToLocalDate,
-  getTransactionId,
-  isPrepaidCardSpend,
-  type WealthsimpleTransaction,
-} from '../../source/transactions';
-import { loadBalanceHistory } from '../../source/balanceHistory';
-import { fetchPositions, type WealthsimplePosition } from '../../source/holdings';
+} from '../../../services/fistfulUploads/bankFacts';
+import { cashPosition, readHoldings, toPosition } from '../../../services/fistfulUploads/holdings';
+import type { PartialPositions } from '../../types';
+import { getMonarchAccountTypeMapping, isInvestmentType, needsBalanceReconstruction } from '../accountTypes';
+import type { KnownAccount } from '../knownAccounts';
+import { convertToLocalDate, getTransactionId, isPrepaidCardSpend, type WealthsimpleTransaction } from './transactions';
+import type { BalancePoint } from './dates';
+import { getCurrency, type WealthsimplePosition } from './positionRows';
 
-/** When Wealthsimple does not say when the account was opened. It opened in 2014. */
-const FIRST_MONTH = '2014-01';
 const PLANS = /(TFSA|RRSP|RESP|FHSA|RRIF|LIRA|LIF|RDSP)/;
 
 const TYPES: Record<string, BankAccount['type']> = {
@@ -241,19 +232,24 @@ function readRow(row: WealthsimpleTransaction, accountType?: string): RowWithout
 /** A dividend can be in the feed this long before the day it is paid */
 const DAYS_UNTIL_PAID = 31;
 
-const findAccount = async (api: WealthsimpleClient, accountId: string): Promise<KnownAccount | undefined> =>
-  findKnownAccount(({ id }) => id === accountId) ?? (await api.getAccounts()).find(({ id }) => id === accountId);
+/** The account as it was loaded. Each part throws what went wrong when it could not be loaded. */
+export interface LoadedAccount {
+  account: KnownAccount;
+  /** The activity feed since a day, newest first */
+  feed(from: string): Promise<WealthsimpleTransaction[]>;
+  balance(): { currentBalance: number; currency: string };
+  creditLimit?(): number | null;
+  /** Left out for a card or a line of credit, which has none */
+  balanceHistory?(from: string): Promise<BalancePoint[]>;
+  positions(): Promise<Record<string, unknown>[] | PartialPositions>;
+}
 
-async function readBalances(api: WealthsimpleClient, account: KnownAccount, fromDate: string) {
-  const { currentBalance, currency } = await api.getBalance(account.id);
+async function readBalances({ balance, creditLimit, balanceHistory }: LoadedAccount, from: string) {
+  const { currentBalance, currency } = balance();
   const today = toDecimal(currentBalance);
-  // Wealthsimple has no history for a card or a line of credit
-  if (needsBalanceReconstruction(account.type)) {
-    const limit = account.type === 'CREDIT_CARD' ? await api.getCreditLimit(account.id) : null;
-    return balanceToday(today, toDecimal(limit), currency);
-  }
+  if (!balanceHistory) return balanceToday(today, toDecimal(creditLimit?.()), currency);
   try {
-    const history = await loadBalanceHistory({ ...account, currency }, fromDate, currentBalance);
+    const history = await balanceHistory(from);
     return balancesByMonth(
       history.map(({ date, amount }) => ({ date, amount: toDecimal(amount) })),
       currency,
@@ -278,7 +274,7 @@ const isCash = ({ security }: WealthsimplePosition): boolean => security?.securi
 function readPosition(position: WealthsimplePosition): Position | null {
   const { security, quantity, averagePrice, totalValue } = position;
   if (security && isCash(position)) {
-    const currency = security.id === 'sec-c-usd' ? 'USD' : (toWords(security.stock?.symbol) ?? 'CAD');
+    const currency = getCurrency(position) ?? toWords(security.stock?.symbol) ?? 'CAD';
     const amount = toDecimal(position.cashBalance ?? quantity);
     return amount ? cashPosition(currency, amount) : null;
   }
@@ -308,8 +304,9 @@ function readPosition(position: WealthsimplePosition): Position | null {
  * An empty list of securities is only believed when the cash is all there is
  * @returns null when the list is not whole. Cash is always listed, also when there is none.
  */
-async function loadPositions({ id, type }: KnownAccount, balance: Decimal | undefined) {
-  const found = await fetchPositions(id, type);
+async function readPositions({ balance, positions }: LoadedAccount) {
+  const found = await positions();
+  const total = toDecimal(balance().currentBalance);
   if (Array.isArray(found)) {
     const listed = found as WealthsimplePosition[];
     return listed.some(isCash) ? listed.map(readPosition) : null;
@@ -317,77 +314,58 @@ async function loadPositions({ id, type }: KnownAccount, balance: Decimal | unde
   if (found.error) return null;
   const cash = found.positions.map((position) => readPosition(position as WealthsimplePosition));
   const held = cash.filter((position) => position && position.quantity !== '0');
-  if (held.length === 0) return balance === '0' ? [] : null;
-  return held.length === 1 && held[0]?.quantity === balance ? held : null;
+  if (held.length === 0) return total === '0' ? [] : null;
+  return held.length === 1 && held[0]?.quantity === total ? held : null;
 }
 
-/** The digits on the card are only in its summary */
-async function findCardDigits(accountId: string): Promise<string | undefined> {
-  try {
-    const { currentCards } = await wealthsimpleApi.fetchCreditCardAccountSummary(accountId);
-    return toWords(currentCards?.[0]?.cardNumberLast4Digits);
-  } catch (error) {
-    debugLog('[Wealthsimple] Card summary unavailable:', (error as Error).message);
-    return undefined;
+/** @param last4 - Of a card */
+export function describeAccount(
+  account: Partial<KnownAccount>,
+  accountId: string,
+  displayName: string,
+  last4?: string | null,
+): BankAccount {
+  const bankType = account.type ?? '';
+  const { subtype } = getMonarchAccountTypeMapping(bankType) ?? {};
+  return withoutGaps({
+    institution: 'wealthsimple',
+    number: accountId,
+    name: toWords(account.nickname) ?? displayName,
+    type: subtype ? (TYPES[subtype] ?? ('investment' as const)) : ('other' as const),
+    bankType: toWords(bankType),
+    plan: PLANS.exec(bankType)?.[1].toLowerCase(),
+    currency: account.currency ?? 'CAD',
+    last4: toWords(last4),
+    opened: /^\d{4}-\d{2}-\d{2}/.exec(account.createdAt ?? '')?.[0],
+  });
+}
+
+/** @param from - The 1st of a month */
+export async function toFacts(loaded: LoadedAccount, from: string): Promise<AccountFacts> {
+  const { type } = loaded.account;
+  const [feed, balances, holdings] = await Promise.all([
+    loaded.feed(formatDaysBeforeDate(from, DAYS_UNTIL_PAID)),
+    readBalances(loaded, from),
+    isInvestmentType(type) ? readHoldings(async () => readPositions(loaded)) : undefined,
+  ]);
+  const skipped: SkippedRow[] = [];
+  const rows: RowWithoutId[] = [];
+  for (const row of feed) {
+    const read = readRow(row, type);
+    if (read?.date && read.date < from) continue;
+    if (read?.date) rows.push(read);
+    else if (read) skipped.push(withoutGaps({ description: read.description, reason: 'It has no date.' }));
   }
+  const firstMonth = from.slice(0, 7);
+  return {
+    from: firstMonth,
+    complete: true,
+    transactions: await withIds(rows),
+    // The feed goes by the day of the account, which can be earlier than the first month
+    balances: balances.filter(
+      ({ period }) => period >= firstMonth && period.slice(0, 7) <= getTodayLocal().slice(0, 7),
+    ),
+    holdings,
+    skipped,
+  };
 }
-
-const bankFacts: BankFactsReader<WealthsimpleClient> = {
-  async describeAccount(api, accountId, displayName, known) {
-    const account = (await findAccount(api, accountId)) ?? (known as Partial<KnownAccount> | undefined);
-    const bankType = account?.type ?? '';
-    const { subtype } = getMonarchAccountTypeMapping(bankType) ?? {};
-    return withoutGaps({
-      institution: 'wealthsimple',
-      number: accountId,
-      name: toWords(account?.nickname) ?? displayName,
-      type: subtype ? (TYPES[subtype] ?? ('investment' as const)) : ('other' as const),
-      bankType: toWords(bankType),
-      plan: PLANS.exec(bankType)?.[1].toLowerCase(),
-      currency: account?.currency ?? 'CAD',
-      last4: bankType === 'CREDIT_CARD' ? await findCardDigits(accountId) : undefined,
-      opened: /^\d{4}-\d{2}-\d{2}/.exec(account?.createdAt ?? '')?.[0],
-    });
-  },
-
-  async read(api, accountId, from) {
-    const account = (await findAccount(api, accountId)) ?? { id: accountId };
-    const firstMonth = from ?? (/^\d{4}-\d{2}/.exec(account.createdAt ?? '')?.[0] || FIRST_MONTH);
-    const fromDate = `${firstMonth}-01`;
-    const [feed, balances, holdings] = await Promise.all([
-      loadFeed(accountId, formatDaysBeforeDate(fromDate, DAYS_UNTIL_PAID)),
-      readBalances(api, account, fromDate),
-      isInvestmentType(account.type)
-        ? readHoldings(async () => loadPositions(account, toDecimal((await api.getBalance(accountId)).currentBalance)))
-        : undefined,
-    ]);
-    const skipped: SkippedRow[] = [];
-    const rows: RowWithoutId[] = [];
-    for (const row of feed) {
-      const read = readRow(row, account.type);
-      if (read?.date && read.date < fromDate) continue;
-      if (read?.date) rows.push(read);
-      else if (read) {
-        skipped.push(
-          withoutGaps({
-            description: read.description,
-            reason: 'It has no date.',
-          }),
-        );
-      }
-    }
-    return {
-      from: firstMonth,
-      complete: true,
-      transactions: await withIds(rows),
-      // The feed goes by the day of the account, which can be earlier than the first month
-      balances: balances.filter(
-        ({ period }) => period >= firstMonth && period.slice(0, 7) <= getTodayLocal().slice(0, 7),
-      ),
-      holdings,
-      skipped,
-    };
-  },
-};
-
-export default bankFacts;

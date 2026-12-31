@@ -11,4 +11,3 @@ sync: FetchActivityFeedItems
 sync: FetchFundingIntent
 sync: FetchFundingIntentStatusSummary funding_intent-out
 sync: FetchIdentityHistoricalFinancials 2026-02-01
-sync: FetchIdentityHistoricalFinancials 2026-02-27

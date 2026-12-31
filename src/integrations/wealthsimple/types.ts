@@ -9,6 +9,7 @@
  */
 
 import type { BalanceCheckpoint } from '../../types/monarch';
+import type { WealthsimpleTransaction } from './source/transactions';
 
 // ── Account Types ───────────────────────────────────────────────────────────
 
@@ -66,3 +67,18 @@ export interface ConsolidatedAccountBase {
   lastSyncedCreditLimit?: number | null;
   [key: string]: unknown;
 }
+
+// ── Transaction Details ─────────────────────────────────────────────────────
+
+/** Which transactions a sink needs the details of */
+export interface DetailsRequest {
+  rows: WealthsimpleTransaction[];
+  /** They were pending when they were uploaded, and need only what they have since they settled */
+  haveSettled?: boolean;
+  onProgress?: (message: string) => void;
+}
+
+/** By the ID of the transaction, or `spend:` or `status-summary:` and the ID */
+export type TransactionDetails = Map<string, unknown>;
+
+export type ReadDetails = (request: DetailsRequest) => Promise<TransactionDetails>;

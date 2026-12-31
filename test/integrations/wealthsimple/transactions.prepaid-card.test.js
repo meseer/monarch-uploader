@@ -14,7 +14,7 @@
  * 1,500-line limit.
  */
 
-import { fetchAndProcessCashTransactions } from '../../../src/integrations/wealthsimple/sinks/monarch/transactions';
+import { feed, processCashTransactions } from '../../helpers/wealthsimpleTransactions';
 import { applyTransactionRule } from '../../../src/integrations/wealthsimple/sinks/monarch/transactionRules';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import monarchApi from '../../../src/api/monarch';
@@ -109,11 +109,11 @@ describe('spend-prepaid rule — PREPAID_CARD/PURCHASE', () => {
   });
 });
 
-describe('fetchAndProcessCashTransactions — PREPAID_CARD/PURCHASE', () => {
+describe('processCashTransactions — PREPAID_CARD/PURCHASE', () => {
   it('auto-categorizes via merchant mapping instead of manual categorization', async () => {
-    wealthsimpleApi.fetchTransactions.mockResolvedValue([buildPrepaidCardPurchase()]);
+    feed.mockResolvedValue([buildPrepaidCardPurchase()]);
 
-    const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-10-01', '2026-10-31');
+    const result = await processCashTransactions(mockCashAccount, '2026-10-01', '2026-10-31');
 
     expect(showManualTransactionCategorization).not.toHaveBeenCalled();
     expect(result).toHaveLength(1);
@@ -128,19 +128,17 @@ describe('fetchAndProcessCashTransactions — PREPAID_CARD/PURCHASE', () => {
   });
 
   it('does not request spend details (FetchSpendTransactions returns none for this type)', async () => {
-    wealthsimpleApi.fetchTransactions.mockResolvedValue([buildPrepaidCardPurchase()]);
+    feed.mockResolvedValue([buildPrepaidCardPurchase()]);
 
-    await fetchAndProcessCashTransactions(mockCashAccount, '2026-10-01', '2026-10-31');
+    await processCashTransactions(mockCashAccount, '2026-10-01', '2026-10-31');
 
     expect(wealthsimpleApi.fetchSpendTransactions).not.toHaveBeenCalled();
   });
 
   it('uses the status field to mark an authorized purchase as pending', async () => {
-    wealthsimpleApi.fetchTransactions.mockResolvedValue([
-      buildPrepaidCardPurchase({ status: 'authorized', unifiedStatus: 'COMPLETED' }),
-    ]);
+    feed.mockResolvedValue([buildPrepaidCardPurchase({ status: 'authorized', unifiedStatus: 'COMPLETED' })]);
 
-    const result = await fetchAndProcessCashTransactions(
+    const result = await processCashTransactions(
       { ...mockCashAccount, includePendingTransactions: true },
       '2026-10-01',
       '2026-10-31',
@@ -151,11 +149,9 @@ describe('fetchAndProcessCashTransactions — PREPAID_CARD/PURCHASE', () => {
   });
 
   it('excludes an authorized purchase when pending transactions are disabled', async () => {
-    wealthsimpleApi.fetchTransactions.mockResolvedValue([
-      buildPrepaidCardPurchase({ status: 'authorized', unifiedStatus: 'COMPLETED' }),
-    ]);
+    feed.mockResolvedValue([buildPrepaidCardPurchase({ status: 'authorized', unifiedStatus: 'COMPLETED' })]);
 
-    const result = await fetchAndProcessCashTransactions(
+    const result = await processCashTransactions(
       { ...mockCashAccount, includePendingTransactions: false },
       '2026-10-01',
       '2026-10-31',
@@ -165,21 +161,19 @@ describe('fetchAndProcessCashTransactions — PREPAID_CARD/PURCHASE', () => {
   });
 
   it('excludes a rejected purchase', async () => {
-    wealthsimpleApi.fetchTransactions.mockResolvedValue([
-      buildPrepaidCardPurchase({ status: 'rejected', unifiedStatus: 'COMPLETED' }),
-    ]);
+    feed.mockResolvedValue([buildPrepaidCardPurchase({ status: 'rejected', unifiedStatus: 'COMPLETED' })]);
 
-    const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-10-01', '2026-10-31');
+    const result = await processCashTransactions(mockCashAccount, '2026-10-01', '2026-10-31');
 
     expect(result).toHaveLength(0);
   });
 
   it('still processes legacy SPEND/PREPAID purchases', async () => {
-    wealthsimpleApi.fetchTransactions.mockResolvedValue([
+    feed.mockResolvedValue([
       buildPrepaidCardPurchase({ type: 'SPEND', subType: 'PREPAID', externalCanonicalId: 'spend-legacy-1' }),
     ]);
 
-    const result = await fetchAndProcessCashTransactions(mockCashAccount, '2026-10-01', '2026-10-31');
+    const result = await processCashTransactions(mockCashAccount, '2026-10-01', '2026-10-31');
 
     expect(showManualTransactionCategorization).not.toHaveBeenCalled();
     expect(result).toHaveLength(1);

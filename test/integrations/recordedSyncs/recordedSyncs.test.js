@@ -12,7 +12,7 @@ import { clearRegistry } from '../../../src/core/integrationRegistry';
 import { AVAILABLE_INTEGRATIONS } from '../../../src/integrations';
 import { syncAccountsTogether } from '../../../src/services/common/multiAccountSync';
 import { showProgressDialog } from '../../../src/ui/components/progressDialog';
-import { ALREADY_ASKED, BANKS } from './banks';
+import { BANKS } from './banks';
 import { findRepeats, toText } from './records';
 import { setUpWorld } from './world';
 
@@ -141,7 +141,7 @@ it.each(Object.keys(BANKS))('%s: two syncs', async (name) => {
   await expect(text.bank).toMatchFileSnapshot(`./records/${name}.bank.txt`);
 
   // A sync asks a bank once for each thing, whoever gets it
-  expect(syncs.map(({ bank: requests }) => findRepeats(requests))).toEqual(ALREADY_ASKED[name] ?? [[], []]);
+  expect(syncs.map(({ bank: requests }) => findRepeats(requests))).toEqual([[], []]);
 });
 
 it.each(Object.keys(BANKS))('%s: Monarch gets the same without Fistful', async (name) => {

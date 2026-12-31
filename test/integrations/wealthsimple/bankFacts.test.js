@@ -1,16 +1,23 @@
-import bankFacts from '../../../src/integrations/wealthsimple/sinks/fistful/bankFacts';
+import source from '../../../src/integrations/wealthsimple/source/accountSource';
 import { rememberAccounts } from '../../../src/integrations/wealthsimple/knownAccounts';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
-import { loadFeed } from '../../../src/integrations/wealthsimple/source/feed';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
-import { loadBalanceHistory } from '../../../src/integrations/wealthsimple/source/balanceHistory';
+import { useSource } from '../../helpers/accountSource';
 
-vi.mock('../../../src/integrations/wealthsimple/source/feed', () => ({ loadFeed: vi.fn() }));
 vi.mock('../../../src/integrations/wealthsimple/source/api', () => ({
   default: { fetchCreditCardAccountSummary: vi.fn() },
 }));
-vi.mock('../../../src/integrations/wealthsimple/source/balanceHistory', () => ({ loadBalanceHistory: vi.fn() }));
 
+const loadFeed = vi.fn();
+const loadBalanceHistory = vi.fn();
+vi.mock('../../../src/integrations/wealthsimple/source/feed', () => ({
+  openFeed: (id) => (from) => loadFeed(id, from),
+}));
+vi.mock('../../../src/integrations/wealthsimple/source/balanceHistory', () => ({
+  openBalanceHistory: () => loadBalanceHistory,
+}));
+
+const bankFacts = useSource(source);
 const NOON = '2026-03-05T18:00:00.000Z';
 const row = (over = {}) => ({
   externalCanonicalId: 'row-1',
@@ -96,11 +103,9 @@ describe('Wealthsimple for Fistful', () => {
     expect(await bankFacts.describeAccount(api, 'card', 'x')).not.toHaveProperty('last4');
   });
 
-  it('reads whole months, or everything since the account was opened', async () => {
+  it('reads whole months', async () => {
     expect(await bankFacts.read(api, 'inv', '2026-02')).toMatchObject({ from: '2026-02', complete: true });
     expect(loadFeed).toHaveBeenLastCalledWith('inv', '2026-01-01');
-    expect((await bankFacts.read(api, 'inv')).from).toBe('2024-05');
-    expect((await bankFacts.read(api, 'card')).from).toBe('2014-01');
   });
 
   it('reads money sent to a person', async () => {

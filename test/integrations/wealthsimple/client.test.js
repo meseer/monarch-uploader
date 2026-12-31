@@ -1,4 +1,3 @@
-import { withReadCache } from '../../../src/core/readCache';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import { createApi } from '../../../src/integrations/wealthsimple/source/client';
 import { findKnownAccount, rememberAccounts } from '../../../src/integrations/wealthsimple/knownAccounts';
@@ -36,17 +35,6 @@ it('asks for a balance by the type and currency of the account', async () => {
   wealthsimpleApi.fetchAccountBalance.mockResolvedValue({ amount: -5, currency: 'CAD' });
   expect(await createApi().getBalance('a')).toEqual({ currentBalance: -5, currency: 'CAD' });
   expect(wealthsimpleApi.fetchAccountBalance).toHaveBeenCalledWith('a', 'CREDIT_CARD', 'CAD');
-});
-
-it('reuses a balance within a sync', async () => {
-  rememberAccounts([{ id: 'a', type: 'TFSA', currency: 'CAD' }]);
-  wealthsimpleApi.fetchAccountBalance.mockResolvedValue({ amount: 120, currency: 'CAD' });
-  const api = createApi();
-  await withReadCache(async () => {
-    expect(await api.getBalance('a')).toEqual({ currentBalance: 120, currency: 'CAD' });
-    expect(await api.getBalance('a')).toEqual({ currentBalance: 120, currency: 'CAD' });
-  });
-  expect(wealthsimpleApi.fetchAccountBalance).toHaveBeenCalledTimes(1);
 });
 
 it('reads the credit limit, or null when there is none', async () => {

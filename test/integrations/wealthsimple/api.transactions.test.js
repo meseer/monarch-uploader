@@ -4,6 +4,7 @@
  * Covers: fetchTransactions, fetchCreditCardAccountSummary, fetchFundingIntents
  */
 
+import { openFeed } from '../../../src/integrations/wealthsimple/source/feed';
 import wealthsimpleApi from '../../../src/integrations/wealthsimple/source/api';
 import { setupWealthsimpleAuth } from '../../helpers/wealthsimpleAuthCookie';
 
@@ -30,7 +31,7 @@ describe('Wealthsimple API Client - Transactions', () => {
     vi.clearAllTimers();
   });
 
-  describe('fetchTransactions', () => {
+  describe('openFeed', () => {
     beforeEach(() => {
       // Mock Date.now() to return a consistent timestamp
       vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-01-03T16:00:00.000Z').getTime());
@@ -45,24 +46,6 @@ describe('Wealthsimple API Client - Transactions', () => {
 
     afterEach(() => {
       vi.restoreAllMocks();
-    });
-
-    it('should require accountId parameter', async () => {
-      await expect(wealthsimpleApi.fetchTransactions(null, '2025-01-01')).rejects.toThrow('Account ID is required');
-    });
-
-    it('should require startDate parameter', async () => {
-      await expect(wealthsimpleApi.fetchTransactions('acc-1', null)).rejects.toThrow('Start date is required');
-    });
-
-    it('should validate startDate format', async () => {
-      await expect(wealthsimpleApi.fetchTransactions('acc-1', 'invalid-date')).rejects.toThrow(
-        'Start date must be in YYYY-MM-DD format',
-      );
-
-      await expect(wealthsimpleApi.fetchTransactions('acc-1', '01/01/2025')).rejects.toThrow(
-        'Start date must be in YYYY-MM-DD format',
-      );
     });
 
     it('should fetch single page of transactions', async () => {
@@ -110,7 +93,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01');
+      const result = await openFeed('acc-1')('2025-12-01');
 
       expect(result).toHaveLength(2);
       expect(result[0].canonicalId).toBe('txn-1');
@@ -179,7 +162,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         }
       });
 
-      const result = await wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01');
+      const result = await openFeed('acc-1')('2025-12-01');
 
       expect(callCount).toBe(2);
       expect(result).toHaveLength(2);
@@ -251,7 +234,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         }
       });
 
-      const result = await wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01');
+      const result = await openFeed('acc-1')('2025-12-01');
 
       // Should only make 2 API calls, stopping when we hit old transaction
       expect(callCount).toBe(2);
@@ -296,7 +279,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01');
+      const result = await openFeed('acc-1')('2025-12-01');
 
       // Should only include txn-1 (Dec 15) but not txn-2 (Nov 30)
       // because txn-2's local date (2025-11-30) is before startDate (2025-12-01)
@@ -322,7 +305,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01');
+      const result = await openFeed('acc-1')('2025-12-01');
 
       expect(result).toEqual([]);
     });
@@ -335,7 +318,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01');
+      const result = await openFeed('acc-1')('2025-12-01');
 
       expect(result).toEqual([]);
     });
@@ -345,7 +328,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         onload({ status: 401 });
       });
 
-      await expect(wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01')).rejects.toThrow('Auth token expired');
+      await expect(openFeed('acc-1')('2025-12-01')).rejects.toThrow('Auth token expired');
     });
 
     it('should handle network errors', async () => {
@@ -353,7 +336,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         onerror(new Error('Network failure'));
       });
 
-      await expect(wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01')).rejects.toThrow('Network error');
+      await expect(openFeed('acc-1')('2025-12-01')).rejects.toThrow('Network error');
     });
 
     it('should include all Activity fragment fields', async () => {
@@ -429,7 +412,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      const result = await wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01');
+      const result = await openFeed('acc-1')('2025-12-01');
 
       expect(result).toHaveLength(1);
       // Verify all fields are present
@@ -456,7 +439,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      await wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01');
+      await openFeed('acc-1')('2025-12-01');
     });
 
     it('should set endDate to current time', async () => {
@@ -480,7 +463,7 @@ describe('Wealthsimple API Client - Transactions', () => {
         });
       });
 
-      await wealthsimpleApi.fetchTransactions('acc-1', '2025-12-01');
+      await openFeed('acc-1')('2025-12-01');
     });
   });
 

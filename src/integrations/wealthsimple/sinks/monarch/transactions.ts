@@ -13,7 +13,6 @@
 import { debugLog } from '../../../../core/utils';
 import { getForeignCurrencyTag } from '../../../../core/currency';
 import { isCashLikeType } from '../../accountTypes';
-import wealthsimpleApi from '../../source/api';
 import { showManualTransactionCategorization } from '../../../../ui/components/categorySelector';
 import toast from '../../../../ui/toast';
 import {
@@ -26,15 +25,13 @@ import {
 
 // Import from sub-modules (used locally and re-exported)
 import {
-  collectEftTransferIds,
-  loadEach,
   processCreditCardTransaction,
   filterSyncableTransactions,
   resolveCategoriesForTransactions,
   type ProcessedTransaction,
 } from './transactionsHelpers';
 
-import { fetchAndProcessInvestmentTransactions } from './transactionsInvestment';
+import { processInvestmentTransactions } from './transactionsInvestment';
 
 import { isAlreadyUploaded } from './transactionIdMatching';
 
@@ -45,12 +42,12 @@ import {
 } from './transactionsReconciliation';
 
 // Re-export investment processing
-export { fetchAndProcessInvestmentTransactions };
+export { processInvestmentTransactions };
 
 // Re-export reconciliation
 export { reconcilePendingTransactions, reconcileWealthsimpleFetchedPending, formatReconciliationMessage };
 
-import type { ConsolidatedAccountBase } from '../../types';
+import type { ConsolidatedAccountBase, ReadDetails } from '../../types';
 import { convertToLocalDate, isPrepaidCardSpend, type WealthsimpleTransaction } from '../../source/transactions';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -61,10 +58,11 @@ import { convertToLocalDate, isPrepaidCardSpend, type WealthsimpleTransaction } 
  */
 type ConsolidatedAccount = ConsolidatedAccountBase;
 
-interface FetchOptions {
-  rawTransactions?: WealthsimpleTransaction[];
+interface ProcessOptions {
+  rawTransactions: WealthsimpleTransaction[];
   uploadedTransactionIds?: Set<string>;
   onProgress?: (message: string) => void;
+  readDetails: ReadDetails;
   skipCategorization?: boolean;
 }
 
@@ -81,55 +79,6 @@ interface LocRuleResult {
 }
 
 // ── Helper functions ─────────────────────────────────────────────────────────
-
-/**
- * Collect PURCHASE transaction IDs from credit card transactions that need
- * card-activity enrichment (FX details + rewards).
- *
- * Pending (authorized) purchases are included: Wealthsimple populates the FX
- * fields inconsistently and many foreign authorizations already carry the
- * original amount, currency and exchange rate before they settle. Fetching them
- * while pending surfaces that data immediately, and the settled sync refreshes
- * it via reconciliation.
- *
- * The caller filters out already-uploaded transactions before this runs, so a
- * pending purchase costs at most one request per sync in which it is new.
- */
-function collectCreditCardPurchaseIds(transactions: WealthsimpleTransaction[]): string[] {
-  const purchaseIds: string[] = [];
-  for (const tx of transactions) {
-    if (tx.subType === 'PURCHASE' && tx.externalCanonicalId) {
-      purchaseIds.push(tx.externalCanonicalId);
-    }
-  }
-  return purchaseIds;
-}
-
-/**
- * Fetch card-activity details for credit card purchases.
- *
- * Uses `FetchCreditCardActivity` (one request per transaction) rather than the
- * batched `FetchSpendTransactions`, which returns 403 Forbidden for
- * `ca-credit-card-*` accounts. This API is also the only source of the precise
- * (unrounded) foreign amount via `originalAmount`.
- *
- * @param purchaseIds - Purchase transaction IDs (settled or pending)
- * @param onProgress - Optional progress reporter
- * @returns Map of transaction ID to activity details
- */
-async function fetchCreditCardPurchaseDetails(
-  purchaseIds: string[],
-  onProgress?: (message: string) => void,
-): Promise<Map<string, unknown>> {
-  const detailsMap = new Map<string, unknown>();
-
-  await loadEach(purchaseIds, 'Card activity details', onProgress, async (id) => {
-    const details = await wealthsimpleApi.fetchCreditCardActivity(id);
-    if (details) detailsMap.set(id, details);
-  });
-
-  return detailsMap;
-}
 
 /**
  * Check if a transaction is an ATM fee reimbursement
@@ -182,76 +131,6 @@ function filterCashSyncableTransactions(
     if (includePending && (status === 'IN_PROGRESS' || status === 'PENDING')) return true;
     return false;
   });
-}
-
-/**
- * Collect e-transfer IDs from transactions that need funding intent enrichment
- */
-function collectETransferIds(transactions: WealthsimpleTransaction[]): string[] {
-  const eTransferIds: string[] = [];
-  for (const tx of transactions) {
-    if (tx.subType === 'E_TRANSFER' && tx.externalCanonicalId && tx.externalCanonicalId.startsWith('funding_intent-')) {
-      eTransferIds.push(tx.externalCanonicalId);
-    }
-  }
-  return eTransferIds;
-}
-
-/**
- * Collect internal transfer IDs from transactions that need enrichment
- */
-function collectInternalTransferIds(transactions: WealthsimpleTransaction[]): string[] {
-  const internalTransferIds: string[] = [];
-  for (const tx of transactions) {
-    if (
-      tx.type === 'INTERNAL_TRANSFER' &&
-      (tx.subType === 'SOURCE' || tx.subType === 'DESTINATION') &&
-      tx.externalCanonicalId &&
-      tx.externalCanonicalId.startsWith('funding_intent-')
-    ) {
-      internalTransferIds.push(tx.externalCanonicalId);
-    }
-  }
-  return internalTransferIds;
-}
-
-/**
- * Collect bill pay funding intent IDs from transactions that need status summary enrichment
- */
-function collectBillPayFundingIntentIds(transactions: WealthsimpleTransaction[]): string[] {
-  const billPayIds: string[] = [];
-  for (const tx of transactions) {
-    if (
-      tx.type === 'WITHDRAWAL' &&
-      tx.subType === 'BILL_PAY' &&
-      tx.externalCanonicalId &&
-      tx.externalCanonicalId.startsWith('funding_intent-')
-    ) {
-      billPayIds.push(tx.externalCanonicalId);
-    }
-  }
-  return billPayIds;
-}
-
-/**
- * Collect SPEND transaction IDs from CASH account transactions that need spend details enrichment
- */
-function collectSpendTransactionIds(
-  transactions: WealthsimpleTransaction[],
-  idField: keyof WealthsimpleTransaction = 'externalCanonicalId',
-): string[] {
-  const spendIds: string[] = [];
-  for (const tx of transactions) {
-    // PREPAID_CARD purchases are deliberately excluded: FetchSpendTransactions
-    // returns no details for their card-activity IDs
-    if (tx.type === 'SPEND' && tx[idField]) {
-      const id = tx[idField] as string;
-      if (id && !spendIds.includes(id)) {
-        spendIds.push(id);
-      }
-    }
-  }
-  return spendIds;
 }
 
 /**
@@ -380,17 +259,16 @@ function applyLineOfCreditRule(
 /**
  * Fetch and process transactions for a credit card account
  */
-export async function fetchAndProcessCreditCardTransactions(
+export async function processCreditCardTransactions(
   consolidatedAccount: ConsolidatedAccount,
   fromDate: string,
   toDate: string,
-  options: FetchOptions = {},
+  options: ProcessOptions,
 ): Promise<ProcessedTransaction[]> {
   try {
-    const accountId = consolidatedAccount.wealthsimpleAccount.id;
     const accountName = consolidatedAccount.wealthsimpleAccount.nickname;
     const stripStoreNumbers = consolidatedAccount.stripStoreNumbers !== false;
-    const { rawTransactions: providedTransactions, uploadedTransactionIds = new Set<string>() } = options;
+    const { rawTransactions, uploadedTransactionIds = new Set<string>(), readDetails } = options;
 
     const includePendingTransactions = consolidatedAccount.includePendingTransactions !== false;
 
@@ -398,18 +276,6 @@ export async function fetchAndProcessCreditCardTransactions(
     debugLog(`Store number stripping: ${stripStoreNumbers ? 'enabled' : 'disabled'}`);
     debugLog(`Include pending transactions: ${includePendingTransactions ? 'enabled' : 'disabled'}`);
     debugLog(`Already uploaded transactions to skip: ${uploadedTransactionIds.size}`);
-
-    let rawTransactions: WealthsimpleTransaction[];
-    if (providedTransactions && Array.isArray(providedTransactions)) {
-      rawTransactions = providedTransactions;
-      debugLog(`Using ${rawTransactions.length} pre-fetched transactions`);
-    } else {
-      rawTransactions = (await wealthsimpleApi.fetchTransactions(
-        accountId,
-        fromDate,
-      )) as unknown as WealthsimpleTransaction[];
-      debugLog(`Fetched ${rawTransactions.length} total transactions from API`);
-    }
 
     const syncableTransactions = filterSyncableTransactions(rawTransactions, includePendingTransactions);
     debugLog(
@@ -441,14 +307,7 @@ export async function fetchAndProcessCreditCardTransactions(
       return [];
     }
 
-    const purchaseTransactionIds = collectCreditCardPurchaseIds(notYetUploadedTransactions);
-    let spendDetailsMap = new Map<string, unknown>();
-
-    if (purchaseTransactionIds.length > 0) {
-      debugLog(`Fetching card activity details for ${purchaseTransactionIds.length} PURCHASE transaction(s)...`);
-      spendDetailsMap = await fetchCreditCardPurchaseDetails(purchaseTransactionIds, options.onProgress);
-      debugLog(`Fetched ${spendDetailsMap.size} card activity detail(s)`);
-    }
+    const spendDetailsMap = await readDetails({ rows: notYetUploadedTransactions, onProgress: options.onProgress });
 
     const processedTransactions = notYetUploadedTransactions.map((transaction) =>
       processCreditCardTransaction(transaction, { stripStoreNumbers, spendDetailsMap }),
@@ -476,34 +335,21 @@ export async function fetchAndProcessCreditCardTransactions(
 /**
  * Fetch and process transactions for a CASH account
  */
-export async function fetchAndProcessCashTransactions(
+export async function processCashTransactions(
   consolidatedAccount: ConsolidatedAccount,
   fromDate: string,
   toDate: string,
-  options: FetchOptions = {},
+  options: ProcessOptions,
 ): Promise<ProcessedTransaction[]> {
   try {
-    const accountId = consolidatedAccount.wealthsimpleAccount.id;
     const accountName = consolidatedAccount.wealthsimpleAccount.nickname;
-    const { rawTransactions: providedTransactions, uploadedTransactionIds = new Set<string>(), onProgress } = options;
+    const { rawTransactions, uploadedTransactionIds = new Set<string>(), onProgress, readDetails } = options;
 
     const includePendingTransactions = consolidatedAccount.includePendingTransactions !== false;
 
     debugLog(`Processing CASH transactions for ${accountName} from ${fromDate} to ${toDate}`);
     debugLog(`Include pending transactions: ${includePendingTransactions ? 'enabled' : 'disabled'}`);
     debugLog(`Already uploaded transactions to skip: ${uploadedTransactionIds.size}`);
-
-    let rawTransactions: WealthsimpleTransaction[];
-    if (providedTransactions && Array.isArray(providedTransactions)) {
-      rawTransactions = providedTransactions;
-      debugLog(`Using ${rawTransactions.length} pre-fetched transactions`);
-    } else {
-      rawTransactions = (await wealthsimpleApi.fetchTransactions(
-        accountId,
-        fromDate,
-      )) as unknown as WealthsimpleTransaction[];
-      debugLog(`Fetched ${rawTransactions.length} total transactions from API`);
-    }
 
     const syncableTransactions = filterCashSyncableTransactions(rawTransactions, includePendingTransactions);
     debugLog(
@@ -555,78 +401,7 @@ export async function fetchAndProcessCashTransactions(
       return [];
     }
 
-    const eTransferIds = collectETransferIds(transactionsWithRules);
-    const internalTransferIds = collectInternalTransferIds(transactionsWithRules);
-    const eftTransferIds = collectEftTransferIds(transactionsWithRules);
-    const billPayFundingIntentIds = collectBillPayFundingIntentIds(transactionsWithRules);
-    const spendTransactionIds = collectSpendTransactionIds(transactionsWithRules);
-
-    const enrichmentMap = new Map<string, unknown>();
-
-    // Fetch funding intent data for e-transfers (batch API)
-    // Deprecated (2026-03-06): The memo field is no longer populated. Kept as fallback.
-    if (eTransferIds.length > 0) {
-      debugLog(`Fetching ${eTransferIds.length} funding intent(s) for e-transfer memos...`);
-      const fundingIntentMap = (await wealthsimpleApi.fetchFundingIntents(eTransferIds)) as Map<string, unknown>;
-      debugLog(`Fetched ${fundingIntentMap.size} funding intent(s)`);
-      for (const [id, data] of fundingIntentMap) {
-        enrichmentMap.set(id, data);
-      }
-    }
-
-    // Fetch FundingIntentStatusSummary for e-transfers (primary source as of 2026-03-06)
-    if (eTransferIds.length > 0) {
-      debugLog(`Fetching ${eTransferIds.length} status summary(ies) for e-transfer annotations...`);
-      await loadEach(eTransferIds, 'E-transfer annotations', onProgress, async (id) => {
-        const statusSummary = await wealthsimpleApi.fetchFundingIntentStatusSummary(id);
-        if (statusSummary) enrichmentMap.set(`status-summary:${id}`, statusSummary);
-      });
-      debugLog(`Fetched status summaries for ${eTransferIds.length} e-transfer(s)`);
-    }
-
-    // Fetch FundingIntentStatusSummary for bill payments (annotations/notes)
-    if (billPayFundingIntentIds.length > 0) {
-      debugLog(`Fetching ${billPayFundingIntentIds.length} status summary(ies) for bill payment annotations...`);
-      await loadEach(billPayFundingIntentIds, 'Bill payment annotations', onProgress, async (id) => {
-        const statusSummary = await wealthsimpleApi.fetchFundingIntentStatusSummary(id);
-        if (statusSummary) enrichmentMap.set(`status-summary:${id}`, statusSummary);
-      });
-      debugLog(`Fetched status summaries for ${billPayFundingIntentIds.length} bill payment(s)`);
-    }
-
-    // Fetch internal transfer data for annotations
-    if (internalTransferIds.length > 0) {
-      debugLog(`Fetching ${internalTransferIds.length} internal transfer(s) for annotations...`);
-      await loadEach(internalTransferIds, 'Internal transfers', onProgress, async (id) => {
-        const internalTransfer = await wealthsimpleApi.fetchInternalTransfer(id);
-        if (internalTransfer) enrichmentMap.set(id, internalTransfer);
-      });
-      debugLog(`Fetched ${internalTransferIds.length} internal transfer(s)`);
-    }
-
-    // Fetch EFT funds transfer data for bank account details
-    if (eftTransferIds.length > 0) {
-      debugLog(`Fetching ${eftTransferIds.length} EFT transfer(s) for bank account details...`);
-      await loadEach(eftTransferIds, 'EFT transfers', onProgress, async (id) => {
-        const fundsTransfer = await wealthsimpleApi.fetchFundsTransfer(id);
-        if (fundsTransfer) enrichmentMap.set(id, fundsTransfer);
-      });
-      debugLog(`Fetched ${eftTransferIds.length} EFT transfer(s)`);
-    }
-
-    // Fetch spend transaction details for foreign currency and reward info
-    if (spendTransactionIds.length > 0) {
-      debugLog(`Fetching spend transaction details for ${spendTransactionIds.length} transaction(s)...`);
-      const spendDetailsMap = (await wealthsimpleApi.fetchSpendTransactions(accountId, spendTransactionIds)) as Map<
-        string,
-        unknown
-      >;
-      debugLog(`Fetched ${spendDetailsMap.size} spend transaction detail(s)`);
-      for (const [id, data] of spendDetailsMap) {
-        enrichmentMap.set(`spend:${id}`, data);
-      }
-    }
-
+    const enrichmentMap = await readDetails({ rows: transactionsWithRules, onProgress });
     debugLog(`Combined enrichment map has ${enrichmentMap.size} entries`);
 
     const processedTransactions: ProcessedTransaction[] = [];
@@ -769,34 +544,21 @@ export async function fetchAndProcessCashTransactions(
 /**
  * Fetch and process transactions for a Portfolio Line of Credit account
  */
-export async function fetchAndProcessLineOfCreditTransactions(
+export async function processLineOfCreditTransactions(
   consolidatedAccount: ConsolidatedAccount,
   fromDate: string,
   toDate: string,
-  options: FetchOptions = {},
+  options: ProcessOptions,
 ): Promise<ProcessedTransaction[]> {
   try {
-    const accountId = consolidatedAccount.wealthsimpleAccount.id;
     const accountName = consolidatedAccount.wealthsimpleAccount.nickname;
-    const { rawTransactions: providedTransactions, uploadedTransactionIds = new Set<string>() } = options;
+    const { rawTransactions, uploadedTransactionIds = new Set<string>() } = options;
 
     const includePendingTransactions = consolidatedAccount.includePendingTransactions !== false;
 
     debugLog(`Processing Line of Credit transactions for ${accountName} from ${fromDate} to ${toDate}`);
     debugLog(`Include pending transactions: ${includePendingTransactions ? 'enabled' : 'disabled'}`);
     debugLog(`Already uploaded transactions to skip: ${uploadedTransactionIds.size}`);
-
-    let rawTransactions: WealthsimpleTransaction[];
-    if (providedTransactions && Array.isArray(providedTransactions)) {
-      rawTransactions = providedTransactions;
-      debugLog(`Using ${rawTransactions.length} pre-fetched transactions`);
-    } else {
-      rawTransactions = (await wealthsimpleApi.fetchTransactions(
-        accountId,
-        fromDate,
-      )) as unknown as WealthsimpleTransaction[];
-      debugLog(`Fetched ${rawTransactions.length} total transactions from API`);
-    }
 
     debugLog('Line of Credit raw transactions (before filtering):');
     rawTransactions.forEach((tx, index) => {
@@ -989,11 +751,11 @@ export async function fetchAndProcessLineOfCreditTransactions(
 
 // ── Main router ──────────────────────────────────────────────────────────────
 
-export async function fetchAndProcessTransactions(
+export async function processTransactions(
   consolidatedAccount: ConsolidatedAccount,
   fromDate: string,
   toDate: string,
-  options: FetchOptions = {},
+  options: ProcessOptions,
 ): Promise<ProcessedTransaction[]> {
   const accountType = consolidatedAccount.wealthsimpleAccount.type;
   debugLog(`Processing transactions for account type: ${accountType}`);
@@ -1001,13 +763,13 @@ export async function fetchAndProcessTransactions(
   // Cash-like accounts (CASH, CASH_USD, HISA portfolios) share the same
   // activity-feed shape and status semantics.
   if (isCashLikeType(accountType)) {
-    return fetchAndProcessCashTransactions(consolidatedAccount, fromDate, toDate, options);
+    return processCashTransactions(consolidatedAccount, fromDate, toDate, options);
   }
   if (accountType === 'CREDIT_CARD') {
-    return fetchAndProcessCreditCardTransactions(consolidatedAccount, fromDate, toDate, options);
+    return processCreditCardTransactions(consolidatedAccount, fromDate, toDate, options);
   }
   if (accountType === 'PORTFOLIO_LINE_OF_CREDIT') {
-    return fetchAndProcessLineOfCreditTransactions(consolidatedAccount, fromDate, toDate, options);
+    return processLineOfCreditTransactions(consolidatedAccount, fromDate, toDate, options);
   }
-  return fetchAndProcessInvestmentTransactions(consolidatedAccount, fromDate, toDate, options);
+  return processInvestmentTransactions(consolidatedAccount, fromDate, toDate, options);
 }

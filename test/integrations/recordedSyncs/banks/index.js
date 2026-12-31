@@ -22,12 +22,3 @@ export const BANKS = {
   ...wealthsimple,
   webull,
 };
-
-/**
- * What one sync still asks for more than once, in the first and in the second sync.
- * It is what is left to fix (ADR-021): entries go away, and none may be added.
- */
-export const ALREADY_ASKED = {
-  'wealthsimple-cash': [[], ['FetchIdentityHistoricalFinancials (2)']],
-  'wealthsimple-investment': [[], ['FetchIdentityHistoricalFinancials (2)']],
-};

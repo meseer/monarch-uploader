@@ -96,7 +96,7 @@ fragment CreditCardAccountSummary on CreditCardAccount {
   __typename
 }`;
 
-    // The credit limit and the balance both come from here
+    // The names of all cards come from here too, before any of them is synced
     const response = await readOnce(
       `wealthsimple-card:${accountId}`,
       () => makeGraphQLQuery('FetchCreditCardAccountSummary', query, { id: accountId }),
