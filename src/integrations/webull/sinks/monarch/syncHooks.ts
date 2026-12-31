@@ -4,64 +4,21 @@
  * @module integrations/webull/sinks/monarch/syncHooks
  */
 
-import bankFacts from '../fistful/bankFacts';
-import { debugLog, getTodayLocal } from '../../../../core/utils';
+import { getTodayLocal } from '../../../../core/utils';
 import { applyBalanceSign } from '../../../../services/common/balanceUpload';
-import type { SyncCallbacks, SyncHooks } from '../../../types';
-import type { WebullApiClient } from '../../source/api';
-import type { BalanceBaseline, WebullAccount } from '../../source/types';
+import type { SyncHooks } from '../../../types';
+import type { WebullSettledRow } from '../../source/activityRows';
+import type { BalanceBaseline, WebullAccount, WebullPositionsSnapshot } from '../../source/types';
 import { buildBalanceSeries, cashFlowsFromRows, type CashFlow } from './balanceHistory';
-import { fetchWebullPositions, holdingsHooks } from './holdings';
+import { holdingsHooks, toWebullPositions } from './holdings';
 import { processOrderRow, type ProcessedWebullTransaction } from './transactions';
-import { buildFundingRows, buildOrderRows, type WebullSettledRow } from '../../source/activityRows';
-import { deduplicateStatementTransfers, safeFetchStatementData } from '../../source/statements';
-
-/** Safely fetch funding transfers; failures never abort a sync. */
-async function safeGetFundingTransfers(client: WebullApiClient, accountId: string) {
-  if (typeof client.getFundingTransfers !== 'function') return [];
-  try {
-    return await client.getFundingTransfers(accountId);
-  } catch (error) {
-    debugLog('[Webull] Funding transfers unavailable:', (error as Error).message);
-    return [];
-  }
-}
 
 const syncHooks: SyncHooks = {
-  async fetchTransactions(api: unknown, accountId: string, fromDate: string, { onProgress }: SyncCallbacks) {
-    const client = api as WebullApiClient;
-    onProgress('Fetching Webull orders & funding...');
-    const [rawOrders, rawTransfers] = await Promise.all([
-      client.getOrders(accountId, fromDate),
-      safeGetFundingTransfers(client, accountId),
-    ]);
-    const { rows: orderRows, invalid: orderInvalid } = buildOrderRows(rawOrders, fromDate);
-    const fundingRows = buildFundingRows(rawTransfers, fromDate);
-
-    const stmtData = await safeFetchStatementData(client, accountId, fromDate, onProgress);
-    const stmtRows = deduplicateStatementTransfers(fundingRows, stmtData.rows);
-    const invalid = [...orderInvalid, ...stmtData.invalid];
-
-    if (invalid.length > 0) {
-      debugLog(
-        `[Webull] ${invalid.length} transaction(s) skipped:`,
-        invalid.map((i) => i.reasons.join(' ')),
-      );
-    }
-
-    const settled = [...orderRows, ...fundingRows, ...stmtRows].sort(
-      (a, b) => a.date.localeCompare(b.date) || a.referenceNumber.localeCompare(b.referenceNumber),
-    );
-    return {
-      settled,
-      pending: [],
-      metadata: {
-        cashFlows: cashFlowsFromRows(settled),
-        checkpoints: stmtData.checkpoints,
-      },
-      invalid,
-    };
-  },
+  // The cash that moved in the whole window rebuilds the balance of each day
+  prepareRows: async (rows) => ({
+    ...rows,
+    metadata: { ...rows.metadata, cashFlows: cashFlowsFromRows(rows.settled as WebullSettledRow[]) },
+  }),
 
   processTransactions(settled: unknown[]) {
     return {
@@ -119,34 +76,6 @@ const syncHooks: SyncHooks = {
     }));
   },
 
-  async suggestStartDate(api: unknown, accountId: string) {
-    const client = api as WebullApiClient;
-    try {
-      const [rawOrders, rawTransfers, stmtMonths] = await Promise.all([
-        client.getOrders(accountId),
-        safeGetFundingTransfers(client, accountId),
-        typeof client.getStatementDates === 'function'
-          ? client.getStatementDates(accountId).catch(() => [])
-          : Promise.resolve([]),
-      ]);
-      const orderDates = buildOrderRows(rawOrders).rows.map((r) => r.date);
-      const fundingDates = buildFundingRows(rawTransfers).map((r) => r.date);
-      const oldestActivity = [...orderDates, ...fundingDates].sort()[0] ?? null;
-      const earliestMonth = stmtMonths.filter((m) => /^\d{4}-\d{2}$/.test(m)).sort()[0] ?? null;
-      const earliestStmtDate = earliestMonth ? `${earliestMonth}-01` : null;
-
-      if (earliestStmtDate && (!oldestActivity || earliestStmtDate < oldestActivity)) {
-        return { date: earliestStmtDate, description: 'Earliest available monthly statement' };
-      }
-      if (oldestActivity) {
-        return { date: oldestActivity, description: 'Date of the oldest transaction or funding activity' };
-      }
-    } catch (error) {
-      debugLog('[Webull] Could not determine start date:', (error as Error).message);
-    }
-    return null;
-  },
-
   buildAccountEntry(account: Record<string, unknown>) {
     const wb = account as unknown as WebullAccount;
     return {
@@ -160,9 +89,8 @@ const syncHooks: SyncHooks = {
     };
   },
 
-  fetchPositions: fetchWebullPositions as SyncHooks['fetchPositions'],
+  preparePositions: (snapshot) => toWebullPositions(snapshot as WebullPositionsSnapshot),
   holdingsHooks,
-  bankFacts,
 };
 
 export default syncHooks;

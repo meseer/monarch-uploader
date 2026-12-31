@@ -13,7 +13,7 @@
  */
 
 import type { HttpClient, HttpResponse } from '../../../core/httpClient';
-import { extendReadCache, readOnce } from '../../../core/readCache';
+import { readOnce } from '../../../core/readCache';
 import { debugLog } from '../../../core/utils';
 import type { IntegrationAuth } from '../../types';
 import { normalizeAccounts } from './accounts';
@@ -21,11 +21,9 @@ import { readWebullCredentials, type WebullCredentials } from './auth';
 import type {
   WebullAccount,
   WebullAssetsSummaryResponse,
-  WebullCurrencyCapital,
   WebullRawFundingTransfer,
   WebullRawOrderGroup,
   WebullRawOrderItem,
-  WebullRawPosition,
   WebullRawStatementItem,
   WebullStatementFileResponse,
   WebullStatementListResponse,
@@ -56,29 +54,10 @@ export interface WebullRequestSigner {
   }): Record<string, string>;
 }
 
-/** Balance result in CAD for Monarch. */
-export interface WebullBalance {
-  currentBalance: number;
-  currency: 'CAD';
-  totalMarketValue: number;
-  totalCash: number;
-  currencyCapital: WebullCurrencyCapital[];
-}
-
-/** Positions + per-currency cash snapshot from `assets/summary`. */
-export interface WebullPositionsSnapshot {
-  positions: WebullRawPosition[];
-  currencyCapital: WebullCurrencyCapital[];
-  /** False when Webull left out one of the two lists, which is not the same as an empty one */
-  isWhole: boolean;
-}
-
 export interface WebullApiClient {
   checkConnection(): Promise<void>;
   getAccountsSummary(): Promise<WebullAccount[]>;
   getAssetsSummary(accountId: string): Promise<WebullAssetsSummaryResponse>;
-  getBalance(accountId: string): Promise<WebullBalance>;
-  getPositions(accountId: string): Promise<WebullPositionsSnapshot>;
   getOrders(accountId: string, fromDate?: string): Promise<WebullRawOrderItem[]>;
   getFundingTransfers(accountId: string): Promise<WebullRawFundingTransfer[]>;
   getStatementDates(accountId: string): Promise<string[]>;
@@ -133,16 +112,6 @@ export function getWebullSigner(): WebullRequestSigner | null {
     | undefined;
   if (isWebullSigner(globalUnsafe?.WebullCaptcha)) {
     return globalUnsafe.WebullCaptcha;
-  }
-  return null;
-}
-
-/** Parse a finite number from a numeric string or number. */
-function toNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string' && value.trim() !== '') {
-    const parsed = Number(value);
-    if (Number.isFinite(parsed)) return parsed;
   }
   return null;
 }
@@ -232,7 +201,6 @@ export function createApi(
   signerOverride?: WebullRequestSigner,
 ): WebullApiClient {
   const secAccountIds = new Map<string, string>();
-  const summaryCache = new Map<string, WebullAssetsSummaryResponse>();
 
   async function requestJson<T>(
     path: string,
@@ -274,16 +242,12 @@ export function createApi(
     return resolved;
   }
 
-  function getAssetsSummary(accountId: string): Promise<WebullAssetsSummaryResponse> {
-    return readOnce(`webull:assets-summary:${accountId}`, async () => {
-      const secAccountId = await resolveSecAccountId(accountId);
-      const summary = await requestJson<WebullAssetsSummaryResponse>(
-        `/assets/summary?secAccountId=${encodeURIComponent(secAccountId)}`,
-        'assets summary',
-      );
-      summaryCache.set(accountId, summary);
-      return summary;
-    });
+  async function getAssetsSummary(accountId: string): Promise<WebullAssetsSummaryResponse> {
+    const secAccountId = await resolveSecAccountId(accountId);
+    return requestJson<WebullAssetsSummaryResponse>(
+      `/assets/summary?secAccountId=${encodeURIComponent(secAccountId)}`,
+      'assets summary',
+    );
   }
 
   async function checkConnection(): Promise<void> {
@@ -293,90 +257,39 @@ export function createApi(
     }
   }
 
-  async function getBalance(accountId: string): Promise<WebullBalance> {
-    const summary = await getAssetsSummary(accountId);
-    const capital = summary.capital;
-    const currentBalance = toNumber(capital?.netLiquidationValue);
-    if (currentBalance === null) {
-      throw new Error(`Webull Canada assets summary for ${accountId} is missing netLiquidationValue.`);
-    }
-    return {
-      currentBalance,
-      currency: 'CAD',
-      totalMarketValue: toNumber(capital?.totalMarketValue) ?? 0,
-      totalCash: toNumber(capital?.totalCash) ?? 0,
-      currencyCapital: Array.isArray(capital?.currencyCapital) ? capital.currencyCapital : [],
-    };
-  }
-
-  async function getPositions(accountId: string): Promise<WebullPositionsSnapshot> {
-    const summary = summaryCache.get(accountId) ?? (await getAssetsSummary(accountId));
-    const { positions, capital } = summary;
-    return {
-      positions: Array.isArray(positions) ? positions : [],
-      currencyCapital: Array.isArray(capital?.currencyCapital) ? capital.currencyCapital : [],
-      isWhole:
-        (Array.isArray(positions) || toNumber(capital?.totalMarketValue) === 0) &&
-        Array.isArray(capital?.currencyCapital) &&
-        capital.currencyCapital.length > 0,
-    };
-  }
-
   async function getOrders(accountId: string, fromDate?: string): Promise<WebullRawOrderItem[]> {
     const secAccountId = await resolveSecAccountId(accountId);
     // Subtract a 7-day buffer when stopping early so late-settling orders are not missed.
     const cutoffMs = fromDate ? new Date(`${fromDate}T00:00:00Z`).getTime() - 7 * 86400_000 : null;
 
-    const state = await extendReadCache(
-      `webull:orders:${accountId}`,
-      () => ({
-        items: [] as WebullRawOrderItem[],
-        lastId: undefined as string | undefined,
-        pages: 0,
-        oldestMs: Infinity,
-        done: false,
-      }),
-      async (cached) => {
-        while (!cached.done && cached.pages < MAX_ORDER_PAGES && (cutoffMs === null || cached.oldestMs >= cutoffMs)) {
-          const payload: Record<string, unknown> = { secAccountId, pageSize: ORDER_PAGE_SIZE };
-          if (cached.lastId) payload.lastId = cached.lastId;
+    const items: WebullRawOrderItem[] = [];
+    let lastId: string | undefined;
+    let oldestMs = Infinity;
 
-          const groups = await requestJson<WebullRawOrderGroup[]>(
-            `/order/list?secAccountId=${encodeURIComponent(secAccountId)}`,
-            'order list',
-            'POST',
-            payload,
-          );
-          cached.pages += 1;
-          if (!Array.isArray(groups) || groups.length === 0) {
-            cached.done = true;
-            break;
-          }
+    for (let page = 1; page <= MAX_ORDER_PAGES; page += 1) {
+      const groups = await requestJson<WebullRawOrderGroup[]>(
+        `/order/list?secAccountId=${encodeURIComponent(secAccountId)}`,
+        'order list',
+        'POST',
+        { secAccountId, pageSize: ORDER_PAGE_SIZE, ...(lastId ? { lastId } : {}) },
+      );
+      if (!Array.isArray(groups) || groups.length === 0) break;
 
-          for (const group of groups) {
-            for (const item of group.items || []) {
-              cached.items.push(item);
-              const ts = item.filledTime0 ?? item.createTime0;
-              if (typeof ts === 'number' && Number.isFinite(ts) && ts < cached.oldestMs) {
-                cached.oldestMs = ts;
-              }
-            }
-          }
+      for (const item of groups.flatMap((group) => group.items || [])) {
+        items.push(item);
+        const ts = item.filledTime0 ?? item.createTime0;
+        if (typeof ts === 'number' && Number.isFinite(ts)) oldestMs = Math.min(oldestMs, ts);
+      }
 
-          const nextLastId = groups[groups.length - 1]?.id;
-          if (groups.length < ORDER_PAGE_SIZE || !nextLastId || nextLastId === cached.lastId) {
-            cached.done = true;
-            break;
-          }
-          cached.lastId = nextLastId;
-          if (cutoffMs !== null && cached.oldestMs < cutoffMs) {
-            debugLog(`[Webull] Stopping order pagination at page ${cached.pages} (before ${fromDate})`);
-          }
-        }
-      },
-    );
-
-    return [...state.items];
+      const nextLastId = groups[groups.length - 1]?.id;
+      if (groups.length < ORDER_PAGE_SIZE || !nextLastId || nextLastId === lastId) break;
+      if (cutoffMs !== null && oldestMs < cutoffMs) {
+        debugLog(`[Webull] Stopping order pagination at page ${page} (before ${fromDate})`);
+        break;
+      }
+      lastId = nextLastId;
+    }
+    return items;
   }
 
   async function fetchTransfersByDirection(
@@ -411,15 +324,13 @@ export function createApi(
     return collected;
   }
 
-  function getFundingTransfers(accountId: string): Promise<WebullRawFundingTransfer[]> {
-    return readOnce(`webull:transfers:${accountId}`, async () => {
-      const secAccountId = await resolveSecAccountId(accountId);
-      const [incoming, outgoing] = await Promise.all([
-        fetchTransfersByDirection(secAccountId, 'INCOMING'),
-        fetchTransfersByDirection(secAccountId, 'OUTGOING'),
-      ]);
-      return [...incoming, ...outgoing];
-    });
+  async function getFundingTransfers(accountId: string): Promise<WebullRawFundingTransfer[]> {
+    const secAccountId = await resolveSecAccountId(accountId);
+    const [incoming, outgoing] = await Promise.all([
+      fetchTransfersByDirection(secAccountId, 'INCOMING'),
+      fetchTransfersByDirection(secAccountId, 'OUTGOING'),
+    ]);
+    return [...incoming, ...outgoing];
   }
 
   async function getStatementDates(accountId: string): Promise<string[]> {
@@ -433,81 +344,75 @@ export function createApi(
     return Array.isArray(dates) ? dates.filter((d) => typeof d === 'string' && d.trim().length > 0) : [];
   }
 
-  function listStatements(accountId: string): Promise<WebullRawStatementItem[]> {
-    return readOnce(`webull:statements:${accountId}`, async () => {
-      const secAccountId = await resolveSecAccountId(accountId);
-      const collected: WebullRawStatementItem[] = [];
+  async function listStatements(accountId: string): Promise<WebullRawStatementItem[]> {
+    const secAccountId = await resolveSecAccountId(accountId);
+    const collected: WebullRawStatementItem[] = [];
 
-      for (let pageNo = 1; pageNo <= MAX_STATEMENT_PAGES; pageNo += 1) {
-        const resp = await requestJson<WebullStatementListResponse>(
-          `/statement/listStatement?secAccountId=${encodeURIComponent(secAccountId)}`,
-          'statement list',
-          'POST',
-          { pageNo, pageSize: STATEMENT_PAGE_SIZE, type: 'ACCOUNT_STATEMENT' },
-        );
-        const items = Array.isArray(resp?.data) ? resp.data : [];
-        collected.push(...items);
-        const totalPage = resp?.pagination?.totalPage ?? 1;
-        if (items.length < STATEMENT_PAGE_SIZE || pageNo >= totalPage) break;
-      }
+    for (let pageNo = 1; pageNo <= MAX_STATEMENT_PAGES; pageNo += 1) {
+      const resp = await requestJson<WebullStatementListResponse>(
+        `/statement/listStatement?secAccountId=${encodeURIComponent(secAccountId)}`,
+        'statement list',
+        'POST',
+        { pageNo, pageSize: STATEMENT_PAGE_SIZE, type: 'ACCOUNT_STATEMENT' },
+      );
+      const items = Array.isArray(resp?.data) ? resp.data : [];
+      collected.push(...items);
+      const totalPage = resp?.pagination?.totalPage ?? 1;
+      if (items.length < STATEMENT_PAGE_SIZE || pageNo >= totalPage) break;
+    }
 
-      return collected;
-    });
+    return collected;
   }
 
-  function downloadStatementPdf(accountId: string, recordId: string): Promise<ArrayBuffer> {
-    return readOnce(`webull:statement-pdf:${accountId}:${recordId}`, async () => {
-      const secAccountId = await resolveSecAccountId(accountId);
-      const fileInfo = await requestJson<WebullStatementFileResponse>(
-        `/statement/queryStatementFile?secAccountId=${encodeURIComponent(secAccountId)}&recordId=${encodeURIComponent(recordId)}`,
-        'statement file query',
-      );
-      const filePath = typeof fileInfo?.path === 'string' ? fileInfo.path.trim() : '';
-      if (!filePath) {
-        throw new Error(`Webull Canada statement ${recordId} is missing a download path.`);
-      }
+  async function downloadStatementPdf(accountId: string, recordId: string): Promise<ArrayBuffer> {
+    const secAccountId = await resolveSecAccountId(accountId);
+    const fileInfo = await requestJson<WebullStatementFileResponse>(
+      `/statement/queryStatementFile?secAccountId=${encodeURIComponent(secAccountId)}&recordId=${encodeURIComponent(recordId)}`,
+      'statement file query',
+    );
+    const filePath = typeof fileInfo?.path === 'string' ? fileInfo.path.trim() : '';
+    if (!filePath) {
+      throw new Error(`Webull Canada statement ${recordId} is missing a download path.`);
+    }
 
-      const creds = requireCredentials(auth);
-      const signer = signerOverride ?? getWebullSigner();
-      if (!signer) {
-        throw new Error(SIGNER_MESSAGE);
-      }
-      const url = `${WEBULL_API_BASE}/statement/download?secAccountId=${encodeURIComponent(secAccountId)}&path=${encodeURIComponent(filePath)}`;
-      const headers = buildSignedHeaders(url, creds, signer);
-      const response = await httpClient.request({
-        method: 'POST',
-        url,
-        headers,
-        responseType: 'arraybuffer',
-      });
-      if (response.status === 401) throw new Error(SESSION_MESSAGE);
-      if (response.status === 403) {
-        const text = response.responseText || '';
-        throw new Error(
-          text.includes('trade.token.expire')
-            ? TRADE_TOKEN_MESSAGE
-            : 'Webull Canada rejected statement download (HTTP 403).',
-        );
-      }
-      if (response.status < 200 || response.status >= 300) {
-        throw new Error(`Webull Canada statement download failed (HTTP ${response.status}).`);
-      }
-      const isArrayBuffer =
-        response.response instanceof ArrayBuffer ||
-        Object.prototype.toString.call(response.response) === '[object ArrayBuffer]';
-      if (!isArrayBuffer) {
-        throw new Error(`Webull Canada statement ${recordId} did not return binary PDF data.`);
-      }
-      return response.response as ArrayBuffer;
+    const creds = requireCredentials(auth);
+    const signer = signerOverride ?? getWebullSigner();
+    if (!signer) {
+      throw new Error(SIGNER_MESSAGE);
+    }
+    const url = `${WEBULL_API_BASE}/statement/download?secAccountId=${encodeURIComponent(secAccountId)}&path=${encodeURIComponent(filePath)}`;
+    const headers = buildSignedHeaders(url, creds, signer);
+    const response = await httpClient.request({
+      method: 'POST',
+      url,
+      headers,
+      responseType: 'arraybuffer',
     });
+    if (response.status === 401) throw new Error(SESSION_MESSAGE);
+    if (response.status === 403) {
+      const text = response.responseText || '';
+      throw new Error(
+        text.includes('trade.token.expire')
+          ? TRADE_TOKEN_MESSAGE
+          : 'Webull Canada rejected statement download (HTTP 403).',
+      );
+    }
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(`Webull Canada statement download failed (HTTP ${response.status}).`);
+    }
+    const isArrayBuffer =
+      response.response instanceof ArrayBuffer ||
+      Object.prototype.toString.call(response.response) === '[object ArrayBuffer]';
+    if (!isArrayBuffer) {
+      throw new Error(`Webull Canada statement ${recordId} did not return binary PDF data.`);
+    }
+    return response.response as ArrayBuffer;
   }
 
   return {
     checkConnection,
     getAccountsSummary,
     getAssetsSummary,
-    getBalance,
-    getPositions,
     getOrders,
     getFundingTransfers,
     getStatementDates,

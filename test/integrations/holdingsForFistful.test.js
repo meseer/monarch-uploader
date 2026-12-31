@@ -4,20 +4,15 @@ import tdSource from '../../src/integrations/tdwebbroker/source/accountSource';
 import { rememberAccounts } from '../../src/integrations/wealthsimple/knownAccounts';
 import wealthsimple from '../../src/integrations/wealthsimple/sinks/fistful/bankFacts';
 import { loadFeed } from '../../src/integrations/wealthsimple/source/feed';
-import webull from '../../src/integrations/webull/sinks/fistful/bankFacts';
+import webullSource from '../../src/integrations/webull/source/accountSource';
 import { useSource } from '../helpers/accountSource';
 import { useBankDay } from '../helpers/bankFacts';
-import { safeFetchStatementData } from '../../src/integrations/webull/source/statements';
 import { loadBalanceHistory } from '../../src/integrations/wealthsimple/source/balanceHistory';
 import { fetchPositions } from '../../src/integrations/wealthsimple/source/holdings';
 
 vi.mock('../../src/integrations/wealthsimple/source/feed', () => ({ loadFeed: vi.fn(async () => []) }));
 vi.mock('../../src/integrations/wealthsimple/source/balanceHistory', () => ({ loadBalanceHistory: vi.fn() }));
 vi.mock('../../src/integrations/wealthsimple/source/holdings', () => ({ fetchPositions: vi.fn() }));
-vi.mock('../../src/integrations/webull/source/statements', async (original) => ({
-  ...(await original()),
-  safeFetchStatementData: vi.fn(),
-}));
 vi.mock('../../src/integrations/questrade/source/auth', async (original) => ({
   ...(await original()),
   waitForAuthorization: vi.fn(async () => 'Bearer x'),
@@ -25,6 +20,7 @@ vi.mock('../../src/integrations/questrade/source/auth', async (original) => ({
 
 const questrade = useSource(questradeSource);
 const td = useSource(tdSource);
+const webull = useSource(webullSource);
 const money = (amount, currency = 'CAD') => ({ amount, currency });
 const cash = (currency, amount) => ({
   security: { type: 'cash', symbol: currency, currency },
@@ -133,23 +129,26 @@ describe('holdings for Fistful', () => {
   });
 
   it('come from Webull with what they are worth', async () => {
-    safeFetchStatementData.mockResolvedValue({ rows: [], invalid: [], checkpoints: [], isWhole: true });
     let isWhole = true;
     const ticker = { tickerId: '913', symbol: 'FOO', name: 'Foo Inc', disExchangeCode: 'NASDAQ' };
     const api = {
       getOrders: async () => [],
       getFundingTransfers: async () => [],
-      getBalance: async () => ({ currentBalance: 1 }),
-      getPositions: async () => ({
-        isWhole,
+      listStatements: async () => [],
+      getAssetsSummary: async () => ({
         positions: [
           { tickerType: 'EQUITY', currency: 'USD', quantity: '3', costPrice: '10.10', marketValue: '36.60', ticker },
           { currency: 'CAD', items: [{ ticker: { ...ticker, tickerId: '914' }, quantity: '1', marketValue: '5' }] },
         ],
-        currencyCapital: [
-          { currency: 'cad', totalCash: '0.00' },
-          { currency: 'USD', totalCash: '7.25' },
-        ],
+        capital: {
+          netLiquidationValue: '1',
+          currencyCapital: isWhole
+            ? [
+                { currency: 'cad', totalCash: '0.00' },
+                { currency: 'USD', totalCash: '7.25' },
+              ]
+            : undefined,
+        },
       }),
     };
     const { positions } = (await webull.read(api, 'W1', '2026-03')).holdings;

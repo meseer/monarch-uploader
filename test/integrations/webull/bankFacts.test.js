@@ -1,10 +1,12 @@
-import bankFacts from '../../../src/integrations/webull/sinks/fistful/bankFacts';
+import source from '../../../src/integrations/webull/source/accountSource';
+import { useSource } from '../../helpers/accountSource';
 import { useBankDay, withoutRaw } from '../../helpers/bankFacts';
-import { safeFetchStatementData } from '../../../src/integrations/webull/source/statements';
+import { loadStatements, readStatements } from '../../../src/integrations/webull/source/statements';
 
 vi.mock('../../../src/integrations/webull/source/statements', async (original) => ({
   ...(await original()),
-  safeFetchStatementData: vi.fn(),
+  loadStatements: vi.fn(),
+  readStatements: vi.fn(),
 }));
 
 const FILLED_AT = Date.parse('2026-05-10T19:00:00Z');
@@ -34,6 +36,8 @@ const statementRow = (over = {}) => ({
   ...over,
 });
 
+const { read: readFacts, describeAccount } = useSource(source);
+
 describe('Webull for Fistful', () => {
   useBankDay('2026-06-05T12:00:00');
 
@@ -41,21 +45,19 @@ describe('Webull for Fistful', () => {
   let api;
   beforeEach(() => {
     statements = { rows: [], invalid: [], checkpoints: [], isWhole: true };
-    safeFetchStatementData.mockImplementation(async (_api, _id, _from, onProgress) => {
-      onProgress('Working...');
-      return statements;
-    });
+    loadStatements.mockResolvedValue({ statements: [] });
+    readStatements.mockImplementation(async () => statements);
     api = {
       getAccountsSummary: vi.fn(async () => [{ accountId: 'W1234', customerType: 'TFSA', accountType: 'CASH' }]),
       getOrders: vi.fn(async () => []),
       getFundingTransfers: vi.fn(async () => []),
-      getBalance: vi.fn(async () => ({ currentBalance: 1000.5 })),
+      getAssetsSummary: vi.fn(async () => ({ capital: { netLiquidationValue: '1000.5' } })),
     };
   });
-  const read = (from = '2026-05') => bankFacts.read(api, 'W1234', from);
+  const read = (from = '2026-05') => readFacts(api, 'W1234', from);
 
   it('describes the account', async () => {
-    expect(await bankFacts.describeAccount(api, 'W1234', 'Webull TFSA')).toEqual({
+    expect(await describeAccount(api, 'W1234', 'Webull TFSA')).toEqual({
       institution: 'webull',
       number: 'W1234',
       name: 'Webull TFSA',
@@ -65,7 +67,7 @@ describe('Webull for Fistful', () => {
       currency: 'CAD',
       last4: '1234',
     });
-    expect(await bankFacts.describeAccount(api, 'W9', 'Old')).toEqual({
+    expect(await describeAccount(api, 'W9', 'Old')).toEqual({
       institution: 'webull',
       number: 'W9',
       name: 'Old',
@@ -74,10 +76,9 @@ describe('Webull for Fistful', () => {
     });
   });
 
-  it('reads whole months, or everything', async () => {
+  it('reads whole months', async () => {
     expect(await read()).toMatchObject({ from: '2026-05', complete: true });
     expect(api.getOrders).toHaveBeenCalledWith('W1234', '2026-05-01');
-    expect((await bankFacts.read(api, 'W1234')).from).toBe('2024-01');
   });
 
   it('reads trades in the currency of the security', async () => {

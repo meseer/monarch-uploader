@@ -15,9 +15,9 @@ import { MONARCH_CASH_SECURITY_IDS } from '../../../src/services/common/holdings
 import { showMonarchSecuritySelector } from '../../../src/ui/components/securitySelector';
 import {
   cashPosition,
-  fetchWebullPositions,
   holdingsHooks,
   resolveWebullSecurity,
+  toWebullPositions,
 } from '../../../src/integrations/webull/sinks/monarch/holdings';
 import { normalizePosition } from '../../../src/integrations/webull/source/positions';
 
@@ -75,26 +75,24 @@ describe('webull holdings', () => {
   });
 
   it('fetches positions plus CAD and non-zero USD cash', async () => {
-    const api = {
-      getPositions: vi.fn(async () => ({
-        positions: [
-          {
-            currency: 'CAD',
-            quantity: '50',
-            costPrice: '12.00',
-            items: [{ ticker: { tickerId: '888001', symbol: 'FOO', name: 'Foo Inc', disExchangeCode: 'TSX' } }],
-          },
-          { currency: 'CAD' }, // skipped
-        ],
-        currencyCapital: [
-          { currency: 'CAD', totalCash: '500.25' },
-          { currency: 'USD', totalCash: '120.00' },
-          { currency: 'EUR', totalCash: '10.00' }, // unsupported cash currency ignored
-        ],
-      })),
+    const snapshot = {
+      positions: [
+        {
+          currency: 'CAD',
+          quantity: '50',
+          costPrice: '12.00',
+          items: [{ ticker: { tickerId: '888001', symbol: 'FOO', name: 'Foo Inc', disExchangeCode: 'TSX' } }],
+        },
+        { currency: 'CAD' }, // skipped
+      ],
+      currencyCapital: [
+        { currency: 'CAD', totalCash: '500.25' },
+        { currency: 'USD', totalCash: '120.00' },
+        { currency: 'EUR', totalCash: '10.00' }, // unsupported cash currency ignored
+      ],
     };
 
-    const positions = await fetchWebullPositions(api, '1000001234');
+    const positions = toWebullPositions(snapshot);
     expect(positions).toHaveLength(3);
     expect(positions[0].key).toBe('888001');
     expect(positions[1]).toMatchObject({ kind: 'cash', key: 'cash-cad', quantity: 500.25 });
@@ -102,10 +100,8 @@ describe('webull holdings', () => {
   });
 
   it('adds zero CAD cash fallback when currencyCapital is empty', async () => {
-    const api = {
-      getPositions: vi.fn(async () => ({ positions: [], currencyCapital: [] })),
-    };
-    const positions = await fetchWebullPositions(api, '1000001234');
+    const snapshot = { positions: [], currencyCapital: [] };
+    const positions = toWebullPositions(snapshot);
     expect(positions).toEqual([cashPosition('CAD', 0)]);
   });
 
