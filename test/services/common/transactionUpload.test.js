@@ -276,31 +276,12 @@ describe('Transaction Upload Service', () => {
   });
 
   describe('formatMonarchProcessingMessage', () => {
-    it('shows the elapsed time and check count while the wait is short', () => {
-      expect(formatMonarchProcessingMessage({ status: 'started', checks: 12, elapsedMs: 24_400 })).toBe(
-        'Waiting for Monarch to process... 0:24 (check 12)',
-      );
-    });
-
-    it('pads seconds and rolls over into minutes', () => {
-      expect(formatMonarchProcessingMessage({ status: 'started', checks: 1, elapsedMs: 5_000 })).toBe(
-        'Waiting for Monarch to process... 0:05 (check 1)',
-      );
-    });
-
-    it('says Monarch is slow and asks to keep the tab open after a minute', () => {
-      expect(formatMonarchProcessingMessage({ status: 'pending', checks: 38, elapsedMs: 125_000 })).toBe(
-        'Monarch is taking a while... 2:05 (check 38), keep this tab open',
-      );
-    });
-
-    it('switches to the slow message exactly at one minute', () => {
-      expect(formatMonarchProcessingMessage({ status: 'started', checks: 30, elapsedMs: 59_999 })).toMatch(
-        /^Waiting for Monarch/,
-      );
-      expect(formatMonarchProcessingMessage({ status: 'started', checks: 30, elapsedMs: 60_000 })).toMatch(
-        /^Monarch is taking a while... 1:00/,
-      );
+    it.each([
+      [1, 59_999, 'Importing 1 transaction'],
+      [12, 5_000, 'Importing 12 transactions'],
+      [12, 60_000, 'Still importing. Keep this tab open.'],
+    ])('says what Monarch does with %i after %i ms', (count, elapsedMs, message) => {
+      expect(formatMonarchProcessingMessage(count, { status: 'started', checks: 3, elapsedMs })).toBe(message);
     });
   });
 });

@@ -10,7 +10,7 @@
  */
 
 import { debugLog } from '../../core/utils';
-import { createSyncPanel, createSyncTitle, takeSyncDialog } from './syncDialog';
+import { createSpinner, createSyncPanel, createSyncTitle, takeSyncDialog } from './syncDialog';
 
 type StepStatus = 'pending' | 'processing' | 'success' | 'error' | 'skipped';
 
@@ -290,14 +290,9 @@ function formatCollapsedBalanceSummary(balanceChangeData: BalanceChangeData): { 
  * lacks is resolved by font fallback to whatever symbol font the platform has,
  * and that font's glyph is not drawn to the same optical metrics as its
  * siblings -- so one icon in the set renders visibly smaller than the rest even
- * though all four share a span and a font-size.
+ * though all share a span and a font-size.
  *
- * That is why 'processing' is U+21BB and not the more decorative U+27F3
- * CLOCKWISE GAPPED CIRCLE ARROW. U+27F3 lives in Supplemental Arrows-B and is
- * absent from the macOS system UI font (SF Pro), so it fell back to Apple
- * Symbols and drew 0.43em tall against the 0.79em U+25CB it replaces in the
- * account row -- a ~45% drop, which is what a user reported as "smaller". The
- * Arrows-block U+21BB is present in SF Pro at 0.83em, matching the set.
+ * 'processing' has no glyph: showStatusIcon draws a spinner for it.
  *
  * Do not swap any of these for an emoji with a U+FE0F variation selector: that
  * invites colour-emoji rendering and a fresh set of platform inconsistencies.
@@ -313,8 +308,6 @@ const SYSTEM_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", Robot
 
 function getStepIcon(status: string): string {
   switch (status) {
-    case 'processing':
-      return '↻';
     case 'success':
       return '✓';
     case 'error':
@@ -344,6 +337,25 @@ function getStepColor(status: string): string {
     default:
       return 'var(--mu-text-muted, #888)';
   }
+}
+
+/** As tall as the glyphs are in SF Pro */
+const SPINNER_SIZE = '0.83em';
+
+/** Show the status. The same one again changes nothing, so that the spinner goes on turning smoothly. */
+function showStatusIcon(icon: HTMLElement, status: string): void {
+  if (icon.dataset.status === status) return;
+  icon.dataset.status = status;
+  icon.style.color = getStepColor(status);
+  if (status !== 'processing') {
+    icon.textContent = getStepIcon(status);
+    return;
+  }
+  const spinner = createSpinner('', SPINNER_SIZE);
+  spinner.style.display = 'inline-block';
+  spinner.style.verticalAlign = '-0.08em';
+  icon.textContent = '';
+  icon.appendChild(spinner);
 }
 
 /**
@@ -590,8 +602,8 @@ export function showProgressDialog(
 
     const stepIconSpan = document.createElement('span');
     stepIconSpan.id = `balance-uploader-step-icon-${accountId}-${step.key}`;
-    stepIconSpan.style.cssText = `margin-right: 8px; color: ${getStepColor(step.status)}; font-family: ${SYSTEM_FONT_FAMILY};`;
-    stepIconSpan.textContent = getStepIcon(step.status);
+    stepIconSpan.style.cssText = `margin-right: 8px; font-family: ${SYSTEM_FONT_FAMILY};`;
+    showStatusIcon(stepIconSpan, step.status);
     stepDiv.appendChild(stepIconSpan);
 
     const stepNameSpan = document.createElement('span');
@@ -614,10 +626,7 @@ export function showProgressDialog(
     const iconEl = document.getElementById(`balance-uploader-step-icon-${accountId}-${step.key}`);
     const messageEl = document.getElementById(`balance-uploader-step-message-${accountId}-${step.key}`);
 
-    if (iconEl) {
-      iconEl.textContent = getStepIcon(step.status);
-      iconEl.style.color = getStepColor(step.status);
-    }
+    if (iconEl) showStatusIcon(iconEl, step.status);
 
     if (messageEl) {
       messageEl.textContent = step.message || '';
@@ -760,9 +769,7 @@ export function showProgressDialog(
         accountStatus = 'pending';
       }
 
-      el.icon.textContent = getStepIcon(accountStatus);
-      el.icon.style.color = getStepColor(accountStatus);
-      el.icon.dataset.status = accountStatus;
+      showStatusIcon(el.icon, accountStatus);
 
       if (accountStatus === 'processing') {
         el.row.style.backgroundColor = 'var(--mu-status-processing-bg, #e3f2fd)';
@@ -826,9 +833,7 @@ export function showProgressDialog(
 
       if (el.steps && el.steps.length > 0) {
         if (status === 'success' || status === 'error') {
-          el.icon.textContent = getStepIcon(status);
-          el.icon.style.color = getStepColor(status);
-          el.icon.dataset.status = status;
+          showStatusIcon(el.icon, status);
         }
         // An error raised outside any step (such as a sync already running)
         // has no step to show it, so it goes on the account row. Otherwise
@@ -839,8 +844,7 @@ export function showProgressDialog(
       } else {
         // No steps initialized, use legacy behavior
         el.status.textContent = message || status;
-        el.icon.textContent = getStepIcon(status);
-        el.icon.dataset.status = status;
+        showStatusIcon(el.icon, status);
       }
 
       // Update colors

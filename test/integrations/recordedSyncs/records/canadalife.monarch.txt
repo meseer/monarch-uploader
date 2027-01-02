@@ -56,7 +56,7 @@ uploadTransactions m-1 canadalife_transactions_2026-01-15_to_2026-03-06.csv
   {"Date":"2026-02-10","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution: Bought 0.550000 of Example Equity Index @ 200.000000","Amount":"110","Id":"cl-tx:1ce031644d451a15"}
   {"Date":"2026-02-27","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution: Bought 0.600000 of Example Equity Index @ 200.000000","Amount":"120","Id":"cl-tx:17a5d73a170dab3d"}
   {"Date":"2026-03-05","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution  - awaiting investment of $130 into Example Equity Index-Employer\ncl-tx:f6d4e9b7f955c618","Amount":"130","Tags":"Pending","Id":"cl-tx:f6d4e9b7f955c618"}
-step download: success
+step download: success: 4 transactions (1 pending)
 step pending: success: No pending transactions
 step balance: success: 51 days
 step transactions: success: 3 settled, 1 pending uploaded
@@ -74,7 +74,7 @@ uploadBalance m-1
 uploadTransactions m-1 canadalife_transactions_2026-03-05_to_2026-03-10.csv
   {"Date":"2026-03-05","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution: Bought 0.650000 of Example Equity Index @ 200.000000","Amount":"130","Id":"cl-tx:c72c80bb5307824c"}
   {"Date":"2026-03-09","Merchant":"Example Equity Index","Category":"Buy","Account":"DEFERRED PROFIT SHARING PLAN","Original Statement":"Example Equity Index-Employer","Notes":"New contribution  - awaiting investment of $140 into Example Equity Index-Employer\ncl-tx:3cca356e71f72d46","Amount":"140","Tags":"Pending","Id":"cl-tx:3cca356e71f72d46"}
-step download: success
+step download: success: 2 transactions (1 pending)
 step pending: success: 1 cancelled
 step balance: success: 6 days
 step transactions: success: 1 settled, 1 pending uploaded

@@ -16,7 +16,7 @@ uploadTransactions m-1 questrade_transactions_2026-01-15_to_2026-03-06.csv
 createManualHolding m-1 ms-AAA 10
 updateHolding holding-1
   {"quantity":10,"costBasis":20}
-step download: success
+step download: success: 7 transactions
 step balance: success: 51 days
 step transactions: success: 7 settled uploaded
 step holdings: success: 1 synced
@@ -32,7 +32,7 @@ uploadTransactions m-1 questrade_transactions_2026-03-06_to_2026-03-10.csv
   {"Date":"2026-03-10","Merchant":"Example Fund","Category":"Shopping","Account":"Example TFSA","Original Statement":"Example Fund","Notes":"Buy 10 AAA at market \nFilled 10 @ 20, fees: 1 CAD\nTotal: 200 CAD","Amount":"200"}
 updateHolding holding-1
   {"quantity":10,"costBasis":20}
-step download: success
+step download: success: 2 transactions
 step balance: success: 5 days
 step transactions: success: 2 settled uploaded
 step holdings: success: 1 synced

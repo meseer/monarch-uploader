@@ -1,15 +1,9 @@
 /**
  * Progress Dialog - status icon glyph and sizing regression tests
  *
- * A user reported the in-progress icon looking "smaller" than the other status
- * icons in the same row. The cause was font fallback, not CSS: the icon was
- * U+27F3 CLOCKWISE GAPPED CIRCLE ARROW, which lives in Supplemental Arrows-B
- * and is absent from the macOS system UI font. Only 4 fonts on a stock macOS
- * install carry it (Apple Symbols, STIX Two Math, STIXGeneral, .LastResort),
- * versus 142 for U+25CB. It therefore fell out of the page font into Apple
- * Symbols, whose glyph is 0.43em tall against the 0.79em U+25CB it replaces in
- * the same span at the same font-size -- a ~45% drop. U+21BB, from the
- * widely-supported Arrows block, is present in the system UI font at 0.83em.
+ * A glyph that the page's UI font lacks falls back to a symbol font, and then
+ * looks smaller than the other icons of the row. That happened to the old
+ * in-progress icon, U+27F3. In progress is a spinner now, in the size of the glyphs.
  *
  * jsdom cannot measure rendered glyphs, so these tests pin what is checkable:
  * the glyph identities, that the regressed codepoint is gone, and that an
@@ -26,16 +20,13 @@ vi.mock('../../src/core/utils', () => ({
   debugLog: vi.fn(),
 }));
 
-// The four glyphs `getStepIcon` maps onto, by the status that produces them.
+// The glyphs `getStepIcon` maps onto, by the status that produces them.
 const EXPECTED_GLYPH = {
-  processing: '↻', // CLOCKWISE OPEN CIRCLE ARROW
   success: '✓', // CHECK MARK
   error: '✗', // BALLOT X
   pending: '○', // WHITE CIRCLE
   skipped: '○',
 };
-
-const REGRESSED_GLYPH = '⟳'; // CLOCKWISE GAPPED CIRCLE ARROW -- must not return
 
 describe('Progress Dialog status icons', () => {
   let dialog;
@@ -61,15 +52,18 @@ describe('Progress Dialog status icons', () => {
     });
 
     // updateProgress drives the account icon directly while no steps exist.
-    it.each(['processing', 'success', 'error', 'pending'])('renders the expected glyph for %s', (status) => {
+    it.each(['success', 'error', 'pending'])('renders the expected glyph for %s', (status) => {
       dialog.updateProgress('acc1', status, 'working');
       expect(accountIcon().textContent).toBe(EXPECTED_GLYPH[status]);
     });
 
-    it('uses the in-progress glyph that is present in the system UI font', () => {
+    it('renders a spinner while in progress, and the glyph after it', () => {
       dialog.updateProgress('acc1', 'processing', 'working');
-      expect(accountIcon().textContent).toBe('↻');
-      expect(accountIcon().textContent).not.toBe(REGRESSED_GLYPH);
+      expect(accountIcon().children).toHaveLength(1);
+      expect(accountIcon().textContent).toBe('');
+      dialog.updateProgress('acc1', 'success', 'done');
+      expect(accountIcon().children).toHaveLength(0);
+      expect(accountIcon().textContent).toBe(EXPECTED_GLYPH.success);
     });
   });
 
@@ -82,13 +76,18 @@ describe('Progress Dialog status icons', () => {
       expect(stepIcon('balance').textContent).toBe(EXPECTED_GLYPH.pending);
     });
 
-    it.each(['processing', 'success', 'error', 'skipped'])(
-      'renders the same glyph the account row uses for %s',
-      (status) => {
-        dialog.updateStepStatus('acc1', 'balance', status, 'msg');
-        expect(stepIcon('balance').textContent).toBe(EXPECTED_GLYPH[status]);
-      },
-    );
+    it('keeps the same spinner while the message changes', () => {
+      dialog.updateStepStatus('acc1', 'balance', 'processing', 'one');
+      const spinner = stepIcon('balance').firstChild;
+      dialog.updateStepStatus('acc1', 'balance', 'processing', 'two');
+      expect(stepIcon('balance').firstChild).toBe(spinner);
+      expect(spinner.style.width).toBe('0.83em');
+    });
+
+    it.each(['success', 'error', 'skipped'])('renders the same glyph the account row uses for %s', (status) => {
+      dialog.updateStepStatus('acc1', 'balance', status, 'msg');
+      expect(stepIcon('balance').textContent).toBe(EXPECTED_GLYPH[status]);
+    });
   });
 
   describe('no icon relies on font fallback or emoji presentation', () => {
@@ -96,17 +95,13 @@ describe('Progress Dialog status icons', () => {
     const renderedGlyphs = (d) => {
       const seen = new Set();
       d.initSteps('acc1', [{ key: 'balance', name: 'Balance' }]);
-      for (const status of ['processing', 'success', 'error', 'skipped', 'pending']) {
+      for (const status of ['success', 'error', 'skipped', 'pending']) {
         d.updateStepStatus('acc1', 'balance', status, 'msg');
         seen.add(document.getElementById('balance-uploader-step-icon-acc1-balance').textContent);
         seen.add(document.getElementById('balance-uploader-account-icon-acc1').textContent);
       }
       return [...seen];
     };
-
-    it('never renders U+27F3, which is missing from the system UI font', () => {
-      expect(renderedGlyphs(dialog)).not.toContain(REGRESSED_GLYPH);
-    });
 
     it('renders every icon as a single codepoint with no variation selector', () => {
       // A U+FE0F selector would invite colour-emoji rendering and a fresh set of

@@ -15,7 +15,7 @@ uploadTransactions m-1 neo_transactions_2026-01-15_to_2026-03-06.csv
   {"Date":"2026-02-28","Merchant":"Example Coffee","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Coffee","Amount":"-3.25"}
   {"Date":"2026-03-02","Merchant":"Payment Received","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Payment received","Amount":"150"}
   {"Date":"2026-03-05","Merchant":"Example Bakery","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Bakery","Amount":"-20"}
-step download: success
+step download: success: 12 transactions
 step creditLimit: success: $5,000
 step balance: success: $23.25
 step transactions: success: 12 settled uploaded
@@ -27,7 +27,7 @@ uploadBalance m-1
 uploadTransactions m-1 neo_transactions_2025-12-05_to_2026-03-10.csv
   {"Date":"2025-12-20","Merchant":"Example Cafe","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Cafe","Amount":"-9.9"}
   {"Date":"2026-03-08","Merchant":"Example Hotel","Category":"Uncategorized","Account":"Example Mastercard (1234)","Original Statement":"Example Hotel","Amount":"-60"}
-step download: success
+step download: success: 14 transactions
 step creditLimit: success: $5,000 (unchanged)
 step balance: success: $83.25
 step transactions: success: 2 settled uploaded (12 skipped)

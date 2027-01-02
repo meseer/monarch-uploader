@@ -21,7 +21,7 @@ updateHolding holding-2
   {"quantity":10,"costBasis":20}
 updateHolding holding-3
   {"quantity":100,"costBasis":1,"securityType":"cash"}
-step download: success
+step download: success: 6 transactions (1 pending)
 step pending: success: No pending transactions
 step balance: success: 51 days
 step transactions: success: 5 settled, 1 pending uploaded
@@ -44,7 +44,7 @@ updateHolding holding-2
   {"quantity":10,"costBasis":20}
 updateHolding holding-3
   {"quantity":100,"costBasis":1,"securityType":"cash"}
-step download: success
+step download: success: 7 transactions (1 pending)
 step pending: success: 1 settled
 step balance: success: 2 days
 step transactions: success: 1 settled, 1 pending uploaded (5 skipped)

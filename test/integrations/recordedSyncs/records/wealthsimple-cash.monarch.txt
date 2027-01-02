@@ -9,7 +9,7 @@ uploadTransactions m-1 wealthsimple_transactions_2026-01-10_to_2026-03-06.csv
   {"Date":"2026-02-01","Merchant":"Interest: My Account","Category":"Interest","Account":"My Account","Original Statement":"INTEREST::Interest: My Account","Amount":"1.25","Id":"ws-tx:interest-1"}
   {"Date":"2026-02-10","Merchant":"e-Transfer from Kim Birch","Category":"Transfer","Account":"My Account","Original Statement":"DEPOSIT:E_TRANSFER:Interac e-Transfer from Kim Birch","Notes":"my annotation","Amount":"400","Id":"ws-tx:funding_intent-in"}
   {"Date":"2026-03-02","Merchant":"Interest: My Account","Category":"Interest","Account":"My Account","Original Statement":"INTEREST::Interest: My Account","Amount":"1.5","Id":"ws-tx:interest-2"}
-step download: success
+step download: success: 3 transactions
 step pending: success: No pending transactions
 step balance: success: 51 days
 step transactions: success: 3 settled uploaded
@@ -24,7 +24,7 @@ uploadBalance m-1
   {"Date":"2026-03-10","Total Equity":"999","Account Name":"My Account"}
 uploadTransactions m-1 wealthsimple_transactions_2026-02-27_to_2026-03-10.csv
   {"Date":"2026-03-09","Merchant":"e-Transfer to Sam Maple","Category":"Transfer","Account":"My Account","Original Statement":"WITHDRAWAL:E_TRANSFER:Interac e-Transfer to Sam Maple","Notes":"my annotation\n\nAuto Deposit: Yes; Reference Number: REF","Amount":"-10","Id":"ws-tx:funding_intent-out"}
-step download: success
+step download: success: 2 transactions
 step pending: success: No pending transactions
 step balance: success: 12 days
 step transactions: success: 1 settled uploaded (1 skipped)

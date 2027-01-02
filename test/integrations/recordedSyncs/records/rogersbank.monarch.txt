@@ -58,7 +58,7 @@ uploadTransactions m-1 rogersbank_transactions_2026-01-15_to_2026-03-06.csv
   {"Date":"2026-02-27","Merchant":"Example Parking","Category":"Financial Fees","Account":"Rogers Mastercard","Original Statement":"EXAMPLE PARKING","Amount":"-3.25","Id":"rb-tx:5b73c96ac88e03a3"}
   {"Date":"2026-03-02","Merchant":"Payment Received","Category":"Shopping","Account":"Rogers Mastercard","Original Statement":"PAYMENT RECEIVED","Amount":"150","Id":"rb-tx:7ef980831674b348"}
   {"Date":"2026-03-05","Merchant":"Example Bakery","Category":"Shopping","Account":"Rogers Mastercard","Original Statement":"EXAMPLE BAKERY","Notes":"rb-tx:19498202140e6b1c","Amount":"-20","Tags":"Pending","Id":"rb-tx:19498202140e6b1c"}
-step download: success
+step download: success: 5 transactions (1 pending)
 step creditLimit: success: $5,000
 step pending: success: No pending transactions
 step balance: success: 51 days
@@ -74,7 +74,7 @@ uploadBalance m-1
 uploadTransactions m-1 rogersbank_transactions_2026-02-27_to_2026-03-10.csv
   {"Date":"2026-03-08","Merchant":"Example Hotel","Category":"Shopping","Account":"Rogers Mastercard","Original Statement":"EXAMPLE HOTEL","Notes":"43.00 USD @ 1.3953\nExchange fee: 1.50 CAD","Amount":"-60","Tags":"USD","Id":"rb-tx:7c974e02ef3ef4cc"}
   {"Date":"2026-03-09","Merchant":"Example Cinema","Category":"Shopping","Account":"Rogers Mastercard","Original Statement":"EXAMPLE CINEMA","Notes":"rb-tx:1b172657411a1744","Amount":"-7.5","Tags":"Pending","Id":"rb-tx:1b172657411a1744"}
-step download: success
+step download: success: 5 transactions (1 pending)
 step creditLimit: success: $5,000 (unchanged)
 step pending: success: 1 settled
 step balance: success: 1 days
