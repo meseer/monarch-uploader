@@ -73,7 +73,7 @@ vi.mock('../../../src/services/common/balanceUpload', () => ({
 
 vi.mock('../../../src/services/common/transactionUpload', () => ({
   uploadTransactionsAndSaveRefs: vi.fn(() => Promise.resolve(true)),
-  formatMonarchProcessingMessage: vi.fn(({ checks }) => `Monarch check ${checks}`),
+  formatMonarchProcessingMessage: vi.fn((count, { checks }) => `${count} in Monarch check ${checks}`),
   formatTransactionUploadMessage: vi.fn((s, p, d) => {
     const parts = [];
     if (s > 0) parts.push(`${s} settled`);
@@ -449,7 +449,7 @@ describe('syncAccount', () => {
       'acc-1',
       'transactions',
       'processing',
-      'Monarch check 3',
+      '1 in Monarch check 3',
     );
   });
 
@@ -953,7 +953,7 @@ describe('syncAccount', () => {
       ['download', 'processing', 'Checking Monarch...'],
       ['download', 'processing', 'Loading transactions...'],
       ['download', 'processing', 'Loading orders...'],
-      ['download', 'success', ''],
+      ['download', 'success', 'No transactions'],
       ['pending', 'success', 'No pending transactions'],
     ]);
   });
@@ -977,7 +977,7 @@ describe('syncAccount', () => {
     const rows = progressDialog.updateStepStatus.mock.calls.map(([, ...row]) => row);
     const failed = rows.findIndex(([step, status]) => step === 'pending' && status === 'error');
     expect(rows[failed]).toEqual(['pending', 'error', 'Monarch is down']);
-    expect(rows.slice(0, failed)).toContainEqual(['download', 'success', '']);
+    expect(rows.slice(0, failed)).toContainEqual(['download', 'success', '1 transaction']);
   });
 
   it('forwards fetchTransactions onProgress to the download step when pending is disabled', async () => {

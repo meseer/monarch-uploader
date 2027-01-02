@@ -80,6 +80,13 @@ import type { IntegrationCapabilities, IntegrationManifest, InvalidSourceTransac
 const DOWNLOAD_STEP = 'download';
 const NOT_DOWNLOADED = 'Transactions not downloaded';
 
+/** @param {number} total - Pending ones included */
+function formatDownloadMessage(total: number, pendingCount: number): string {
+  if (total === 0) return 'No transactions';
+  const transactions = `${total} transaction${total === 1 ? '' : 's'}`;
+  return pendingCount > 0 ? `${transactions} (${pendingCount} pending)` : transactions;
+}
+
 /**
  * Build sync steps for the progress dialog based on capabilities and settings,
  * in the order they run.
@@ -688,7 +695,7 @@ async function executeTransactionStep({
           accountId,
           'transactions',
           'processing',
-          formatMonarchProcessingMessage(update),
+          formatMonarchProcessingMessage(allNewTransactions.length, update),
         ),
     });
 
@@ -1026,7 +1033,13 @@ export async function syncAccount({
             onProgress: showDownload,
           }),
         );
-        progressDialog.updateStepStatus(accountId, DOWNLOAD_STEP, 'success', '');
+        const { dedupSettled, dedupPending, invalid } = fetchData;
+        progressDialog.updateStepStatus(
+          accountId,
+          DOWNLOAD_STEP,
+          'success',
+          formatDownloadMessage(dedupSettled.length + dedupPending.length + invalid.length, dedupPending.length),
+        );
       } catch (error) {
         recordFailure(DOWNLOAD_STEP, error, 'load_transactions');
         // Without the source's list, nothing in Monarch may be settled or deleted

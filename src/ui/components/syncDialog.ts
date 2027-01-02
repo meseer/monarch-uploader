@@ -71,20 +71,22 @@ export function createSyncTitle(modal: HTMLElement, id: string, title: string): 
   return row;
 }
 
-export function createSpinner(id: string): HTMLElement {
+/** @param size - Its width and height, as a CSS length */
+export function createSpinner(id = '', size = '22px'): HTMLElement {
   const spinner = document.createElement('div');
-  spinner.id = id;
+  if (id) spinner.id = id;
   spinner.style.cssText = `
     flex: 0 0 auto;
-    width: 22px;
-    height: 22px;
+    width: ${size};
+    height: ${size};
     box-sizing: border-box;
-    border: 3px solid var(--mu-border, #ddd);
+    border: max(2px, calc(${size} / 8)) solid var(--mu-border, #ddd);
     border-top-color: var(--mu-status-processing-text, #1976d2);
     border-radius: 50%;
   `;
   // Web Animations API: no global @keyframes stylesheet to add to the host page.
-  if (typeof spinner.animate === 'function') {
+  const isStill = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  if (!isStill && typeof spinner.animate === 'function') {
     spinner.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], {
       duration: 900,
       iterations: Infinity,

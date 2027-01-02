@@ -61,7 +61,7 @@ uploadTransactions m-1 ia_transactions_2026-01-15_to_2026-03-06.csv
   {"Date":"2026-02-27","Merchant":"Contribution","Category":"Transfer","Account":"iA Group RRSP – Regular","Original Statement":"Contribution | Regular","Amount":"100"}
   {"Date":"2026-02-27","Merchant":"Fund 1","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"3 units @ 20","Amount":"-60"}
   {"Date":"2026-02-27","Merchant":"Fund 2","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"2 units @ 20","Amount":"-40"}
-step download: success
+step download: success: 9 transactions
 step balance: success: 51 days
 step transactions: success: 9 settled uploaded
 synced up to 2026-03-06
@@ -76,7 +76,7 @@ uploadTransactions m-1 ia_transactions_2026-02-04_to_2026-03-10.csv
   {"Date":"2026-03-09","Merchant":"Contribution","Category":"Transfer","Account":"iA Group RRSP – Regular","Original Statement":"Contribution | Regular","Amount":"100"}
   {"Date":"2026-03-09","Merchant":"Fund 1","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"3 units @ 20","Amount":"-60"}
   {"Date":"2026-03-09","Merchant":"Fund 2","Category":"Buy","Account":"iA Group RRSP – Regular","Original Statement":"Contribution investment | Regular","Notes":"2 units @ 20","Amount":"-40"}
-step download: success
+step download: success: 9 transactions
 step balance: success: 4 days
 step transactions: success: 3 settled uploaded (6 skipped)
 synced up to 2026-03-10

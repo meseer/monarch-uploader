@@ -115,7 +115,7 @@ updateHolding holding-2
   {"quantity":100.5,"costBasis":1,"securityType":"cash"}
 updateHolding holding-3
   {"quantity":70,"costBasis":1,"securityType":"cash"}
-step download: success
+step download: success: 54 transactions
 step balance: success: 51 days
 step transactions: success: 54 settled uploaded
 step holdings: success: 3 synced
@@ -135,7 +135,7 @@ updateHolding holding-2
   {"quantity":100.5,"costBasis":1,"securityType":"cash"}
 updateHolding holding-3
   {"quantity":70,"costBasis":1,"securityType":"cash"}
-step download: success
+step download: success: 54 transactions
 step balance: success: 4 days
 step transactions: success: 1 settled uploaded (53 skipped)
 step holdings: success: 3 synced

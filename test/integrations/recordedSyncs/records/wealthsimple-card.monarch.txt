@@ -57,7 +57,7 @@ uploadTransactions m-1 wealthsimple_transactions_2026-01-15_to_2026-03-06.csv
   {"Date":"2026-02-10","Merchant":"Example Grocer","Category":"Shopping","Account":"My Account","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE GROCER","Amount":"-42.1","Id":"ws-tx:cc-grocer"}
   {"Date":"2026-03-02","Merchant":"Credit Card Payment","Category":"Credit Card Payment","Account":"My Account","Original Statement":"CREDIT_CARD:PAYMENT:Credit Card Payment","Amount":"150","Id":"ws-tx:cc-paid"}
   {"Date":"2026-03-05","Merchant":"Example Bakery","Category":"Shopping","Account":"My Account","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE BAKERY","Notes":"ws-tx:cc-bakery","Amount":"-20","Tags":"Pending","Id":"ws-tx:cc-bakery"}
-step download: success
+step download: success: 4 transactions
 step creditLimit: success: $5,000
 step pending: success: No pending transactions
 step balance: success: 51 days
@@ -84,7 +84,7 @@ uploadBalance m-1
 uploadTransactions m-1 wealthsimple_transactions_2026-02-27_to_2026-03-10.csv
   {"Date":"2026-03-08","Merchant":"Example Hotel","Category":"Shopping","Account":"My Account","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE HOTEL","Notes":"Amount: 43 USD (rate: 1.3953)","Amount":"-60","Tags":"USD","Id":"ws-tx:cc-hotel"}
   {"Date":"2026-03-09","Merchant":"Example Cinema","Category":"Shopping","Account":"My Account","Original Statement":"CREDIT_CARD:PURCHASE:EXAMPLE CINEMA","Notes":"ws-tx:cc-cinema","Amount":"-7.5","Tags":"Pending","Id":"ws-tx:cc-cinema"}
-step download: success
+step download: success: 4 transactions
 step creditLimit: success: $5,000 (unchanged)
 step pending: success: 1 settled
 step balance: success: 12 days

@@ -146,38 +146,21 @@ export function formatTransactionUploadMessage(
 }
 
 /**
- * After this long, the processing message says Monarch is slow and asks the
- * user to keep the tab open, so a slow import is not mistaken for a stuck sync
- * and retried — the retry is what uploads the transactions a second time.
+ * After this long, the processing message asks the user to keep the tab open, so
+ * a slow import is not mistaken for a stuck sync and retried — the retry is what
+ * uploads the transactions a second time.
  */
 const SLOW_PROCESSING_NOTICE_MS = 60 * 1000;
 
 /**
- * Format elapsed milliseconds as m:ss.
+ * Say what Monarch is doing with an upload. It tells nothing about how far it
+ * is, so the spinner of the step shows that the sync goes on.
  *
- * @param {number} elapsedMs - Elapsed time in milliseconds
- * @returns {string} Elapsed time, e.g. "1:05"
- */
-function formatElapsed(elapsedMs: number): string {
-  const totalSeconds = Math.max(0, Math.floor(elapsedMs / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
-}
-
-/**
- * Build a progress message for the wait while Monarch processes an upload.
- *
- * The elapsed time and check count change on every status check, so the user
- * can see the sync is actively waiting on Monarch rather than stuck.
- *
+ * @param {number} count - How many transactions were uploaded
  * @param {UploadProcessingUpdate} update - Latest processing update
  * @returns {string} Formatted message
  */
-export function formatMonarchProcessingMessage({ elapsedMs, checks }: UploadProcessingUpdate): string {
-  const elapsed = formatElapsed(elapsedMs);
-  if (elapsedMs < SLOW_PROCESSING_NOTICE_MS) {
-    return `Waiting for Monarch to process... ${elapsed} (check ${checks})`;
-  }
-  return `Monarch is taking a while... ${elapsed} (check ${checks}), keep this tab open`;
+export function formatMonarchProcessingMessage(count: number, { elapsedMs }: UploadProcessingUpdate): string {
+  if (elapsedMs >= SLOW_PROCESSING_NOTICE_MS) return 'Still importing. Keep this tab open.';
+  return `Importing ${count} transaction${count === 1 ? '' : 's'}`;
 }
